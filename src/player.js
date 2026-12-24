@@ -1,4 +1,6 @@
+import {appearanceSeed,skinTones,hairColors} from './appearance.js'
 import * as T from 'three'
+import {pitchingPose,ballOffset} from './pitching.js'
 import { canvasTex } from './ground.js'
 
 const point=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -147,9 +149,9 @@ export function player(team,home,role,person,detail=true){
   // Use the persistent roster slot for appearance. Renaming a player or
   // changing their jersey number shouldn't change their face or build.
   const woman=person.model==='woman'
-  const seed=Array.from(String(person.id??person.number)).reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)
-  const skin=['#b47048','#dd9d74','#925338','#793c2d','#c38155','#60382c'][person.skinTone??((seed>>>2)%6)]
-  const hair=['#281a18','#493023','#241e21','#6c4330','#382624','#8d6037'][(seed>>>12)%6]
+  const seed=appearanceSeed(person.id??person.number)
+  const skin=skinTones[person.skinTone]??skinTones[(seed>>>2)%6]
+  const hair=hairColors[person.hairColor]??hairColors[(seed>>>12)%6]
   const ink='#0c192c',white='#faf7ec',trim=team.primary
   const cloth=home?'#f8f6ef':'#192e49',pants=home?'#f2f0e8':'#b9c2ce'
   const cap=home?ink:trim
@@ -393,18 +395,11 @@ export function player(team,home,role,person,detail=true){
   sphere.dispose()
   if(!detail)bindDistantPlayer(body,parts,fabric)
   const ball=pitch?mesh(root,new T.SphereGeometry(.038,12,9),new T.MeshStandardMaterial({color:'#fff9e2'})):null
-  // Keep the arm in motion through release, then sweep across the lead hip.
-  // The fourth knot is the ball's exact launch point in pitcher coordinates.
-  const releasePath=pitch?new T.CatmullRomCurve3([
-    point(-.571,1.482,-.211),point(-.56,1.68,-.045),point(-.473,1.759,.309),
-    point(-.34,1.64,.83),point(-.052,1.28,1.216),point(.244,.858,1.198),
-    point(.334,.704,1.068)
-  ]):null
   const shadow=mesh(root,new T.CircleGeometry(1,22),new T.MeshBasicMaterial({color:0x130f13,transparent:true,opacity:.25,depthWrite:false}))
   shadow.rotation.x=-pi/2;shadow.scale.set(.39,.25,1);shadow.position.y=.024;shadow.castShadow=false
 
   let stride=0,prevTime,jog=0
-  function pose(t,{wind=0,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
+  function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
     load=0,slide=0,bunt=false,dive=0}={}){
     const dt=prevTime==null?1/60:Math.min(.12,Math.max(0,t-prevTime))
     prevTime=t
@@ -461,52 +456,26 @@ export function player(team,home,role,person,detail=true){
       poles[0].set(-1,-.37-strike,-.55)
       poles[1].set(.13,-1,-.46)
     }else if(pitch&&!live){
-      const w=wind
-      const lift=ease(w,.09,.44)*(1-ease(w,.485,.816))
-      const coil=ease(w,0,.43)*(1-ease(w,.64,1))
-      const step=ease(w,.45,.86),drive=ease(w,.605,1.04)
-      const reachBack=ease(w,.466,.79)*(1-ease(w,.81,1.012))
-      const drop=ease(w,.432,.607)*(1-ease(w,.606,.81))
-      const release=ease(w,.795,1)
-      const follow=ease(w,1,1.29)
-      const settle=ease(w,1.36,1.99)
-      const keep=1-settle
-      const kick=ease(w,.89,1.22)*(1-ease(w,1.22,1.69))
-      hip.set(-.103*coil+.037*drive*keep,.983+.046*lift-.154*step*keep-.018*settle+breathe,.422*drive+.19*follow+.037*settle)
-      lean=.091-.112*coil+.287*drive*keep+.547*follow*keep
-      tilt=.103*coil+.124*drive*keep-.286*follow*keep
-      hipYaw=-.31-.64*coil+.73*drive-.42*settle
-      turn=-.18-1.006*coil+.767*release*keep+.47*follow*keep
-      feet[0].set(-.149-.109*kick,.069+.44*kick+.106*drive*keep,.046*drive-.076*kick+.715*settle)
-      feet[1].set(.135-.226*lift+.008*step,.069+.515*lift,.146*lift+.869*step)
-      footYaw[0]=-.76*coil+.26*drive;footYaw[1]=.16-.81*lift
-      roll[0]=.98*kick+.316*drive*keep;roll[1]=.42*lift
-      knees[1].set(-.91*lift+.26,.6*lift,1)
-      fists[0].set(-.083-.18*coil-.337*reachBack-.102*drop,
-        1.319+.178*coil-.516*drop+.432*reachBack,.313-.106*coil-.546*reachBack-.1*drop)
-      if(w>.735){
-        const arm=w<1?clamp((w-.78)/.22)*.5:.5+.5*clamp((w-1)/.29)
-        fists[0].lerp(releasePath.getPoint(arm),ease(w,.735,.805))
+      const p=pitchingPose(wind,stretch)
+      const idle=breathe*(1-ease(wind,0,.18)+ease(wind,2.13,2.38))
+      hip.fromArray(p.hip);hip.y+=idle
+      hipYaw=p.hipYaw;turn=p.turn;lean=p.lean;tilt=p.tilt
+      for(const [i,step] of [p.rear,p.lead].entries()){
+        feet[i].fromArray(step)
+        footYaw[i]=step[3];roll[i]=step[4]
       }
-      fists[0].lerp(point(-.245,.97,.886),settle)
-      fists[1].set(.048-.16*coil+.172*reachBack,1.335+.188*coil,.352+.425*reachBack)
-      fists[1].lerp(point(.352,1,.554),release)
-      fists[1].lerp(point(.315,.885,.794),follow)
-      const reset=ease(w,1.86,2.67)
-      hip.lerp(point(0,.983+breathe,0),reset)
-      hipYaw=mix(hipYaw,-.31,reset)
-      feet[0].lerp(point(-.149,.069,0),ease(w,1.86,2.31))
-      feet[1].lerp(point(.135,.069,0),ease(w,2.17,2.67))
-      feet[0].y+=.105*Math.sin(pi*ease(w,1.86,2.31))
-      feet[1].y+=.105*Math.sin(pi*ease(w,2.17,2.67))
-      fists[0].lerp(point(-.083,1.319,.313),reset)
-      fists[1].lerp(point(.048,1.335,.352),reset)
-      ball.position.copy(fists[0])
-      ball.position.z+=.037*(1-release)
-      ball.visible=w>.42&&w<=1
-      poles[0].set(-1,-.56+reachBack, -.82)
-      poles[1].set(1,-1,-.8)
-      glove.rotation.y=.83-.76*step
+      const drive=ease(wind,.71,1.14)*(1-ease(wind,1.4,1.83))
+      knees[0].set(-.83+.94*drive,-.83*drive,1)
+      knees[1].set(.18-.99*p.lift,.54*p.lift,1)
+      fists[0].fromArray(p.hand);fists[1].fromArray(p.glove)
+      for(const fist of fists)fist.y+=idle
+      poles[0].fromArray(p.elbow)
+      poles[1].set(1,-.8+.44*drive,-.73)
+      const split=ease(wind,.49,.796)*(1-ease(wind,1.83,2.38))
+      glove.rotation.set(-.13+.41*drive,.84-.96*split,-.49*split-.82*drive,'YXZ')
+      ball.position.fromArray(ballOffset).add(fists[0])
+      ball.visible=wind>.51&&wind<=1
+      nod=.038+.075*drive
     }else if(catcher&&!live){
       hip.set(0,.469+breathe,-.18)
       lean=.288
@@ -550,6 +519,12 @@ export function player(team,home,role,person,detail=true){
     pelvis.position.copy(hip);pelvis.rotation.y=hipYaw
     trunk.position.copy(hip);trunk.rotation.set(lean,turn,tilt,'YXZ')
     head.rotation.set(-lean*.81+nod,Math.max(-1.42,Math.min(1.61,gaze-turn)),-tilt*.77,'YXZ')
+    if(pitch&&!live){
+      // Counter-rotate in world space to keep the eyes on the mitt as the
+      // shoulders turn sideways and the trunk folds over the stride leg.
+      const look=new T.Quaternion().setFromEuler(new T.Euler(nod,turn*.075,tilt*.19,'YXZ'))
+      head.quaternion.copy(trunk.quaternion).invert().multiply(look)
+    }
     if(tail){
       // Secondary motion follows the stride and the pitch or swing, with a
       // small phase lag at the tip. It stays deterministic during replays.

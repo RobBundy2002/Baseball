@@ -1,4 +1,6 @@
 import './settings.css'
+import {skinTones,hairColors} from './appearance.js'
+import {createPortrait} from './portrait.js'
 import {brand,icon,logo} from './art.js'
 import {teams,positionCodes} from './data/teams.js'
 import {skills,originalRoster,rosterFor,savePlayer,hasEdits} from './rosters.js'
@@ -9,6 +11,10 @@ const roles=['Catcher','First base','Second base','Third base','Shortstop','Left
 const role=i=>i<9?roles[i]+' · Bats '+(i+1):i===9?'Starting pitcher':i<13?'Bench '+(i-9):'Reliever '+(i-12)
 const button=(action,text,cls='',title='')=>`<button type="button" data-edit="${action}" class="${cls}" ${title?'aria-label="'+title+'" title="'+title+'"':''}>${text}</button>`
 const field=(k,label,v,limit,required=true)=>`<label>${label}<input name="${k}" type="text" value="${esc(v)}" maxlength="${limit}" ${required?'required':''} autocomplete="off"></label>`
+const palette=(key,title,colors,order,current)=>`<fieldset class="ed-palette">
+  <legend class="ed-kicker">${title}</legend><div>
+    ${order.map((id,n)=>`<input type="radio" name="${key}" value="${id}" aria-label="${title} ${n+1}" title="${title} ${n+1}" style="--chip:${colors[id]}" ${id===current?'checked':''}>`).join('')}
+  </div></fieldset>`
 const trackOption=(id,label,selected)=>`<option value="${esc(id)}" ${selected?'selected':''}>${esc(label)}</option>`
 const starts=[0,9,10,13],groups=['Batting order','Rotation','Bench','Bullpen']
 const shirt=person=>`<svg viewBox="0 0 80 78" aria-hidden="true"><path d="M27 6Q40 14 53 6L69 13 79 29 65 37 60 30 60 72 20 72 20 30 15 37 1 29 11 13Z" fill="var(--team)" stroke="white" stroke-width="1.8"/>
@@ -25,6 +31,19 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     const prefs=JSON.parse(localStorage.getItem('slb:options'))
     team=teams[prefs.user?prefs.home:prefs.away]||team
   }catch{}
+  let portrait,side=false
+  function preview(){
+    const fields=$('form').elements
+    const container=$('.ed-portrait')
+    try{
+      portrait??=createPortrait()
+      portrait.draw(container,team,{...person,model:fields.model.value,
+        skinTone:Number(fields.skinTone.value),hairColor:Number(fields.hairColor.value)},side)
+    }catch{
+      container.innerHTML=shirt(person)
+      container.disabled=true
+    }
+  }
   const announce=(message,error=false)=>{
     const el=$('.ed-message')
     el.textContent=message
@@ -84,6 +103,16 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
             ${field('state','State or region (optional)',state,28,false)}
             <label>Player model<select name="model">${trackOption('man','Man',person.model==='man')}${trackOption('woman','Woman',person.model==='woman')}</select></label>
           </div>
+          <section class="ed-look" aria-label="Appearance">
+            <button type="button" class="ed-portrait" data-edit="rotate" aria-label="Toggle side view of player" aria-pressed="${side}" title="Rotate preview"></button>
+            <div class="ed-colors">
+              ${palette('skinTone','Skin tone',skinTones,[6,8,1,9,4,0,2,3,5,7],person.skinTone)}
+              ${palette('hairColor','Hair color',hairColors,[9,2,0,4,1,3,5,7,6,8],person.hairColor)}
+              <label><span>Race or ethnicity <small>Optional · Private</small></span>
+                <input name="race" maxlength="64" value="${esc(person.race)}" autocomplete="off" placeholder="Enter your own description">
+              </label>
+            </div>
+          </section>
           <div class="ed-skills">${skills.map((k,i)=>`<label>${controls[i]}
             <input name="${k}" type="number" min="1" max="99" step="1" value="${person[k]}" required>
             <span><i style="width:${person[k]}%"></i></span></label>`).join('')}
@@ -113,6 +142,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
         </form>
       </div>
     </div>`
+    preview()
     $('.ed-list').scrollTop=top
     $('[data-edit="cancel"]').disabled=true
     updateTracks()
@@ -145,6 +175,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     if(destination==='exit'){
       stop()
       revision++
+      portrait?.close()
       return onExit()
     }
     if(destination.startsWith('slot-')){
@@ -196,7 +227,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     if(target.name==='volume'){
       audio.volume=Number(target.value)/100
       $('.ed-volume output').textContent=target.value+'%'
-    }else if(target.closest('.ed-fields,.ed-skills')){
+    }else if(target.closest('.ed-fields,.ed-skills,.ed-look')){
       edited()
       if(skills.includes(target.name))target.nextElementSibling.firstElementChild.style.width=Math.max(0,Math.min(99,target.valueAsNumber||0))+'%'
     }
@@ -204,7 +235,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
   root.onchange=e=>{
     e.stopPropagation()
     const input=e.target
-    if(input.name==='model')edited()
+    if(['model','skinTone','hairColor'].includes(input.name)){edited();preview()}
     else if(input.name==='team'||input.name==='player'){
       const isTeam=input.name==='team',index=Number(input.value)
       input.value=isTeam?team.index:slot
@@ -222,6 +253,9 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     const fields=e.target.elements
     const data={firstName:fields.firstName.value,lastName:fields.lastName.value,
       hometown:fields.city.value+', '+fields.state.value,number:fields.number.valueAsNumber,model:fields.model.value}
+    data.race=fields.race.value
+    data.skinTone=Number(fields.skinTone.value)
+    data.hairColor=Number(fields.hairColor.value)
     for(const key of skills)data[key]=fields[key].valueAsNumber
     try{
       const saved=savePlayer(team,slot,data)
@@ -240,15 +274,21 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     if(action==='exit')return navigate(action)
     if(action==='prev'||action==='next')return navigate('team-'+((team.index+(action==='prev'?-1:1)+teams.length)%teams.length))
     if(action.startsWith('slot-'))return Number(action.slice(5))!==slot&&navigate(action)
+    if(action==='rotate'){
+      side=!side
+      $('.ed-portrait').setAttribute('aria-pressed',String(side))
+      return preview()
+    }
     if(action==='cancel')return render('Changes undone.')
     if(action==='reset'){
       const p=originalRoster(team)[slot],inputs=$('form').elements
-      for(const k of ['firstName','lastName','number','model',...skills]){
+      for(const k of ['firstName','lastName','number','model','skinTone','hairColor','race',...skills]){
         inputs[k].value=p[k]
         if(skills.includes(k))inputs[k].nextElementSibling.firstElementChild.style.width=p[k]+'%'
       }
       inputs.city.value=team.city
       inputs.state.value=team.id
+      preview()
       edited()
       announce('Default profile and ratings loaded. Save player to apply.')
       return

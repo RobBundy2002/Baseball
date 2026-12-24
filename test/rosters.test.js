@@ -2,6 +2,7 @@ import {test,after} from 'node:test'
 import assert from 'node:assert/strict'
 import {teams} from '../src/data/teams.js'
 import {customize,rosterFor,originalRoster,hasEdits,savePlayer,saveRoster,validatePlayer} from '../src/rosters.js'
+import {rosterCsv,prepareImport} from '../src/roster-transfer.js'
 import {Game} from '../src/game.js'
 import {newSeason,teamFor} from '../src/franchise-engine.js'
 
@@ -131,4 +132,25 @@ test('tampered saved strings do not enter HUD names',()=>{
   const result=customize(person)
   assert.equal(result.name,person.name)
   assert.equal(result.track,'')
+})
+
+test('appearance follows the player, while identity stays out of roster files',()=>{
+  const team=teams[23],slot=9,original=originalRoster(team)[slot]
+  const player=savePlayer(team,slot,{skinTone:7,hairColor:0,race:'  Private   profile  '})
+  assert.equal(player.race,'Private profile')
+  const game=new Game({away:teams[0],home:team,user:1,innings:1,level:0},()=>{})
+  for(const p of [game.pitcher,teamFor(newSeason(team.index),team.index).roster[slot]]){
+    assert.equal(p.skinTone,7)
+    assert.equal(p.hairColor,0)
+    assert.equal(p.arm,original.arm)
+  }
+  const csv=rosterCsv(team)
+  assert.doesNotMatch(csv,/Private profile|race/i)
+  const patch=prepareImport(csv,team).entries[slot].patch
+  assert.equal(patch.skinTone,7)
+  assert.equal(patch.hairColor,0)
+  for(const bad of [{skinTone:-1},{skinTone:10},{hairColor:'0'},{hairColor:1.5},{race:'<img>'}]){
+    assert.throws(()=>savePlayer(team,slot,bad))
+  }
+  assert.deepEqual(savePlayer(team,slot,original),original)
 })

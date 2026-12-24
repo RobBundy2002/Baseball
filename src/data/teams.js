@@ -1,3 +1,5 @@
+import {defaultAppearance,skinTones} from '../appearance.js'
+
 const rows = [
   ['Alabama','Birmingham','Iron Hammers','Forge Hound','Foundry Field','red-earth'],
   ['Alaska','Anchorage','Aurora Foxes','Arctic Fox','Aurora Basin','arctic'],
@@ -85,8 +87,9 @@ export function makeRoster(seed, count=10) {
     // Keep original IDs, numbers and ratings stable when changing presentation.
     const model=(index*7+hash(seed))%16<8?'woman':'man'
     if(model==='woman')name=womenNames[n%womenNames.length]+' '+name.split(' ')[1]
+    const id = `${seed}-${index}`
     return {
-      id: `${seed}-${index}`,model,
+      id,model,...defaultAppearance(id),
       name, number,
       contact: 48 + ((n >>> 3) % 48),
       power: 42 + ((n >>> 8) % 55),
@@ -121,7 +124,8 @@ export function clubRoster(team,count=10) {
     if (!validLabel(entry?.name) || !entry.name.trim().includes(' ')) return
     person.name = entry.name.trim()
     if (['man','woman'].includes(entry.model)) person.model = entry.model
-    if (Number.isInteger(entry.skinTone) && entry.skinTone>=0 && entry.skinTone<=5) person.skinTone = entry.skinTone
+    if (Number.isInteger(entry.skinTone) && entry.skinTone>=0 && entry.skinTone<skinTones.length) person.skinTone = entry.skinTone
+    if (validLabel(entry.race)) person.race = entry.race
   })
   return roster
 }

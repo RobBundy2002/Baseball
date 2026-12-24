@@ -1,0 +1,106 @@
+// Pitcher-relative coordinates, in meters. The hand and the simulated ball
+// use the same release point. A clock of 1 is the instant of release.
+export const release = [-.335,1.648,1.217]
+export const moundHeight = .22
+export const ballOffset = [-.024,.024,.04]
+
+// Interpolate each channel with continuous velocity. Set the tangent to
+// zero on a hold or direction change, so planted feet never slide or dip.
+function track(rows){
+  const tangents=rows.map((r,i)=>r.map((v,j)=>{
+    if(i===0||i===rows.length-1)return 0
+    const a=rows[i-1],b=rows[i+1]
+    const left=(v-a[j])/(r[0]-a[0]),right=(b[j]-v)/(b[0]-r[0])
+    return left*right<=0?0:2*left*right/(left+right)
+  }))
+  return t=>{
+    if(t<=0)return rows[0].slice(1)
+    const i=rows.findIndex(r=>r[0]>=t)
+    if(i<0)return rows.at(-1).slice(1)
+    const a=rows[i-1],b=rows[i],duration=b[0]-a[0],u=(t-a[0])/duration
+    return a.slice(1).map((v,j)=>v+(b[j+1]-v)*u*u*(3-2*u)+
+      duration*u*(1-u)*((1-u)*tangents[i-1][j+1]-u*tangents[i][j+1]))
+  }
+}
+
+// The pelvis opens before the shoulders. Weight passes over the stride
+// leg, then the trail foot comes underneath the body before stepping back.
+// Time, hip x/y/z, hip yaw, chest yaw, forward flexion, lateral tilt.
+const set=[0,.966,0,-.32,-.21,.09,0]
+const body=track([
+  [0,...set],
+  [.13,-.079,.947,-.045,-.65,-.52,.115,.045],
+  [.41,-.122,.982,-.022,-1.14,-1.27,.048,.09],
+  [.55,-.108,.954,.076,-1.15,-1.31,.028,.095],
+  [.73,-.066,.835,.315,-.83,-1.22,.068,.09],
+  [.84,-.022,.786,.479,-.35,-.96,.098,.05],
+  [.92,.006,.793,.56,.19,-.47,.152,-.084],
+  [1,.042,.823,.646,.61,.235,.345,-.295],
+  [1.12,.081,.844,.783,.89,.88,.755,-.206],
+  [1.27,.114,.853,.851,.96,1.05,.94,-.122],
+  [1.52,.063,.86,.838,.53,.61,.624,-.063],
+  [1.73,-.002,.898,.765,.12,.05,.276,0],
+  [1.92,-.007,.826,.546,-.26,-.18,.193,.01],
+  [2.12,-.061,.868,.28,-.44,-.25,.142,.018],
+  [2.38,...set]
+])
+// Feet include toe direction and heel lift. The stride foot lands before
+// the shoulders unwind. The back shoe rolls over its toe as the leg trails.
+const stride=track([
+  [0,.148,.069,.047,.12,0],[.105,.148,.069,.047,.12,0],
+  [.255,-.008,.346,.118,-.63,.52],[.425,-.257,.629,.119,-1.19,.72],
+  [.531,-.226,.568,.196,-1.11,.68],[.71,.015,.211,.716,-.67,.31],
+  [.803,.095,.102,.983,-.287,.065],[.862,.105,.049,1.047,-.08,0],
+  [1.898,.105,.049,1.047,-.08,0],[2.114,.183,.208,.605,.146,.26],
+  [2.38,.148,.069,.047,.12,0]
+])
+const push=track([
+  [0,-.144,.069,0,-.76,0],[.12,-.144,.069,0,-1.33,0],
+  [.725,-.144,.069,0,-1.33,0],[.846,-.148,.115,.015,-.98,.31],
+  [.976,-.153,.229,.065,-.31,1.13],[1.1,-.214,.48,.072,.14,1.58],
+  [1.255,-.314,.794,.148,.54,1.9],[1.424,-.41,.563,.427,.63,1.58],
+  [1.65,-.255,.069,.733,.13,0],[1.737,-.255,.069,.733,.13,0],
+  [1.882,-.201,.189,.395,-.282,.244],[2.018,-.144,.069,0,-.76,0]
+])
+const grip=[-.071,1.312,.303],pocket=[.042,1.336,.346]
+const hand=track([
+  [0,...grip],[.145,-.224,1.306,.245],[.415,-.438,1.463,.119],
+  [.51,-.418,1.366,.156],[.66,-.358,.941,-.268],
+  [.752,-.415,1.117,-.34],[.841,-.485,1.406,-.086],
+  [.926,-.56,1.612,.373],[.973,-.464,1.696,.804],
+  [1,...release.map((v,i)=>v-ballOffset[i])],[1.031,-.151,1.448,1.399],[1.084,.139,1.036,1.491],
+  [1.178,.415,.692,1.219],[1.301,.421,.594,.988],
+  [1.535,.028,.714,1.096],[1.743,-.248,.901,1.035],
+  [2.038,-.213,1.107,.614],[2.38,...grip]
+])
+const glove=track([
+  [0,...pocket],[.145,-.153,1.333,.346],[.415,-.397,1.482,.253],
+  [.51,-.352,1.391,.287],[.67,-.169,1.221,.691],
+  [.778,.023,1.337,1.036],[.856,.21,1.337,1.083],
+  [.953,.333,1.116,.985],[1.06,.365,.973,.917],
+  [1.284,.49,.836,.925],[1.58,.394,.916,.992],
+  [1.77,.264,1.022,1.118],[2.038,.134,1.138,.703],[2.38,...pocket]
+])
+// Elbow leads the wrist through the arm slot, then the throwing hand
+// crosses over the lead thigh. Keep the elbow behind the hand at rest.
+const elbow=track([
+  [0,-.94,-1,-.54],[.42,-.34,-.84,-1],[.63,-.1,.24,-1],
+  [.766,-.76,.77,-.38],[.84,-.95,.14,.32],[.942,-.63,-.46,1],
+  [1,-.42,-.89,.76],[1.12,-.94,-.57,.39],[1.31,-1,-.42,-.14],
+  [1.8,-.89,-.7,-.58],[2.38,-.94,-1,-.54]
+])
+
+export function pitchingPose(t,stretch=false){
+  const [x,y,z,hipYaw,turn,lean,tilt]=body(t)
+  const lead=stride(t),rear=push(t)
+  const lift=Math.max(0,(lead[1]-.069)/.56)
+  // With runners aboard, shorten the knee lift without changing the plant.
+  if(stretch && t<.86){
+    lead[0]+=.154*lift
+    lead[1]-=.245*lift
+    lead[3]+=.452*lift
+    lead[4]-=.29*lift
+  }
+  return {hip:[x,y,z],hipYaw,turn,lean,tilt,lead,rear,lift,
+    hand:hand(t),glove:glove(t),elbow:elbow(t)}
+}

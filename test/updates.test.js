@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {teams} from '../src/data/teams.js'
+import {pitchingPose,release,ballOffset,moundHeight} from '../src/pitching.js'
+import {positions} from '../src/ground.js'
 import {Game} from '../src/game.js'
 import {Replay} from '../src/replay.js'
 import {rosterFor} from '../src/rosters.js'
@@ -116,4 +118,23 @@ test('paste a multi-team list, validate it and round-trip the CSV',()=>{
     if(previous)Object.defineProperty(globalThis,'localStorage',previous)
     else delete globalThis.localStorage
   }
+})
+
+test('the delivery plants the lead foot and releases the ball at the fingertips',()=>{
+  for(const stretch of [false,true]){
+    const pose=pitchingPose(1,stretch)
+    for(const t of [.87,.95,1.15,1.4,1.78])assert.deepEqual(pitchingPose(t,stretch).lead,pose.lead)
+    assert.deepEqual(pitchingPose(0,stretch),pitchingPose(2.5,stretch))
+    const game=create()
+    if(stretch)game.on[0]=game.offense.roster[3]
+    game.deliver()
+    game.age=game.pitch.wind+1e-8
+    game.pitchStep()
+    const origin=[positions[0][0],moundHeight,positions[0][1]]
+    for(let i=0;i<3;i++){
+      assert.ok(Math.abs(pose.hand[i]+ballOffset[i]-release[i])<1e-9)
+      assert.ok(Math.abs(game.ball[i]-origin[i]-release[i])<1e-5)
+    }
+  }
+  assert.ok(pitchingPose(.425,true).lead[1]<pitchingPose(.425).lead[1])
 })

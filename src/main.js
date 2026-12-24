@@ -339,7 +339,7 @@ document.addEventListener('click',e=>{
   el.blur()
   if(a==='season')return clubhouse()
   if(a==='settings'){
-    clearTimeout(parkTimer);music.muted=false
+    clearTimeout(parkTimer);music.muted=false;overlay='settings'
     return openSettings(ui,{onExit:setup,audio:music,club:opts[slot(opts.user)],onImport:transferRoster})
   }
   if(a==='replay')return startReplay()

@@ -2,7 +2,7 @@ import {teams} from './data/teams.js'
 import {rosterFor,saveRoster,validatePlayer,skills,hasEdits} from './rosters.js'
 import {tracks} from './walkups.js'
 
-const keys=['team','slot','firstName','lastName','model','hometown','number',...skills,'track']
+const keys=['team','slot','firstName','lastName','model','hometown','number',...skills,'track','skinTone','hairColor']
 const escapeCell=v=>'"'+String(v??'').replaceAll('"','""')+'"'
 const keyMap=new Map(keys.map(k=>[k.toLowerCase(),k]))
 const column=k=>keyMap.get(k.toLowerCase().replaceAll(' ',''))||
@@ -71,7 +71,7 @@ export function prepareImport(text,defaultTeam){
         if(typeof model!=='string')throw Error('Use man or woman as the player model.')
         patch.model=model
       }
-      for(const k of [...skills,'number'])if(input[k])patch[k]=Number(input[k])
+      for(const k of [...skills,'number','skinTone','hairColor'])if(input[k])patch[k]=Number(input[k])
       if(input.hometown)patch.hometown=input.hometown
       if('track' in input){
         if(input.track&&!tracks.some(t=>t.id===input.track))throw Error('Unknown walk-up track.')

@@ -27,6 +27,8 @@ Arrow keys also move and clicking the field works like Space. Use a desktop keyb
 
 Choose **Settings → Rosters**, pick any club, then select a player. Edit the name, hometown, jersey number, player model and ratings, then choose **Save player**. Each team has nine batters, a starting pitcher, three bench players and three relievers. Men's and women's models use identical gameplay and rating rules.
 
+Choose a skin tone and hair color, then click the 3D portrait to see a side view. **Race or ethnicity** is optional and stays in the profile. Appearance and identity are independent of ratings. CSV files include the two color choices and omit the identity field. Exporting a club includes all its names, so keep those files private.
+
 **Import / export** accepts a CSV, spreadsheet rows or pasted names. Review all changes before saving. A name alone fills the next slot on the selected club. For multiple teams, enter one player per line, for example
 
 ```csv
@@ -35,7 +37,7 @@ Avery Kim,VA,Woman,"Richmond, VA",1
 Sam Ellis,WA,Man,"Seattle, WA",10
 ```
 
-Slots 1–9 are the batting order, 10 is the starter, 11–13 are bench players and 14–16 are relievers. Export one roster or all edited players to get a full column template. An import replaces the fields shown in the preview for those slots. Keep backup files private if they contain real names.
+Slots 1–9 bat in this order (C, 1B, 2B, 3B, SS, LF, CF, RF, DH), 10 is the starter, 11–13 are bench players and 14–16 are relievers. Export one roster or all edited players to get a full column template. An import replaces the fields shown in the preview for those slots. Keep backup files private if they contain real names.
 
 Every player has an entrance track. Select a built-in track or use a local audio file you have permission to play, up to 25 MB. A preview plays the first 4.2 seconds. Walk-ups fade when the pitch starts. Track and volume changes save immediately.
 
@@ -57,6 +59,23 @@ npm run dev
 ```
 
 Open [the local game](http://127.0.0.1:5173/Baseball/) or use the address Vite prints if that port is taken. Run `npm test` for rules and simulated game checks. Run `npm run build` and `npm run preview` to try the production bundle. A push to main runs the same tests and builds the GitHub Pages site. The base path is set in `vite.config.js`.
+
+### Private local defaults
+
+The loopback development server can load `~/.config/state-league-baseball/roster.json` outside the repository. The file is optional. Use club codes, positions, and fictional example data like this.
+
+```json
+{
+  "WA": {
+    "players": {
+      "SP": {"name": "Casey Ellis", "model": "woman"},
+      "RF": {"name": "Morgan Lee", "model": "man"}
+    }
+  }
+}
+```
+
+Reload the page after editing the file. You can also override a club's `nickname`, `mascot`, and `primary` hex color. Browser edits take precedence. Restore defaults and save to return to the local version. Anyone with access to the running game on this computer can view these defaults. LAN mode, preview, production builds and GitHub Pages skip the private file.
 
 ## Scope and artwork
 

@@ -162,7 +162,9 @@ export function ballpark(team,time){
     const pen=dugout&&((i>=firstLeft&&lineIndex>=4)||(i<firstLeft&&lineIndex<=3))
     panel(out?'#143c40':plate?'#0c2430':'#183c3d',edge(a,-.35),edge(b,-.35),edge(b,b.height),edge(a,a.height))
     beam(out?'#ffcb43':plate?'#46636b':dark,edge(a,a.height),edge(b,b.height),.16)
-    if(!dugout||pen){
+    // Keep bright sponsor artwork clear of the ball in both pitch cameras.
+    const behindPlate=plate&&Math.abs(x)<1.6
+    if((!dugout||pen)&&!behindPlate&&i!==sections/2-1){
       const marker=i===0||i===sections-1||i===sections/2
       const ad=marker?canvasTex(384,96,c=>{
         c.fillStyle='#143c40';c.fillRect(0,0,384,96);c.fillStyle='white';c.textAlign='center'
@@ -208,7 +210,7 @@ export function ballpark(team,time){
         strip(seats,y-rise,r,y,r)
         strip('#415362',y,r,y,r+rowPitch)
         const L=seat(a,y,r+.45),R=seat(b,y,r+.45)
-        const close=plate&&!upper
+        const close=!upper&&(plate||z>5&&Math.abs(x)<16)
         const w=distance(L,R),dir=facing(L,R)
         const aisle=i%2===0||w>10
         if(aisle){

@@ -1,6 +1,7 @@
 import {bases,positions,names} from './ground.js'
 import {direction} from './ground.js'
 import {fence} from './data/teams.js'
+import {release,moundHeight} from './pitching.js'
 import {rosterFor} from './rosters.js'
 
 export const pitches=[
@@ -158,8 +159,8 @@ export class Game {
     const p=this.pitch,t=clamp((this.age-p.wind)/p.travel)
     this.wind=clamp(this.age/p.wind)
     if(this.age>p.wind){
-      this.ball=[mix(-.34,p.x*.284,t)+p.dx*4*t*(1-t),
-        mix(1.86,1.027+p.y*.432,t)+(.09+p.dy)*4*t*(1-t),mix(-17.61,0,t)]
+      this.ball=[mix(positions[0][0]+release[0],p.x*.284,t)+p.dx*4*t*(1-t),
+        mix(moundHeight+release[1],1.027+p.y*.432,t)+(.09+p.dy)*4*t*(1-t),mix(positions[0][1]+release[2],0,t)]
     }
     if(!this.hitting && !this.swing && t>.69 && !p.read){
       p.read=true

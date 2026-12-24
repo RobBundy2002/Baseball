@@ -1,3 +1,4 @@
+import {skinTones,hairColors} from './appearance.js'
 import {clubRoster,teams} from './data/teams.js'
 
 export const skills=['contact','power','speed','field','arm']
@@ -19,7 +20,7 @@ if(typeof window!=='undefined')window.addEventListener('storage',e=>{
 export function originalRoster(team){
   return clubRoster(team,16).map(p=>{
     const [firstName,...rest]=p.name.split(' ')
-    return {...p,firstName,lastName:rest.join(' '),model:p.model??'man',hometown:team.city+', '+team.id,track:''}
+    return {race:'',...p,firstName,lastName:rest.join(' '),model:p.model??'man',hometown:team.city+', '+team.id,track:''}
   })
 }
 
@@ -32,6 +33,17 @@ function originOf(id){
 export function validatePlayer(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Enter a player profile.')
   const out={}
+  for(const [field,palette] of [['skinTone',skinTones],['hairColor',hairColors]]){
+    const v=input[field]
+    if(v===undefined)continue
+    if(!Number.isInteger(v)||v<0||v>=palette.length)throw Error('Select a color from the palette.')
+    out[field]=v
+  }
+  if(input.race!==undefined){
+    const race=clean(input.race)
+    if(typeof input.race!=='string'||race.length>64||/[<>\p{Cc}]/u.test(race))throw Error('Use up to 64 characters for race or ethnicity.')
+    out.race=race
+  }
   if(input.model!==undefined){
     if(!['man','woman'].includes(input.model))throw Error('Choose Man or Woman as the player model.')
     out.model=input.model

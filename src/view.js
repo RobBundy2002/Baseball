@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {ballpark,dispose} from './park.js'
+import {moundHeight} from './pitching.js'
 import {player} from './player.js'
 import {bases,canvasTex} from './ground.js'
 import {runnerPosition,clamp,mix} from './game.js'
@@ -73,7 +74,7 @@ export class View {
     const previous=this.models||new Map()
     this.models=new Map()
     const add=(kind,person,team=g.defense,detail=true)=>{
-      const key=[kind,team.id,team.id===g.opts.home.id,person.id,person.number,person.model,person.lastName].join('|')
+      const key=[kind,team.id,team.id===g.opts.home.id,person.id,person.number,person.model,person.skinTone,person.hairColor,person.lastName].join('|')
       const actor=previous.get(key)||player(team,team.id===g.opts.home.id,kind,person,detail)
       previous.delete(key);this.models.set(key,actor)
       this.crew.add(actor.root)
@@ -197,14 +198,17 @@ export class View {
       for(let i=0;i<9;i++){
         const o=this.fielders[i],loc=g.fielders[i],obj=o.root
         const vel=live&&g.active?Math.min(.21,Math.hypot(obj.position.x-loc[0],obj.position.z-loc[1])):0
-        obj.position.copy(flat(loc,i===0&&!live?.22:.01))
+        obj.position.copy(flat(loc,i===0&&!live?moundHeight:.01))
         obj.rotation.y=live?face(loc,p.throw?bases[p.throw.base]:p.pos):i===1?PI:face(loc,[0,0])
         obj.visible=i!==1||!g.hitting||live||!!g.replay
         obj.scale.setScalar(live?1.46:1)
-        const wind=i===0&&!live&&g.pitch?pitchTime/g.pitch.wind:0
+        // Shorten the set with runners on. Follow-through and recovery use
+        // real seconds so they have the same pace after either delivery.
+        const wind=i===0&&!live&&g.pitch
+          ? (pitchTime<=g.pitch.wind ? pitchTime/g.pitch.wind : 1+pitchTime-g.pitch.wind) : 0
         const dive=live&&p.dive?.index===i?Math.sin(Math.PI*clamp((g.age-p.dive.start)/.82)):0
         const reach=live&&p.selected===i&&p.holder<0&&!p.throw?clamp(1-flat(loc).distanceTo(flat(p.pos))/4):0
-        o.pose(t,{speed:vel,wind,live,dive,reach,throwing:p?.throw?.from===i?clamp(1-p.throw.elapsed*3):0})
+        o.pose(t,{speed:vel,wind,stretch:g.pitch?.wind<1,live,dive,reach,throwing:p?.throw?.from===i?clamp(1-p.throw.elapsed*3):0})
       }
       const bat=this.batter
       bat.root.visible=!live
