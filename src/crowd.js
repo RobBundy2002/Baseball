@@ -4,6 +4,7 @@ import {canvasTex} from './ground.js'
 // Use the scoring frame, so replay seeking cannot restart a second wave.
 export function homeRunWave(g){
   const p=g?.play
+  if(g?.walkoff&&g.phase==='result'&&!p?.homer)return {x:0,z:0,age:g.age}
   if(!p?.homer||g.phase!=='result')return null
   const [x,z]=p.pos||[g.ball?.[0]||0,g.ball?.[2]??-120]
   const r=Math.max(1,Math.hypot(x,z))

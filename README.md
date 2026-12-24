@@ -23,14 +23,18 @@ Try one inning on Rookie as the away team. Space skips the lineup and flyover. T
 | Bat | Mouse or WASD to aim. Space swings, X swings for power and B bunts. Let it pass to take a pitch. |
 | Steal | Z shortens your lead. C extends it. E before release toggles a steal of an open second or third base. Watch for a pickoff and press A to get back. |
 | Hold runners | K throws to the lead runner's bag when a steal is possible. The catcher throws automatically on a steal. Press the target base key early to speed up the transfer. |
-| Pitch | 1–4 select the four pitches shown for this pitcher. Aim with mouse or WASD. Space starts the meter. Press Space again in the green band. |
+| Pitch | 1–4 select the four pitches shown for this pitcher. Aim with mouse or WASD. An inside pitch that hits a batter who takes it awards first base. Space starts the meter. Press Space again in the green band. |
 | Set the defense | F cycles through standard, infield in, guard lines and deep positioning before starting the meter. |
 | Field | WASD moves the marked fielder. Space chases the intercept point. Rookie chases automatically until you steer. Q switches fielders. Shift dives. |
-| Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. Fielders run to the bag when that is faster. |
-| Run | Runners start automatically. W advances another base, S holds at the next bag, A returns when allowed and Q cycles through runners. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. |
+| Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. Fielders run to the bag when that is faster. Outfielders have to get the ball back in. If you leave it in their hands, they make a backup throw after a short delay. |
+| Run | Runners start automatically. Tap W at a bag to advance one base. Hold W to keep rounding and release it to stop at the next bag. S holds at the next bag, A returns when allowed and Q cycles through runners. F switches between the runner camera and overhead view. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. |
 | Substitute | Press T between pitches to bring in a pinch hitter or relief pitcher. Pitchers lose velocity and accuracy as energy drops. |
-| Replay | R replays the last pitch and ensuing play. Pick a camera, adjust speed, drag the timeline or step through the play. Press R or Space to return. The postgame screen also has a highlight reel. |
+| Replay | R replays the last pitch and ensuing play. Pick a camera, adjust speed, drag the timeline or step through the play. Press R or Space to return. Grip & break shows an illustrated grip and the simulated pitch path in slow motion. Freeze tag switches to the close play and Opposite angle reverses the view. Flight arc shows a projected home-run path. The postgame screen also has a highlight reel. |
 | Pause | Esc opens the line score, last five completed plate appearances and walk-up volume. |
+
+In the runner view, the green marker tracks the ball. The small field map shows your runner in green, other runners in blue, defenders in orange and the ball in white. You can advance during the return throw. A reversal takes time and a defender with the ball can tag a runner between bases.
+
+Home-run trots follow the hitter around the bases. Inside-the-park homers go straight to the home-plate celebration. On a walk-off the team rushes the hitter, including after a sacrifice fly. Space skips the celebration.
 
 Arrow keys also move and clicking the field works like Space. Use a desktop keyboard and mouse with hardware-accelerated WebGL 2.
 

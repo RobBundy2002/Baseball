@@ -44,10 +44,26 @@ export class Replay {
     if(!last||last.phase!==g.phase||g.time-last.time>=(g.active?.032:.015))clip.frames.push(capture(g,clip))
     if(g.phase==='result'){
       clip.duration=g.time-clip.start
-      clip.verdict=g.stealResult||g.msg
+      const decision=clip.frames.find(f=>f.play?.ruling?.tag)
+      if(decision)clip.review={at:decision.time-clip.start,base:decision.play.ruling.base}
+      else{
+        const close=clip.frames.find(f=>f.play?.pickup?.base&&f.play.runners.some(r=>
+          Math.abs(r.pos-f.play.pickup.base)<.105&&(r.start!==f.play.pickup.base||r.slide)))
+        if(close)clip.review={at:close.time-clip.start,base:close.play.pickup.base}
+      }
+      if(g.play?.homer){
+        const p=g.play
+        const peak=p.speed*Math.sin(p.launch*Math.PI/180)/10.6
+        clip.arc={height:Math.round(p.elev(peak)/.3048),distance:p.rangeFeet,
+          points:Array.from({length:81},(_,i)=>{
+            const t=i*p.air/80,d=p.flight(t)
+            return [d*Math.sin(p.angle)+p.sourceX*clamp(1-t*2),p.elev(t),-d*Math.cos(p.angle)]
+          })}
+      }
+      clip.verdict=g.escape||g.stealResult||g.msg
       const p=g.play
       clip.stats=p&&!p.dash?[Math.round(p.speed*2.237)+' MPH',Math.round(p.launch)+'°',p.rangeFeet+' FT projected'].join(' · '):''
-      clip.rank=p?.homer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:p?.dive?5:g.msg==='Strikeout'?3:1
+      clip.rank=g.walkoff?15:p?.homer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:p?.dive?5:g.msg==='Strikeout'?3:1
       clip.label=g.label+' · '+g.hitter.lastName
       if(clip.rank>1||!this.highlights.length){
         this.highlights.push(clip)
@@ -59,6 +75,7 @@ export class Replay {
   }
   start(clip=this.saved){
     this.saved=clip
+    this.reviewSide=0;this.pitchLab=false;this.showArc=!!clip?.arc
     if(!this.saved)return
     this.index=0;this.time=0;this.playing=true;this.paused=false;this.discontinuity=true
   }

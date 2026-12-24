@@ -64,7 +64,11 @@ export function validOffice(s){
   const validId=v=>Number.isInteger(v)&&v>=0&&v<count
   const n=(v,hi=100000000)=>Number.isInteger(v)&&v>=0&&v<=hi
   const indexed=(obj,check)=>!!obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.entries(obj).every(([id,val])=>validId(+id)&&String(+id)===id&&check(val))
-  const log=obj=>indexed(obj,a=>Array.isArray(a)&&a.length===statKeys.length&&a.every(v=>n(v)))
+  const log=obj=>indexed(obj,a=>{
+    // Pre-HBP seasons have two fewer counters. Keep their accumulated totals.
+    if(Array.isArray(a)&&a.length===statKeys.indexOf('hbp'))a.push(0,0)
+    return Array.isArray(a)&&a.length===statKeys.length&&a.every(v=>n(v))
+  })
   const players=s.players.flat()
   if(count<880||count>50000||count%10!==0||!log(s.box)||!log(s.career)||
     !s.players.every((list,c)=>list.length===10&&list.every((id,i)=>validId(id)&&!isReserve(id)&&isPitcher(id)===(i===9)&&s.clubs[id]===c))||

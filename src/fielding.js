@@ -46,13 +46,32 @@ export function crossesGlove(previous,ball,from,to,dive=0){
   return catchable(Math.hypot(x+t*dx,z+t*dz),height,dive)
 }
 
+// Separate the hops from the roll. Each impact loses vertical speed, so
+// successive skips get both lower and shorter until the ball rests on turf.
+export const ballRadius=.037
+export function skipHeight(age,up){
+  for(let n=0;n<6&&up>.31;n++){
+    const hang=2*up/9.81
+    if(age<hang)return ballRadius+4.905*age*(hang-age)
+    age-=hang
+    up*=.47
+  }
+  return ballRadius
+}
+
+export function rollDistance(age,speed){
+  // Integrate a quadratic falloff in speed through a finite stopping point.
+  const duration=3*speed/(3.7+.30*speed)
+  if(!duration)return 0
+  const f=clamp(age/duration)
+  return speed*duration*f*(1-f+f*f/3)
+}
+
 export function carom(wall,time,impact){
-  // A padded fence absorbs most of the normal velocity. The remaining
-  // motion decays into the warning track instead of stopping under the wall.
   const age=Math.max(0,time-impact.time)
-  const speed=impact.speed*.39
-  const range=wall-.12-speed*(1-Math.exp(-1.35*age))/1.35
-  const fall=Math.max(.108,impact.height-impact.down*age-4.905*age*age)
+  const range=wall-rollDistance(age,impact.speed*.37)
   const bounce=age-impact.land
-  return {range,y:bounce>0?.108+Math.abs(Math.sin(bounce*7.4))*Math.exp(-bounce*2)*.74:fall}
+  const fall=Math.max(ballRadius,impact.height-impact.down*age-4.905*age*age)
+  const up=Math.min(2.65,(impact.down+9.81*impact.land)*.36)
+  return {range,y:bounce>=0?skipHeight(bounce,up):fall}
 }

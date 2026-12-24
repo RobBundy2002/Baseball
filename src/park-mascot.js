@@ -93,7 +93,7 @@ export function roofMascot(root,team,dugouts){
   root.userData.stretch=t=>[new T.Vector3(...P(x+Math.sin(t*.75)*1.5,4.15,-4.18)),new T.Vector3(...P(x,4.08,1.43)),38]
   return (time,g)=>{
     const stretch=g?.inning===7&&g.half===1&&g.phase==='change'
-    const dance=!g||stretch||g.half===1&&g.play?.homer
+    const dance=!g||stretch||g.half===1&&(g.play?.homer||g.walkoff)
     const t=stretch?g.age:time,beat=t*(dance?6.25:2.3),bounce=Math.abs(Math.sin(beat))
     suit.position.y=(dance?.118:.029)*bounce
     suit.rotation.z=Math.cos(beat)*(dance?.154:.03)

@@ -1,0 +1,223 @@
+import * as T from 'three'
+import {bases,random} from './ground.js'
+import {smooth} from './fielding.js'
+import {player} from './player.js'
+import {celebrationStart,finishHero,plateTime,trot} from './finish.js'
+
+const vec=(x,y,z)=>new T.Vector3(x,y,z)
+const plate=i=>vec(bases[i][0],.012,bases[i][1])
+const tangents=[vec(18,0,-18),vec(0,0,-25),vec(-25,0,0),vec(0,0,25),vec(17,0,17)]
+// Cubic paths share tangents at the bags. Each footpath passes through all
+// four bases, with no pivot or jump in speed at the corners.
+export function roundBases(progress){
+  if(progress>=4)return plate(4).addScaledVector(tangents[4],progress-4)
+  const i=Math.max(0,Math.floor(progress)),u=progress-i
+  return plate(i).lerp(plate(i+1),smooth(u))
+    .addScaledVector(tangents[i],u*(1-u)**2)
+    .addScaledVector(tangents[i+1],u*u*(u-1))
+}
+
+function cooler(){
+  const root=new T.Group(),tub=new T.Group()
+  root.add(tub)
+  function band(radius,height,y,color){
+    const mesh=new T.Mesh(new T.CylinderGeometry(radius,radius,height,36),
+      new T.MeshStandardMaterial({color,roughness:.38}))
+    mesh.position.y=y
+    tub.add(mesh)
+    mesh.castShadow=true
+  }
+  band(.315,.57,0,'#f3530b')
+  band(.329,.058,.284,'#f8f8ec')
+  band(.326,.042,-.275,'#fffbe9')
+  band(.317,.016,.18,'#fef6e1')
+  band(.317,.016,-.18,'#fef6e1')
+  band(.289,.01,.314,'#12364c')
+  const handle=new T.Mesh(new T.CylinderGeometry(.032,.032,1,14),new T.MeshStandardMaterial({color:'#e7edf5'}))
+  handle.rotation.z=Math.PI/2
+  tub.add(handle)
+  const count=540,rng=random(9874)
+  const splash=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({
+    transparent:true,opacity:.83,roughness:.18,depthWrite:false}),count)
+  const seeds=Array.from({length:count},(_,i)=>{
+    splash.setColorAt(i,new T.Color(['#57d9ff','#c4fcff','#20aafc','#ffffff'][i%4]))
+    return [rng()*.94,(rng()-.5)*.42,rng(),rng()*Math.PI*2,.013+.029*rng()]
+  })
+  splash.frustumCulled=false
+  const drop=new T.Object3D()
+  root.add(splash)
+  return {root,show(age,lift){
+    tub.position.set(0,1.3+.87*lift,-.73)
+    tub.rotation.x=1.99*smooth((age+.46)/.55)*(1-smooth((age-1.05)/.58))
+    splash.count=0
+    for(const [start,x,f,angle,r] of seeds){
+      const t=age-start
+      if(t<0||t>1.15)continue
+      // Sheet from the lip onto the helmet, then a fan of smaller droplets.
+      const h=Math.max(0,t-.255),radius=h*(1.35+f*2.25)
+      const y=t<.255?2.17-1.08*t-4.905*t*t:1.575+f*2.58*h-4.905*h*h
+      if(y<.06)continue
+      drop.position.set(x+radius*Math.cos(angle),y,-.41+Math.min(t,.255)*(1.38+f*.46)+radius*Math.sin(angle))
+      drop.scale.set(r,r*(t<.255?2.9:1.42),r)
+      drop.rotation.x=t<.255?-.62:angle
+      drop.updateMatrix()
+      splash.setMatrixAt(splash.count++,drop.matrix)
+    }
+    splash.instanceMatrix.needsUpdate=true
+  }}
+}
+
+const groundPoint=([x,z])=>vec(x,.012,z)
+const sat=x=>Math.min(1,Math.max(0,x))
+const forward=a=>vec(Math.sin(a),0,Math.cos(a))
+const angle=d=>Math.atan2(d.x,d.z)
+const heading=(a,b,f)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*f
+
+// Each play gets its own routes and reactions. Rebuild from the play clock
+// so a resume or a replay interruption preserves the moment.
+export function finishScene(view,g,t,dt){
+  for(const actor of view.crew.children)actor.visible=false
+  const hero=finishHero(g),p=g.play,homer=!!p?.homer
+  const atPlate=homer||p?.insideHomer
+  const age=g.age,progress=homer?trot(g):0
+  const seed=(g.offense.seed^Math.round((g.time-age)*120)^hero.number*317)>>>0
+  const rng=random(seed)
+  const [ex,,ez]=view.park.userData.entries?.[g.half]||[g.half?12:-12,0,-3]
+  const dugout=vec(ex,.012,ez)
+  const origin=atPlate?plate(4):groundPoint(celebrationStart(g))
+  const lane=dugout.clone().sub(origin).normalize()
+  const sign=rng()>.5?1:-1
+  // On a hit, the batter takes off toward the bench and the bench gives chase.
+  // A sac fly starts where the retired batter actually stopped to watch the tag.
+  const dash=p?.caught?2.3+rng()*2.1:2.5+rng()*3.2
+  const center=atPlate?origin.clone():origin.clone()
+    .addScaledVector(lane,Math.min(dash,origin.distanceTo(dugout)*.32))
+    .add(vec(sign*(.45+rng()),0,.65+rng()))
+  const distance=center.distanceTo(dugout)
+  const rally=homer?plateTime(g):p?.insideHomer?1.1:Math.max(1.6,Math.min(5.06,distance/7.8+.38))
+  const arrival=age-rally
+  const dump=arrival-(homer?2.26:1.55)-rng()*.48
+  const lift=smooth((dump+1.09)/.59)*(1-smooth((dump-1.56)/.6))
+  const duck=g.walkoff?smooth((dump+.1)/.28)*(1-smooth((dump-1)/.46)):0
+  const pose=(person,position,turn,pace,celebrate=0,gesture=0,carrySide=0,duck=0)=>{
+    const key='finish|'+person.id
+    let actor=view.models.get(key)
+    if(!actor){
+      actor=player(g.offense,g.half===1,'run',person,true)
+      view.models.set(key,actor);view.crew.add(actor.root)
+    }
+    const cycle=t*(6.4+person.number%5*.74)+person.number
+    const jump=gesture===2||gesture===4?0:Math.max(0,Math.sin(cycle))**1.4
+    actor.root.visible=true
+    actor.root.position.copy(position)
+    actor.root.position.y+=celebrate*(1-duck)*jump*(.11+.035*(person.number%4))
+    actor.root.rotation.y=turn
+    actor.pose(t,{speed:dt*pace,celebrate,gesture,carrySide,lift,duck})
+  }
+  const lap=(person,f)=>{
+    const pos=roundBases(f),ahead=roundBases(f+.007).sub(pos)
+    const fist=smooth((f-2.99)/.52)
+    pose(person,pos,angle(ahead),ahead.length()/(.007*4.5),fist*.87,1)
+    return pos
+  }
+  const follow=homer&&arrival<0
+  let subject
+  if(follow)subject=lap(hero,progress)
+  else{
+    const sprint=atPlate?.42:Math.min(1.95,rally*.77)
+    const f=sat((homer?arrival:age)/sprint)
+    const depart=atPlate?.82:angle(lane)
+    const side=atPlate?1:sign
+    const turn=heading(depart,side*(.47+.32*Math.sin(t*4)),smooth(f))
+    const trail=smooth((dump-1.05)/1.27)
+    subject=origin.clone().lerp(center,smooth(f))
+    subject.x+=side*(.74*Math.sin(f*Math.PI)+.13*Math.sin(t*5)*f+trail*.62)
+    subject.z+=f*(.14+.1*Math.cos(t*4.7)+trail*.86)
+    const speed=6*f*(1-f)*Math.max(1.4,origin.distanceTo(center))/sprint
+    const cheer=smooth((age+.05)/.32)*(1-duck)
+    pose(hero,subject,turn*(1-.88*duck),speed+trail*1.32,cheer,arrival<-.25?1:dump<-.75?3:dump>1.3?1:0,0,duck)
+  }
+
+  const mates=g.offense.roster.filter(person=>person.id!==hero.id)
+  // Pick two bench players for the cooler. Players already on the bases
+  // join the celebration from their own paths, including the winning runner.
+  const runnerFor=person=>p?.runners.find(r=>r.player.id===person.id)
+  const waiting=mates.filter(m=>!runnerFor(m)&&m.id!==g.winningRunner?.id)
+  const carriers=g.walkoff?waiting.slice(0,2):[]
+  if(carriers.length===2){
+    const finish=arrival-.46
+    const f=sat(1+finish/Math.max(1.15,distance/7.8))
+    if(!homer||f>0){
+      let bucket=view.models.get('cooler')
+      if(!bucket){
+        bucket=cooler()
+        view.models.set('cooler',bucket)
+        view.crew.add(bucket.root)
+      }
+      const yaw=heading(angle(center.clone().sub(dugout)),0,smooth((f-.65)/.35))
+      const anchor=dugout.clone().lerp(center,f)
+      anchor.x+=sign*Math.sin(Math.PI*f)*1.8
+      bucket.root.visible=true;bucket.root.position.copy(anchor)
+      bucket.root.rotation.y=yaw
+      bucket.show(dump,lift)
+      for(let i=0;i<2;i++){
+        const side=i?1:-1
+        const offset=vec(side*.66,0,-.85).applyAxisAngle(vec(0,1,0),yaw)
+        pose(carriers[i],anchor.clone().add(offset),yaw,f>0&&f<1?7.8:0,0,0,side)
+      }
+    }
+  }
+
+  const crew=mates.filter(m=>!carriers.includes(m))
+  const cheers=g.walkoff?crew:crew.slice(0,3)
+  for(let i=0;i<crew.length;i++){
+    const person=crew[i],r=runnerFor(person)
+    const rng=random(seed+person.number*13867)
+    const runIn=homer&&r&&r.start>0?progress+r.start:0
+    if(runIn&&runIn<4){lap(person,runIn);continue}
+    if(!cheers.includes(person))continue
+    const winner=person.id===g.winningRunner?.id
+    const base=r?.scored||winner?plate(4):r&&!r.out?roundBases(r.pos):null
+    const start=base||dugout.clone().add(vec((rng()-.5)*5,0,(rng()-.5)*4))
+    // Irregular fan, with a moving opening for the camera and the two carriers.
+    const side=(i%2?1:-1)*sign
+    const a=side*(1.83-i*.472+rng()*.21)
+    const radius=(i<2?.94:i<4?1.53:2.04)+rng()*.35
+    const duration=start.distanceTo(center)/(6.8+rng()*1.85)
+    const wait=.08+rng()*.47
+    const launch=homer?(runIn?plateTime(g)-r.start*4.5:plateTime(g)-duration-.82+wait*2.8):wait
+    const contact=age-launch-duration
+    const f=sat((age-launch)/Math.max(.25,duration))
+    if(!f&&homer)continue
+    const bounce=smooth((contact+.18)/.64)
+    const pulse=age*(3+rng()*2)+person.number
+    const shift=(.18*Math.sin(pulse)+.16*Math.cos(t*2.5))*bounce
+    const ring=radius+.18*Math.sin(pulse*1.36)*bounce+.27*smooth((dump-.15)/.39)
+    const goal=center.clone().add(vec(Math.sin(a+shift)*ring,0,-Math.cos(a+shift)*ring))
+    const spot=start.clone().lerp(goal,f)
+    const curve=Math.sin(f*Math.PI)*(1+rng()*2.5)*side
+    spot.x+=curve*lane.z;spot.z-=curve*lane.x
+    const facing=heading(angle(goal.clone().sub(start)),angle(center.clone().sub(spot)),smooth((f-.77)/.23))
+    const poseIndex=(Math.floor((age+wait*3)/(1.06+rng()*.62))+person.number)%4
+    const style=i<2&&contact>0&&dump<0?4:poseIndex
+    const shout=smooth((f-.3)/.6)*(.87+.13*Math.sin(pulse))
+    pose(person,spot,facing+shift,f>0&&f<1?7.5:bounce*(.89+Math.sin(pulse)*.54),shout,style)
+  }
+  const aspect=view.camera.aspect
+  if(homer&&arrival< -1.72){
+    const next=roundBases(progress+.095)
+    const inside=vec(0,0,-19.4).sub(subject).setY(0).normalize()
+    const sight=next.clone().sub(subject).normalize()
+    const camera=subject.clone().addScaledVector(inside,7.6).addScaledVector(sight,4.3)
+    camera.y=2.05+3.65*smooth((progress-1.04)/.62)*(1-smooth((progress-2.21)/.65))
+    view.shot(camera,subject.clone().lerp(next,.38).setY(.95),Math.max(31,44/aspect))
+  }else{
+    const close=smooth((arrival+1.48)/2.74)
+    const focus=subject.clone().lerp(center,follow?.1:.24)
+    const angle=sign*(-.5+.66*close+.075*Math.sin(age*1.8))
+    const camera=focus.clone().addScaledVector(forward(angle),11.3-4.4*close)
+    if(p?.caught)camera.x-=3.15
+    camera.y=3.06-1.35*close+.056*Math.sin(age*4.4)
+    view.shot(camera,focus.setY(1.12),Math.max(36,55/aspect))
+  }
+}

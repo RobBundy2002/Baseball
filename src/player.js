@@ -532,14 +532,18 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
     const dt=prevTime==null?1/60:Math.min(.12,Math.max(0,t-prevTime))
     prevTime=t
     const pace=kit.runningStyle==='Long stride'?.83:kit.runningStyle==='Quick feet'?1.18:1
-    stride+=speed*(walk?4.48:3.15*pace)
+    // Step frequency increases more slowly than speed. At a sprint the
+    // extra distance comes mostly from longer strides and flight time.
+    const velocity=speed/Math.max(.001,dt)
+    const cadence=Math.min(14.7,6.9+.91*velocity)*(1+(pace-1)*.52)
+    stride+=walk?speed*4.48:Math.min(speed*3.6,cadence*dt)
     jog+=((speed>0?clamp(speed/(Math.max(dt,.001)*4.2)):0)-jog)*(1-Math.exp(-19*dt))
     const wave=Math.sin(stride),motion=wave*jog
     const breathe=Math.sin(2.96*t+person.number)*.006
@@ -751,17 +755,37 @@ export function player(team,home,role,person,detail=true){
       lean=(run?.087:.242)+.174*running+.714*down-.798*slideT
       if(kit.runningStyle==='Forward lean')lean+=.198*running
       lean=mix(lean,1.462,sprawl);nod=-.61*sprawl
-      turn=-.313*motion+.107*slideT
-      hipYaw=.231*motion
+      turn=.17*motion+.107*slideT
+      hipYaw=-.145*motion
+      if(run){
+        gaze=watch*(1-slideT)
+        nod=-lookUp*(1-slideT)
+        turn+=gaze*(.38-.24*running)
+        hip.y-=.038*running*Math.cos(2*stride)
+      }
       for(let i=0;i<2;i++){
         const side=i?1:-1
         const phase=side*wave*running
-        const lift=running*clamp(side*Math.cos(stride))
-        feet[i].set(side*(.202-.086*running+.078*down),.069+(.347/pace)*lift,.375*phase/pace-.12*lift-.11*down)
+        const swing=clamp(.22+side*Math.cos(stride)*.96)
+        const lift=running*swing
+        const length=(.39+.098*clamp((velocity-4)/4))/pace
+        feet[i].set(side*(.202-.098*running+.078*down),.069+lift*(.34-.135*phase),length*phase-.23*lift-.11*down)
+        knees[i].z+=.25*lift
         feet[i].lerp(point(i?.067:-.186,.079,i?0:-.421),slideT)
         feet[i].lerp(point(side*.225,.125+.163*i,-.639),sprawl)
-        roll[i]=.96*lift-.89*slideT+1.16*sprawl
-        fists[i].set(side*.262,.974+.238*running-.169*phase/pace,.294-.33*phase/pace)
+        roll[i]=lift*(.98-.64*phase)-.89*slideT+1.16*sprawl
+        fists[i].set(side*.262,.974,.294)
+        // Swing from the shoulder with a bent elbow. The hand follows an
+        // arc from the hip toward the ribs, opposite the advancing knee.
+        if(running){
+          const drive=-side*Math.sin(stride-.18)
+          const a=-.27+.74*drive,b=a+1.55+.09*drive
+          const wrist=point(side*(shoulderWidth+.005-.06*drive),
+            .401*torsoScale-.313*(Math.cos(a)+Math.cos(b)),
+            .313*(Math.sin(a)+Math.sin(b)))
+          wrist.applyEuler(new T.Euler(lean*.56,turn,tilt,'YXZ')).add(hip)
+          fists[i].lerp(wrist,running)
+        }
         fists[i].lerp(point(.112*side,.181,.694),down)
         fists[i].lerp(point(side*.472,.242,-1),slideT)
         fists[i].lerp(point(side*.174,.194,i?1.377:1.11),sprawl)
@@ -848,6 +872,37 @@ export function player(team,home,role,person,detail=true){
         fists[1].lerp(point(.059,.244,.781),tag)
         glove.rotation.z=-2.44*tag
       }
+    }
+    if(carrySide&&run){
+      const grip=carrySide<0?1:0
+      fists[grip].set(-carrySide*.29,1.3+lift*.73,.14)
+      poles[grip].set(carrySide*.34,-.22,-.26)
+      fists[1-grip].lerp(point(-carrySide*.125,1.79,.245),lift)
+      lean*=1-lift
+    }
+    if(duck&&run){
+      hip.y-=.22*duck
+      lean+=.44*duck
+      for(let i=0;i<2;i++)fists[i].lerp(point((i?1:-1)*.18,1.46,.42),duck)
+    }
+    if(celebrate&&run){
+      const phase=t*(6.4+person.number%5*.74)+person.number
+      const jump=Math.sin(phase),sway=Math.sin(phase*.57)
+      for(let i=0;i<2;i++){
+        const side=i?1:-1
+        let goal=point(side*(.43+.11*sway),1.88+.12*jump,.19+.09*side*sway)
+        if(gesture===1)goal=i?point(.31,1.74+.29*jump,.32):point(-.4,1.12,.28)
+        if(gesture===2)goal=point(side*(.07+.18*(1+jump)),1.37+.09*sway,.5)
+        if(gesture===3)goal=point(side*.56,1.55+side*.17*sway,.38+.09*jump)
+        if(gesture===4)goal=point(side*.23,1.44+.12*jump,.66)
+        fists[i].lerp(goal,celebrate)
+        poles[i].set(side,-.4,-.1)
+      }
+      lean+=celebrate*(gesture===4?.19:-.12)
+      turn+=celebrate*.21*sway
+      tilt+=celebrate*.083*jump
+      hip.x+=celebrate*.061*sway
+      hip.y+=celebrate*.076*jump
     }
     lastFacing=root.rotation.y
     previousThrow=throwing

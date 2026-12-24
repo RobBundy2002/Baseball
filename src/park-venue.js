@@ -207,7 +207,7 @@ export function celebration(root,team,cf){
   const showpiece=new T.Points(geometry,material)
   showpiece.frustumCulled=false;showpiece.visible=false;root.add(showpiece)
   return g=>{
-    showpiece.visible=!!(g?.play?.homer&&g.phase==='result'&&g.half===1)
+    showpiece.visible=!!((g?.play?.homer||g?.walkoff)&&g.phase==='result'&&g.half===1)
     if(showpiece.visible)material.uniforms.age.value=g.age
   }
 }

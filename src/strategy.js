@@ -83,7 +83,7 @@ export function loosePitch(g,edge){
     const runner=g.on[i]
     if(!runner)continue
     if(i===2){
-      g.scoreRun();g.stat(runner).r++;g.stat(g.pitcher).ra++
+      g.scoreRun(runner);g.stat(runner).r++;g.stat(g.pitcher).ra++
       if(missed)g.stat(g.pitcher).er++
     }else g.on[i+1]=runner
     g.on[i]=null

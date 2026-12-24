@@ -1,0 +1,61 @@
+import {bases} from './ground.js'
+import {smooth} from './fielding.js'
+
+// The scoring decision is recorded once. The on-field celebration and the
+// broadcast scorebug follow this clock and can be skipped or resumed safely.
+export const cutTime=.92
+export const cutAt=g=>g.play?.homer?cutTime:0
+const secondsPerBase=4.5
+export const hasFinish=g=>g.phase==='result'&&!g.replay&&!g.opts?.practice&&(g.walkoff||g.play?.homer||g.play?.insideHomer)
+export function trot(g,age=g.age){
+  const progress=Math.min(.78,g.play.runners.at(-1).pos)
+  return progress+(age-cutTime)/secondsPerBase
+}
+export function plateTime(g){
+  return cutTime+(4-trot(g,cutTime))*secondsPerBase
+}
+export function resultTime(g){
+  if(hasFinish(g)){
+    if(g.play?.homer)return plateTime(g)+(g.walkoff?5.65:1.95)
+    if(g.play?.insideHomer)return g.walkoff?6.15:3.85
+    return 8.6
+  }
+  return g.play?.homer?4.3:g.play?2.75:1.66
+}
+export function visibleRuns(g){
+  const runs=g.runs
+  if(hasFinish(g)&&g.play?.homer){
+    const progress=trot(g)
+    for(const r of g.play.runners)if(progress+r.start<4)runs[g.half]--
+  }
+  return runs
+}
+export function finishSpot(g){
+  const hitter=g.play?.runners.at(-1)
+  if(g.play?.homer||g.escape)return 4
+  if(hitter?.out)return 1
+  if(!hitter)return 1
+  return Math.max(1,Math.min(4,Math.floor(hitter.pos)))
+}
+export function finishHero(g){
+  return g.escape&&g.winningRunner?g.winningRunner:g.hitter
+}
+
+
+// The retired batter slows down and peels into foul territory after a catch.
+// Use the same path in live play and in the close-up when the winning run scores.
+export function retiredBatter(r,elapsed){
+  const t=Math.max(0,elapsed-r.outAt)
+  const step=Math.min(1,r.pos+.08*(1-Math.exp(-t*3)))
+  const [x,z]=bases[1]
+  const drift=smooth(t/3.8)
+  return [step*x+drift*2.1,step*z+drift*4.85]
+}
+export function celebrationStart(g){
+  const p=g.play,r=p?.runners.at(-1)
+  if(p?.caught&&r?.out)return retiredBatter(r,p.elapsed)
+  if(!p&&!g.escape)return [0,0]
+  const pos=p?.finishPos??finishSpot(g)
+  const [x,z]=bases[Math.floor(pos)], [u,v]=bases[Math.ceil(pos)]
+  return [x+(u-x)*(pos%1),z+(v-z)*(pos%1)]
+}

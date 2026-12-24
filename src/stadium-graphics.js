@@ -173,8 +173,9 @@ export function scoreboard(team) {
       const {teams,runs,half,inning,balls,strikes,outs,message,hitter,line,pitches}=state
       if(hitter){
         drawHitter(c,teams[half],hitter,half===1)
-        rect(14,367,261,78,teams[half].primary)
-        text('#'+hitter.number+'   '+hitter.bats+'HB',144,402,67,242,'#071528',true)
+        rect(14,367,261,78,'#091525')
+        rect(14,367,261,6,teams[half].primary)
+        text('#'+hitter.number,144,409,66,235,white,true)
         rect(1168,114,258,326,'#0c1a2c')
         text('AT BAT',1297,155,58,238,gold,true)
         text(line.h+' FOR '+line.ab,1297,232,75,230,white,true)
@@ -186,14 +187,17 @@ export function scoreboard(team) {
       }
       for(let i=0;i<2;i++){
         const club=teams[i]
-        text(club.id,i?1074:366,277,138,150,white,true)
-        text(runs[i],i?893:547,282,254,174)
+        const x=i?1074:366
+        badge(club,x,211,166)
+        text(club.id,x,359,100,165,white,true)
+        rect(i?801:453,124,186,302,'#081627')
+        rect(i?801:453,418,186,8,i===half?gold:club.primary)
+        text(runs[i],i?893:547,284,238,166,i===half?gold:white)
       }
-      rect(645,151,150,247,'#1d3347')
-      const y=half?360:193
-      c.fillStyle=gold;c.beginPath();c.moveTo(720,y+(half?20:-20))
-      c.lineTo(682,y+(half?-16:16));c.lineTo(758,y+(half?-16:16));c.fill()
-      text(inning,720,half?245:309,135,129,gold)
+      rect(645,124,150,302,'#172e47')
+      text(half?'BOT':'TOP',720,182,57,126,gold,true)
+      text(inning,720,295,144,127,white)
+      rect(673,385,94,6,gold)
       if(message)text(message,720,513,84,1360,gold,true)
       else for(const [x,label,count,max,color] of [
         [147,'BALL',balls,3,'#6eff98'],[635,'STRIKE',strikes,2,gold],[1075,'OUT',outs,2,'#ff5447']
@@ -222,5 +226,5 @@ export function scoreboard(team) {
     paint()
   }
   update()
-  return {texture,update}
+  return {texture,update,ready:()=>Promise.all([...badges.values()].map(img=>img.decode()))}
 }

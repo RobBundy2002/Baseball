@@ -1,5 +1,5 @@
 // The first five keys preserve the legacy batting log. Compact arrays keep three saves manageable.
-export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g']
+export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g','hbp','hb']
 const empty=Object.fromEntries(statKeys.map(key=>[key,0]))
 export const newStatLine=()=>({...empty})
 const add=(line,key,n=1)=>{line[key]=(line[key]||0)+n}
@@ -25,8 +25,8 @@ export function recordResult(game,msg,done){
     out([first,defender(base.includes('1B')?2:base.includes('3B')?4:5)])
   }
   if(!done)return
-  if(msg==='Walk'){
-    add(hitter,'bb');add(pitcher,'bba')
+  if(msg==='Walk'||msg==='Hit by pitch'){
+    add(hitter,msg==='Walk'?'bb':'hbp');add(pitcher,msg==='Walk'?'bba':'hb')
     if(game.on[0]?.id===game.hitter.id&&game.walkRun){
       add(hitter,'rbi');add(pitcher,'ra');add(pitcher,'er')
     }
@@ -68,15 +68,15 @@ export function unpack(values=[]){
 export function accumulate(s,id,line){
   for(const log of [s.box,s.career]){
     const totals=log[id]??=statKeys.map(()=>0)
-    statKeys.forEach((k,i)=>totals[i]+=line[k]||0)
+    statKeys.forEach((k,i)=>totals[i]=(totals[i]||0)+(line[k]||0))
   }
-  if(line.ab||line.bb||line.sf)s.batting[id]=s.box[id].slice(0,5)
+  if(line.ab||line.bb||line.sf||line.hbp)s.batting[id]=s.box[id].slice(0,5)
 }
 export const innings=outs=>Math.floor(outs/3)+'.'+outs%3
 export function rates(st){
-  const pa=st.ab+st.bb+st.sf
+  const pa=st.ab+st.bb+st.sf+(st.hbp||0)
   const avg=st.ab?st.h/st.ab:null
-  const obp=pa?(st.h+st.bb)/pa:null
+  const obp=pa?(st.h+st.bb+(st.hbp||0))/pa:null
   const slg=st.ab?(st.h+st.doubles+2*st.triples+3*st.hr)/st.ab:null
   const chances=st.po+st.assists+st.errors
   return {...st,avg,obp,slg,ops:slg===null?null:slg+obp,pa,chances,

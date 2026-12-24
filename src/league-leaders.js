@@ -10,15 +10,15 @@ const sc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll(
 const positions={C:'Catcher','1B':'First base','2B':'Second base','3B':'Third base',SS:'Shortstop',LF:'Left field',CF:'Center field',RF:'Right field',DH:'Designated hitter',SP:'Starting pitcher',BN:'Bench',RP:'Relief pitcher',BAT:'Unsigned batter'}
 const names={
   ovr:'Overall',contact:'Contact',power:'Power',speed:'Speed',field:'Fielding',arm:'Arm',
-  avg:'Batting average',obp:'On-base percentage',slg:'Slugging',ops:'On-base plus slugging',pa:'Plate appearances',ab:'At bats',h:'Hits',doubles:'Doubles',triples:'Triples',hr:'Home runs',r:'Runs',rbi:'Runs batted in',bb:'Walks',k:'Strikeouts',sb:'Stolen bases',cs:'Caught stealing',sf:'Sacrifice flies',tb:'Total bases',xbh:'Extra-base hits',iso:'Isolated power',bbPct:'Walk rate',kPct:'Strikeout rate',babip:'Average on balls in play',
+  avg:'Batting average',obp:'On-base percentage',slg:'Slugging',ops:'On-base plus slugging',pa:'Plate appearances',ab:'At bats',h:'Hits',doubles:'Doubles',triples:'Triples',hr:'Home runs',r:'Runs',rbi:'Runs batted in',bb:'Walks',hbp:'Hit by pitch',hb:'Hit batters',k:'Strikeouts',sb:'Stolen bases',cs:'Caught stealing',sf:'Sacrifice flies',tb:'Total bases',xbh:'Extra-base hits',iso:'Isolated power',bbPct:'Walk rate',kPct:'Strikeout rate',babip:'Average on balls in play',
   era:'Earned run average',whip:'Walks and hits per inning',w:'Wins',l:'Losses',sv:'Saves',outs:'Innings pitched',so:'Strikeouts',ha:'Hits allowed',ra:'Runs allowed',er:'Earned runs',bba:'Walks allowed',hra:'Home runs allowed',wp:'Wild pitches',pitches:'Pitches thrown',k9:'Strikeouts per nine',bb9:'Walks per nine',kbb:'Strikeouts per walk',
   fld:'Fielding percentage',po:'Putouts',assists:'Assists',errors:'Errors',dp:'Double plays',pb:'Passed balls',chances:'Total chances'
 }
 const abbr={contact:'CON',power:'PWR',speed:'SPD',field:'FLD',doubles:'2B',triples:'3B',outs:'IP',ha:'H',ra:'R',bba:'BB',hra:'HR',pitches:'P',k9:'K/9',bb9:'BB/9',kbb:'K/BB',bbPct:'BB%',kPct:'K%',assists:'A',errors:'E',chances:'TC',fld:'FLD%'}
 const groups=[
   ['Ratings','ovr contact power speed field arm'],
-  ['Batting','hr avg ops h rbi r sb pa ab doubles triples xbh tb bb k cs sf obp slg iso bbPct kPct babip'],
-  ['Pitching','so era whip w l sv outs k9 bb9 kbb ha ra er bba hra wp pitches'],
+  ['Batting','hr avg ops h rbi r sb pa ab doubles triples xbh tb bb hbp k cs sf obp slg iso bbPct kPct babip'],
+  ['Pitching','so era whip w l sv outs k9 bb9 kbb ha ra er bba hb hra wp pitches'],
   ['Fielding','po assists fld errors dp chances pb']
 ].map(([name,fields])=>({name,fields:fields.split(' ')}))
 const low=new Set('k cs kPct era whip l bb9 ha ra er bba hra wp errors pb'.split(' '))

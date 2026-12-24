@@ -181,8 +181,8 @@ function postseason(s,rows){
 }
 
 const statGroups=[
-  {name:'Batting',labels:'AVG OPS AB H 2B 3B HR RBI R BB K SB CS OBP SLG SF',fields:'avg ops ab h doubles triples hr rbi r bb k sb cs obp slg sf',key:'pa'},
-  {name:'Pitching',labels:'ERA WHIP W L SV IP K H R ER BB HR WP P',fields:'era whip w l sv outs so ha ra er bba hra wp pitches',key:'pitches'},
+  {name:'Batting',labels:'AVG OPS AB H 2B 3B HR RBI R BB HBP K SB CS OBP SLG SF',fields:'avg ops ab h doubles triples hr rbi r bb hbp k sb cs obp slg sf',key:'pa'},
+  {name:'Pitching',labels:'ERA WHIP W L SV IP K H R ER BB HB HR WP P',fields:'era whip w l sv outs so ha ra er bba hb hra wp pitches',key:'pitches'},
   {name:'Fielding',labels:'FLD% PO A E DP PB TC',fields:'fld po assists errors dp pb chances',key:'chances'}
 ]
 function statCell(value,key){

@@ -1,3 +1,4 @@
+import {hasFinish,cutAt} from './finish.js'
 import * as T from 'three'
 import {bases} from './ground.js'
 import {skinTones} from './appearance.js'
@@ -143,7 +144,7 @@ export function parkPeople(root,home,dugouts,pens){
     for(const section of dugouts){
       const {P,rot,side,panel}=section
       const kit=uniforms[side]
-      const cheering=side===g?.half&&(play?.homer||g?.active)
+      const cheering=side===g?.half&&(play?.homer||g?.walkoff||g?.active)
       for(let j=0;j<5;j++){
         const n=panel*5+j
         const lean=(j+panel)%3===0||cheering&&j%2
@@ -181,7 +182,7 @@ export function parkPeople(root,home,dugouts,pens){
         }
       }
     }
-    if(g){
+    if(g&&!(hasFinish(g)&&g.age>=cutAt(g))){
       const calls=signals(g)
       for(const s of [-1,1]){
         const runner=play?.runners?.some(r=>!r.out&&!r.scored&&Math.abs(r.pos-(s===1?1:3))<.88)

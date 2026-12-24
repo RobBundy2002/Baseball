@@ -2,7 +2,7 @@ export const commands={
   ' ':'Swing / Pitch / Chase',x:'Power swing',b:'Bunt',e:'Steal',z:'Shorten lead',c:'Extend lead',k:'Pickoff',
   w:'Up / Advance',a:'Left / Return',s:'Down / Hold',d:'Right',q:'Switch player',shift:'Dive',
   1:'Pitch 1 / First',2:'Pitch 2 / Second',3:'Pitch 3 / Third',4:'Pitch 4 / Home',
-  f:'Alignment',r:'Replay',t:'Substitution',p:'Pause'
+  f:'Alignment / Runner camera',r:'Replay',t:'Substitution',p:'Pause'
 }
 const defaults={quality:'Auto',camera:'Broadcast',adaptive:false,announcer:true,pad:true,bindings:{}}
 const storage='slb:controls:1'

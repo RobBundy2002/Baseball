@@ -30,6 +30,8 @@ export async function setup(){
   game=new Game(options,()=>{})
   game.deliver()
   game.age=game.pitch.wind*.43
+  view.park.userData.board(game,'')
+  await view.park.userData.boardReady()
 }
 
 export function render(){
