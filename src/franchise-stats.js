@@ -35,6 +35,7 @@ export function recordResult(game,msg,done){
   const runs=play?.homer?play.runners.length:play?.runs||0
   const sac=play?.caught&&runs
   add(hitter,sac?'sf':'ab')
+  if(play?.dropped){add(hitter,'k');add(pitcher,'so')}
   if(msg==='Strikeout'){
     add(hitter,'k');add(pitcher,'so');out([catcher])
   }

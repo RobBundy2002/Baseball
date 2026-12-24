@@ -259,7 +259,16 @@ const cup=`<svg class="fr-cup" aria-label="Championship trophy" role="img" viewB
 function honors(s){
   const records={hr:'Home runs',h:'Hits',rbi:'Runs batted in',sb:'Steals',w:'Pitching wins',so:'Strikeouts',po:'Putouts',assists:'Assists'}
   const career=leaders(s,true)
-  return `<section class="fr-panel"><h3>Season awards</h3>${s.awards.length?table(['Season','MVP','Pitcher of the year','Top defender'],s.awards.map((ids,i)=>`<tr><td>${s.year-s.awards.length+i+(champion(s)===null?0:1)}</td>${ids.map(id=>'<td>'+playerName(id)+'</td>').join('')}</tr>`).reverse().join('')):'<p>The first awards are decided after the championship.</p>'}</section>
+  const titles=s.history.filter(h=>h[1]===s.club)
+  const retired=s.retired||[]
+  const roster=teamFor(s,s.club).roster
+  return `<section class="fr-panel"><h3>${icon('trophy')} Championship rings · ${titles.length}</h3>
+    <p>${titles.map(([year,,w,l])=>'Season '+year+' · '+w+'–'+l).join(' / ')||'Win the playoffs to earn your first ring.'}</p>
+    <h3>Retired numbers</h3><p>${retired.map(n=>'#'+n).join(' · ')||'No retired numbers'}</p>
+    <details><summary>Manage jersey numbers</summary><p>Retiring a number assigns the player a new one. This carries into future seasons.</p>
+    ${retired.map(n=>button('reinstate-'+n,'Restore #'+n)).join('')}
+    ${retired.length<20?roster.map(p=>button('retire-'+p.number,'Retire #'+p.number+' · '+p.name)).join(''):''}</details></section>
+    <section class="fr-panel"><h3>Season awards</h3>${s.awards.length?table(['Season','MVP','Pitcher of the year','Top defender'],s.awards.map((ids,i)=>`<tr><td>${s.year-s.awards.length+i+(champion(s)===null?0:1)}</td>${ids.map(id=>'<td>'+playerName(id)+'</td>').join('')}</tr>`).reverse().join('')):'<p>The first awards are decided after the championship.</p>'}</section>
     <section class="fr-panel"><h3>Record book</h3><p>Season marks lock in after the championship. Career marks include the current season.</p>${table(['Category','Single season','Career'],Object.entries(records).map(([key,name])=>{
       const r=s.records[key],top=career.slice().sort((a,b)=>b[key]-a[key])[0]
       return `<tr><td>${name}</td><td>${r&&r[2]?playerName(r[0])+' · '+r[2]+' (S'+r[1]+')':'–'}</td><td>${top?.[key]?playerName(top.id)+' · '+top[key]:'–'}</td></tr>`
@@ -289,7 +298,7 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
   ui.replaceChildren(root)
   let s=read(), selecting=!s, panel=0, notice='', confirm='', query=''
   const draft = {club:(defaults.user?defaults.home:defaults.away).index,innings:defaults.innings,level:defaults.level,time:defaults.time}
-  const tabs=['Clubhouse','Schedule','Standings','Lineup','Trades','Playoffs','Front office','Stats','Honors']
+  const tabs=['Clubhouse','Schedule','Standings','Lineup','Trades','Playoffs','Front office','Stats','Trophy room']
   const view={span:0,group:0,filter:-1,sort:0},management={mode:0,replace:0,years:2}
   let saving=false,backup=null,merge=false,scoreDay
   let offer={other:((s?.club??0)+1)%teams.length,slot:0,end:0}
@@ -444,6 +453,12 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
     if(cmd==='draft'&&draftPlayer(s,management.replace,i,standings(s)))notice='Draft complete · '+playerName(i)+' joins your club.'
     if(cmd==='extend'&&extend(s,i,3))notice='Contract extended.'
     if(cmd==='treat'&&treat(s,i))notice=playerName(i)+(s.injuries[i]?' · Recovery shortened':' · Cleared to play')
+    if(cmd==='retire'&&teamFor(s,s.club).roster.some(p=>p.number===i)){
+      s.retired??=[]
+      if(s.retired.length<20)s.retired.push(i)
+      notice='Number '+i+' retired'
+    }
+    if(cmd==='reinstate')s.retired=s.retired.filter(n=>n!==i)
     if(cmd==='play'){
       const m=nextMatch(s)
       if(m)return onPlay({...m,franchiseSlot:currentSlot()})

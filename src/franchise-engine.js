@@ -54,6 +54,8 @@ export function parseSeason(raw){
       s.trades.length<=3&&s.trades.every(t=>t.length===3&&t.every(Number.isInteger)&&s.ratings[t[0]]&&s.ratings[t[1]]&&teams[t[2]])&&
       s.history.every(h=>h.length===4&&h.every(Number.isInteger)&&teams[h[1]])&&
       Object.values(s.batting).every(line=>Array.isArray(line)&&line.length===5&&line.every(v=>Number.isInteger(v)&&v>=0))
+    if(s.retired!==undefined&&(!Array.isArray(s.retired)||s.retired.length>20||new Set(s.retired).size!==s.retired.length||
+      !s.retired.every(n=>Number.isInteger(n)&&n>=0&&n<=99)))return null
     if(!ok||!validOffice(s))return null
     if(champion(s)!==null&&!s.draft.length)draftDay(s,standings(s))
     return s
@@ -61,7 +63,7 @@ export function parseSeason(raw){
 }
 
 export function teamFor(s,club,active=false){
-  const used=new Set()
+  const used=new Set(club===s.club?s.retired:[])
   const lineup=activeLineup(s,club)
   const build=id=>{
     const p=athlete(id)
@@ -122,7 +124,7 @@ export function nextMatch(s){
   const [a,h]=fixture
   const fixtureId=[s.id,s.year,s.days.length,s.bracket.length,a,h].join('-')
   return {away:teamFor(s,a,true),home:teamFor(s,h,true),user:s.club===a?0:1,level:s.level,innings:s.innings,time:s.time,
-    franchise:true,fixtureId,outOfTown:outOfTown(s)}
+    franchise:true,championship:s.bracket.length===2,fixtureId,outOfTown:outOfTown(s)}
 }
 
 

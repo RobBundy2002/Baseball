@@ -90,3 +90,14 @@ dialog.boxscore{width:min(96vw,1100px)}
 .tracked-ball{position:absolute;width:23px;aspect-ratio:1;border:2px solid var(--lime);border-radius:50%;box-shadow:0 1px 6px #051321a8,0 0 0 1px #06162791 inset}
 .tracked-ball.held{border-style:dashed;background:#d1fa3f33}
 @media(max-height:530px){.runner-map{width:91px}}
+.showcase,.round,.interview{width:min(520px,94vw)}
+:is(.showcase,.round,.interview) .sheet{display:grid;gap:16px}
+.showcase details[open] summary{margin-bottom:12px}
+.showcase label{display:grid;gap:6px;margin-bottom:8px}
+.showcase :is(select,input){color:#fff;border:1px solid #ffffff55;border-radius:6px;background:#112638;padding:12px;font:inherit;min-width:0;width:100%}
+.pro-line,.derby-pair{display:flex;align-items:center;gap:12px}
+.pro-line svg,.derby-pair svg{width:44px;height:44px}
+.derby-pair{font-size:15px}
+.derby-pair b{margin-left:auto;color:var(--lime)}
+.derby-pair+.derby-pair:nth-of-type(odd){border-bottom:1px solid var(--line);padding-bottom:9px}
+#coach{color:var(--lime);padding-left:8px}

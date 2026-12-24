@@ -69,20 +69,37 @@ function validate(file){
 }
 export function createWalkups(){
   const clip=new Audio()
-  let source,token=0,volume=.55,timer,muted=false,fade=1
+  let source,token=0,volume=.70,timer,muted=false,fade=1
   try{
     const saved=localStorage.getItem('slb:music-volume')
     if(saved!==null&&Number.isFinite(+saved))volume=Math.min(1,Math.max(0,+saved))
   }catch{}
-  const level=()=>{clip.volume=volume*fade;clip.muted=muted}
+  let ctx,gain,node,failed=false
+  const cache=new Map()
+  function unlock(){
+    if(!window.AudioContext)return
+    try{
+      if(!ctx){
+        ctx=new AudioContext()
+        gain=ctx.createGain()
+        gain.connect(ctx.destination)
+      }
+      if(ctx.state!=='running')ctx.resume().catch(()=>{})
+    }catch{}
+  }
+  const level=()=>{
+    clip.volume=volume*fade;clip.muted=muted
+    if(gain)gain.gain.value=muted?0:volume*fade
+  }
   function stop(){
     token++
     clearInterval(timer)
     clip.pause()
+    if(node){node.onended=null;node.stop();node=null}
     if(source){URL.revokeObjectURL(source);source=null}
   }
   function fadeOut(ms=250){
-    if(clip.paused){stop();return}
+    if(!node&&clip.paused){stop();return}
     clearInterval(timer)
     const start=performance.now(),initial=fade
     timer=setInterval(()=>{
@@ -95,6 +112,8 @@ export function createWalkups(){
     stop()
     if(!preview&&(muted||!volume))return
     const request=token,id=trackFor(person)
+    failed=false
+    unlock()
     let src
     if(id==='custom'){
       const file=await library(person.id)
@@ -103,6 +122,20 @@ export function createWalkups(){
       src=source=URL.createObjectURL(file)
     }else src=import.meta.env.BASE_URL+'walkups/'+id+'.wav'
     fade=1;level()
+    if(ctx&&id!=='custom'){
+      try{
+        if(!cache.has(src))cache.set(src,fetch(src).then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)))
+        const buffer=await cache.get(src)
+        if(request!==token)return
+        if(ctx.state==='running'){
+          node=ctx.createBufferSource()
+          node.buffer=buffer;node.connect(gain)
+          node.onended=()=>{if(request===token)stop()}
+          node.start()
+          return
+        }
+      }catch{cache.delete(src)}
+    }
     clip.src=src
     try{await clip.play()}catch(error){
       if(request===token){stop();throw error}
@@ -115,7 +148,9 @@ export function createWalkups(){
     },40)
   }
   return {
-    tracks,trackFor,stop,fadeOut,
+    tracks,trackFor,stop,fadeOut,unlock,
+    get active(){return !muted&&volume>0&&(!!node||!clip.paused)},
+    get failed(){return failed},
     get volume(){return volume},
     set volume(v){
       if(!Number.isFinite(+v))return
@@ -123,7 +158,12 @@ export function createWalkups(){
       try{localStorage.setItem('slb:music-volume',String(volume))}catch{}
     },
     set muted(value){muted=value;level()},
-    play:person=>play(person).catch(()=>{}),
+    play:person=>play(person).catch(async()=>{
+      if(trackFor(person)==='custom'){
+        try{return await play({...person,track:''})}catch{}
+      }
+      failed=true
+    }),
     preview:person=>play(person,true),
     async upload(person,file){
       await validate(file)

@@ -1,3 +1,4 @@
+import {coachAt} from './plays.js'
 import {hasFinish,cutAt} from './finish.js'
 import * as T from 'three'
 import {bases} from './ground.js'
@@ -17,6 +18,7 @@ export function signals(game){
   const result=phase==='result'
   const t=result?(play?.elapsed||0)+age:age
   const signal=(base,action,t)=>{calls[base]={action,weight:poseWindow(t,1.42)}}
+  if(result&&game.appeal)signal(game.hitter?.bats==='L'?3:1,game.appeal==='Held up'?'safe':'out',age)
   if(result&&!play){
     if(msg.includes('Foul'))signal(4,'foul',age)
     else if(swing||/strike|too early|too late/i.test(msg)||pitch&&Math.max(Math.abs(pitch.x),Math.abs(pitch.y))<=1)signal(4,'out',age)
@@ -43,10 +45,10 @@ export function signals(game){
 
 // One reusable geometry per shape. Every athlete off the active roster is
 // batched here, including the two warmup lanes on each side.
-export function parkPeople(root,home,dugouts,pens){
+export function parkPeople(root,home,dugouts,pens,aisles=[]){
   const mat=new T.MeshLambertMaterial()
-  const ball=new T.InstancedMesh(new T.SphereGeometry(1,8,5),mat,1400)
-  const rod=new T.InstancedMesh(new T.CylinderGeometry(.87,1,1,7),mat,1300)
+  const ball=new T.InstancedMesh(new T.SphereGeometry(1,8,5),mat,1850)
+  const rod=new T.InstancedMesh(new T.CylinderGeometry(.87,1,1,7),mat,1600)
   for(const mesh of [ball,rod]){
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
@@ -80,11 +82,11 @@ export function parkPeople(root,home,dugouts,pens){
     positions.quaternion.setFromUnitVectors(up,axis.normalize())
     stamp(rod,color)
   }
-  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,rest=0,clock=0,live=false,mask=false}={}){
+  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,vendor=false,rest=0,clock=0,live=false,mask=false}={}){
     origin=xyz;cs=Math.cos(yaw);sn=Math.sin(yaw);scale=live?1.26:1
     const skin=skinTones[n%skinTones.length],action=signal?.action,amt=signal?.weight||0
     const rock=Math.sin(clock*2.37+n)*.018
-    const h=.98-.42*crouch+rock,lean=.15*crouch+.36*wind
+    const h=.98-.42*crouch+rock,lean=.15*crouch+.36*wind+.19*rest*amt
     const {pants,jersey,trim,cap}=kit
     link(local(0,h-.04,0),local(0,h+.42,lean),.214,jersey)
     dot(0,h+.39,lean,.256,.112,.168,jersey)
@@ -94,6 +96,10 @@ export function parkPeople(root,home,dugouts,pens){
     dot(0,h+.675,lean+.03,.131,.17,.131,skin)
     dot(0,h+.766,lean,.143,.121,.155,cap)
     dot(0,h+.719,lean+.131,.14,.019,.117,cap)
+    if(vendor){
+      dot(0,h-.04,.47,.43,.067,.28,'#cb4833')
+      for(const i of [-1,0,1])dot(.186*i,h+.086,.47,.068,.098,.068,'#f7e9be')
+    }
     if(mask){
       dot(0,h+.64,lean+.145,.131,.146,.04,black)
       for(const dy of [.59,.65,.71])link(local(-.122,h+dy,lean+.185),local(.122,h+dy,lean+.185),.01,'#969da1')
@@ -102,18 +108,19 @@ export function parkPeople(root,home,dugouts,pens){
       for(const s of [-1,1])dot(s*.055,h+.683,lean+.151,.014,.009,.01,black)
     }
     for(const s of [-1,1]){
-      const up=s>0?kick:0
-      const foot=local(s*(.18+crouch*.09),.08+up*.49,crouch*.38+wind*s*.33)
+      const up=(s>0?kick:0)+Math.max(0,-s*step)*.22
+      const foot=local(s*(.18+crouch*.09),.08+up*.49,crouch*.38+wind*s*.33+s*step*.26)
       const knee=local(s*(.137+crouch*.11),.49+up*.48,crouch*.48+wind*s*.2+up*.39)
       link(local(s*.1,h-.05,0),knee,.098,pants)
       link(knee,foot,.075,pants)
-      dot(s*(.18+crouch*.09),.072+up*.49,.045+crouch*.38+wind*s*.33,.083,.065,.156,black)
+      dot(s*(.18+crouch*.09),.072+up*.49,.045+crouch*.38+wind*s*.33+s*step*.26,.083,.065,.156,black)
       const shoulder=local(s*.185,h+.395,lean)
       let lift=-1.3+crouch*.64+rest*.43,reach=.17+crouch*.22+rest*.18
       if(action==='safe'||action==='foul'||s<0&&action==='out')lift+=amt*(action==='safe'?1.32:2.39)
       if(s<0&&action==='homer')lift+=amt*(2.54+.5*Math.sin(clock*10))
+      if(vendor){lift=-.91;reach=.49}
       if(coach){
-        lift+=s<0&&runner?1.69+Math.sin(clock*6)*.94:.37*Math.sin(clock*2.3+s)
+        lift+=runner==='Hold'?1.84:runner==='Tag up'?1.19:s<0&&runner?1.69+Math.sin(clock*6)*.94:.37*Math.sin(clock*2.3+s)
         reach+=runner?.13:0
       }
       if(wind){lift+=s<0?2.2*wind:.9*wind;reach+=s<0?.45*wind:.16*wind}
@@ -141,16 +148,23 @@ export function parkPeople(root,home,dugouts,pens){
     if(g?.teams?.[0]){
       uniforms[0].trim=uniforms[0].cap=g.teams[0].primary
     }
+    if(!economy)for(const [i,[a,b]] of aisles.entries()){
+      const phase=time*.29+i*2.44
+      const f=.5+.47*Math.sin(phase)
+      const pos=a.map((x,j)=>x+(b[j]-x)*f)
+      const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+Math.PI*poseWindow((phase+Math.PI*2)%(2*Math.PI)-1.43,3.44)
+      actor(pos,yaw,uniforms[i%2],i,{clock:time,step:Math.sin(time*5+i)*Math.cos(phase),vendor:i%3===0})
+    }
     for(const section of dugouts){
       const {P,rot,side,panel}=section
       const kit=uniforms[side]
-      const cheering=side===g?.half&&(play?.homer||g?.walkoff||g?.active)
+      const cheering=side===g?.half&&(play?.homer||g?.walkoff||g?.active||play?.runs||play?.hit)
       for(let j=0;j<5;j++){
         const n=panel*5+j
         const lean=(j+panel)%3===0||cheering&&j%2
         const f=Math.sin(time*1.45+n)
         actor(P(...benchSpot(section,j,lean)),rot+.2*f,kit,n,{
-          clock:time,crouch:lean?.12:1,rest:1,signal:cheering?{action:'homer',weight:.78+.21*f}:null
+          clock:time,crouch:lean?.12:1,rest:1,signal:cheering?{action:n%3?'homer':'safe',weight:(.73+.25*f)*Math.min(1,Math.max(0,g.age*3-n%5*.16))}:null
         })
       }
     }
@@ -185,7 +199,7 @@ export function parkPeople(root,home,dugouts,pens){
     if(g&&!(hasFinish(g)&&g.age>=cutAt(g))){
       const calls=signals(g)
       for(const s of [-1,1]){
-        const runner=play?.runners?.some(r=>!r.out&&!r.scored&&Math.abs(r.pos-(s===1?1:3))<.88)
+        const runner=coachAt(g,s===1?1:3)
         actor([s*23.16,.025,-15.32],-s*1.48,uniforms[g.half],s+5,{live,coach:true,clock:time,runner})
       }
       for(let base=1;base<=4;base++){

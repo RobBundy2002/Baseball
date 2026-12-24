@@ -298,9 +298,7 @@ export function player(team,home,role,person,detail=true){
     faceParts.push([hair,0,-.132,.101,facial==='Goatee'?.042:.079,.041,.027])
   }
   if(detail){
-    faceParts.push([skin,0,-.037,.134,woman?.015:.019,.035,.021,-.35],[skin,0,-.055,.147,woman?.017:.021,.012,.016],
-      [lip,0,-.094,woman?.123:.129,.031,.007,.007],
-      ['#512e25',0,-.089,woman?.129:.134,.029,.0023,.004])
+    faceParts.push([skin,0,-.037,.134,woman?.015:.019,.035,.021,-.35],[skin,0,-.055,.147,woman?.017:.021,.012,.016])
     for(const s of [-1,1]){
       faceParts.push([skin,s*.109,-.024,-.005,.021,.037,.025],
         [haircut==='Shaved'||haircut==='Fade'?skin:hair,s*.108,.012,.018,.008,woman?.031:.043,.026],
@@ -358,20 +356,38 @@ export function player(team,home,role,person,detail=true){
     }
   }
   shapes(face,faceParts)
+  const mouth=group(face,0,-.091,woman?.126:.132)
+  const smile=[],sweat=group(face),chain=group(trunk,0,.488,0)
+  if(detail){
+    shapes(mouth,[[lip,0,0,0,.026,.008,.007],['#552a24',0,.002,.005,.023,.003,.004]])
+    for(const s of [-1,1]){
+      const corner=group(mouth,s*.018,0,0)
+      shapes(corner,[[lip,s*.009,0,-.002,.012,.004,.005]])
+      smile.push(corner)
+    }
+    shapes(sweat,[[white,.085,.028,.091,.0025,.007,.003],[white,-.077,-.038,.102,.003,.006,.002]])
+    if(person.number%3===0&&kit.eyeWear!=='Eye black')
+      shapes(face,[[-1,1].map(s=>[white,s*.049,-.035,.119,.024,.004,.004,0,s*.46])].flat())
+    if(!catcher&&person.number%2)shapes(chain,Array.from({length:19},(_,j)=>{
+      const u=(j-9)/9
+      return [j%2?'#d3a550':'#ffe69a',.12*u,-.158+.147*u*u,.167-.085*u*u,.009,.009,.006]
+    }))
+  }
+  const hat=group(head),cage=group(head)
   const capMat=detail?new T.MeshStandardMaterial({vertexColors:true,roughness:helmet?.33:.8}):fabric
   const capEdge=helmet?.137:.127
-  shell(head,[[.036,capEdge,.157,ink],[.047,capEdge,.158,cap],[.108,capEdge*.976,.154,cap],
+  shell(hat,[[.036,capEdge,.157,ink],[.047,capEdge,.158,cap],[.108,capEdge*.976,.154,cap],
     [.149,.111,.131,cap],[.176,.078,.095,cap],[.19,.043,.05,cap],[.194,0,0,cap]],detail?24:10,capMat)
   const visor=[[trim,0,.042,.156,.128,.012,.096,.087],[cap,0,.195,0,.015,.008,.015]]
   if(helmet)for(const s of [-1,1]){
     visor.push([cap,s*.119,.006,.011,.023,.082,.075],[ink,s*.141,-.014,.016,.003,.021,.021])
   }
   if(detail)visor.push([ink,0,.036,.159,.126,.009,.094,.087])
-  shapes(head,visor)
+  shapes(hat,visor)
   if(detail){
     const tex=canvasTex(192,192,c=>c.drawImage(uniformArt(team).shield,0,0,192,192))
     if(mirrored){tex.repeat.x=-1;tex.offset.x=1}
-    const m=mesh(head,new T.PlaneGeometry(.09,.089),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}))
+    const m=mesh(hat,new T.PlaneGeometry(.09,.089),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}))
     m.position.set(0,.107,.156);m.rotation.x=-.245;m.castShadow=false
   }
   if(catcher){
@@ -381,16 +397,17 @@ export function player(team,home,role,person,detail=true){
     const mask=[]
     for(let j=0;j<5;j++)mask.push([ink,0,.046-j*.048,.167,.152,.008,.034])
     for(const s of [-1,1])mask.push([ink,s*.087,-.043,.176,.008,.119,.01],[ink,s*.128,-.04,.103,.012,.126,.089])
-    shapes(head,mask)
+    shapes(cage,mask)
   }
   const glove=group(body),bat=group(body)
   glove.name='mitt'
-  let web,thumb
+  let web,thumb,pocket
   if(!hit&&!run){
     const leather=gloveLeather,seam=gloveLaces
     const shade=(color,f)=>'#'+new T.Color(color).multiplyScalar(f).getHexString()
     const tan=shade(leather,1.38)
-    shapes(glove,[[shade(leather,.61),0,0,0,.131,.124,.073],
+    pocket=group(glove)
+    shapes(pocket,[[shade(leather,.61),0,0,0,.131,.124,.073],
       [leather,0,.016,.031,.131,.113,.068],[tan,.009,.016,.086,.095,.092,.015],
       [ink,0,-.076,-.073,.084,.021,.011],[seam,0,-.071,-.083,.063,.008,.01]])
     // Two independent hinges curl the leather around the pocket. The
@@ -451,7 +468,7 @@ export function player(team,home,role,person,detail=true){
       }else m.quaternion.setFromUnitVectors(up,axis.normalize())
     }
   }
-  const signFingers=[]
+  const signFingers=[],palms=[]
   const limbs=[-1,1].map(s=>{
     const thigh=bone([[-.15,.029,.03,pants],[-.061,.096,.1,pants],[.19,.102,.109,pants],
       [.59,.093,.094,pants],[.88,.076,.081,pants],[1,.074,.078,pants],[1.116,.055,.058,pants],[1.17,0,0,pants]],1+frame*.68,'thigh',s)
@@ -489,6 +506,7 @@ export function player(team,home,role,person,detail=true){
       if(!catcher||s>0)for(let i=-1;i<=1;i++)fingers.push([leather,.027*s,.022*i,.023,.019,.014,.026])
     }
     shapes(hand,fingers)
+    palms.push(hand)
     if(catcher&&s<0){
       for(let j=0;j<3;j++){
         const finger=group(hand,(j-1)*.025,.036,.007)
@@ -532,7 +550,7 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
@@ -545,6 +563,7 @@ export function player(team,home,role,person,detail=true){
     const cadence=Math.min(14.7,6.9+.91*velocity)*(1+(pace-1)*.52)
     stride+=walk?speed*4.48:Math.min(speed*3.6,cadence*dt)
     jog+=((speed>0?clamp(speed/(Math.max(dt,.001)*4.2)):0)-jog)*(1-Math.exp(-19*dt))
+    if(live&&!run&&!speed)jog=0
     const wave=Math.sin(stride),motion=wave*jog
     const breathe=Math.sin(2.96*t+person.number)*.006
     let hipYaw=0,lean=.08,tilt=0,turn=0,gaze=0,nod=0
@@ -682,6 +701,10 @@ export function player(team,home,role,person,detail=true){
       for(const fist of fists){
         fist.y+=idle+(.156*variant-.062)*ritual
         fist.z+=.04*ritual
+      }
+      if(readyTime>=0){
+        const wipe=ease(readyTime,.12,.49)*(1-ease(readyTime,.6,1.06))
+        fists[0].lerp(point(-.095+.068*Math.sin(readyTime*6),1.69+(person.number%2?.03:-.086),.19),wipe)
       }
       if(catchAge>=-.56){
         // Offer the mitt to the catcher, then absorb the return toss.
@@ -873,6 +896,28 @@ export function player(team,home,role,person,detail=true){
         glove.rotation.z=-2.44*tag
       }
     }
+    if(slide&&run&&slideStyle==='head'){
+      const s=ease(slide,0,.9)
+      hip.lerp(point(0,.205,-1.03),s);lean+=(1.46-lean)*s
+      nod+=.52*s
+      for(const [i,side] of [-1,1].entries()){
+        feet[i].lerp(point(side*.16,.124,-1.88),s)
+        roll[i]+=s*(1.42-roll[i])
+        fists[i].lerp(point(side*.159,.116,i?.005:-.12),s)
+        knees[i].set(side*.16,-1,0)
+      }
+    }else if(slide&&run&&slideStyle==='hook'){
+      hip.x+=slide*.31;tilt-=slide*.42;hipYaw-=slide*.47
+      feet[0].lerp(point(.68,.077,-.37),slide);footYaw[0]=1.23
+      knees[0].set(1,.4,0)
+    }
+    if(jump){
+      fists[1].lerp(point(.06,2.03,.11),jump)
+      poles[1].set(.8,.38,-.3)
+      feet[0].y+=jump*.23
+      lean-=jump*.14
+    }
+    if(stumble){tilt+=.46*stumble;hip.y-=.29*stumble;lean+=.35*stumble}
     if(carrySide&&run){
       const grip=carrySide<0?1:0
       fists[grip].set(-carrySide*.29,1.3+lift*.73,.14)
@@ -886,24 +931,45 @@ export function player(team,home,role,person,detail=true){
       for(let i=0;i<2;i++)fists[i].lerp(point((i?1:-1)*.18,1.46,.42),duck)
     }
     if(celebrate&&run){
-      const phase=t*(6.4+person.number%5*.74)+person.number
-      const jump=Math.sin(phase),sway=Math.sin(phase*.57)
+      const phase=t*(2.4+person.number%5*.22)+person.number
+      const sway=Math.sin(phase),beat=Math.sin(phase*1.37)
       for(let i=0;i<2;i++){
         const side=i?1:-1
-        let goal=point(side*(.43+.11*sway),1.88+.12*jump,.19+.09*side*sway)
-        if(gesture===1)goal=i?point(.31,1.74+.29*jump,.32):point(-.4,1.12,.28)
-        if(gesture===2)goal=point(side*(.07+.18*(1+jump)),1.37+.09*sway,.5)
-        if(gesture===3)goal=point(side*.56,1.55+side*.17*sway,.38+.09*jump)
-        if(gesture===4)goal=point(side*.23,1.44+.12*jump,.66)
+        let goal=point(side*.29,1.63+.124*beat,.25)
+        if(gesture===1)goal=i?point(.28,1.75+.12*beat,.31):point(-.32,1.08,.21)
+        if(gesture===2)goal=point(side*(.047+.128*(1+Math.cos(phase*2.88))),1.38+.043*sway,.44)
+        if(gesture===3)goal=point(side*.49,1.49+side*.061*sway,.30)
+        if(gesture===4)goal=point(side*.265,1.04+.042*beat,.265)
         fists[i].lerp(goal,celebrate)
-        poles[i].set(side,-.4,-.1)
+        poles[i].set(side,-.55,-.31)
       }
-      lean+=celebrate*(gesture===4?.19:-.12)
-      turn+=celebrate*.21*sway
-      tilt+=celebrate*.083*jump
-      hip.x+=celebrate*.061*sway
-      hip.y+=celebrate*.076*jump
+      lean+=celebrate*(gesture===4?.024:-.07)
+      turn+=celebrate*.062*sway
+      tilt+=celebrate*.028*beat
+      hip.x+=celebrate*.024*sway
+      hip.y-=celebrate*.013*(1+beat)
     }
+    for(const palm of palms)palm.scale.set(1,1,1)
+    if(greeting){
+      const {hand,high,weight,target}=greeting
+      fists[hand].lerp(target,weight)
+      poles[hand].set(hand?1:-1,high?-.62:-1,-.52)
+      if(high)palms[hand].scale.set(1,1+.54*weight,1-.25*weight)
+      gaze+=weight*Math.atan2(target.x,target.z)*.48
+    }
+    const mood=celebrate||emotion
+    mouth.scale.set(1+.18*mood,1+.34*Math.abs(mood),1)
+    for(let i=0;i<smile.length;i++)smile[i].rotation.z=(i?1:-1)*mood*.59
+    sweat.visible=sequence>12||jog>.6
+    sweat.position.y=-.012*(1+Math.sin(t*2.5))
+    uniform.scale.z=1+.026*motion+.012*Math.sin(t*4.2)*jog
+    chain.rotation.z=.158*motion+.24*tilt
+    chain.rotation.x=-.13*jog*(1+Math.cos(stride*2))
+    hat.rotation.z=run?.22*slide:0
+    hat.position.y=run?.025*slide:0
+    cage.rotation.x=-1.49*unmask
+    cage.position.y=.08*unmask
+    if(hit&&emotion<0){gaze+=Math.sin(t*8)*.21*-emotion;nod-=emotion*.21}
     lastFacing=root.rotation.y
     previousThrow=throwing
     if(web){
@@ -911,6 +977,8 @@ export function player(team,home,role,person,detail=true){
       // the glove through this recoil and stays hidden inside the pocket.
       const trap=catchAge<0?0:ease(catchAge,0,.044)*
         (1-ease(catchAge,live?.096:.223,live?.197:.441))
+      pocket.scale.z=1-.25*trap
+      pocket.position.z=-.029*trap
       close=Math.max(close,trap)
       if(recoil){
         fists[1].z-=(catcher?.089:.072)*recoil

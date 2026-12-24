@@ -1,33 +1,117 @@
-// One local recording, sliced on silence. Never send a roster to a voice service.
-export function createBooth(){
-  let context,buffer,source,last,generation=0
-  function stop(){
-    generation++
-    if(source){source.stop();source=null}
-  }
-  function call(index,force=false){
-    if(index==null||!window.AudioContext||!force&&(source||last===index))return
-    if(!context)context=new AudioContext()
-    context.resume().catch(()=>{})
-    if(!buffer)buffer=fetch(import.meta.env.BASE_URL+'sounds/booth.wav')
-      .then(r=>r.arrayBuffer()).then(bytes=>context.decodeAudioData(bytes))
-    stop()
-    const token=generation
-    buffer.then(data=>{
-      if(token!==generation)return
-      last=index
-      const voice=context.createBufferSource(),volume=context.createGain()
-      voice.buffer=data
-      source=voice
-      volume.gain.value=.83
-      voice.connect(volume).connect(context.destination)
-      voice.onended=()=>{if(source===voice)source=null}
-      voice.start(0,index*1.8,1.795)
-    }).catch(()=>{buffer=null})
-  }
-  return {stop,call}
+// Only public club slots select audio. Personal rosters stay on the device.
+export const introDuration=45
+const teamClip=t=>'matchup-'+(t.id==='VA'&&t.nickname==='Cardinals'?50:t.index)
+const line=i=>'pregame-'+i
+const play=i=>'calls-'+i
+export function opening(opts,cloud,rivalry,variation=0){
+  const {away,home,time}=opts
+  const weather=cloud>.69?4:time===2?1:cloud>.48?3:time===0?2:0
+  const local=away.id==='AK'&&home.id==='VA'&&home.nickname==='Cardinals'
+  const call=local?[line(16)]:['venues-'+home.index,line(5),teamClip(away),line(6),teamClip(home)]
+  const park=rivalry?9:home.dims[1]>=406?7:8
+  return [[.12,[line(weather)]],[6.52,call],[21.78,[line(park)]],[28.65,[line(10+variation%2)]],
+    [34.55,[line(12+(variation>>1)%2)]],[40.55,[line(14+variation%2)]]]
 }
 
+export function createBooth(){
+  let context,last,generation=0,until=0
+  const playing=new Set(),cache=new Map()
+  function unlock(){
+    if(!window.AudioContext)return
+    context??=new AudioContext()
+    if(context.state!=='running')context.resume().catch(()=>{})
+  }
+  function stop(){
+    generation++;until=0;last=null
+    for(const source of playing)source.stop()
+    playing.clear()
+  }
+  function fetchClip(key){
+    const file=typeof key==='number'?'booth':'broadcast/'+key
+    if(!cache.has(file)){
+      const promise=fetch(import.meta.env.BASE_URL+'sounds/'+file+'.wav')
+        .then(r=>{if(!r.ok)throw Error('Missing booth clip');return r.arrayBuffer()})
+        .then(bytes=>context.decodeAudioData(bytes))
+        .catch(()=>{cache.delete(file);return null})
+      cache.set(file,promise)
+    }
+    return cache.get(file)
+  }
+  function preload(keys){
+    unlock()
+    if(context)keys.forEach(fetchClip)
+  }
+  async function call(index,force=false){
+    if(index==null)return
+    unlock()
+    if(!context||!force&&(context.currentTime<until||last===index))return
+    if(force)stop()
+    const token=++generation
+    const keys=Array.isArray(index)?index:[index]
+    const data=await Promise.all(keys.map(fetchClip))
+    if(token!==generation)return
+    last=index
+    let start=context.currentTime+.01
+    for(let i=0;i<keys.length;i++){
+      const key=keys[i],buffer=data[i]
+      if(!buffer)continue
+      const old=typeof key==='number'
+      const duration=old?1.795:buffer.duration
+      const source=context.createBufferSource(),volume=context.createGain()
+      source.buffer=buffer;playing.add(source)
+      volume.gain.value=old?.86:.76
+      source.connect(volume).connect(context.destination)
+      source.onended=()=>playing.delete(source)
+      source.start(start,old?key*1.8:0,duration)
+      start+=duration+(key==='pregame-5'?.18:.013)
+    }
+    until=start-.04
+  }
+  return {stop,call,preload,unlock,get active(){return !!playing.size}}
+}
+
+// Evaluate the play once at contact, again at release and then at the ruling.
+export function liveCall(g){
+  const p=g.play
+  if(!g.active||!p||p.dash)return
+  if(p.throw&&!p.throw.carry){
+    if(p.throw.relay)return line(22)
+    return play(18-p.throw.base)
+  }
+  if(p.holder>=0||g.age>.45)return
+  if(p.dropped)return play(24)
+  if(p.foul)return play(22)
+  if(p.broken)return play(25)
+  if(p.launch<10){
+    if(g.on[0]&&g.outs<2)return line(18)
+    if(Math.abs(p.angle)<.14)return line(17)
+    if(Math.abs(p.angle)>.62)return line(19)
+    return play(9)
+  }
+  if(p.air<1.6)return
+  if(p.rangeFeet>330&&Math.abs(p.angle)>.18&&Math.abs(p.angle)<.47)return line(20)
+  return play(p.angle<-.22?10:p.angle>.22?12:11)
+}
+export function situation(g){
+  const p=g.play,number=g.score[1-g.half].pitches
+  if(g.phase==='result'){
+    if(g.walkoff&&!p?.homer)return number%2?play(27):line(28)
+    if(p?.robbed)return play(26)
+    if(g.msg==='Hit by pitch')return play(23)
+    if(g.msg==='Sacrifice fly')return number%2?play(29):line(25)
+    if(g.appeal)return play(30)
+    if(g.msg==='Walk'&&number%2)return line(26)
+    if(g.msg==='Foul ball'&&number%3===0)return line(27)
+    if(p?.runs&&!p.homer)return play(28)
+  }
+  if(g.phase==='change'&&!g.half&&g.inning>g.opts.innings)return play(36)
+  if(g.phase==='ready'&&!g.balls&&!g.strikes){
+    if(g.on.every(Boolean))return play(18)
+    if(g.outs===2&&g.inning>=g.opts.innings&&g.half)return line(23)
+    if(g.outs===2&&(g.on[1]||g.on[2]))return play(20)
+  }
+  if(g.phase==='delivery'&&g.steal)return play(g.doubleSteal?33:32)
+}
 export function cue(g){
   if(g.phase==='final')return 18
   if(g.phase==='ready'&&g.balls===3&&g.strikes===2)return 19

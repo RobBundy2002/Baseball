@@ -32,7 +32,7 @@ export function manageCPU(g){
       const selected=protect||pressure?arm:staff[0]
       staff.splice(staff.indexOf(selected),1)
       g.defense.roster[9]={...selected,relief:true}
-      g.score[1-g.half].stint=0
+      g.score[1-g.half].stint=0;g.confidence=64
       g.events.unshift({name:selected.name,inning:g.label,what:'New pitcher'})
     }
   }else if(late&&diff<=0&&g.offense.bench.length){
@@ -57,7 +57,7 @@ export function adjustChallenge(g){
   }
 }
 export const runnerRate=player=>(6.78+player.speed*.025)/27.432
-export const jump=(g,i)=>i===g.steal&&g.pitch?Math.max(0,g.pitch.wind+g.pitch.travel-(g.stealAt??.55))*runnerRate(g.on[i-1]):0
+export const jump=(g,i)=>(i===g.steal||i===1&&g.doubleSteal)&&g.pitch?Math.max(0,g.pitch.wind+g.pitch.travel-(g.stealAt??.55))*runnerRate(g.on[i-1]):0
 
 export function handlingError(g,i,dive,height){
   const p=g.play

@@ -1,3 +1,4 @@
+import {passingScene} from './passing-scene.js'
 import {horizon as buildSkyline,panorama,landscape} from './park-horizon.js'
 import {sidelines} from './park-sidelines.js'
 import {nightLights,breeze,foliage} from './park-lights.js'
@@ -123,7 +124,7 @@ export function ballpark(team,time){
   const banners=sponsorPanels(team)
   // A single closed wall runs from the left pole to the right, around the
   // bullpens, along the dugouts and through the arc behind home plate.
-  const wall=[],fans=[],dugouts=[],pens=[]
+  const wall=[],aisles=[],fans=[],dugouts=[],pens=[]
   const cf=fence(team,0)
   const boardX=0,boardZ=-cf-3.5
   const boardY=18,boardW=45,boardH=18
@@ -258,6 +259,11 @@ export function ballpark(team,time){
       return [top,end]
     }
     const [top,end]=tier(count,0,0,false)
+    if(i%6===2){
+      const row=end-1.05
+      aisles.push([seat(a,top-.43,row),seat(b,top-.43,row)])
+      strip('#626970',top-.45,row-.5,top-.45,row+.5)
+    }
     // Glass-fronted suites run above the continuous field level. The open
     // center-field sightline preserves each city's skyline behind the board.
     const upper=!out||Math.abs(x)>(Math.sign(x)===plan.side?58:42+plan.bays)
@@ -310,7 +316,7 @@ export function ballpark(team,time){
     cylinder('#ffce18',px-s*.9,12.75,pz-.8,.09,15.6)
   }
   populate(root,fans,tint,hue,team.id)
-  const staff=parkPeople(root,team,dugouts,pens)
+  const staff=parkPeople(root,team,dugouts,pens,aisles)
   root.userData.entries=[0,1].map(side=>dugouts.filter(d=>d.side===side)
     .map(d=>d.P(0,0,-1.1)).sort((a,b)=>Math.abs(a[0])-Math.abs(b[0]))[0])
   const fireworks=celebration(root,team,cf)
@@ -369,10 +375,14 @@ export function ballpark(team,time){
     cloth.position.set(boardX+i*13+1.85,boardY+14.95,boardZ)
     root.add(cloth);pennants.push(cloth.geometry.attributes.position)
   }
+  const glows=[]
+  const passing=passingScene(root,water,seed)
   const crowdMotion=root.userData.animate
   root.userData.animate=(t,cheer,game,economy)=>{
     crowdMotion(t,cheer,game,economy)
-    const cloud=daylight(t,game)
+    const cloud=root.userData.cover=daylight(t,game)
+    passing(t,economy)
+    for(const glow of glows)glow.material.opacity=night?.85:.41+.42*sky.material.uniforms.night.value+.09*cloud
     root.userData.wet=weather(t,cloud,economy)
     staff(t,game,economy);fireworks(game);mascot(t,game)
     const gust=breeze(t,team.seed,cloud)
@@ -406,7 +416,7 @@ export function ballpark(team,time){
     }
     if(time!==1){
       const glow=new T.Sprite(new T.SpriteMaterial({map:lamp,blending:T.AdditiveBlending,opacity:night?.83:.53,depthWrite:false,fog:false}))
-      glow.scale.set(28,17,1);glow.position.set(x+Math.sin(rot)*1.2,h,z+Math.cos(rot)*1.2);root.add(glow)
+      glow.scale.set(28,17,1);glow.position.set(x+Math.sin(rot)*1.2,h,z+Math.cos(rot)*1.2);root.add(glow);glows.push(glow)
     }
   }
   box(water?'#3d849e':dry?'#b47c52':'#45643c',0,-2,-100,610,2,530)

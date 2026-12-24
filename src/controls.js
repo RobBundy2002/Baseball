@@ -1,6 +1,6 @@
 export const commands={
-  ' ':'Swing / Pitch / Chase',x:'Power swing',b:'Bunt',e:'Steal',z:'Shorten lead',c:'Extend lead',k:'Pickoff',
-  w:'Up / Advance',a:'Left / Return',s:'Down / Hold',d:'Right',q:'Switch player',shift:'Dive',
+  ' ':'Swing / Pitch / Chase',x:'Power swing',b:'Bunt',e:'Steal',z:'Shorten lead',c:'Lead / Check swing',k:'Pickoff',
+  w:'Up / Advance',a:'Left / Return',s:'Down / Hold',d:'Right / Double steal',q:'Switch player',shift:'Dive',j:'Jump',
   1:'Pitch 1 / First',2:'Pitch 2 / Second',3:'Pitch 3 / Third',4:'Pitch 4 / Home',
   f:'Alignment / Runner camera',r:'Replay',t:'Substitution',p:'Pause'
 }

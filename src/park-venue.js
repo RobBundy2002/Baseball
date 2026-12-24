@@ -145,6 +145,8 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     const dusk=time===0?clock:time===1?clock*.23:0
     uniforms.drift.value.set(elapsed*.024,elapsed*.006)
     uniforms.cover.value=cloud
+    if(uniforms.night)uniforms.night.value=time===2?1:time===0?dusk*dusk:0
+    key.shadow.intensity=1-.42*cloud-.26*dusk
     uniforms.hi.value.copy(firstSky).lerp(twilight,dusk).lerp(clouds,cloud*.22)
     uniforms.lo.value.copy(firstHorizon).lerp(amber,dusk)
     if(time!==2){
@@ -154,7 +156,7 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     }
     key.intensity=time===2?1.44:2.05*(1-cloud*.48-dusk*.22)
     fill.intensity=(time===2?1.04:1.95)*(1-dusk*.2)
-    rim.intensity=time===2?1.39:1.3-cloud*.42
+    rim.intensity=time===2?1.39:1.3-cloud*.42+dusk*.48
     fog.density=(time===2?.0037:.00335)+cloud*.0009
     fog.color.copy(haze).lerp(clouds,time===2?cloud*.05:cloud*.39).lerp(twilight,dusk*.49)
     return cloud
@@ -207,7 +209,7 @@ export function celebration(root,team,cf){
   const showpiece=new T.Points(geometry,material)
   showpiece.frustumCulled=false;showpiece.visible=false;root.add(showpiece)
   return g=>{
-    showpiece.visible=!!((g?.play?.homer||g?.walkoff)&&g.phase==='result'&&g.half===1)
+    showpiece.visible=!!g?.ceremony||!!((g?.play?.homer||g?.walkoff)&&g.phase==='result'&&g.half===1)
     if(showpiece.visible)material.uniforms.age.value=g.age
   }
 }

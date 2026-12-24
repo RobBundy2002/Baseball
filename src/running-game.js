@@ -12,9 +12,9 @@ export function startDash(g,from,pickoff,msg='',detail='',done=false){
   const lead=g.lead/27.432
   const runners=g.on.flatMap((player,k)=>{
     if(!player)return []
-    const moving=k===from-1
-    const pos=k+1+(moving?lead+jump(g,from):0)
-    return [{start:k+1,player,pos,goal:moving?to:k+1,rate:runnerRate(player),min:k+1}]
+    const moving=k===from-1||g.doubleSteal&&k===0
+    const pos=k+1+(moving?lead+jump(g,k+1):0)
+    return [{start:k+1,player,pos,goal:moving?k+2:k+1,rate:runnerRate(player),min:k+1}]
   }).reverse()
   const start=g.fielders[starter],dest=bases[to]
   const setup=pickoff?.24:.43+(95-fielder.field)*.002+Math.abs(g.pitch.x)*.105+Math.abs(g.pitch.y)*.08
@@ -47,6 +47,11 @@ export function dashStep(g,dt){
     runner.pos+=Math.sign(to-runner.pos)*Math.min(remaining,Math.abs(runner.velocity)*dt)
     if(Math.abs(to-runner.pos)<.0001)runner.velocity=0
   }
+  if(g.doubleSteal){
+    const trail=p.runners.find(r=>r.start===1)
+    trail.pos=Math.min(2,trail.pos+dt*trail.rate);trail.velocity=trail.rate
+    if(trail.pos>1.85&&!trail.slide)trail.slide={base:2,start:t,duration:.35}
+  }
   if(p.throw){
     th.elapsed=t
     const f=Math.min(1,t/th.duration)
@@ -71,6 +76,10 @@ export function dashStep(g,dt){
   if(!out){
     g.on[from-1]=null;g.on[to-1]=runner.player;g.stat(runner.player).sb++
   }else g.stat(runner.player).cs++
-  g.stealResult=(out?'Caught stealing at ':'Stole ')+labels[to]
+  if(g.doubleSteal&&g.outs<3){
+    const trail=g.on[0]
+    g.on[0]=null;g.on[1]=trail;g.stat(trail).sb++
+  }
+  g.stealResult=(out?'Caught stealing at ':g.doubleSteal?'Double steal · ':'Stole ')+labels[to]
   g.result(msg,detail,done)
 }

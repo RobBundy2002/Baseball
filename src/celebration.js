@@ -99,25 +99,38 @@ export function finishScene(view,g,t,dt){
   const dump=arrival-(homer?2.26:1.55)-rng()*.48
   const lift=smooth((dump+1.09)/.59)*(1-smooth((dump-1.56)/.6))
   const duck=g.walkoff?smooth((dump+.1)/.28)*(1-smooth((dump-1)/.46)):0
-  const pose=(person,position,turn,pace,celebrate=0,gesture=0,carrySide=0,duck=0)=>{
+  // Contact windows use the same park-space target on both skeletons.
+  const first=-sign
+  const second=homer?1.4:1.11
+  const exchange=(i)=>{
+    const side=i===0?first:-first,high=i===0
+    const delta=arrival-(high?.44:second)
+    const weight=smooth((delta+.35)/.3)*(1-smooth((delta-.066)/.29))
+    return {side,high,weight,point:center.clone().add(vec(side*.45,high?1.716:1.26,.32))}
+  }
+  const pose=(person,position,turn,pace,celebrate=0,gesture=0,carrySide=0,duck=0,contact=null)=>{
     const key='finish|'+person.id
     let actor=view.models.get(key)
     if(!actor){
       actor=player(g.offense,g.half===1,'run',person,true)
       view.models.set(key,actor);view.crew.add(actor.root)
     }
-    const cycle=t*(6.4+person.number%5*.74)+person.number
-    const jump=gesture===2||gesture===4?0:Math.max(0,Math.sin(cycle))**1.4
     actor.root.visible=true
     actor.root.position.copy(position)
-    actor.root.position.y+=celebrate*(1-duck)*jump*(.11+.035*(person.number%4))
     actor.root.rotation.y=turn
-    actor.pose(t,{speed:dt*pace,celebrate,gesture,carrySide,lift,duck})
+    let greeting
+    if(contact?.weight){
+      const target=actor.body.worldToLocal(contact.point.clone())
+      // Stop at the surface of the other palm or knuckles.
+      target.z-=contact.high?.036:.05
+      greeting={...contact,target,hand:target.x>0?1:0}
+    }
+    actor.pose(t,{speed:dt*pace,celebrate,gesture,carrySide,lift,duck,greeting})
   }
   const lap=(person,f)=>{
     const pos=roundBases(f),ahead=roundBases(f+.007).sub(pos)
     const fist=smooth((f-2.99)/.52)
-    pose(person,pos,angle(ahead),ahead.length()/(.007*4.5),fist*.87,1)
+    pose(person,pos,angle(ahead),ahead.length()/(.007*4.5),fist*.82,person.number%2?1:3)
     return pos
   }
   const follow=homer&&arrival<0
@@ -126,16 +139,14 @@ export function finishScene(view,g,t,dt){
   else{
     const sprint=atPlate?.42:Math.min(1.95,rally*.77)
     const f=sat((homer?arrival:age)/sprint)
-    const depart=atPlate?.82:angle(lane)
-    const side=atPlate?1:sign
-    const turn=heading(depart,side*(.47+.32*Math.sin(t*4)),smooth(f))
-    const trail=smooth((dump-1.05)/1.27)
+    const turnToSecond=smooth((arrival-.54)/(second-.55))
+    const turn=heading(atPlate?.78:angle(lane),first*.88*(1-2*turnToSecond),smooth((arrival+.6)/.88))
     subject=origin.clone().lerp(center,smooth(f))
-    subject.x+=side*(.74*Math.sin(f*Math.PI)+.13*Math.sin(t*5)*f+trail*.62)
-    subject.z+=f*(.14+.1*Math.cos(t*4.7)+trail*.86)
-    const speed=6*f*(1-f)*Math.max(1.4,origin.distanceTo(center))/sprint
-    const cheer=smooth((age+.05)/.32)*(1-duck)
-    pose(hero,subject,turn*(1-.88*duck),speed+trail*1.32,cheer,arrival<-.25?1:dump<-.75?3:dump>1.3?1:0,0,duck)
+    if(!atPlate)subject.x+=sign*.6*Math.sin(f*Math.PI)
+    const speed=6*f*(1-f)*origin.distanceTo(center)/sprint
+    const cheer=smooth((arrival+.43)/.47)*(1-duck)
+    pose(hero,subject,turn*(1-smooth((arrival-second-.12)/.49)),speed,cheer,
+      dump>1.27?1:4,0,duck,exchange(arrival<(second+.44)/2?0:1))
   }
 
   const mates=g.offense.roster.filter(person=>person.id!==hero.id)
@@ -181,27 +192,28 @@ export function finishScene(view,g,t,dt){
     const start=base||dugout.clone().add(vec((rng()-.5)*5,0,(rng()-.5)*4))
     // Irregular fan, with a moving opening for the camera and the two carriers.
     const side=(i%2?1:-1)*sign
-    const a=side*(1.83-i*.472+rng()*.21)
-    const radius=(i<2?.94:i<4?1.53:2.04)+rng()*.35
-    const duration=start.distanceTo(center)/(6.8+rng()*1.85)
-    const wait=.08+rng()*.47
-    const launch=homer?(runIn?plateTime(g)-r.start*4.5:plateTime(g)-duration-.82+wait*2.8):wait
-    const contact=age-launch-duration
-    const f=sat((age-launch)/Math.max(.25,duration))
+    const greeter=i<2
+    const a=side*([0,0,1.39,1.47,.73,.84,.16,1.89,1.94][i]??.33)
+    const radius=(i<4?1.58:2.16)+rng()*.23
+    const goal=center.clone().add(greeter?vec(side*.9,0,.30):vec(Math.sin(a)*radius,0,-Math.cos(a)*radius))
+    const duration=Math.max(.42,start.distanceTo(goal)/(6.8+rng()*1.85))
+    const wait=.06+rng()*.44
+    const arrive=greeter?rally-.07+i*.44:rally-.4+wait*2.6
+    const launch=Math.max(runIn?rally-r.start*4.5:0,arrive-duration)
+    const f=sat((age-launch)/Math.max(.35,arrive-launch))
     if(!f&&homer)continue
-    const bounce=smooth((contact+.18)/.64)
-    const pulse=age*(3+rng()*2)+person.number
-    const shift=(.18*Math.sin(pulse)+.16*Math.cos(t*2.5))*bounce
-    const ring=radius+.18*Math.sin(pulse*1.36)*bounce+.27*smooth((dump-.15)/.39)
-    const goal=center.clone().add(vec(Math.sin(a+shift)*ring,0,-Math.cos(a+shift)*ring))
-    const spot=start.clone().lerp(goal,f)
-    const curve=Math.sin(f*Math.PI)*(1+rng()*2.5)*side
-    spot.x+=curve*lane.z;spot.z-=curve*lane.x
-    const facing=heading(angle(goal.clone().sub(start)),angle(center.clone().sub(spot)),smooth((f-.77)/.23))
-    const poseIndex=(Math.floor((age+wait*3)/(1.06+rng()*.62))+person.number)%4
-    const style=i<2&&contact>0&&dump<0?4:poseIndex
-    const shout=smooth((f-.3)/.6)*(.87+.13*Math.sin(pulse))
-    pose(person,spot,facing+shift,f>0&&f<1?7.5:bounce*(.89+Math.sin(pulse)*.54),shout,style)
+    // Ease out over the last step. Face along the curved path, then plant
+    // and track the hitter instead of spinning at the end of the path.
+    const u=f<.8?f*1.1:.88+.12*(1-(1-f)**2*25)
+    const spot=start.clone().lerp(goal,u)
+    const bend=Math.min(1.55,duration*.39)*side
+    spot.x+=Math.sin(u*Math.PI)*bend*lane.z
+    spot.z-=Math.sin(u*Math.PI)*bend*lane.x
+    const tangent=goal.clone().sub(start).addScaledVector(vec(lane.z,0,-lane.x),Math.cos(u*Math.PI)*Math.PI*bend)
+    const facing=heading(angle(tangent),angle(center.clone().sub(goal)),smooth((f-.67)/.33))
+    const pace=f>0&&f<1?start.distanceTo(goal)/Math.max(.35,arrive-launch)*Math.min(1.1,(1-f)*6):0
+    const shout=smooth((f-.62)/.38)
+    pose(person,spot,facing,pace,shout,greeter?4:[2,1,2,3][(person.number+i)%4],0,0,greeter?exchange(i):null)
   }
   const aspect=view.camera.aspect
   if(homer&&arrival< -1.72){
