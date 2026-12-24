@@ -1,7 +1,7 @@
 // A cut is specified in field meters. Blend alternating passes with the
 // grass before the clay and chalk are painted, so lines stay easy to read.
 const patterns={
-  Chevron:'ID WV', Sunburst:'AZ SD', Waves:'CA ME WI', Diamonds:'GA VA MA',
+  Chevron:'ID WV', Sunburst:'AZ SD', Waves:'CA ME WI', Diamonds:'GA MA', 'Double V':'VA',
   Checkers:'MI NY PA', Rings:'AL MO', Stripes:'MD IL KY', Star:'TX TN',
   Herringbone:'NC NH', Ridgeline:'AK CO MT UT WY', Fronds:'HI FL SC',
   Facets:'NV NM', Pinwheel:'KS OK ND', Riverbend:'AR MS LA',
@@ -28,7 +28,15 @@ export function mowOutfield(c,team){
     for(const [x,z] of points)c.lineTo(x,z)
     c.strokeStyle=color;c.lineWidth=weight;c.stroke()
   }
-  if(style==='Ridgeline'){
+  if(style==='Double V'){
+    passes(Math.PI*.25,6.7,.32);passes(-Math.PI*.25,6.7,.32)
+    c.lineJoin='miter';c.lineCap='butt'
+    for(const z of [-114,-96]){
+      const cut=[[-51,z],[0,z+32],[51,z]]
+      line(cut,12,'#124727ac')
+      line(cut,7.4,'#b4df68a6')
+    }
+  }else if(style==='Ridgeline'){
     c.lineJoin='round'
     for(let z=-152;z<30;z+=width*1.94){
       line([[-110,z+8],[-63,z+4],[-38,z-9],[-21,z+1],[0,z-16],
