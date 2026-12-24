@@ -207,6 +207,6 @@ export function nextSeason(s,rng=Math.random){
   }
   s.points+=6
   s.year++
-  s.days=[];s.bracket=[];s.trades=[];s.batting={}
+  s.days=[];s.bracket=[];s.trades=[];s.batting={};s.weekly=[]
   return true
 }

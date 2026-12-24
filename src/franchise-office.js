@@ -138,6 +138,13 @@ export function recordBox(s,away,home,{runs,stats}){
     const decision=arms.slice().sort((a,b)=>b[1].outs-a[1].outs)[0]
     const margin=runs[index]-runs[1-index]
     for(const [id,line] of lines){
+      if(line.hr>0){
+        // Preserve a compact highlight for seven rounds, using roster
+        // indices only. Display names always come from the local club.
+        const day=s.days.length+s.bracket.length
+        s.weekly=(Array.isArray(s.weekly)?s.weekly:[]).filter(row=>Array.isArray(row)&&row[0]>day-7)
+        s.weekly.push([day,id,club,line.hr,line.rbi||0,away,home,...runs])
+      }
       const split=index?'home':'road'
       const values={...line,g:1,[split+'AB']:line.ab,[split+'Hits']:line.h}
       if(decision?.[0]===id)values[margin>0?'w':'l']=1

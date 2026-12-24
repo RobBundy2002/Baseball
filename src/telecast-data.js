@@ -1,6 +1,7 @@
 import {teams} from './data/teams.js'
 import {schedule,teamFor} from './franchise-engine.js'
 import {simulateGame} from './franchise-stats.js'
+import {athlete} from './franchise-office.js'
 import {random} from './ground.js'
 
 // A separate seeded exhibition slate never advances a franchise or consumes game RNG.
@@ -18,7 +19,17 @@ export function roundup(season,day=dayNumber()){
   const history=season?[...season.days,...season.bracket]:[]
   const saved=history.length>0
   const games=history.slice(-7).flat(),leaders=[]
+  let feature
+  function candidate(batter,club,hr,rbi,game){
+    if(hr&&(!feature||hr*10+rbi>feature.hr*10+feature.rbi))feature={batter,club,hr,rbi,game,distance:4}
+  }
   if(saved){
+    for(const row of Array.isArray(season.weekly)?season.weekly:[]){
+      if(!Array.isArray(row)||row.length!==9||!row.every(n=>Number.isSafeInteger(n)&&n>=0))continue
+      const [d,id,club,hr,rbi,a,h,x,y]=row
+      if(d<history.length-7||d>=history.length||!teams[a]||!teams[h]||!teams[club]||id>=season.ratings.length)continue
+      candidate(athlete(id).name,club,hr,rbi,[a,h,x,y])
+    }
     for(const club of teams){
       const team=teamFor(season,club.index,true)
       for(const player of team.roster)if(player.season?.ab)leaders.push({club,name:player.name,...player.season})
@@ -31,6 +42,7 @@ export function roundup(season,day=dayNumber()){
       for(const club of [teams[a],teams[h]])for(const player of club.roster.slice(0,9)){
         const line=result.stats.get(player.id)
         if(!line)continue
+        candidate(player.name,club.index,line.hr,line.rbi,[a,h,...result.runs])
         const row=totals.get(player.id)??{club,name:player.name,h:0,hr:0,rbi:0}
         for(const k of ['h','hr','rbi'])row[k]+=line[k]
         totals.set(player.id,row)
@@ -42,7 +54,7 @@ export function roundup(season,day=dayNumber()){
   const score=g=>g[2]+g[3]
   const slugfest=games.slice().sort((a,b)=>score(b)-score(a))[0]
   const close=games.filter(g=>g!==slugfest).sort((a,b)=>Math.abs(a[2]-a[3])-Math.abs(b[2]-b[3])||score(b)-score(a))[0]
-  return {saved,slugfest,close,top,count:games.length,days:saved?Math.min(history.length,7):7}
+  return {saved,feature,slugfest,close,top,count:games.length,days:saved?Math.min(history.length,7):7}
 }
 export function segment(g){
   if(g.phase!=='change'||g.opts.practice)return null

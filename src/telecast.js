@@ -42,7 +42,7 @@ export function deskCue(g,i){
 function fieldReport(g){
   const home=g.teams[1],ev=g.events[0]
   const warming=g.teams.flatMap(t=>t.pen).find(p=>p.id===g.warmingArm)
-  if(warming)return warming.name+' is getting loose in the bullpen.'
+  if(warming)return warming.name +' is getting loose in the bullpen.'
   if(ev?.what==='Pinch hitter')return ev.name+' will come off the bench to hit.'
   if(ev?.what==='New pitcher')return ev.name+' will take over on the mound.'
   if(g.on[2])return g.on[2].name+' is 90 feet from home.'
@@ -106,6 +106,11 @@ export function weekly(){
   }
   final(data.slugfest,'Highest scoring game','studio-3')
   final(data.close,'Down to the wire','studio-2')
+  if(data.feature){
+    const m=data.feature,[a,h,x,y]=m.game
+    pages.push({voice:'analyst-6',html:`<small>Home run spotlight &nbsp; / &nbsp; ${teams[m.club].nickname}</small>
+      <h2>${m.batter}</h2>${highlight(m)}<strong>${m.hr} HR &nbsp; ${m.rbi} RBI &nbsp; / &nbsp; ${teams[a].id} ${x} – ${y} ${teams[h].id}</strong>`})
+  }
   if(data.top.length)pages.push({voice:'studio-4',html:`<small>${data.saved?'Season leaders':'Weekly leaders'}</small><h2>Power leaders</h2>
     ${data.top.map(row=>`<div class="tv-leader">${logo(row.club)}<b>${row.name}</b><span>${row.hr} HR &nbsp; ${row.rbi} RBI</span></div>`).join('')}`})
   pages.push({voice:'studio-5',html:`<small>${label}</small><h2>${data.count} games</h2><strong>State League Weekly</strong>`})

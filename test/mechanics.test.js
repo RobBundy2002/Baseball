@@ -131,7 +131,10 @@ test('focused runners advance individually and return to touch up after a catch'
   const before=lead.pos
   assert.ok(before>1)
   g.input('w')
-  for(let i=0;i<100&&lead.retouch;i++)step(g)
+  // The runner now breaks on command instead of stopping at a short
+  // lead. Isolate the retouch from a possible appeal by the CPU.
+  p.gather=3
+  for(let i=0;i<300&&lead.retouch;i++)step(g)
   assert.equal(lead.pos,1)
   assert.equal(lead.retouch,false)
   assert.equal(lead.goal,2)
