@@ -210,7 +210,41 @@ export function celebration(root,team,cf){
   })
   const showpiece=new T.Points(geometry,material)
   showpiece.frustumCulled=false;showpiece.visible=false;root.add(showpiece)
+  // Stagger six shells above the fascia. The bright core and trailing
+  // particles share one clock, including during a scrubbed replay.
+  const sparks=[],rgb=[],delay=[]
+  for(let k=0;k<6;k++)for(let j=0;j<98;j++){
+    const a=j*2.39996,b=1-2*j/98,r=Math.sqrt(1-b*b),speed=12+7*rng()
+    const tint=k%3===0?new T.Color(team.secondary):colors[k%3]
+    for(let tail=0;tail<4;tail++){
+      sparks.push(Math.cos(a)*r*speed,b*speed,Math.sin(a)*r*speed)
+      rgb.push(...tint.toArray())
+      delay.push(k,tail*.035)
+    }
+  }
+  const shells=new T.BufferGeometry()
+  for(const [key,data,n] of [['position',sparks,3],['color',rgb,3],['cue',delay,2]])shells.setAttribute(key,new T.Float32BufferAttribute(data,n))
+  const age={value:0}
+  const burst=new T.Points(shells,new T.ShaderMaterial({
+    uniforms:{age,cf:{value:cf}},transparent:true,depthWrite:false,vertexColors:true,blending:T.AdditiveBlending,
+    vertexShader:`uniform float age,cf;attribute vec2 cue;varying vec4 light;
+    void main(){
+      float t=age-.44-.54*cue.x-cue.y;
+      vec3 center=vec3((mod(cue.x,2.)*2.-1.)*(45.-floor(cue.x*.5)*12.),32.+mod(cue.x,3.)*5.,-cf-8.);
+      vec3 p=center+position*(1.-exp(-1.6*max(t,0.)));
+      p.y+=t<0.?t*46.:-4.9*t*t;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      float a=(1.-smoothstep(.55,1.55,t))*(1.-cue.y*7.);
+      if(t<-.4||t>1.55||(t<0.&&length(position)>12.18))gl_Position=vec4(2.,2.,2.,1.);
+      gl_PointSize=clamp(620./max(1.,gl_Position.w),2.,7.);
+      light=vec4(mix(vec3(1.),color,smoothstep(0.,.42,t)),a);
+    }`,
+    fragmentShader:`varying vec4 light;void main(){gl_FragColor=vec4(light.rgb,light.a*(1.-smoothstep(.05,.5,length(gl_PointCoord-.5))));}`
+  }))
+  burst.frustumCulled=false;burst.visible=false;root.add(burst)
   return g=>{
+    age.value=g?.ceremony||g?.age||0
+    burst.visible=age.value<4.9&&!!(g?.ceremony||g?.phase==='result'&&(g.play?.homer||g.play?.insideHomer))
     showpiece.visible=!!g?.ceremony||!!((g?.play?.homer||g?.walkoff)&&g.phase==='result'&&g.half===1)
     if(showpiece.visible)material.uniforms.age.value=g.age
   }
