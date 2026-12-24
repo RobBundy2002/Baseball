@@ -16,8 +16,10 @@ export function parkCamera({site,dugouts,pens,cf,arrival,stretch,screen},angle,t
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
   if(angle===12){
     const {w,y,point}=screen
-    return frame(point(slide*10,y+2,w*1.2),point(0,y-2),36,56)
+    return frame(point(slide*10,y-3,63),point(0,y),45,62)
   }
+  if(angle===1&&site?.id==='NY')return frame([slide*6,13,3],[0,32,-139],39,54)
+  if(angle===1&&site?.id==='HI')return frame([slide*6,16,1],[0,21,-138],35,54)
   if(angle===1)return frame([slide*6,12,-4],[0,17,-126],31,42)
   if(angle===2){
     const {P}=dugouts.find(b=>b.side===1&&b.panel===5)
@@ -34,7 +36,7 @@ export function parkCamera({site,dugouts,pens,cf,arrival,stretch,screen},angle,t
     const fov=2*Math.atan(Math.max((site.top-5)*.6,site.width*.61/aspect)/range)*180/Math.PI
     return frame([site.x*1.06+slide*8,y+11,site.z+range],[site.x,y,site.z],fov,fov)
   }
-  if(angle===10)return flagShot(cf,t,aspect)
+  if(angle===10)return flagShot(screen,t,aspect)
   if(angle===9)return frame([34+slide*3,27,-cf+34],[45,26,-cf-14],38,46)
   if(angle===6)return frame([-24+slide*2,28,-79],rotundaCenter,28,35)
   if(angle===7||angle===8){

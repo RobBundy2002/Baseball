@@ -3,7 +3,7 @@ import {canvasTex} from './ground.js'
 
 // The navy union occupies the top seven stripes. Six-star and five-star
 // rows alternate so the cloth has 50 stars even in a close camera shot.
-export function nationalColors(root,z,cylinder,put){
+export function nationalColors(root,screen,cylinder,put){
   const map=canvasTex(988,520,(c,w,h)=>{
     c.fillStyle='#fffaf3';c.fillRect(0,0,w,h)
     c.fillStyle='#b22234'
@@ -19,12 +19,13 @@ export function nationalColors(root,z,cylinder,put){
       c.fill()
     }
   })
-  const x=-.3,y=37.6
-  cylinder('#c5cad0',x,32.65,z,.164,13.7)
-  put('globe','#e9b64d',x,39.72,z,.46,.46,.46)
+  const y=screen.y+screen.h/2+10.6
+  const [x,,z]=screen.point(-.3,y)
+  cylinder('#c5cad0',x,y-4.95,z,.164,13.7)
+  put('globe','#e9b64d',x,y+2.12,z,.46,.46,.46)
   const geo=new T.PlaneGeometry(6.84,3.6,32,10).translate(3.42,0,0)
   const cloth=new T.Mesh(geo,new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.87,emissive:0x29252a,emissiveMap:map}))
-  root.add(cloth);cloth.position.set(x,y,z)
+  root.add(cloth);cloth.position.set(x,y,z);cloth.rotation.y=-screen.a
   root.userData.colors=cloth
   const p=geo.attributes.position,uv=geo.attributes.uv
   return ({phase,strength})=>{
@@ -36,7 +37,8 @@ export function nationalColors(root,z,cylinder,put){
     p.needsUpdate=true;geo.computeVertexNormals()
   }
 }
-export function flagShot(cf,t,aspect){
-  const z=-cf-3.5
-  return [new T.Vector3(-.8+Math.sin(t*.36)*1.7,36.6,z+12.5),new T.Vector3(2.87,37.34,z),Math.min(88,Math.max(26,47/aspect))]
+export function flagShot(screen,t,aspect){
+  const y=screen.y+screen.h/2+10.6
+  return [new T.Vector3(...screen.point(-.8+Math.sin(t*.36)*1.7,y-1,12.5)),
+    new T.Vector3(...screen.point(2.87,y-.26)),Math.min(88,Math.max(26,47/aspect))]
 }

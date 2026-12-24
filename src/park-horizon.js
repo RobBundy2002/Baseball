@@ -35,7 +35,7 @@ const scenes={
   NH:['Granite Hills','clock','grove','violet'],
   NJ:['Ironbound Wharf','span','cranes','steel'],
   NM:['High Desert Fiesta','balloons','mesa','sand'],
-  NY:['Erie Promenade','clock','grain','ice'],
+  NY:['Empire Panorama','liberty','empire','ice'],
   NC:['Queen City','crown','glass','lagoon'],
   ND:['Frostline Prairie','mills','grain','ice'],
   OH:['Riverfront Landing','span','steamer','slate'],
@@ -123,7 +123,7 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,city,site}){
     for(let k=0;k<42;k++)beam(c,pt(begin+(end-begin)*k/42),pt(begin+(end-begin)*(k+1)/42),w)
   }
   function landmark(type,s){
-    const x=s*(36+team.seed%5),z=-164-(team.index%3)*3
+    const x=s*(36+team.seed%5),z=-176-(team.index%3)*3
     const led=(dx,y,w,h)=>light(x+dx,y,z+5.03,w,h)
     if(type==='rotunda')return rotunda({box,beam,put,night})
     if(type==='grove'){
@@ -330,6 +330,7 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,city,site}){
       }
     }
   }
+  if(team.id==='NY')return
   if(site?.companion)landmark(site.companion,-Math.sign(site.x))
   else{landmark(scene.left,-1);landmark(scene.right,1)}
 }

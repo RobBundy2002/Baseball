@@ -55,7 +55,7 @@ export function cityView(team,cf,side){
   if(team.id==='VA')return {name:'University Grounds',style:'grounds',x:0,z:-145,top:43}
   const [name,top,width,companion]=places[team.id]
   const x=-side*(companion?43:78)
-  return {id:team.id,name,top,width,companion,x,z:-cf-20,style:'landmark'}
+  return {id:team.id,name,top,width,companion,x,z:-cf-32,style:'landmark'}
 }
 export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
   if(site.style==='grounds')return

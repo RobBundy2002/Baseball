@@ -1,6 +1,4 @@
-import {boardLayout,signLocations} from './video-wall.js'
-import {blueprint} from './park-venue.js'
-import {cityView} from './city.js'
+import {boardLayout,signLocations,rearRail,towerX} from './video-wall.js'
 import {bases,backstopRadius} from './ground.js'
 import {clamp} from './game.js'
 export function foulLimit(angle,pole){
@@ -60,8 +58,7 @@ export function landmark(g){
   }
   const team=g.opts.home,cf=team.dims[1]*.3048
   const {a,w,h,d,y}=boardLayout(team)
-  const {side}=blueprint(team)
-  const light=cityView(team,cf,side).companion?67:51
+  const light=towerX(team)
   const hits=[]
   function face(x,z,rot,width,low,high,name){
     const u=Math.sin(rot),v=Math.cos(rot)
@@ -73,11 +70,12 @@ export function landmark(g){
       hits.push({name,time,point:[X,height,Z],normal:[u,v]})
   }
   face((d-.9)*Math.sin(a),-(d-.9)*Math.cos(a),-a,w+1.6,y-h/2-.8,y+h/2+.8,'Scoreboard')
-  face(0,-cf-2.95,0,team.id==='VA'?46.8:22,0,9.2,'Batter’s eye')
+  face(0,-cf-1.1,0,16,0,rearRail(team,12)[1],'Batter’s eye')
   for(const x of [-light,light])face(x,-122,Math.atan2(-x,110),11,30.55+team.seed%6,35.45+team.seed%6,'Light tower')
   if(team.id==='VA')face(-43,-155,0,32,5,35,'Rotunda')
-  const signs=signLocations(team,side)
-  for(const [x,y,z,rot] of signs.slice(0,team.index%3===0&&team.id!=='VA'?2:1))
-    face(x,z,rot,21.52,y-2.79,y+2.79,'Roof sign')
+  for(const {point,y,a,w,h} of signLocations(team)){
+    const [x,,z]=point(0,y,.43)
+    face(x,z,-a,w,y-h/2,y+h/2,'Roof sign')
+  }
   return hits.sort((a,b)=>a.time-b.time)[0]??null
 }

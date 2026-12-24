@@ -1,5 +1,5 @@
 import {deck,wallPanel} from './data/parks.js'
-import {boardLayout} from './video-wall.js'
+import {seating} from './video-wall.js'
 import {ballRadius,skipHeight,rollDistance} from './fielding.js'
 import {blueprint} from './park-venue.js'
 
@@ -40,9 +40,9 @@ export function trajectory(speed,degrees,initial,wall){
 export function landing(p,team){
   const {bays,roof}=blueprint(team)
   const {height,i:section,u,length}=wallPanel(team,p.angle)
-  const {a,w}=boardLayout(team)
+  const {open}=seating(team)
   const layout=deck(team,section),rows=layout.rows
-  const upper=layout.upper&&Math.abs(p.wall*Math.sin(p.angle-a))>=w/2+1
+  const upper=layout.upper&&!open.has(section)
   const aisle=(section%2===0||length>10)&&Math.abs(u-.5)*length<.5
   const seatHeight=aisle?.06:1.05
   const upperRows=8+(roof==='step'?section%5:bays%4)

@@ -170,7 +170,7 @@ export function pregameField(view,g,c){
   }
   const focus=onLine(side,slot),sign=side?1:-1
   if(t>=4&&t<12||t>=32&&t<39){
-    view.shot(...flagShot(view.park.userData.tour.cf,t,aspect))
+    view.shot(...flagShot(view.park.userData.tour.screen,t,aspect))
   }else if(t<4||t>=24&&t<32||t>=48){
     const high=t>=24&&t<32
     view.shot(high?v(8,23,-45):v(Math.sin(t*.3)*3,6.2,10),v(0,high?0:4,-12),Math.max(high?57:72,71/aspect))

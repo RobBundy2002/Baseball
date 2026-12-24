@@ -1,20 +1,51 @@
 import {bearing,design,fence,cap} from './data/parks.js'
 
-export function boardLayout(team){
-  const {angle:a,width:w}=design(team.id)
+// Resolve the geometry against the same rear rail used by the bowl.
+// Reserve a full bay at either end so no upper-deck canopy cuts the screen.
+export function rearRail(team,i){
+  const t=bearing(i),d=fence(team,t),x=d*Math.sin(t),z=-d*Math.cos(t)
+  const rows=14+team.seed%3
+  const k=(2.2+rows*.86)/Math.hypot(x,z+49)
+  return [x+x*k,cap(team,i)+.2+rows*.51+.92,z+(z+49)*k]
+}
+function mount(team,a,w,h){
   const sin=Math.sin(a),cos=Math.cos(a)
-  let distance=0,base=0
-  // A flat screen must clear the farthest projecting corner under it.
-  for(let i=0;i<=96;i++){
-    const t=bearing(i/4),d=fence(team,t)
-    if(Math.abs(d*Math.sin(t-a))>w/2+2)continue
-    distance=Math.max(distance,d*Math.cos(t-a))
-    base=Math.max(base,cap(team,Math.round(i/4)))
-  }
-  const d=team.id==='VA'?fence(team,0)+3.5:distance+4
-  const h=w*.4, y=team.id==='VA'?18:Math.max(base+5,9+team.index%4)+h/2
   const point=(u,height,v=0)=>[(d-v)*sin+u*cos,height,-(d-v)*cos+u*sin]
-  return {a,w,h,d,y,point}
+  const bays=[]
+  let d=0,top=0
+  const rails=Array.from({length:25},(_,i)=>rearRail(team,i))
+  const across=([x,,z])=>x*cos+z*sin
+  for(let i=0;i<24;i++){
+    const ends=[rails[i],rails[i+1]]
+    if(Math.min(...ends.map(across))>w/2+4||Math.max(...ends.map(across))< -w/2-4)continue
+    bays.push(i)
+    for(const [x,y,z] of ends){
+      d=Math.max(d,x*sin-z*cos+1.32)
+      top=Math.max(top,y)
+    }
+  }
+  return {a,w,h,d,y:top+1.27+h/2,point,bays}
+}
+export function boardLayout(team){
+  const {angle,width}=design(team.id)
+  return mount(team,angle,width,width*.4)
+}
+
+export function signLocations(team){
+  const {angle:a}=design(team.id),dir=Math.sign(a)||-1
+  const angles=team.id==='VA'?[.548]:[-dir*.266]
+  if(team.index%3===0&&team.id!=='VA')angles.push(Math.abs(a)<.16?dir*.46:-dir*.49)
+  return angles.map(t=>mount(team,t,21.52,5.58))
+}
+export function towerX(team){
+  const {angle}=design(team.id)
+  if(team.id==='VA')return 51
+  return Math.abs(angle)>.31?99:74
+}
+export function seating(team){
+  const screen=boardLayout(team),ads=signLocations(team)
+  const open=new Set([11,12,...screen.bays,...ads.flatMap(ad=>ad.bays)])
+  return {screen,ads,open}
 }
 
 export function videoWall(team,layout,plan,{box,beam,put,night}){
@@ -27,6 +58,8 @@ export function videoWall(team,layout,plan,{box,beam,put,night}){
   const B=(color,u,v,r,width,height,depth)=>box(color,...point(u,v,r),width,height,depth,-a)
   const L=(color,u,v,r,t,s,depth)=>beam(color,point(u,v,r),point(t,s,r),depth)
   B('#0a1a2b',0,y,0,w+1.6,h+1.6,1.55)
+  B('#182a37',0,bottom/2,-.36,w+2,bottom,.7)
+  B('#50616b',0,bottom-.94,.06,w+2,.34,1.5)
   for(const k of [-1,1]){
     const x=k*(w/2+.68)
     B(c,x,top/2,-.42,stone?2.48:1.16,top+1.55,2.12)
@@ -54,14 +87,4 @@ export function videoWall(team,layout,plan,{box,beam,put,night}){
   }
   const n=Math.floor(w/2.4)
   for(let j=-n;j<=n;j++)put('lit',night?'#fff2ca':'#cad7d7',...point(j*1.17,top+.6,1),.62,.14,.15,-a)
-}
-
-export function signLocations(team,side){
-  const {angle:a}=design(team.id)
-  if(team.id==='VA')return [[35,15.4,-fence(team,0)-2,-.16]]
-  const dir=Math.sign(a)||side
-  return [-dir*.29,Math.abs(a)<.16?dir*.44:-dir*.54].map(t=>{
-    const d=fence(team,t)+5
-    return [d*Math.sin(t),Math.abs(t)>.4?17:14.4,-d*Math.cos(t),-t]
-  })
 }
