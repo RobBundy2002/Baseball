@@ -1,3 +1,4 @@
+import {district} from './data/districts.js'
 import {design} from './data/parks.js'
 import {flagShot} from './colors.js'
 import {rotundaCenter} from './rotunda.js'
@@ -9,7 +10,7 @@ import {turfCut} from './turf.js'
 import {times} from './park.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','City','Scoreboard']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown']
 const vector=a=>new Vector3(...a)
 export function parkCamera({site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
   const slide=Math.sin(t*.16)
@@ -81,11 +82,15 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
       <h1>${club.stadium}</h1>
       <p>${design(club.id).stakes.filter((_,i)=>i%2===0).map((d,j)=>['LF','LC','CF','RC','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
       <div class="tour-wordmark">${wordmark(club)}</div>`
+    cut(angle)
   }
   function cut(index){
     angle=index
+    view.downtownTour=angle===13?{start:performance.now()*.001,reduced}:null
+    root.classList.toggle('tour-city',angle===13)
+    root.querySelector('.tour-caption h1').textContent=angle===13?district(club).name:club.stadium
     const label=root.querySelector('.tour-caption small')
-    if(label)label.textContent=club.city+', '+club.id+'   /   '+(index===11?view.park.userData.tour.site.name:panorama(club).name)
+    if(label)label.textContent=club.city+', '+club.id+'   /   '+(index===13?'Downtown':index===11?view.park.userData.tour.site.name:panorama(club).name)
     root.querySelector('[data-tour="rally"]').hidden=angle!==8||reduced
     root.classList.toggle('tour-landmark',angle>=6)
     for(const b of root.querySelectorAll('.tour-nav div button'))b.setAttribute('aria-pressed',+b.dataset.tour===angle)
@@ -94,7 +99,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     if(action==='rally')return view.park.userData.rally()
     if(action==='exit'){
       window.removeEventListener('keydown',keydown)
-      view.tourShot=null
+      view.tourShot=null;view.downtownTour=null
       return onExit()
     }
     if(action==='prev'||action==='next')return change(club.index+(action==='prev'?-1:1))

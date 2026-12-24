@@ -3,6 +3,7 @@ import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
 import {cutAt,retiredBatter,hasFinish,visibleRuns} from './finish.js'
 import {battingCage,bullpenScene,ceremony,onField} from './cutscenes.js'
+import {downtown} from './downtown.js'
 import {warmup} from './pregame.js'
 import {finishScene} from './celebration.js'
 import {fieldScale,ballRadius,diveExtension,smooth} from './fielding.js'
@@ -88,6 +89,8 @@ export class View {
     const key=team.id+time
     if(key===this.currentPark)return
     this.currentPark=key
+    if(this.city){dispose(this.city.scene);this.city=null}
+    this.host=team;this.light=time
     if(this.park)dispose(this.park)
     this.park=ballpark(team,time)
     this.effects=fieldEffects(this.park)
@@ -159,6 +162,18 @@ export class View {
       this.slowFrames=dt>.034?(this.slowFrames||0)+1:0
       if(this.slowFrames>=9){this.economy=true;this.resize()}
     }
+    const age=intro?this.pregame?.source:null
+    const tour=!g&&this.downtownTour
+    if(tour||age!=null&&age<9.5){
+      this.zone.hidden=true
+      this.flags.forEach(o=>o.hidden=true)
+      this.city??=downtown(this.host,this.light)
+      const loop=tour&&!tour.reduced?(performance.now()*.001-tour.start)%16:0
+      this.city.shot(this.camera,tour?(tour.reduced?6:loop<9?4+loop*.6:(loop-9)*.56):age)
+      this.renderer.render(this.city.scene,this.camera)
+      return
+    }
+    if(this.city){dispose(this.city.scene);this.city=null}
     this.cage.visible=!!g?.cage&&!g.opts.derby
     const parkState=intro?Object.assign(Object.create(g),{warming:true,time:this.pregame?.elapsed??t,pregame:this.pregame}):g
     this.park.userData.animate?.(t,g?.active||g?.phase==='result'&&!!g.play?1:0,parkState,this.economy)

@@ -1,3 +1,4 @@
+import {district} from './data/districts.js'
 import {canvasTex} from './ground.js'
 import {pregameField} from './pregame-field.js'
 import {player} from './player.js'
@@ -8,7 +9,8 @@ export const chapters=[0,4,9.5,13,17.3,21.2,24.6]
 
 export function introCard(g,index){
   const {away,home}=g.opts
-  if(index===1)return [home,'Earlier today · Team arrivals',home.nickname,home.city+' · '+home.stadium]
+  if(index===0)return [home,'State League Baseball',home.city,home.state+' · Game day']
+  if(index===1)return [home,home.city+', '+home.state,district(home).name,'Home of the '+home.nickname]
   if(index===4)return [home,'Before the game',g.teams[1].roster[2].name,'Signing autographs']
   if(index===5)return [home,'Meet the mascot',home.mascot,home.nickname]
   if(index===6)return [away,'Visiting bullpen',away.nickname,'Relief staff · '+g.teams[0].pen.length+' available']
@@ -134,25 +136,6 @@ export function warmup(view,g,progress,dt){
   for(const model of view.crew.children)model.visible=false
   if(cue&&cue.source==null)return pregameField(view,g,cue)
   if(chapter===4)return autographs(view,g,t)
-  if(chapter===1){
-    // Follow three members of the selected home lineup through the plaza.
-    for(let i=0;i<3;i++){
-      const key='finish|arriving'+i
-      if(!view.models.has(key)){
-        const a=player(g.teams[1],true,'lineup',g.teams[1].roster[i])
-        view.models.set(key,a);view.crew.add(a.root)
-      }
-      const a=view.models.get(key),meters=t*1.56+.41*i
-      a.root.visible=true
-      a.root.position.set(7.57+i*1.7,.069,64-meters)
-      a.root.rotation.y=Math.PI
-      a.pose(age+i*.22,{stroll:meters,emotion:.31})
-    }
-    const z=63.59-t*1.56
-    if(t<2.7)view.shot(v(13.35,1.52,z-4.33),v(9.6,1.03,z),Math.max(34,59/aspect))
-    else view.shot(v(7.3,2.24,z+4.5),v(9.6,1.94,z-2),Math.max(47,58/aspect))
-    return
-  }
   if(chapter===6){
     // A quiet bullpen cutaway before the lineups. The visiting relief
     // staff follow the action from the seats beside the throwing lanes.
