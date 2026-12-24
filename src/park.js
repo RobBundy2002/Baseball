@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {populate} from './crowd.js'
+import {scoreboard,sponsorPanels} from './stadium-graphics.js'
 import { fence } from './data/teams.js'
 import { bases,canvasTex,field,direction,random,backstopRadius } from './ground.js'
 
@@ -68,11 +70,11 @@ export function ballpark(team,time){
     temp.quaternion.setFromUnitVectors(v(0,1,0),dest.sub(a).normalize())
     temp.updateMatrix();batches.get('box').push([temp.matrix.clone(),color])
   }
-  function sign(x,y,z,w,h,angle,texture){
+  function sign(x,y,z,w,h,angle,texture,led=false){
     // Keep distant graphics separate from their backing even on lower
     // precision depth buffers when viewed from home plate.
     const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({
-      map:texture,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
+      map:texture,fog:!led,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
     }))
     m.position.set(x,y,z);m.rotation.y=angle;root.add(m)
   }
@@ -84,21 +86,15 @@ export function ballpark(team,time){
   const plateMesh=new T.Mesh(new T.ShapeGeometry(plate),new T.MeshBasicMaterial({color:0xfffafa,side:T.DoubleSide}))
   plateMesh.rotation.x=-PI/2;plateMesh.position.y=.012;root.add(plateMesh)
   const seats=['#234363','#294057','#20304b','#266568','#335270'][seed%5]
-  const people=['#eeeae3','#d6412b','#dd9d36','#cee0ee','#4b6491','#231f29',hue,hue,'#f2f4ee','#2f4966','#3f425d']
-  const skin=['#9b6341','#ddb084','#864834','#f3c3a0']
-  const adTexts=['SLB  /  BASEBALL','NORTHLINE','HOME OF THE '+team.nickname.toUpperCase(),'FIELDHOUSE','DIAMOND  50',team.city.toUpperCase(),'STATE LEAGUE','NIGHT OWL']
-  const banners=adTexts.map((txt,i)=>canvasTex(768,96,ctx=>{
-    ctx.fillStyle=[dark,'#19405a',hue,'#92283b','#084d4e',dark,'#3863a6','#282341'][i]
-    ctx.fillRect(0,0,768,96);ctx.fillStyle=i===2?dark:'white'
-    ctx.font='italic 900 65px "Barlow Condensed",sans-serif';ctx.textAlign='center';ctx.fillText(txt,384,70,704)
-  }))
+  const people=['#fff5e5','#aa3142','#e1a349','#aabbc9','#4b6491','#253548',hue,hue,'#f2f4ee','#263c56','#809a9d',hue,'#324467','#ddd7c9']
+  const skin=['#9b6341','#ddb084','#864834','#f3c3a0','#643c31','#bb7954','#df9970']
+  const banners=sponsorPanels(team)
   // A single closed wall runs from the left pole to the right, around the
   // bullpens, along the dugouts and through the arc behind home plate.
   const wall=[],fans=[]
   const cf=fence(team,0)
-  const boardX=((seed%3)-1)*7,boardZ=-cf-4.6
-  const boardY=14+seed%3
-  const boardW=26+seed%6
+  const boardX=0,boardZ=-cf-3.5
+  const boardY=18,boardW=45,boardH=18
   const sections=24,curve=6,straight=8,backstop=8
   const radius=backstopRadius
   const node=(x,z,height,depth,base,zone)=>{
@@ -172,7 +168,7 @@ export function ballpark(team,time){
         c.fillStyle='#143c40';c.fillRect(0,0,384,96);c.fillStyle='white';c.textAlign='center'
         c.font='bold 85px sans-serif';c.fillText(team.dims[i===0?0:i===sections-1?2:1],192,80)
       }):banners[(i+seed)%8]
-      sign(x+n[0]*.04,h*.52,z+n[1]*.04,len*.95,Math.min(h*.75,marker?2.2:len*.165),rot,ad)
+      sign(x+n[0]*.04,h*.52,z+n[1]*.04,len*.97,Math.min(h*.84,marker?2.2:len*(plate?.214:.18)),rot,ad)
     }
     // Ground-level dugout with a bench, padded rail, open front and team roof.
     const P=(s,y,d)=>[x+s*n[1]-n[0]*d,y,z-s*n[0]-n[1]*d]
@@ -205,13 +201,14 @@ export function ballpark(team,time){
       panel('#172d38',edge(a,a.height),edge(b,b.height),seat(b,-.08,0),seat(a,-.08,0))
     }
     strip(masonry,-3.95,0,-rise,0)
-    const center=out&&Math.abs(x-boardX)<boardW*.49
+    const center=out&&Math.abs(x-boardX)<boardW*.5
     const tier=(rows,start,base,upper)=>{
       for(let j=0;j<rows;j++){
         const y=base+j*rise,r=start+j*rowPitch
         strip(seats,y-rise,r,y,r)
         strip('#415362',y,r,y,r+rowPitch)
         const L=seat(a,y,r+.45),R=seat(b,y,r+.45)
+        const close=plate&&!upper
         const w=distance(L,R),dir=facing(L,R)
         const aisle=i%2===0||w>10
         if(aisle){
@@ -224,9 +221,19 @@ export function ballpark(team,time){
         const columns=Math.floor(w/.65)
         for(let col=0;col<columns;col++){
           const frac=(col+.5)/columns
-          if(aisle&&Math.abs(frac-.5)*w<.6||rng()<.105)continue
+          if(aisle&&Math.abs(frac-.5)*w<.5)continue
           const pos=along(L,R,frac)
-          fans.push([pos,dir,rng()*.25+.85,people[Math.floor(rng()*people.length)],skin[Math.floor(rng()*4)],plate&&!upper])
+          if(close){
+            const [x,y,z]=pos
+            const dx=Math.sin(dir),dz=Math.cos(dir)
+            box(seats,x-dx*.22,y+.46,z-dz*.22,.53,.56,.09,dir,-.12)
+            box('#162941',x,y+.18,z,.54,.11,.44,dir)
+            for(const side of [-1,1]){
+              box('#132535',x+side*.28*dz,y+.37,z-side*.28*dx,.054,.065,.48,dir)
+            }
+          }
+          if(rng()<(close?.055:.11))continue
+          fans.push([pos,dir,rng()*.26+.86,people[Math.floor(rng()*people.length)],skin[Math.floor(rng()*skin.length)],close])
         }
       }
       const end=start+rowPitch*rows,top=base+rise*rows
@@ -250,6 +257,11 @@ export function ballpark(team,time){
       strip(hue,top+2.95,lip,top+3.14,lip)
       strip(dark,top+3.14,lip,top+3.82,lip)
       strip('#b6cfd1',top+3.82,lip,top+3.91,lip)
+      if(i%2===0){
+        const L=seat(a,top+3.47,lip-.06),R=seat(b,top+3.47,lip-.06)
+        const [sx,sy,sz]=along(L,R,.5)
+        sign(sx,sy,sz,Math.min(9,distance(L,R)*.94),.64,facing(L,R),banners[(i/2+seed)%8],true)
+      }
       const [y,r]=tier(10,lip,top+4.28,true)
       const roof=!(seed%3===0&&out)
       if(roof){
@@ -274,29 +286,34 @@ export function ballpark(team,time){
     for(let r=0;r<32;r++)box('#fecb22',px-s*.45,5+r*.5,pz-.4,1.2,.062,.08,-s*PI/4)
     cylinder('#ffce18',px-s*.9,12.75,pz-.8,.09,15.6)
   }
-  populate(root,fans,tint)
-  box('#0a2932',boardX,5,boardZ-.45,boardW,10,1)
-  for(let s of [-1,1])box(dark,boardX+s*9,7,boardZ,1,15,1)
-  box('#10202c',boardX,boardY,boardZ,boardW+1,13,1.1)
-  box(hue,boardX,boardY+6.4,boardZ,boardW+1,.38,1.3)
-  let boardCtx
-  const board=canvasTex(1024,416,c=>{boardCtx=c})
-  root.userData.board=(away,home,score=[0,0],inning=1,ticker)=>{
-    const c=boardCtx
-    c.fillStyle='#081826';c.fillRect(0,0,1024,416);c.textAlign='center'
-    c.fillStyle=hue;c.fillRect(0,0,1024,100);c.fillStyle=dark;c.font='italic 900 72px "Barlow Condensed"'
-    c.fillText(team.stadium.toUpperCase(),512,74,972)
-    c.fillStyle='#fef9e6';c.font='italic 900 130px "Barlow Condensed"'
-    c.fillText(away?away.id+'     '+score[0]+'   -   '+score[1]+'     '+home.id:team.nickname.toUpperCase(),512,268,966)
-    c.fillStyle=hue;c.font='700 52px "Barlow"';c.fillText(ticker||(away?'INNING   '+inning+'    /    STATE LEAGUE':team.state.toUpperCase()+'   /   SLB'),512,372,950)
-    board.needsUpdate=true
+  populate(root,fans,tint,hue)
+  // Leave the batter's eye matte below the center-field video wall.
+  box('#09232b',boardX,4.6,boardZ,boardW+1.8,9.2,1.1)
+  box('#09121f',boardX,boardY,boardZ,boardW+1.8,boardH+1.7,1.55)
+  for(const side of [-1,1]){
+    const x=side*(boardW/2+.61)
+    box('#415266',x,boardY,boardZ+.8,.48,boardH+1.5,.33)
+    box(hue,x,boardY,boardZ+.99,.16,boardH+1.3,.15)
+    box('#35465a',boardX,boardY+side*(boardH/2+.52),boardZ+.82,boardW+.8,.36,.3)
+    for(const end of [-1,1]){
+      const post=x+end*1.1
+      cylinder('#35465a',post,14,boardZ-1.4,.33,27.9)
+    }
+    for(let j=0;j<8;j++){
+      const w=j%2?1.1:-1.1
+      beam('#667885',[x-w,8+j*2.5,boardZ-1.4],[x+w,10.5+j*2.5,boardZ-1.4],.24)
+    }
   }
-  root.userData.board()
-  sign(boardX,boardY,boardZ+.66,boardW,12,0,board)
+  for(let i=-19;i<=19;i++){
+    put('lit',night?white:'#d3d9d5',i*1.16,boardY+9.55,boardZ+1,.65,.16,.12)
+  }
+  const board=scoreboard(team)
+  root.userData.board=board.update
+  sign(boardX,boardY,boardZ+.9,boardW,boardH,0,board.texture,true)
   // Home colors flank the league pennant. Move the free edge in the wind.
   const pennants=[]
   for(let i=-1;i<=1;i++){
-    cylinder('#bcc9ce',boardX+i*9,boardY+9,boardZ,.15,7)
+    cylinder('#bcc9ce',boardX+i*13,boardY+12.5,boardZ,.15,7)
     const map=canvasTex(192,96,c=>{
       c.fillStyle=i?hue:white;c.fillRect(0,0,192,96)
       c.fillStyle=dark;c.fillRect(0,0,192,8);c.fillRect(0,88,192,8)
@@ -304,7 +321,7 @@ export function ballpark(team,time){
       c.fillText(i?id:'SLB',96,73,158)
     })
     const cloth=new T.Mesh(new T.PlaneGeometry(3.7,1.85,10,2),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
-    cloth.position.set(boardX+i*9+1.85,boardY+11.45,boardZ)
+    cloth.position.set(boardX+i*13+1.85,boardY+14.95,boardZ)
     root.add(cloth);pennants.push(cloth.geometry.attributes.position)
   }
   const crowdMotion=root.userData.animate
@@ -447,94 +464,6 @@ export function ballpark(team,time){
   }
   root.userData.fog=new T.FogExp2(night?'#152641':sunset?'#e2a891':'#acd9f5',night?.0037:.00335)
   return root
-}
-// Draw a section of fans with one instanced mesh. The shirt and face use
-// independent palettes, and the terrace nearest home gets caps and sleeves.
-function populate(root,fans,tint){
-  const clock={value:0},cheers={value:0}
-  root.userData.animate=(t,cheer=0)=>{
-    const dt=Math.max(0,Math.min(.1,t-clock.value))
-    clock.value=t
-    cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
-  }
-  const groups=Array.from({length:9},()=>[])
-  for(const fan of fans){
-    const [[x,,z],,,,,close]=fan
-    const section=Math.floor((Math.atan2(z+45,x)+Math.PI)*4/Math.PI)%8
-    groups[close?8:section].push(fan)
-  }
-  const material=new T.MeshLambertMaterial({vertexColors:true})
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.stadiumTime=clock;shader.uniforms.cheers=cheers
-    // Instance translation supplies a stable phase independent of frame rate.
-    shader.vertexShader='attribute vec3 skinTone; uniform float stadiumTime, cheers;\n'+shader.vertexShader
-      .replace('#include <color_vertex>',`
-        vColor=vec4(instanceColor*color.r + skinTone*color.g + vec3(.028,.052,.09)*color.b,1.);
-      `)
-      .replace('#include <begin_vertex>',`
-        vec3 transformed=position;
-        float phase=dot(instanceMatrix[3].xz,vec2(8.21,17.91));
-        float wave=sin(phase+stadiumTime*(1.6+fract(phase)));
-        float impulse=max(0.,sin(phase+stadiumTime*6.3));
-        transformed.y+=(wave*.026+cheers*(.15+.24*impulse))*smoothstep(0.,.5,position.y);
-        transformed.x+=wave*(.027+cheers*.04)*position.y;
-      `)
-  }
-  for(let j=0;j<groups.length;j++){
-    const rows=groups[j]
-    if(!rows.length)continue
-    const geometry=spectator(j===8)
-    const mesh=new T.InstancedMesh(geometry,material,rows.length)
-    const faces=new T.InstancedBufferAttribute(new Float32Array(rows.length*3),3)
-    geometry.setAttribute('skinTone',faces)
-    const transform=new T.Object3D()
-    rows.forEach(([pos,rot,size,shirt,skin],i)=>{
-      transform.position.set(...pos)
-      transform.scale.set(.94,size,.94)
-      transform.rotation.y=rot+Math.sin(i*6.86)*.28
-      transform.updateMatrix()
-      mesh.setMatrixAt(i,transform.matrix)
-      mesh.setColorAt(i,tint(shirt))
-      const {r,g,b}=tint(skin);faces.setXYZ(i,r,g,b)
-    })
-    root.add(mesh)
-  }
-}
-
-function spectator(close){
-  const points=[],colors=[],indices=[]
-  const shirt=[1,0,0],face=[0,1,0],navy=[0,0,1]
-  // Elliptical rings taper toward the shoulder, chin and brim.
-  function form(color,rings,n,x=0,z=0){
-    const start=points.length/3
-    for(const [y,w,d] of rings)for(let j=0;j<n;j++){
-      const a=j*2*PI/n
-      points.push(x+w*Math.sin(a),y,z+d*Math.cos(a))
-      colors.push(...color)
-    }
-    for(let i=0;i<rings.length-1;i++)for(let j=0;j<n;j++){
-      const a=start+i*n+j,b=start+i*n+(j+1)%n
-      indices.push(a,b,b+n,a,b+n,a+n)
-    }
-  }
-  const n=close?9:5
-  form(shirt,[[.02,.195,.16],[.54,.258,.14],[.63,.1,.11]],n)
-  form(face,[[.605,.064,.084],[.79,.119,.126]],n,0,.035)
-  form(navy,[[.78,.13,.136],[.917,.012,.012]],n,0,.031)
-  if(close){
-    form([.28,0,.72],[[.779,.116,.081],[.804,.109,.081],[.81,.006,.006]],8,0,.16)
-    form(navy,[[.592,.142,.12],[.635,.093,.101]],9)
-    for(const s of [-1,1]){
-      form(shirt,[[.368,.079,.081],[.518,.085,.086],[.57,.014,.014]],6,s*.216,.002)
-      form(face,[[.15,.038,.057],[.38,.063,.068]],6,s*.218,.038)
-      form(navy,[[.733,.011,.009],[.75,.011,.009]],5,s*.047,.145)
-    }
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geo.setIndex(indices);geo.computeVertexNormals()
-  return geo
 }
 export function dispose(group){
   const maps=new Set()

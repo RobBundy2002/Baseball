@@ -1,4 +1,4 @@
-import {makeRoster,teams} from './data/teams.js'
+import {clubRoster,teams} from './data/teams.js'
 
 export const skills=['contact','power','speed','field','arm']
 const prefix='slb:player:v1:'
@@ -17,8 +17,7 @@ if(typeof window!=='undefined')window.addEventListener('storage',e=>{
 })
 
 export function originalRoster(team){
-  const seed=team.state+'-'+team.nickname
-  return makeRoster(seed,16).map(p=>{
+  return clubRoster(team,16).map(p=>{
     const [firstName,...rest]=p.name.split(' ')
     return {...p,firstName,lastName:rest.join(' '),model:p.model??'man',hometown:team.city+', '+team.id,track:''}
   })
@@ -26,7 +25,7 @@ export function originalRoster(team){
 
 function originOf(id){
   const seed=id.slice(0,id.lastIndexOf('-'))
-  if(!origins.has(seed))origins.set(seed,teams.find(t=>t.state+'-'+t.nickname===seed))
+  if(!origins.has(seed))origins.set(seed,teams.find(t=>t.rosterSeed===seed))
   return origins.get(seed)
 }
 

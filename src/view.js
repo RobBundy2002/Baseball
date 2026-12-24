@@ -139,11 +139,11 @@ export class View {
       this.shot(vec(sway,26,-0+32),vec(-sway*.8,12,-59),Math.max(49,61-this.camera.aspect*6))
     }else{
       if(this.actorGame!==g.cameraId||this.lastHalf!==g.half||this.rosterKey!==this.lineupKey(g)&&!['result','final'].includes(g.phase))this.rebuild(g)
-      const ticker=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():
-        (g.half?'BOT ':'TOP ')+g.inning+'    /    '+g.balls+' – '+g.strikes+'    /    '+g.outs+' OUT'+(g.outs===1?'':'S')
-      const boardKey=g.runs.join()+ticker
+      const message=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():''
+      const boardKey=[...g.runs,g.inning,g.half,g.balls,g.strikes,g.outs,message].join('|')
       if(this.lastBoard!==boardKey||this.boardGame!==g.cameraId){
-        this.park.userData.board(...g.teams,g.runs,g.inning,ticker);this.lastBoard=boardKey;this.boardGame=g.cameraId
+        this.park.userData.board(g,message)
+        this.lastBoard=boardKey;this.boardGame=g.cameraId
       }
       const p=g.play,delivery=g.phase==='delivery',after=g.phase==='result'
       // Let the bat cross the plate before the cut to the tracking camera.

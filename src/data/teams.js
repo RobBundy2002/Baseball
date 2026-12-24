@@ -97,6 +97,35 @@ export function makeRoster(seed, count=10) {
   });
 }
 
+// The first eight batting slots are the fielders in scorekeeping order.
+// DH bats ninth and the starting pitcher occupies the next slot.
+export const positionCodes = ['C','1B','2B','3B','SS','LF','CF','RF','DH','SP','BN','BN','BN','RP','RP','RP']
+const validLabel = value => typeof value==='string' && /^[\p{L}\p{M} .’'\-]{1,49}$/u.test(value)
+let localClubs = {}
+if (typeof window !== 'undefined' && import.meta.env.DEV && ['localhost','127.0.0.1'].includes(location.hostname)) {
+  try {
+    const response = await fetch(import.meta.env.BASE_URL+'local-roster.json', {
+      headers: {'X-Local-Roster':'1'}, mode:'same-origin', cache:'no-store'
+    })
+    if(response.ok) localClubs = await response.json() ?? {}
+  } catch {
+    console.warn('Local roster unavailable. Using the league roster.')
+  }
+}
+
+export function clubRoster(team,count=10) {
+  const roster = makeRoster(team.rosterSeed, count)
+  const players = localClubs[team.id]?.players
+  if (players) roster.slice(0,10).forEach((person,i)=>{
+    const entry = players[positionCodes[i]]
+    if (!validLabel(entry?.name) || !entry.name.trim().includes(' ')) return
+    person.name = entry.name.trim()
+    if (['man','woman'].includes(entry.model)) person.model = entry.model
+    if (Number.isInteger(entry.skinTone) && entry.skinTone>=0 && entry.skinTone<=5) person.skinTone = entry.skinTone
+  })
+  return roster
+}
+
 const states = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 const colors = [
   'ed4235','ff6627','f59122','23cc96','03a6ff','a78aff','eb6642','ffbd2b','21dacc','ef414a',
@@ -106,14 +135,18 @@ const colors = [
   'db9657','37b7e5','ef4b31','be72ff','4ab675','fd5834','21d5cb','e1ae55','3f9ef2','f4ab4c'
 ]
 export const teams = rows.map(([state, city, nickname, mascot, stadium, biome], index) => {
-  const primary = '#' + colors[index]
+  const id = states[index], local = localClubs[id]
+  const primary = /^#[a-f0-9]{6}$/i.test(local?.primary) ? local.primary : '#' + colors[index]
   const secondary = palette[index % palette.length][1]
   const key = `${state}-${nickname}`;
   const seed = hash(key)
-  const roster = makeRoster(key)
+  const roster = clubRoster({id,rosterSeed:key})
+  // A new nickname must not reshuffle ratings, audio, stadiums or player IDs.
+  if (validLabel(local?.nickname)) nickname = local.nickname
+  if (validLabel(local?.mascot)) mascot = local.mascot
   const avg = trait => Math.round(roster.slice(0,9).reduce((a,b)=>a+b[trait],0)/9)
   const dims = [315 + seed%34, 390 + (seed>>>12)%33, 316 + (seed>>>20)%33]
-  return { id: states[index], index, state, city, nickname, mascot, stadium, biome, primary, secondary, seed, roster,
+  return { id, rosterSeed:key, index, state, city, nickname, mascot, stadium, biome, primary, secondary, seed, roster,
     dims, wall: 2.45 + (seed%14)/10, ratings: [avg('contact'),avg('power'),roster[9].arm,avg('speed')] }
 });
 

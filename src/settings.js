@@ -1,12 +1,12 @@
 import './settings.css'
 import {brand,icon,logo} from './art.js'
-import {teams} from './data/teams.js'
+import {teams,positionCodes} from './data/teams.js'
 import {skills,originalRoster,rosterFor,savePlayer,hasEdits} from './rosters.js'
 
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const controls=['Contact','Power','Speed','Fielding','Arm']
-const role=i=>i<9?'Batter '+(i+1):i===9?'Starting pitcher':i<13?'Bench '+(i-9):'Reliever '+(i-12)
-const short=i=>i<9?'0'+(i+1):i===9?'SP':i<13?'BN':'RP'
+const roles=['Catcher','First base','Second base','Third base','Shortstop','Left field','Center field','Right field','Designated hitter']
+const role=i=>i<9?roles[i]+' · Bats '+(i+1):i===9?'Starting pitcher':i<13?'Bench '+(i-9):'Reliever '+(i-12)
 const button=(action,text,cls='',title='')=>`<button type="button" data-edit="${action}" class="${cls}" ${title?'aria-label="'+title+'" title="'+title+'"':''}>${text}</button>`
 const field=(k,label,v,limit,required=true)=>`<label>${label}<input name="${k}" type="text" value="${esc(v)}" maxlength="${limit}" ${required?'required':''} autocomplete="off"></label>`
 const trackOption=(id,label,selected)=>`<option value="${esc(id)}" ${selected?'selected':''}>${esc(label)}</option>`
@@ -70,7 +70,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
         <aside class="ed-side"><div class="ed-row"><h3>Players</h3><span class="ed-kicker">${team.id} · 16</span></div>
           <div class="ed-list">${players.map((p,i)=>`${starts.includes(i)?'<span class="ed-group">'+groups[starts.indexOf(i)]+'</span>':''}
             <button type="button" data-edit="slot-${i}" aria-pressed="${i===slot}">
-              <span>${short(i)}</span><b>${esc(p.name)}</b>${hasEdits(p)?'<i title="Edited" aria-label="Edited"></i>':''}<em>#${p.number}</em></button>`).join('')}
+              <span>${positionCodes[i]}</span><b>${esc(p.name)}</b>${hasEdits(p)?'<i title="Edited" aria-label="Edited"></i>':''}<em>#${p.number}</em></button>`).join('')}
           </div>
           <select name="player" aria-label="Player">${players.map((p,i)=>trackOption(i,role(i)+' · '+p.name,i===slot)).join('')}</select>
         </aside>

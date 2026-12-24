@@ -148,7 +148,7 @@ export function player(team,home,role,person,detail=true){
   // changing their jersey number shouldn't change their face or build.
   const woman=person.model==='woman'
   const seed=Array.from(String(person.id??person.number)).reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)
-  const skin=['#b47048','#dd9d74','#925338','#793c2d','#c38155','#60382c'][(seed>>>2)%6]
+  const skin=['#b47048','#dd9d74','#925338','#793c2d','#c38155','#60382c'][person.skinTone??((seed>>>2)%6)]
   const hair=['#281a18','#493023','#241e21','#6c4330','#382624','#8d6037'][(seed>>>12)%6]
   const ink='#0c192c',white='#faf7ec',trim=team.primary
   const cloth=home?'#f8f6ef':'#192e49',pants=home?'#f2f0e8':'#b9c2ce'

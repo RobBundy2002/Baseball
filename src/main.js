@@ -5,7 +5,7 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
-import {teams} from './data/teams.js'
+import {teams,positionCodes} from './data/teams.js'
 import {icon,logo,brand} from './art.js'
 import {View} from './view.js'
 import {Game,pitches,atBase,names,clamp} from './game.js'
@@ -168,7 +168,7 @@ function start(match=exhibition){
   dirty=-1;loading=.001;sound('crowd')
   const lineup=t=>`<div class="lineup" style="${teamStyle(t)}">${logo(t)}<h2>${t.state} ${t.nickname}</h2>
     <span>Starting pitcher</span><strong>${t.roster[9].name}</strong>
-    <ol>${t.roster.slice(0,9).map(r=>'<li>'+r.name+'<b>#'+r.number+'</b></li>').join('')}</ol></div>`
+    <ol>${t.roster.slice(0,9).map((r,i)=>'<li><b>#'+r.number+'</b><span>'+positionCodes[i]+'</span>'+r.name+'</li>').join('')}</ol></div>`
   ui.innerHTML=`<div class="pregame walkup" style="${teamStyle(opts.home)}">
      ${brand}<div class="lineups">${lineup(game.teams[0])}<i>VS</i>${lineup(game.teams[1])}</div>
      <h3>${opts.home.stadium}</h3><span>${opts.home.city}, ${opts.home.state} · ${opts.innings} inning${opts.innings===1?'':'s'} · ${times[opts.time]}</span>

@@ -112,6 +112,7 @@ dialog.paused,dialog.confirm{width:min(92vw,630px)}
 .lineup>strong{display:block;margin-top:4px}
 .lineup ol{text-align:left;padding-left:1.6rem;margin:1.4vh 0 .5vh;font-size:clamp(13px,1.85vh,18px);line-height:1.43}
 .lineup ol b{float:right;color:var(--mist)}
+.lineup li span{display:inline-block;width:2.2em;font-weight:700;color:var(--club)}
 .progress{height:4px;border-radius:5px;background:#ffffff25;width:min(430px,65vw);overflow:hidden}
 .progress b{display:block;height:100%;background:var(--lime)}
 .splash b{width:25%;animation:load 1s linear infinite}

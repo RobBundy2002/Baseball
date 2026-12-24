@@ -1,5 +1,5 @@
 import './franchise.css'
-import {teams} from './data/teams.js'
+import {teams,positionCodes} from './data/teams.js'
 import {brand,icon,logo} from './art.js'
 import {
   newSeason, parseSeason, teamFor, schedule, nextMatch, standings, myGames,
@@ -125,7 +125,7 @@ function lineup(s){
     <p>Move hitters with the arrows. Select a rating to spend one point and improve that skill. Earn two points for each game you play or one for each simulation.</p>
     ${table(['Order','Player','OVR','Contact','Power','Speed','Field','Arm'],r.map((p,i)=>`<tr>
       <td>${i===9?'SP':button('up-'+i,'↑','fr-order',i===0,'Move '+p.name+' up')+' '+(i+1)+' '+button('down-'+i,'↓','fr-order',i===8,'Move '+p.name+' down')}</td>
-      <td>${p.name} <em>#${p.number}</em></td><td><b>${overall(s,s.players[s.club][i])}</b></td>
+      <td>${p.name} <em>${positionCodes[i]} · #${p.number}</em></td><td><b>${overall(s,s.players[s.club][i])}</b></td>
       ${traits.map((k,j)=>'<td>'+button('train-'+i+'-'+j,p[k]+' <span>+</span>','fr-train',!s.points||p[k]===99,'Improve '+p.name+' '+k+', currently '+p[k])+'</td>').join('')}
     </tr>`).join(''))}</section>
     <section class="fr-panel"><h3>Season batting</h3>
@@ -141,7 +141,7 @@ function market(s,offer){
   const {other,slot,end}=offer
   const side=(club,index,field)=>{
     const player=s.players[club][index], roster=teamFor(s,club).roster
-    const options=roster.map((p,i)=>[i,(i===9?'SP':'BAT')+' · '+p.name+' · '+overall(s,s.players[club][i])]).filter(([i])=>field==='slot'||(i===9)===(slot===9))
+    const options=roster.map((p,i)=>[i,positionCodes[i]+' · '+p.name+' · '+overall(s,s.players[club][i])]).filter(([i])=>field==='slot'||(i===9)===(slot===9))
     return `<div class="fr-side">${tag(club)}${option(options,field,index,field==='slot'?'Send':'Receive')}
        <div class="fr-stats">${traits.map((k,i)=>`<div><b>${s.ratings[player][i]}</b><small>${k}</small></div>`).join('')}</div></div>`
   }
