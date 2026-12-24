@@ -558,7 +558,7 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
@@ -567,10 +567,15 @@ export function player(team,home,role,person,detail=true){
     const pace=kit.runningStyle==='Long stride'?.83:kit.runningStyle==='Quick feet'?1.18:1
     // Step frequency increases more slowly than speed. At a sprint the
     // extra distance comes mostly from longer strides and flight time.
-    const velocity=speed/Math.max(.001,dt)
+    const velocity=sprint?sprint.pace:speed/Math.max(.001,dt)
     const cadence=Math.min(14.7,6.9+.91*velocity)*(1+(pace-1)*.52)
     stride+=walk?speed*4.48:Math.min(speed*3.6,cadence*dt)
     jog+=((speed>0?clamp(speed/(Math.max(dt,.001)*4.2)):0)-jog)*(1-Math.exp(-19*dt))
+    const cycle=sprint?Math.min(4.18,Math.max(3.24,sprint.top*.448/pace)):0
+    if(sprint){
+      stride=sprint.meters*2*pi/cycle
+      jog=clamp(velocity/3.6)
+    }
     if(live&&!run&&!speed)jog=0
     const wave=Math.sin(stride),motion=wave*jog
     const breathe=Math.sin(2.96*t+person.number)*.006
@@ -802,6 +807,19 @@ export function player(team,home,role,person,detail=true){
         const length=(.39+.098*clamp((velocity-4)/4))/pace
         feet[i].set(side*(.202-.098*running+.078*down),.069+lift*(.34-.135*phase),length*phase-.23*lift-.11*down)
         knees[i].z+=.25*lift
+        if(sprint&&running){
+          // Each foot supports the body for about one quarter of a cycle.
+          // Its backward travel cancels forward motion while planted.
+          const u=(stride/(2*pi)+(i?.5:0)+.122)%1
+          const f=clamp((u-.244)/.756),arc=Math.sin(pi*f)
+          const travel=cycle*(.122-Math.min(u,.244)+.244*ease(f,.13,.91))
+          const heel=arc*(1-f)
+          feet[i].set(side*(.19-.092*running),.069+running*arc*(.59-.47*f),
+            running*(travel-.31*heel+.086*arc*f))
+          roll[i]=running*(1.91*heel-.26*arc*f)
+          footYaw[i]=side*.045
+          knees[i].z+=arc*.43
+        }
         feet[i].lerp(point(i?.067:-.186,.079,i?0:-.421),slideT)
         feet[i].lerp(point(side*.225,.125+.163*i,-.639),sprawl)
         roll[i]=lift*(.98-.64*phase)-.89*slideT+1.16*sprawl

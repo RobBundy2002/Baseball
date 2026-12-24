@@ -425,8 +425,14 @@ export class View {
           // Turn through the shortest arc while pursuing the ball. Complete
           // the pivot by release so the flight starts in the throwing hand.
           const delta=look-obj.rotation.y
-          const turn=replaySnap?1:Math.max(1-Math.exp(-dt*16),smooth(throwing/.78),reach*.38)
-          obj.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*turn
+          if(throwing>0&&!replaySnap){
+            if(o.pivot!==p.delivery){o.pivot=p.delivery;o.startAngle=obj.rotation.y}
+            const arc=look-o.startAngle
+            obj.rotation.y=o.startAngle+Math.atan2(Math.sin(arc),Math.cos(arc))*smooth(throwing/.91)
+          }else{
+            const turn=replaySnap?1:Math.max(1-Math.exp(-dt*16),reach*.38)
+            obj.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*turn
+          }
           if(receive){
             o.body.worldToLocal(receive)
             receive.y=clamp(receive.y,.092,1.885)
@@ -505,7 +511,10 @@ export class View {
         }
         const ease=1-Math.exp(-dt*8)
         runner.gaze=(runner.gaze||0)+(watch-(runner.gaze||0))*ease
-        runner.pose(t,{slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
+        const meters=run?.meters
+        const sprint=g.active&&meters!=null&&!peel&&!run.out&&!p.dash
+          ?{meters,pace,top:run.rate*27.432}:null
+        runner.pose(t,{sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
         if(!following&&!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
           this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))
         }

@@ -52,9 +52,9 @@ export function fieldThrow(t,distance){
   const flip=distance<15,side=!flip&&distance<35,long=!flip&&!side
   const scale=flip?.31:side?.73:1
   const effort=1-ease(t,1.64,2.57)
-  const coil=ease(t,0,.54),drive=ease(t,.51,1)
-  const follow=ease(t,1,1.68)
-  const hop=long?arc(ease(t,.055,.501)):0
+  const coil=ease(t,0,.52),drive=ease(t,.43,1.06)
+  const follow=ease(t,1,1.74)
+  const hop=long?arc(ease(t,.015,.532)):0
   const stride=ease(t,long?.34:.12,.848)
   const step=arc(stride)+arc(1-effort)
   const cross=long?beat(t,.035,.498,.83,1.46):0
@@ -70,13 +70,15 @@ export function fieldThrow(t,distance){
     wrist.lerp(point(-.46,1.34,-.364),coil)
     wrist.lerp(point(-.495,1.691,.008),ease(t,.48,.831))
   }
-  wrist.lerp(point(...throwRelease),ease(t,flip?.663:.74,1))
-  wrist.lerp(flip?point(-.14,1.628,.484):side?point(.427,1.176,.59):point(.35,.851,.709),follow)
+  // Preserve speed through release instead of pausing at the release point.
+  const phase=Math.max(0,Math.min(1,(t-.64)/.36))
+  wrist.lerp(point(...throwRelease),phase*phase*(2-phase))
+  wrist.lerp(flip?point(-.14,1.628,.484):side?point(.427,1.176,.59):point(.35,.851,.709),1-(1-Math.max(0,Math.min(1,(t-1)/.74)))**2)
   const pocket=point(.124,1.116,.356).lerp(point(.04,1.225,.606),coil*scale)
     .lerp(point(.38,.979,.258),drive)
   return {wrist,pocket,flip,side,effort,hop,scale,cross,step,stride,drive,rearLift,
-    hipYaw:(-.82*coil+1.32*ease(t,.41,.91))*scale*effort,
-    turn:(-1.04*coil+1.23*drive+.71*follow)*scale*effort,
+    hipYaw:(-.68*coil+1.16*ease(t,.34,.94))*scale*effort,
+    turn:(-.85*coil+1.14*drive+.53*follow)*scale*effort,
     lean:((flip?.29:-.19)*coil+(flip?-.27:.21)*drive+.49*scale*follow)*effort,
     tilt:(side?.183:-.221)*drive*effort*scale}
 }

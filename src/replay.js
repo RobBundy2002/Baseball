@@ -109,7 +109,7 @@ export class Replay {
     if(a.play){
       const flight=sameFlight?{...th,elapsed:mix(th.elapsed,next.elapsed,f)}:th
       if(flight&&!flight.carry&&flight.elapsed>=flight.setup)copy.ball=thrownBall(flight)
-      copy.play={...a.play,throw:flight,runners:a.play.runners.map((r,i)=>({...r,pos:mix(r.pos,b.play.runners[i].pos,f)}))}
+      copy.play={...a.play,throw:flight,runners:a.play.runners.map((r,i)=>({...r,pos:mix(r.pos,b.play.runners[i].pos,f),meters:mix(r.meters??0,b.play.runners[i].meters??0,f)}))}
     }
     return copy
   }

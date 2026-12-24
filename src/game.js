@@ -507,6 +507,7 @@ export class Game {
     if(this.hitting){
       if(['x','b','d'].includes(k)){
         for(const [i,r] of p.runners.entries())if(p.focus<0||p.focus===i){
+          if(!r.start&&r.goal===1&&r.pos<.5)continue
           r.slideStyle=k==='x'?'head':k==='b'?'hook':'feet'
           if(r.slide&&this.age-r.slide.start<.11)r.slide.style=r.slideStyle
         }
@@ -754,6 +755,9 @@ export class Game {
       const topSpeed=r.turnUntil>t?0:r.rate*dir
       r.velocity=(r.velocity||0)+clamp(topSpeed-(r.velocity||0),-dt*1.25,dt*1.25)
       if(r.velocity*dir>0)r.pos+=dir*Math.min(Math.abs(r.velocity)*dt,Math.abs(goal-old))
+      // Integrate path length in the simulation so the stride survives frame skips,
+      // reversals and scrubbing backwards through a replay.
+      r.meters=(r.meters||0)+Math.abs(r.pos-old)*27.432
       if(Math.floor(old)<Math.floor(r.pos)&&r.pos<goal){
         r.turn={at:t,base:Math.floor(r.pos)}
         r.min=Math.max(r.min,Math.floor(r.pos))

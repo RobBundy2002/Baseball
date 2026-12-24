@@ -137,3 +137,19 @@ test('equipment swatches reach the field and batting meshes',()=>{
     else assert.ok(seen.has(gear.gloveLeather)&&seen.has(gear.gloveLaces))
   }
 })
+
+test('a sprint plants the cleat in world space and lifts the other foot even after seeking',()=>{
+  const a=actor('run','R',{runningStyle:'Balanced'})
+  function sample(meters){
+    a.root.position.z=meters
+    a.pose(0,{sprint:{meters,pace:8,top:8}})
+    return [toe(a),toe(a,'leadCleat')]
+  }
+  const start=sample(0)
+  check(start[0],sample(.26)[0])
+  assert.ok(start[1].y>.18)
+  const alternate=sample(8*.448/2)
+  assert.ok(alternate[0].y>.18)
+  assert.ok(alternate[1].y<.01)
+  check(start[1],sample(0)[1])
+})
