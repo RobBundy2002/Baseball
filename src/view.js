@@ -88,7 +88,7 @@ export class View {
     this.camera.updateProjectionMatrix()
   }
   setPark(team,time){
-    const key=team.id+time
+    const key=team.id+time+!!team.historic
     if(key===this.currentPark)return
     this.currentPark=key
     if(this.city){dispose(this.city.scene);this.city=null}
@@ -166,12 +166,19 @@ export class View {
     }
     const age=intro?this.pregame?.source:null
     const tour=!g&&this.downtownTour
-    if(tour||age!=null&&age<9.5){
+    const flying=tour?.fly||age>=4&&age<13
+    if(tour||age!=null&&age<13){
       this.zone.hidden=true
       this.flags.forEach(o=>o.hidden=true)
       this.routeGuide()
       this.city??=downtown(this.host,this.light)
       const loop=tour&&!tour.reduced?(performance.now()*.001-tour.start)%16:0
+      if(flying){
+        this.crew.visible=this.cage.visible=this.baseball.visible=this.shade.visible=false
+        this.park.userData.animate(t,0,null,this.economy)
+        this.city.fly(this,tour?(tour.reduced?6:loop%10):age-4)
+        return
+      }
       this.city.shot(this.camera,tour?(tour.reduced?6:loop<9?4+loop*.6:(loop-9)*.56):age)
       this.renderer.render(this.city.scene,this.camera)
       return

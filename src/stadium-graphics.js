@@ -276,7 +276,17 @@ export function scoreboard(team) {
       c.restore()
     }
     rect(0,456,1440,120,'#10243b')
-    if(state?.festival){
+    if(team.historic){
+      rect(0,0,1440,576,'#173e32')
+      text(team.stadium.toUpperCase(),720,86,99,1300,white)
+      for(let i=0;i<2;i++){
+        const y=196+i*135
+        rect(47,y-68,1346,123,'#113529')
+        text(state?.teams[i].nickname.toUpperCase()??(i?team.nickname.toUpperCase():'VISITORS'),448,y,87,755)
+        text(String(state?.runs[i]??0),1070,y,104,160,gold)
+      }
+      text(state?'INNING   '+state.inning+'      BALL   '+state.balls+'      STRIKE   '+state.strikes+'      OUT   '+state.outs:'STATE   LEAGUE   BASEBALL',720,487,71,1300,gold)
+    }else if(state?.festival){
       const [player,name]=state.festival
       rect(0,96,1440,360,team.primary)
       for(let i=0;i<10;i++)rect(0,96+i*36,1440,16,'#08162823')

@@ -52,3 +52,7 @@ button.groundname:hover{background:#152941}
 }
 .park-tour.tour-city .tour-caption{display:flex}
 .park-tour.tour-city .tour-caption p{display:none}
+
+.venue button.era-toggle{padding:4px 10px;background:#152941;color:var(--lime);font-weight:700;border:1px solid currentColor;border-radius:6px}
+.tour-nav div button{padding:7px 10px;font-size:clamp(11px,1.1vw,15px);min-height:31px}
+.tour-nav div{max-height:32vh;overflow-y:auto}

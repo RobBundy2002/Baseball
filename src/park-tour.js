@@ -1,5 +1,5 @@
 import {district} from './data/districts.js'
-import {design} from './data/parks.js'
+import {design,classic,harbor,fence} from './data/parks.js'
 import {flagShot} from './colors.js'
 import {rotundaCenter} from './rotunda.js'
 import {Vector3} from 'three'
@@ -10,11 +10,19 @@ import {turfCut} from './turf.js'
 import {times} from './park.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove']
 const vector=a=>new Vector3(...a)
-export function parkCamera({site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
+export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
   const slide=Math.sin(t*.16)
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
+  if(angle===15)return frame([-17+slide*2,5,88],[-40,5,72],48)
+  if(angle===16)return frame([40+slide*3,3.7,99],[42,1.6,86],42)
+  if(angle===17)return frame([33+slide*3,3,76],[33,2.9,63],39)
+  if(angle===18)return frame([16+slide*1.8,19.4,26],[16,18.8,35],41)
+  if(angle===19&&harbor(team)){
+    const a=harbor(team)*.65,d=fence(team,a)+32
+    return frame([Math.sin(a)*(d+24)+slide*5,12,-Math.cos(a)*(d+24)],[Math.sin(a)*d,1,-Math.cos(a)*d],51)
+  }
   if(angle===12){
     const {w,y,point}=screen
     return frame(point(slide*10,y-3,63),point(0,y),45,62)
@@ -53,10 +61,11 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   const root=document.createElement('section')
   root.className='park-tour'
   ui.replaceChildren(root)
-  let club=initial,angle=0
+  let club=initial,angle=0,old=!!initial.historic
   root.innerHTML=`<div class="tour-top">
     <button type="button" data-tour="exit">${icon('prev')}Back</button>
     <select aria-label="Choose ballpark" name="park">${teams.map(t=>`<option value="${t.index}">${t.state} · ${t.stadium}</option>`).join('')}</select>
+    <button type="button" data-tour="classic" hidden>Historic</button>
     <button type="button" data-tour="rally" hidden>Start the wave</button>
     <select name="light" aria-label="Lighting">${times.map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select>
   </div>
@@ -71,6 +80,12 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   view.tourShot=(t,aspect)=>parkCamera(view.park.userData.tour,angle,reduced?0:t,aspect)
   function change(i){
     club=teams[(i+teams.length)%teams.length]
+    const archive=root.querySelector('[data-tour="classic"]')
+    archive.hidden=!classic(club)
+    if(old&&classic(club))club=classic(club)
+    archive.textContent=club.historic?'Modern':'Historic'
+    root.querySelector('[data-tour="19"]').hidden=!harbor(club)
+    if(angle===19&&!harbor(club))angle=0
     root.querySelector('[data-tour="6"]').hidden=club.id!=='VA'
     root.querySelector('[data-tour="9"]').hidden=club.id!=='VA'
     if((angle===6||angle===9)&&club.id!=='VA')cut(1)
@@ -80,13 +95,13 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     root.querySelector('.tour-caption').innerHTML=`${crest(club)}
       <div><small>${club.city}, ${club.id} &nbsp; / &nbsp; ${angle===11?view.park.userData.tour.site.name:panorama(club).name}</small>
       <h1>${club.stadium}</h1>
-      <p>${design(club.id).stakes.filter((_,i)=>i%2===0).map((d,j)=>['LF','LC','CF','RC','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
+      <p>${design(club.id,club.historic).stakes.filter((_,i)=>i%2===0).map((d,j)=>['LF','LC','CF','RC','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
       <div class="tour-wordmark">${wordmark(club)}</div>`
     cut(angle)
   }
   function cut(index){
     angle=index
-    view.downtownTour=angle===13?{start:performance.now()*.001,reduced}:null
+    view.downtownTour=angle===13||angle===14?{fly:angle===14,start:performance.now()*.001,reduced}:null
     root.classList.toggle('tour-city',angle===13)
     root.querySelector('.tour-caption h1').textContent=angle===13?district(club).name:club.stadium
     const label=root.querySelector('.tour-caption small')
@@ -96,6 +111,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     for(const b of root.querySelectorAll('.tour-nav div button'))b.setAttribute('aria-pressed',+b.dataset.tour===angle)
   }
   function act(action){
+    if(action==='classic'){old=!old;return change(club.index)}
     if(action==='rally')return view.park.userData.rally()
     if(action==='exit'){
       window.removeEventListener('keydown',keydown)
@@ -109,7 +125,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     if(e.target.tagName==='SELECT'&&e.key!=='Escape')return
     if(e.key==='Escape')act('exit')
     else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-      const actions=angles.map((_,i)=>i).filter(i=>i!==6&&i!==9||club.id==='VA')
+      const actions=angles.map((_,i)=>i).filter(i=>!root.querySelector('[data-tour="'+i+'"]').hidden)
       const next=actions.indexOf(angle)+(e.key==='ArrowRight'?1:-1)
       cut(actions[(next+actions.length)%actions.length])
     }

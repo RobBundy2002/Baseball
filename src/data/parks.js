@@ -56,8 +56,30 @@ const plans={
 
 export const bayAngle=Math.PI/48
 export const bearing=i=>(i-12)*bayAngle
-export function design(id){
-  const [stakes,caps,angle,width,left,right]=plans[id]
+const classics={
+  MA:['1924 • Beacon Yard',[297,315,348,390,428,406,373,331,305],[29,24,12,10,9],-16,32,3,22],
+  IL:['1932 • Lake Street Grounds',[343,374,391,423,441,407,380,352,339],[13,13,13,13,13],0,29,4,20],
+  NY:['1938 • Union Oval',[283,313,363,419,464,411,348,302,279],[11,12,14,12,11],12,35,6,18],
+  OH:['1947 • Mill Park',[316,343,382,410,432,401,381,348,319],[19,17,10,9,11],-21,30,4,19],
+  PA:['1953 • Liberty Grounds',[323,355,392,429,454,414,385,343,298],[10,9,11,17,26],21,34,3,20],
+  MO:['1962 • Gateway Field',[330,369,390,401,421,400,387,352,325],[8,9,10,9,8],0,36,2,22]
+}
+export function classic(team){
+  const p=classics[team.id]
+  if(!p)return null
+  const [stadium,s,c]=p
+  return {...team,historic:true,stadium,dims:[s[0],s[4],s[8]],wall:c[2]*.3048}
+}
+export function harbor(team){
+  if(team.historic||!['CA','HI','FL','MD','WA','PA','ME','RI'].includes(team.id))return 0
+  return plans[team.id][2]<0?1:-1
+}
+export function inCove(team,a,d){
+  const b=harbor(team)*a
+  return b>=bayAngle*8&&b<=bayAngle*12&&d>=fence(team,a)+16&&d<=fence(team,a)+57
+}
+export function design(id,historic=false){
+  const [stakes,caps,angle,width,left,right]=historic&&classics[id]?classics[id].slice(1):plans[id]
   return {stakes,caps,angle:angle*Math.PI/180,width,left,right}
 }
 // Use the actual ray / flat panel intersection, including between markers.
@@ -66,11 +88,11 @@ function project(a,b,span,offset){
 }
 export function fence(team,angle){
   const q=Math.max(0,Math.min(24,12+angle/bayAngle)),i=Math.min(7,Math.floor(q/3))
-  const [stakes]=plans[team.id]
+  const {stakes}=design(team.id,team.historic)
   return .3048*project(stakes[i],stakes[i+1],3*bayAngle,(q-3*i)*bayAngle)
 }
 export function cap(team,i){
-  const [,h]=plans[team.id],k=Math.min(3,Math.floor(i/6))
+  const {caps:h}=design(team.id,team.historic),k=Math.min(3,Math.floor(i/6))
   // Level sections with short sloping transitions between different heights.
   return .3048*(h[k]+(h[k+1]-h[k])*Math.max(0,Math.min(1,(i-k*6-2)/2)))
 }
@@ -82,9 +104,9 @@ export function wallPanel(team,angle){
   return {i,u,length:Math.hypot(dx,dz),normal:Math.atan2(dz,dx),height:cap(team,i)*(1-u)+cap(team,i+1)*u}
 }
 export function deck(team,i){
-  const {left,right}=design(team.id)
+  const {left,right}=design(team.id,team.historic)
   const rows=14+team.seed%3
   const outside=i<0||i>=24
   const upper=outside||i<left||i>=right
-  return {upper,rows}
+  return {upper:upper&&(outside||harbor(team)*(i-11.5)<8),rows}
 }

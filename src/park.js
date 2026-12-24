@@ -5,6 +5,7 @@ import {passingScene} from './passing-scene.js'
 import {horizon as buildSkyline,panorama,landscape} from './park-horizon.js'
 import {sidelines} from './park-sidelines.js'
 import {nightLights,breeze,foliage} from './park-lights.js'
+import {districtLife} from './neighborhood.js'
 import {entrance} from './park-arrival.js'
 import {roofMascot} from './park-mascot.js'
 import * as T from 'three'
@@ -125,7 +126,7 @@ export function ballpark(team,time){
   plate.moveTo(0,-.21);plate.lineTo(-.22,0);plate.lineTo(-.22,.22);plate.lineTo(.22,.22);plate.lineTo(.22,0);plate.closePath()
   const plateMesh=new T.Mesh(new T.ShapeGeometry(plate),new T.MeshBasicMaterial({color:0xfffafa,side:T.DoubleSide}))
   plateMesh.rotation.x=-PI/2;plateMesh.position.y=.012;root.add(plateMesh)
-  const seats=['#234363','#294057','#20304b','#266568','#335270'][seed%5]
+  const seats=team.historic?'#204c37':['#234363','#294057','#20304b','#266568','#335270'][seed%5]
   const people=['#fff5e5','#aa3142','#e1a349','#aabbc9','#4b6491','#253548',hue,hue,'#f2f4ee','#263c56','#809a9d',hue,'#324467','#ddd7c9']
   const skin=['#9b6341','#ddb084','#864834','#f3c3a0','#643c31','#bb7954','#df9970']
   const banners=sponsorPanels(team),ribbon=ribbonFeed(team,plan)
@@ -136,7 +137,7 @@ export function ballpark(team,time){
   const site=cityView(team,cf,plan.side)
   let signal
   const {screen,ads,open,terrace}=seating(team),{w:boardW,h:boardH,y:boardY,point}=screen
-  const {stakes}=design(id)
+  const {stakes}=design(id,team.historic)
   const wallColor=({lodge:'#174333',forge:'#26374a',clock:'#254a44',mission:'#633b36',sail:'#104665',bridge:'#193254',garage:'#343841',barn:'#532c30',silo:'#284850'})[plan.style]||'#143c40'
   const sections=24,curve=6,straight=8,backstop=8
   const radius=backstopRadius
@@ -191,7 +192,7 @@ export function ballpark(team,time){
   const distance=(a,b)=>Math.hypot(b[0]-a[0],b[2]-a[2])
   const along=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f)
   const facing=(a,b)=>-Math.atan2(b[2]-a[2],b[0]-a[0])
-  const masonry=['#733f32','#293d53','#27474b','#73503c'][seed%4]
+  const masonry=team.historic?'#833e2c':['#733f32','#293d53','#27474b','#73503c'][seed%4]
   const canopy=['#d4d9d9','#8195a4','#718b89','#bbc2c0'][seed%4]
   for(let i=0;i<wall.length;i++){
     const a=wall[i],b=wall[(i+1)%wall.length]
@@ -419,10 +420,11 @@ export function ballpark(team,time){
     }
   }
   sidelines({team,dugouts,pens,root,box,beam,cylinder,sign,banners})
+  const outsideLife=districtLife(team,{root,box,beam,cylinder,put,sign})
   const streamers=entrance(team,{root,box,beam,cylinder,put,sign,night})
   root.userData.wet=0
   const mascot=roofMascot(root,team,dugouts)
-  root.userData.tour={site,screen,dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
+  root.userData.tour={team,site,screen,dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
   const concrete=new T.BufferGeometry()
   concrete.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   concrete.setAttribute('color',new T.Float32BufferAttribute(tints,3))
@@ -499,6 +501,7 @@ export function ballpark(team,time){
     passing(t,economy)
     for(const glow of glows)glow.material.opacity=night?.85:.16+.76*sky.material.uniforms.night.value+.09*cloud
     root.userData.wet=weather(t,cloud,economy)
+    outsideLife(t,game)
     staff(t,game,economy);fireworks(game);mascot(t,game)
     const gust=breeze(t,team.seed,cloud)
     root.userData.gust=gust.strength

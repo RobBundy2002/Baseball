@@ -470,7 +470,7 @@ export class Game {
     p.homer=p.hit=true
     p.landmark=landmark(this)
     p.landing=landing(p,this.opts.home)
-    p.followTime=Math.max(.92,p.landing.time-p.elapsed+(p.landing.kind==='structure'?1.17:.54))
+    p.followTime=Math.max(.92,p.landing.time-p.elapsed+(p.landing.kind==='water'?2.7:p.landing.kind==='structure'?1.17:.54))
   }
   startPlay(angle,speed,degrees,q){
     const foul=Math.abs(angle)>Math.PI/4

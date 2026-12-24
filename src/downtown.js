@@ -89,7 +89,7 @@ export function downtown(team,time){
   box('#727367',0,-.58,-35,420,1,360)
   for(let i=0;i<30;i++){
     const x=(i-15)*13,h=(mall?14:20)+rng()*11+Math.sin(i*.83)*6
-    put('rock',mall?'#547966':'#5b7480',x,0,-150-rng()*15,66,h*2,72,i)
+    put('ridge',mall?'#547966':'#5b7480',x,0,-150-rng()*15,66,h*2,72,i)
   }
   for(let i=0;i<86;i++){
     const x=pick(sides)*(24+rng()*115),z=-128+rng()*155
@@ -105,7 +105,7 @@ export function downtown(team,time){
     box('#525765',x-s*13.5,-.036,-29,7,.04,176)
     for(let k=0;k<10;k++){
       const z=40-k*16
-      if(coast&&z< -53&&z> -107)continue
+      if(k===6||coast&&z< -53&&z> -107)continue
       const h=(.39+rng()*.68)*height,w=12+rng()*6
       box(pick(colors),x,h*.5,z,w,h,13.4)
       box('#665f59',x,h,z,w+.15,.34,13.6)
@@ -313,7 +313,41 @@ export function downtown(team,time){
   pedestrians.frustumCulled=false;scene.add(pedestrians)
   let slot=0
   for(const p of people)for(const part of p.pieces)pedestrians.setColorAt(slot++,new T.Color(part.color))
+  // The east-west artery runs behind the pedestrian district.
+  box('#414854',0,.022,-56.5,195,.035,8)
+  for(let x=-90;x<=90;x+=5)box(cream,x,.047,-56.5,2.7,.01,.12)
+  for(const side of sides){
+    for(let j=-3;j<=3;j++)box(cream,side*8,.05,-56.5+j,2,.018,.45)
+    cylinder(metal,side*9,2.6,-52.3,.15,5.2)
+    box(metal,side*9,4.72,-52.3,.62,1.48,.46)
+    put('lit','#fd5d41',side*9,5.1,-52,.34,.34,.14)
+    panel(side*avenue-side*.64,4.2,9,7,1,side===1?'THE BALLPARK GRILL':team.city.toUpperCase()+' KITCHEN',team.primary,cream,-side*pi/2)
+  }
+  const cars=[]
+  for(let n=0;n<(plaza?8:16);n++){
+    const side=n%2?1:-1
+    const car=new T.Group(),paint=pick([team.primary,cream,'#bc4239','#5695b8','#eeb448'])
+    function part(color,x,y,z,w,h,d){
+      const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}))
+      m.position.set(x,y,z);car.add(m)
+    }
+    part(paint,0,.61,0,1.88,.78,4.28)
+    part('#314859',0,1.24,-.24,1.68,.53,2.37)
+    part(paint,0,1.54,-.24,1.72,.1,2.4)
+    for(const s of sides){
+      part('#fff2ba',s*.67,.72,2.15,.41,.22,.05)
+      part('#ed3f2f',s*.67,.72,-2.15,.41,.22,.05)
+      for(const d of sides)part(metal,s*.91,.34,d*1.34,.2,.61,.66)
+    }
+    car.rotation.y=n<8?side*pi/2:side===1?0:pi
+    cars.push(t=>{
+      const u=((t*7+Math.floor(n/2)*26+side*5+104)%104)-52
+      car.position.set(...(n<8?[side*u*1.8,0,-56.5+side*1.87]:[-side*2.3,0,side*u]))
+    })
+    scene.add(car)
+  }
   function walk(t){
+    cars.forEach(fn=>fn(t))
     let index=0
     for(const {x,z,person,pieces,dir} of people){
       const swing=.42*Math.sin(t*5.8+z)
@@ -329,7 +363,7 @@ export function downtown(team,time){
   const shapes={
     box:()=>new T.BoxGeometry(),lit:()=>new T.BoxGeometry(),
     round:()=>new T.CylinderGeometry(.5,.5,1,18),mesa:()=>new T.CylinderGeometry(.31,.5,1,12),
-    rock:()=>new T.DodecahedronGeometry(.5),spire:()=>new T.ConeGeometry(.5,1,12),
+    ridge:()=>new T.DodecahedronGeometry(.5),rock:()=>new T.DodecahedronGeometry(.5),spire:()=>new T.ConeGeometry(.5,1,12),
     globe:()=>new T.SphereGeometry(.5,12,8),
     pediment:()=>new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-.5,0),new T.Vector2(.5,0),new T.Vector2(0,1)]),{depth:1,bevelEnabled:false}).translate(0,0,-.5)
   }
@@ -337,7 +371,21 @@ export function downtown(team,time){
     const material=kind==='lit'?new T.MeshBasicMaterial():new T.MeshLambertMaterial()
     const mesh=new T.InstancedMesh(shapes[kind](),material,items.length)
     items.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(c))})
-    scene.add(mesh)
+    mesh.name=kind;scene.add(mesh)
+  }
+  const blocks=new T.Group()
+  blocks.add(...scene.children.filter(o=>(o.isMesh||o.isGroup)&&o!==sky&&o.name!=='ridge'))
+  scene.add(blocks)
+  const path=points=>new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+  const eye=path([[-1,5,299],[1,7,286],[5,34,264],[13,69,234],[22,99,192],[27,103,146],[23,85,101],[11,62,64],[0,40,34]])
+  const aim=path([[mall?5:0,7,mall?271:231],[1,10,236],[0,14,203],[0,18,170],[0,13,107],[0,9,55],[0,6,4],[0,3,-28],[0,3,-45]])
+  function fly(view,t){
+    walk(t+4)
+    const p=Math.min(1,t/9)
+    view.scene.add(blocks);blocks.position.z=275
+    view.shot(eye.getPoint(p),aim.getPoint(p),Math.max(55,Math.min(82,66/view.camera.aspect)))
+    view.renderer.render(view.scene,view.camera)
+    scene.add(blocks);blocks.position.z=0
   }
   function shot(camera,t){
     const wide=t<4,k=wide?t/4:(t-4)/5.5
@@ -357,5 +405,5 @@ export function downtown(team,time){
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     sky.position.copy(camera.position)
   }
-  return {scene,shot}
+  return {scene,shot,fly}
 }

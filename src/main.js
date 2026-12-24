@@ -5,6 +5,8 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
+import {classic} from './data/parks.js'
+let heritage=''
 import {teams} from './data/teams.js'
 import {arrange,positionAt} from './lineup.js'
 import {editLineup} from './lineup-editor.js'
@@ -168,6 +170,8 @@ function resetMenu(){
 }
 function setup(){
   resetMenu()
+  if(heritage!==opts.home.id)heritage=''
+  const venue=heritage?classic(opts.home):opts.home
   ui.innerHTML=`<div class="menu">
   <header>${btn('home','Main menu',icon('prev')+' Main menu','menu-back')}<div class="toolbar">${btn('season','Franchise',icon('trophy')+'Franchise','season-link')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
   <div class="stage">
@@ -187,10 +191,10 @@ function setup(){
       ${setting('First pitch','time',times.map((s,i)=>[i,s]))}
       ${btn('start','Play ball','Play ball'+icon('play'),'primary start')}
     </div>
-    <div class="venue">${icon('pin')} <b>${opts.home.stadium}</b> <span>·</span> ${opts.home.city}, ${opts.home.state} <span>·</span> ${opts.home.dims.join(' / ')} ft</div>
+    <div class="venue">${icon('pin')} <b>${venue.stadium}</b> ${classic(opts.home)?btn('classic','Change ballpark era',heritage?'Modern park':'Historic park','era-toggle'):''} <span>·</span> ${opts.home.city}, ${opts.home.state} <span>·</span> ${venue.dims.join(' / ')} ft</div>
   </div></div>`
   clearTimeout(parkTimer)
-  parkTimer=setTimeout(()=>view?.setPark(opts.home,opts.time),110)
+  parkTimer=setTimeout(()=>view?.setPark(venue,opts.time),110)
 }
 function showOverlay(name,markup){
   overlay=name;keys.clear();booth.stop();listening=''
@@ -350,6 +354,7 @@ function start(match=exhibition,resume=null){
   opts={...(!resume?savedKits():{}),...match,adaptive:config.adaptive};replay=new Replay();seasonResult=undefined;steps=0
   hide();clearTimeout(parkTimer);keys.clear()
   if(!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
+  if(!resume&&match===exhibition&&heritage===opts.home.id)opts.home=classic(opts.home)
   game=resume||new Game(opts,sound,match===exhibition?lineupCards:undefined)
   opts=game.opts
   tuneIn()
@@ -781,6 +786,7 @@ document.addEventListener('click',e=>{
   const a=el.dataset.action
   if(!a)return
   el.blur()
+  if(a==='classic'){heritage=heritage?'':opts.home.id;return setup()}
   if(a==='enter-home')return homeScreen.enter()
   if(a==='home'||a==='menu'){hide();return mainMenu()}
   if(a==='featured'){
@@ -803,7 +809,7 @@ document.addEventListener('click',e=>{
   }
   if(a.startsWith('tour-')){
     clearTimeout(parkTimer);overlay='tour'
-    return openTour(ui,view,opts[slot(+a.slice(-1))],opts.time,back)
+    return openTour(ui,view,heritage&&a.endsWith('1')?classic(opts.home):opts[slot(+a.slice(-1))],opts.time,back)
   }
   if(a==='settings'){
     clearTimeout(parkTimer);music.muted=false;overlay='settings'

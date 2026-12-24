@@ -27,14 +27,14 @@ function mount(team,a,w,h){
   return {a,w,h,d,y:top+1.27+h/2,point,bays}
 }
 export function boardLayout(team){
-  const {angle,width}=design(team.id)
+  const {angle,width}=design(team.id,team.historic)
   return mount(team,angle,width,width*.4)
 }
 
 // Each sponsor occupies a pair of adjacent bays with level rail caps.
 // Align to the chord of that rail instead of building a separate pedestal.
 export function signLocations(team){
-  const right=design(team.id).angle<0
+  const right=design(team.id,team.historic).angle<0
   const starts=team.id==='VA'?[3]:team.index%3===0?(right?[16,18]:[6,4]):[right?17:5]
   return starts.map(i=>{
     const [x,y,z]=rearRail(team,i),[X,,Z]=rearRail(team,i+2)
@@ -48,7 +48,7 @@ export function signLocations(team){
   })
 }
 export function towerX(team){
-  const {angle}=design(team.id)
+  const {angle}=design(team.id,team.historic)
   if(team.id==='VA')return 107
   return Math.abs(angle)>.31?99:74
 }
@@ -64,6 +64,16 @@ export function seating(team){
 export function videoWall(team,layout,plan,{box,beam,put,night}){
   const {a,w,h,y,point}=layout
   const top=y+h/2,bottom=y-h/2,trim=team.secondary
+  if(team.historic){
+    for(const side of [-1,1]){
+      const x=side*(w/2-1)
+      box('#173a2b',...point(x,y/2,-.8),.84,y,1,-a)
+      beam('#2f6045',point(x,bottom,-.8),point(-x,1,-.8),.46)
+    }
+    box('#13362c',...point(0,y),w+.9,h+.9,1.58,-a)
+    box('#d8c29b',...point(0,top+.6),w+1.5,.31,2,-a)
+    return
+  }
   const timber=['lodge','barn'].includes(plan.style)
   const dock=['port','sail','bridge'].includes(plan.style)
   const stone=['clock','brick','mission','arcade'].includes(plan.style)

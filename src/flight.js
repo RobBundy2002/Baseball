@@ -1,4 +1,4 @@
-import {deck,wallPanel} from './data/parks.js'
+import {deck,wallPanel,inCove} from './data/parks.js'
 import {seating} from './video-wall.js'
 import {ballRadius,skipHeight,rollDistance} from './fielding.js'
 import {blueprint} from './park-venue.js'
@@ -72,13 +72,13 @@ export function landing(p,team){
   const end=p.landmark?.time??p.air
   for(let t=p.elapsed;t<end;t+=1/240){
     const d=p.flight(t),y=p.elev(t)
-    if(y<=surface(d)){
+    if(y<=surface(d)&&!inCove(team,p.angle,d)){
       return {time:t,point:[d*Math.sin(p.angle),y,-d*Math.cos(p.angle)],kind:'stands'}
     }
   }
   if(p.landmark)return {...p.landmark,kind:'structure'}
   const d=p.flight(p.air)
-  return {time:p.air,point:[d*Math.sin(p.angle),ballRadius,-d*Math.cos(p.angle)],kind:'ground'}
+  return {time:p.air,point:[d*Math.sin(p.angle),ballRadius,-d*Math.cos(p.angle)],kind:inCove(team,p.angle,d)?'water':'ground'}
 }
 export function homerPosition(p,age){
   const t=p.elapsed+age,hit=p.landing
@@ -87,6 +87,7 @@ export function homerPosition(p,age){
     return [d*Math.sin(p.angle),p.elev(t),-d*Math.cos(p.angle)]
   }
   const [x,y,z]=hit.point,u=t-hit.time
+  if(hit.kind==='water')return [x,.085+.028*Math.sin(u*7),z]
   if(hit.kind==='structure'){
     const [nx,nz]=hit.normal??[0,1],bounce=Math.min(7,6*u)
     return [x+nx*bounce,Math.max(ballRadius,y-2*u-4.905*u*u),z+nz*bounce]
