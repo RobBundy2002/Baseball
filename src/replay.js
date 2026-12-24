@@ -28,7 +28,7 @@ export function selectHighlights(list,clip){
     if(c.deciding)return Infinity
     const onlyTeam=!next.some(o=>o!==c&&o.half===c.half)
     const onlyInning=!next.some(o=>o!==c&&o.inning===c.inning)
-    return c.rank+(onlyTeam?7:0)+(onlyInning?2:0)
+    return c.rank+(onlyTeam?16:0)+(onlyInning?2:0)
   }
   const scores=next.map(value)
   next.splice(scores.indexOf(Math.min(...scores)),1)
