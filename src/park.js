@@ -1,5 +1,5 @@
 import {volcano,newYork} from './state-skylines.js'
-import {cap,deck,design} from './data/parks.js'
+import {cap,deck,design,harbor} from './data/parks.js'
 import {seating,videoWall,rearRail,towerX} from './video-wall.js'
 import {passingScene} from './passing-scene.js'
 import {horizon as buildSkyline,panorama,landscape} from './park-horizon.js'
@@ -610,6 +610,7 @@ export function ballpark(team,time){
       const [cx,,cz]=point(0,y)
       return Math.hypot(x-cx,z-cz)<w/2+6
     }))continue
+    if(harbor(team)*Math.atan2(x,-z)>.45&&harbor(team)*Math.atan2(x,-z)<.87&&Math.hypot(x,z)<181)continue
     if(dry){
       put('rock','#955b45',x,1,z,h,.63*h,h,2*rng());continue
     }

@@ -373,6 +373,10 @@ export class View {
           cut='seats'
           const a=p.angle,r=p.wall-12
           nextCam.set(Math.sin(a)*r+7,Math.max(21,bp[1]+6),-Math.cos(a)*r+5)
+          if(p.landing?.kind==='water'){
+            const [lx,,lz]=p.landing.point
+            nextCam.set(lx+11*Math.cos(a),Math.max(10,bp[1]+5),lz+11*Math.sin(a))
+          }
           nextLook.set(...bp)
         }else if(p.homer||(!p.ground&&bp[1]>7&&p.rangeFeet>325)){
           const advance=after?Math.min(1,g.age*.52):0

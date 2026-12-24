@@ -23,6 +23,7 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
   const motion=[]
   const ball=(color,x,y,z,w,h=w,d=w)=>put('globe',color,x,y,z,w,h,d)
   const fan=(x,y,z,k,cheer=false)=>{
+    const face=y>10?-1:1
     const shirt=[hue,ivory,trim,'#c85838'][k%4],skin=['#c17947','#774831','#f4c393'][k%3]
     for(const s of [-1,1]){
       cylinder(steel,x+s*.107,y+.48,z,.18,.83)
@@ -37,8 +38,9 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
     }
     ball(shirt,x,y+1.14,z,.56,.81,.4)
     ball(skin,x,y+1.66,z,.34,.41,.35)
+    for(const s of [-1,1])ball(steel,x+.068*s,y+1.68,z+.165*face,.027)
     cylinder(hue,x,y+1.84,z,.39,.14)
-    box(hue,x,y+1.79,z+.19,.32,.04,.24)
+    box(hue,x,y+1.79,z+face*.19,.32,.04,.24)
   }
   // An animated game feed is shared by the outdoor screen and the club boxes.
   const tv=canvasTex(512,288,()=>{})
@@ -56,6 +58,34 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
     c.fillStyle=steel;c.fillRect(0,0,512,39);c.fillStyle=ivory;c.font='bold 24px sans-serif';c.fillText('SLB    /    '+team.id+'    •    GAME DAY',18,29)
     tv.needsUpdate=true
   })
+  // Park approaches and side streets fill the gap between the two districts.
+  box('#484f56',0,-.016,101,360,.061,10)
+  for(let x=-165;x<165;x+=6)box(ivory,x,.021,101,2,.014,.1)
+  for(const side of [-1,1]){
+    box('#484f56',side*70,-.05,72,8,.07,142)
+    for(let i=-4;i<6;i++){
+      const z=i*15+15
+      const x=side*86,h=7+(i+4+index)%5*2
+      box('#925749',x,h/2,z,18,h,13)
+      box('#78818a',x,h,z,18.2,.35,13.1)
+      for(let j=2;j<h;j+=3)box('#365168',x,j,z,18.23,1.25,13.18)
+    }
+    for(let i=0;i<9;i++){
+      const x=side*(5+i*7)
+      box('#42643f',x,-.02,111,7,.15,7)
+      cylinder('#705333',x,2,111,.4,4)
+      put('leaf','#40713f',x,4.2,111,5,6,5)
+    }
+  }
+  for(let i=0;i<8;i++){
+    const x=-20+i*5
+    box(ivory,x,.021,86,.08,.03,15)
+    for(const s of [-1,1]){
+      if((i+s)%3===0)continue
+      box([steel,ivory,hue,'#7a857c'][i%4],x+2.5,.58,86+4*s,2.3,1.16,4.7)
+      box('#344e5d',x+2.5,1.36,86+4*s,2.1,.55,2.52)
+    }
+  }
   // West concourse. Shopfronts face east onto the plaza.
   box('#bcaa90',-36,.01,77,29,.08,45)
   for(let k=0;k<3;k++){
@@ -132,8 +162,8 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
     while(used.has(num))num=num%99+1
     used.add(num)
     const banner=lettering(String(num),hue,ivory,true)
-    sign((i-1)*3.4,17.6,32.97,2.86,2.86,Math.PI,banner)
-    box(hue,(i-1)*3.4,17.6,33.1,3,3,.2)
+    sign((i-1)*3.4,26.95,30.97,2.86,2.86,Math.PI,banner)
+    box(hue,(i-1)*3.4,26.95,31.1,3,3,.2)
     box(steel,x,.7,z,2.7,1.3,2.45);box('#baa88e',x,1.46,z,2.94,.25,2.68)
     sign(x,.75,z+1.24,2.43,.62,0,lettering(num+'   '+name,gold,steel))
     for(const s of [-1,1]){
@@ -147,9 +177,13 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
     cylinder(bronze,x,4.64,z,.71,.22);box(bronze,x,4.57,z+.34,.67,.08,.51)
     if(i===1)beam(bronze,[x+.88,4.27,z+.35],[x+.28,6.12,z-.25],.16)
   }
+  box(steel,0,25.55,33.1,16,5.12,3.7)
+  sign(0,24.42,31.19,11,1.41,Math.PI,lettering('RETIRED NUMBERS',steel,gold))
   // Glass-fronted club boxes above the entrance, with a view of the infield.
   for(const x of [-16,16]){
-    const y=17
+    const y=26
+    box(steel,x,20.88,36.86,17,10.2,6.1)
+    for(let i=0;i<4;i++)box('#446579',x,17.2+i*2.15,36.9,17.3,1.42,6.25)
     box('#a37f56',x,y,36,17,.36,8);box(steel,x,y+4.3,36,17,.4,8.4)
     box('#4b3530',x,y+2,39.9,17,4,.25)
     const glass=new T.Mesh(new T.BoxGeometry(16.8,3.9,.04),new T.MeshStandardMaterial({color:'#92d7ef',transparent:true,opacity:.15,depthWrite:false}))

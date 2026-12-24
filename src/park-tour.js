@@ -18,10 +18,10 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
   if(angle===15)return frame([-17+slide*2,5,88],[-40,5,72],48)
   if(angle===16)return frame([40+slide*3,3.7,99],[42,1.6,86],42)
   if(angle===17)return frame([33+slide*3,3,76],[33,2.9,63],39)
-  if(angle===18)return frame([16+slide*1.8,19.4,26],[16,18.8,35],41)
+  if(angle===18)return frame([16+slide*1.8,28.4,25],[16,27.8,35],39)
   if(angle===19&&harbor(team)){
     const a=harbor(team)*.65,d=fence(team,a)+32
-    return frame([Math.sin(a)*(d+24)+slide*5,12,-Math.cos(a)*(d+24)],[Math.sin(a)*d,1,-Math.cos(a)*d],51)
+    return frame([Math.sin(a)*(d+24)+slide*5,16,-Math.cos(a)*(d+24)],[Math.sin(a)*d,1,-Math.cos(a)*d],51)
   }
   if(angle===12){
     const {w,y,point}=screen
@@ -89,6 +89,10 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     root.querySelector('[data-tour="6"]').hidden=club.id!=='VA'
     root.querySelector('[data-tour="9"]').hidden=club.id!=='VA'
     if((angle===6||angle===9)&&club.id!=='VA')cut(1)
+    for(const option of select.options){
+      const item=Number(option.value)===club.index?club:teams[+option.value]
+      option.textContent=item.state+' · '+item.stadium
+    }
     select.value=club.index
     light.value=time
     view.setPark(club,time)
