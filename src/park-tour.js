@@ -7,7 +7,7 @@ import {turfCut} from './turf.js'
 import {times} from './park.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel']
 const vector=a=>new Vector3(...a)
 export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
   const slide=Math.sin(t*.16)
@@ -21,6 +21,7 @@ export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
     const {P}=pens.find(b=>b.side===1)
     return frame(P(2.4+slide*.65,3.16,3.94),P(-8.53,1.14,2.02),27)
   }
+  if(angle===9)return frame([26+slide*3,29,-cf+33],[45,28,-cf-18],39,46)
   if(angle===6)return frame([-24+slide*2,28,-79],rotundaCenter,28,35)
   if(angle===7||angle===8){
     const [pos,focus,fov]=angle===7?arrival(.5-.5*Math.cos(t*.33)):stretch(t)
@@ -53,7 +54,8 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   function change(i){
     club=teams[(i+teams.length)%teams.length]
     root.querySelector('[data-tour="6"]').hidden=club.id!=='VA'
-    if(angle===6&&club.id!=='VA')cut(1)
+    root.querySelector('[data-tour="9"]').hidden=club.id!=='VA'
+    if((angle===6||angle===9)&&club.id!=='VA')cut(1)
     select.value=club.index
     light.value=time
     view.setPark(club,time)
@@ -81,7 +83,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     if(e.target.tagName==='SELECT'&&e.key!=='Escape')return
     if(e.key==='Escape')act('exit')
     else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-      const actions=angles.map((_,i)=>i).filter(i=>i!==6||club.id==='VA')
+      const actions=angles.map((_,i)=>i).filter(i=>i!==6&&i!==9||club.id==='VA')
       const next=actions.indexOf(angle)+(e.key==='ArrowRight'?1:-1)
       cut(actions[(next+actions.length)%actions.length])
     }

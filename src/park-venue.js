@@ -1,3 +1,4 @@
+import {chapel} from './chapel.js'
 import * as T from 'three'
 import {random} from './ground.js'
 
@@ -39,6 +40,7 @@ export function blueprint(team){
 // per-window material, extra shadow render or scene graph needed.
 export function pavilion(team,cf,{box,cylinder,beam,put,night}){
   const {style,side,bays,height,roof}=blueprint(team)
+  if(team.id==='VA')return chapel(cf,{box,beam,put,night})
   const x=side*39,z=-cf-15
   const steel='#20364b',sand='#e3c99c',brick='#913f34',wood='#805035'
   const ink=team.primary,glass=night?'#ffd889':'#7ca7c0',cream='#e8e0ce'
