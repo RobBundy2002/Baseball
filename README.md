@@ -71,7 +71,7 @@ Sam Ellis,WA,Man,"Seattle, WA",10
 
 Slots 1–9 bat in this order (C, 1B, 2B, 3B, SS, LF, CF, RF, DH), 10 is the starter, 11–13 are bench players and 14–16 are relievers. Export one roster or all edited players to get a full column template. An import replaces the fields shown in the preview for those slots. Keep backup files private if they contain real names.
 
-The skippable pregame tour shows the matchup, batting cage and starting pitcher. A pitching change brings the reliever in from the bullpen with an original rock entrance. Assign a different track in the roster editor. Press Space to skip the run-in.
+**Settings → Pregame** offers Full, Abbreviated and Instant. The full presentation introduces both starting lineups, the home mascot and the ballpark. The teams line the basepaths for a solo instrumental rendering of the melody from the [1918 Service Version of The Star-Spangled Banner, pages 2–3](https://www.loc.gov/item/ihas.100010134/). The defense runs out before earlier batting practice footage and the starting pitcher warmup. Use **N** for the next scene or **Space** for first pitch. Abbreviated takes about 17 seconds. Instant skips the opening. A pitching change brings the reliever in from the bullpen with an original rock entrance. Assign a different track in the roster editor. Press Space to skip the run-in.
 
 Every player has an entrance track. Select a built-in track or use a local audio file you have permission to play, up to 25 MB. A preview plays the first 4.2 seconds. Walk-ups fade when the pitch starts. Track and volume changes save immediately.
 

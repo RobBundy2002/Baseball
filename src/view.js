@@ -156,9 +156,9 @@ export class View {
       this.slowFrames=dt>.034?(this.slowFrames||0)+1:0
       if(this.slowFrames>=9){this.economy=true;this.resize()}
     }
-    const preview=inCage(intro)
+    const preview=intro&&this.pregame?this.pregame.source>=27.95&&this.pregame.source<34.94:inCage(intro)
     this.cage.visible=preview||!!g?.cage&&!g.opts.derby
-    const parkState=preview?Object.assign(Object.create(g),{warming:true}):g
+    const parkState=intro?Object.assign(Object.create(g),{warming:true,time:this.pregame?.elapsed??t,pregame:this.pregame}):g
     this.park.userData.animate?.(t,g?.active||g?.phase==='result'&&!!g.play?1:0,parkState,this.economy)
     this.effects(g)
     this.routeGuide()

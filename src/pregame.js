@@ -1,3 +1,5 @@
+import {pregameField} from './pregame-field.js'
+import {pitcherLine} from './pregame-plan.js'
 import {player} from './player.js'
 import {Vector3,Mesh,SphereGeometry,BoxGeometry,MeshStandardMaterial,CylinderGeometry,Group} from 'three'
 import {parkCamera} from './park-tour.js'
@@ -10,10 +12,10 @@ export const chapters=[0,4,9.5,13,17.3,21.2,24.6,27.95,31.36,34.94,37.95,40.95]
 export function introCard(g,index){
   const {away,home}=g.opts
   const hitter=g.offense.roster[0],arm=g.pitcher
-  if(index===7||index===8)return [away,'Batting practice · '+away.id,hitter.name,'#'+hitter.number+' · '+hitter.contact+' contact · '+hitter.power+' power']
-  if(index===9||index===10)return [home,'Starting pitcher · '+arm.throws+'HP',arm.name,g.arsenal.map(p=>p.name).join(' · ')]
+  if(index===7||index===8)return [away,'Earlier · Batting practice · '+away.id,hitter.name,'#'+hitter.number+' · '+hitter.contact+' contact · '+hitter.power+' power']
+  if(index===9||index===10)return [home,'Starting pitcher · '+arm.throws+'HP',arm.name,arm.season?.outs?pitcherLine(arm):g.arsenal.map(p=>p.name).join(' · ')]
   if(index===4)return [home,'Before the game',g.teams[1].roster[2].name,'Signing autographs']
-  if(index===5)return [home,'Home dugout',home.state+' '+home.nickname,home.stadium]
+  if(index===5)return [home,'Meet the mascot',home.mascot,home.nickname]
   if(index===6)return [home,'Bullpen',home.nickname,home.city+', '+home.state]
   if(index===2&&g.opts.records)return [home,'State League standings',away.id+' at '+home.id,
     g.opts.records.map((r,i)=>(i?home.id:away.id)+'  '+r.w+'–'+r.l).join('   ·   ')]
@@ -84,11 +86,13 @@ function autographs(view,g,t){
 // These shots run on the opening clock and never touch the real pitch,
 // box score, player stamina or the batter's place in the order.
 export function warmup(view,g,progress,dt){
-  const age=progress*introDuration
+  const cue=view.pregame
+  const age=cue?.source??progress*introDuration
   const chapter=chapters.findLastIndex(t=>age>=t)
   const t=age-chapters[chapter],aspect=view.camera.aspect
   const bp=chapter===7||chapter===8,mound=chapter===9||chapter===10
   for(const model of view.crew.children)model.visible=false
+  if(cue&&cue.source==null)return pregameField(view,g,cue)
   if(chapter===4)return autographs(view,g,t)
   const arm=bp?g.offense.roster[9]:g.pitcher
   if(bp&&!view.models.has('finish|bpPitcher')){
@@ -146,7 +150,7 @@ export function warmup(view,g,progress,dt){
     view.shot(chapter===9?v(side*(4.48-t*.39),1.76,-14.36):v(-side*2.14,2.13,-23.9+t*.26),
       v(0,1.29,-17.86),Math.max(29,41/aspect))
   }else{
-    const angle=[7,5,g.opts.home.id==='VA'?6:1,0,4,2,3,0,0,0,0,0][chapter]
+    const angle=cue?.angles[chapter]??[7,5,g.opts.home.id==='VA'?6:1,0,4,8,3,0,0,0,0,0][chapter]
     const shot=parkCamera(view.park.userData.tour,angle,chapter===0?t*2.3:(t-1.8)*2.2,aspect)
     view.shot(...shot)
   }

@@ -29,8 +29,9 @@ import {createWalkups,trackName} from './walkups.js'
 import {rosterFor} from './rosters.js'
 import {availableGames,discardGame,saveGame} from './checkpoint.js'
 import {playerCall} from './pa.js'
+import {planFor,frameAt,ceremonyCard} from './pregame-plan.js'
 import {chapters,introCard} from './pregame.js'
-import {createBooth,cue,starOfGame,opening,introDuration,liveCall,situation} from './broadcast.js'
+import {createBooth,cue,starOfGame,opening,liveCall,situation} from './broadcast.js'
 import {lessons,feedLesson} from './lessons.js'
 import {command,padState,controlsMarkup,binding,keyName,remap,persist,preferences} from './controls.js'
 import './broadcast.css'
@@ -84,7 +85,9 @@ let view,game,overlay='',loading=0,dirty=-1,loaded=false,hs=0
 let scene=null,pitchers=[]
 let interviewTake=Math.floor(Math.random()*2)
 let introTake=Math.floor(Math.random()*140)
-let rundown=[],chapter=-1,deliveryCalled,lastAtBat,openTime
+let rundown=[],chapter=-1,deliveryCalled,lastAtBat,openTime,plan
+const anthem=new Audio(import.meta.env.BASE_URL+'sounds/service-1918.wav')
+anthem.preload='none';anthem.volume=.83
 let last=performance.now(),lastPaint=0,steps=0
 const keys=new Set()
 const slot=i=>i===0?'away':'home'
@@ -355,7 +358,15 @@ function start(match=exhibition,resume=null){
   if(!opts.practice){
     view.park.userData.animate(0,0,game,view.economy)
     introTake+=7
-    rundown=opening(opts,view.park.userData.cover,isRivalry(opts),introTake,game)
+    plan=planFor(game,config.presentation,introTake,opening(opts,view.park.userData.cover,isRivalry(opts),introTake,game))
+    if(!plan.duration)return resumeFromIntro()
+    view.pregame=frameAt(plan,0)
+    rundown=plan.calls.slice()
+    if(plan.segments.length>1){
+      $('.walkup').insertAdjacentHTML('beforeend',btn('chapter','Next pregame scene','Next scene '+keycap('N'),'skip advance-scene'))
+      anthem.preload='auto'
+      if(!muted){anthem.muted=true;anthem.play().then(()=>{if(anthem.muted)anthem.pause()}).catch(()=>{})}
+    }
     if(!muted&&config.announcer){
       booth.call(rundown.shift()[1],true)
       booth.preload([0,...rundown.flatMap(row=>row[1])])
@@ -698,7 +709,18 @@ function refresh(){
   if(!game.active)hs=0
   if(opts.tutorial&&game.phase==='result'&&!tutorialPause&&game.age>.55)lessonPrompt(true)
 }
-function resumeFromIntro(){booth.stop();rundown=[];loading=0;dirty=-1;last=performance.now()}
+function nextScene(){
+  if(!loading||!view.pregame)return
+  const {elapsed}=view.pregame
+  const stops=[...chapters.filter(t=>t<27.95),...plan.segments.filter(s=>s.part!=='lineup'||!s.i).map(s=>s.at)]
+  if(plan.segments.length>1)stops.push(plan.duration-(45-chapters[9]))
+  const next=stops.find(t=>t>elapsed+.12&&t<plan.duration)
+  if(next==null)return resumeFromIntro()
+  booth.stop();anthem.pause()
+  openTime=performance.now()-next*1000
+  rundown=plan.calls.filter(([t])=>t>=next-.8)
+}
+function resumeFromIntro(){anthem.pause();view.pregame=null;booth.stop();rundown=[];loading=0;dirty=-1;last=performance.now()}
 function press(k){
   if(overlay||!game)return
   if(replay.playing){if(['r','escape',' '].includes(k))endReplay();return}
@@ -758,6 +780,7 @@ document.addEventListener('click',e=>{
   if(a==='help')return help()
   if(a==='close')return closeOverlay()
   if(a==='pause')return pause()
+  if(a==='chapter')return nextScene()
   if(a==='skip')return scene?endScene():resumeFromIntro()
   if(a==='sound'){
     muted=!muted;Object.values(clips).forEach(c=>c.muted=muted)
@@ -856,6 +879,7 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(overlay||e.metaKey||e.ctrlKey||e.altKey||['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return
+  if(loading&&e.key.toLowerCase()==='n'){e.preventDefault();if(!e.repeat)nextScene();return}
   const k=code(e)
   if(!game){if(e.key==='Enter'&&!e.repeat&&$('.menu'))beginExhibition();return}
   if([' ','w','a','s','d','q','x','p','escape','1','2','3','4','b','e','t','r','f','shift','k','z','c','j'].includes(k)){
@@ -911,7 +935,7 @@ function frame(now){
     return
   }
   if(game&&!clips.crowd.paused){
-    const volume=crowdLevel(game,now/1000,music.active)*(booth.active?.55:1)
+    const volume=view.pregame?.part==='anthem'?.035:crowdLevel(game,now/1000,music.active)*(booth.active?.55:1)
     const delta=volume-clips.crowd.volume
     clips.crowd.volume+=delta*(1-Math.exp(-dt*(delta>0?4.5:1.3)))
   }
@@ -929,12 +953,20 @@ function frame(now){
   }
   if(loading){
     // Use wall time for the tour so the booth and camera stay in sync on slower GPUs.
-    const elapsed=(now-openTime)*.001,prior=loading*introDuration
-    loading=clamp(elapsed/introDuration,.001,1)
-    const next=chapters.findLastIndex(t=>elapsed>=t)
-    if(next>=0&&next!==chapter){
+    const elapsed=(now-openTime)*.001,prior=view.pregame
+    loading=clamp(elapsed/plan.duration,.001,1)
+    const cue=view.pregame=frameAt(plan,elapsed)
+    const next=cue.source==null?cue.at:chapters.findLastIndex(t=>cue.source>=t)
+    if(next!==chapter){
       chapter=next
-      const [club,kicker,title,caption]=introCard(game,next)
+      if(cue.part==='anthem'){
+        booth.stop()
+        if(!muted){
+          anthem.muted=false;anthem.currentTime=Math.max(0,cue.age-.2)
+          anthem.play().catch(()=>{})
+        }
+      }else if(prior?.part==='anthem'){anthem.pause();sound('cheer')}
+      const [club,kicker,title,caption]=ceremonyCard(game,cue)||introCard(game,next)
       $('.walkup').classList.toggle('flyover',next!==3)
       $('.venue-intro').innerHTML=logo(club)+'<div><small>'+kicker+'</small><h2>'+title+'</h2><strong>'+caption+'</strong></div>'
     }
@@ -944,7 +976,7 @@ function frame(now){
     }
     for(const i of [7,8,9,10]){
       const contact=chapters[i]+1.94
-      if(prior<contact&&elapsed>=contact&&elapsed-contact<.21)sound(i<9?'bat':'mitt')
+      if((prior?.source??0)<contact&&cue.source>=contact&&cue.source-contact<.21)sound(i<9?'bat':'mitt')
     }
     $('.progress b').style.width=loading*100+'%'
     if(loading>=1)resumeFromIntro()
@@ -961,7 +993,7 @@ function frame(now){
     }
     refresh()
   }
-  view.render(game,game?(loading?(loading-1)*introDuration:game.time):now/1000,dt,loading)
+  view.render(game,game?(loading?(loading-1)*plan.duration:game.time):now/1000,dt,loading)
 }
 ui.innerHTML='<div class="pregame splash">'+brand+'<div class="progress"><b></b></div></div>'
 async function boot(){

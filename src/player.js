@@ -162,7 +162,7 @@ export function player(team,home,role,person,detail=true){
   const root=new T.Group(),body=new T.Group()
   root.add(body)
   const reporter=role==='reporter',guest=role==='guest'
-  const hit=role==='bat',pitch=role==='pitch',catcher=role==='catch',run=role==='run'||role==='relief'||reporter||guest
+  const hit=role==='bat',pitch=role==='pitch',catcher=role==='catch',run=role==='run'||role==='lineup'||role==='relief'||reporter||guest
   // Use the persistent roster slot for appearance. Renaming a player or
   // changing their jersey number shouldn't change their face or build.
   const woman=person.model==='woman'
@@ -298,7 +298,7 @@ export function player(team,home,role,person,detail=true){
   if(facial==='Goatee'||facial==='Beard'){
     faceParts.push([hair,0,-.132,.101,facial==='Goatee'?.042:.079,.041,.027])
   }
-  if(detail){
+  if(detail||role==='lineup'){
     faceParts.push([skin,0,-.037,.134,woman?.015:.019,.035,.021,-.35],[skin,0,-.055,.147,woman?.017:.021,.012,.016])
     for(const s of [-1,1]){
       faceParts.push([skin,s*.109,-.024,-.005,.021,.037,.025],
@@ -359,7 +359,7 @@ export function player(team,home,role,person,detail=true){
   shapes(face,faceParts)
   const mouth=group(face,0,-.091,woman?.126:.132)
   const smile=[],sweat=group(face),chain=group(trunk,0,.488,0)
-  if(detail){
+  if(detail||role==='lineup'){
     shapes(mouth,[[lip,0,0,0,.026,.008,.007],['#552a24',0,.002,.005,.023,.003,.004]])
     for(const s of [-1,1]){
       const corner=group(mouth,s*.018,0,0)
@@ -391,6 +391,7 @@ export function player(team,home,role,person,detail=true){
     const m=mesh(hat,new T.PlaneGeometry(.09,.089),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}))
     m.position.set(0,.107,.156);m.rotation.x=-.245;m.castShadow=false
   }
+  if(role==='lineup')shapes(head,[[haircut==='Shaved'?skin:hair,0,.099,-.012,.113,.069,.127]])
   if(reporter){
     hat.visible=false
     shapes(head,[[hair,0,.095,-.022,.119,.084,.147],[hair,0,.058,-.069,.122,.108,.104]])
@@ -558,7 +559,7 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
@@ -986,6 +987,17 @@ export function player(team,home,role,person,detail=true){
       if(high)palms[hand].scale.set(1,1+.54*weight,1-.25*weight)
       gaze+=weight*Math.atan2(target.x,target.z)*.48
     }
+    // Carry the actual cap in the right hand. Values 0..1 follow the
+    // reach to the brim, lift over the crown and settle against the heart.
+    if(salute>=0){
+      const grab=ease(salute,0,.29),lift=ease(salute,.29,.49),rest=ease(salute,.49,1)
+      lean=.012;nod=.13*rest;turn=.018*Math.sin(t*1.2)
+      fists[0].set(-.25,.835,.11).lerp(point(-.06,hip.y+.72,.21),grab)
+        .lerp(point(-.065,hip.y+.907,.265),lift).lerp(point(.04,hip.y+.275,.294),rest)
+      fists[1].set(.25,.84,.106)
+      poles[0].set(-1,-.87,.22)
+      if(waveHello)fists[0].lerp(point(-.44+.14*Math.sin(10*t),1.91,.34),waveHello)
+    }
     if(reporter||guest){
       const side=reporter?1:-1
       lean=.025+.018*Math.sin(t*2)
@@ -1039,6 +1051,13 @@ export function player(team,home,role,person,detail=true){
     pelvis.position.copy(hip);pelvis.rotation.y=hipYaw
     trunk.position.copy(hip);trunk.rotation.set(lean,turn,tilt,'YXZ')
     head.rotation.set(-lean*.81+nod,Math.max(-1.42,Math.min(1.61,gaze-turn)),-tilt*.77,'YXZ')
+    if(role==='lineup'){
+      const lift=ease(salute,.29,.49),rest=ease(salute,.49,1)
+      hat.position.set(.023*rest,.205*lift,.09*lift+.211*rest)
+      hat.position.y-=rest*(.205+.31)
+      hat.rotation.x=rest*1.42
+      hat.rotation.z=-.12*rest
+    }
     if(pitch&&!live){
       // Counter-rotate in world space to keep the eyes on the mitt as the
       // shoulders turn sideways and the trunk folds over the stride leg.

@@ -1,6 +1,6 @@
 import {teams} from './data/teams.js'
 import {customize} from './rosters.js'
-import {simulateGame} from './franchise-stats.js'
+import {simulateGame,unpack,rates} from './franchise-stats.js'
 import {traits,athlete,overall,initOffice,validOffice,activeLineup,recordBox,medicalDay,
   closeSeason,draftDay,rollover,underCap} from './franchise-office.js'
 export {traits,playerName,overall} from './franchise-office.js'
@@ -67,6 +67,7 @@ export function teamFor(s,club,active=false){
   const lineup=activeLineup(s,club)
   const build=id=>{
     const p=athlete(id)
+    if(active)p.season=rates(unpack(s.box[id]))
     traits.forEach((k,j)=>p[k]=s.ratings[id][j])
     while(used.has(p.number))p.number=(p.number+1)%100
     used.add(p.number)

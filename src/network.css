@@ -61,3 +61,6 @@
 @media(prefers-reduced-motion:reduce){
  .walkup .slb-open{display:none}
 }
+
+.walkup .skip.advance-scene{position:absolute;right:4vw;bottom:calc(4vh + 43px);padding:9px 14px;background:#061326ad;border:1px solid var(--line);border-radius:4px}
+@media(max-width:780px){.walkup .skip.advance-scene{bottom:auto;top:12vh;font-size:.82rem}}
