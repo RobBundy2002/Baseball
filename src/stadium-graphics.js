@@ -193,10 +193,17 @@ export function scoreboard(team) {
         text('#'+hitter.number,144,409,66,235,white,true)
         rect(1168,114,258,326,'#0c1a2c')
         const season=hitter.season
-        const year=season?.pa&&pitches%2===0
-        text(year?'SEASON':'AT BAT',1297,155,58,238,gold,true)
-        text(year?(season.avg??0).toFixed(3).replace(/^0/,'')+' AVG':line.h+' FOR '+line.ab,1297,232,75,230,white,true)
-        text(year?season.hr+' HR   '+season.rbi+' RBI':line.hr+' HR   '+line.bb+' BB',1297,312,52,231)
+        const split=season?.homeAB||season?.roadAB
+        const panel=season?.pa?pitches%(split?4:3):0
+        const rate=n=>n==null?'—':n.toFixed(3).replace(/^0/,'')
+        const average=key=>season[key+'AB']?rate(season[key+'Hits']/season[key+'AB']):'—'
+        const [heading,lead,sub]=panel===1?['SEASON',rate(season.avg)+' AVG',season.hr+' HR   '+season.rbi+' RBI']:
+          panel===2?['SEASON',rate(season.obp)+' OBP',rate(season.slg)+' SLG']:
+          panel===3?['AVG SPLITS',average('home')+' HOME',average('road')+' ROAD']:
+          ['TODAY',line.h+' FOR '+line.ab,line.hr+' HR   '+line.bb+' BB']
+        text(heading,1297,155,58,238,gold,true)
+        text(lead,1297,232,75,230,white,true)
+        text(sub,1297,312,52,231)
         rect(1184,345,226,4,teams[half].primary)
         text(pitches+(pitches===1?' PITCH':' PITCHES'),1297,389,50,232,gold)
       }else{

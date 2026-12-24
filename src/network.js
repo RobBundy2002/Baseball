@@ -20,15 +20,26 @@ export function telecast(opts,now){
 }
 
 export const network='<span class="slb-mark"><b>SLB</b><i>Sports</i></span>'
-export function openingGraphic(event){
+export const stations=['Auto','SLB Sports','Coastline','Night Shift']
+export function stationFor(opts,choice){
+  if(stations.slice(1).includes(choice))return choice
+  if(opts.championship||opts.practice)return 'SLB Sports'
+  return opts.time===2?'Night Shift':opts.time===1?'Coastline':'SLB Sports'
+}
+export function ident(station){
+  if(station==='Coastline')return '<span class="slb-mark coast-mark"><b>Coast</b><i>Line</i></span>'
+  if(station==='Night Shift')return '<span class="slb-mark night-mark"><b>Night</b><i>Shift</i></span>'
+  return network
+}
+export function openingGraphic(event,network=ident()){
   return `<div class="slb-open">
     <div class="slb-ident">${network}<strong>${event}</strong></div>
   </div>
   <div class="slb-corner">${network}<em>${event}</em></div>`
 }
-export function replayHeader(clip,index,total){
+export function replayHeader(clip,index,total,network=ident()){
   const tonight=total>0
-  const sponsor=tonight?'High Tide':'Northline'
+  const sponsor=tonight?'High Tide':network.includes('Coast')?'Seabird':network.includes('Night')?'Neon Rail':'Northline'
   return `<div class="film-header">
     <div class="film-network">${tonight?'<b>SLB <i>Tonight</i></b>':network}
       <small>${tonight?'Highlight '+index+' / '+total:'Replay'} &nbsp; · &nbsp; Presented by ${sponsor}</small>

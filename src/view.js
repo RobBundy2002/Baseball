@@ -291,7 +291,14 @@ export class View {
               this.previousArc=g.arc
             }
           }
-          if(g.freeze){
+          if(g.lineCam){
+            const n=g.lineCam.base,[x,z]=bases[n],[u,w]=bases[n-1]
+            const dx=(x-u)/27.432,dz=(z-w)/27.432
+            cut='line'+n
+            // Low tripod just outside the lane, looking back toward the runner.
+            nextCam.set(x+dx*5.2-dz*3.7,1.07,z+dz*5.2+dx*3.7)
+            nextLook.set(x-dx*1.18,1.01,z-dz*1.18)
+          }else if(g.freeze){
             const target=bases[g.freeze.base]
             cut='tag'+g.freeze.side
             nextCam.set(target[0]+g.freeze.side*5.45,2.07,target[1]+3.12)

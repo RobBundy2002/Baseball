@@ -67,6 +67,8 @@ export function validOffice(s){
   const log=obj=>indexed(obj,a=>{
     // Pre-HBP seasons have two fewer counters. Keep their accumulated totals.
     if(Array.isArray(a)&&a.length===statKeys.indexOf('hbp'))a.push(0,0)
+    // Older games have no location breakdown. Never assign those ABs to a side.
+    if(Array.isArray(a)&&a.length===statKeys.indexOf('homeAB'))a.push(0,0,0,0)
     return Array.isArray(a)&&a.length===statKeys.length&&a.every(v=>n(v))
   })
   const players=s.players.flat()
@@ -136,7 +138,8 @@ export function recordBox(s,away,home,{runs,stats}){
     const decision=arms.slice().sort((a,b)=>b[1].outs-a[1].outs)[0]
     const margin=runs[index]-runs[1-index]
     for(const [id,line] of lines){
-      const values={...line,g:1}
+      const split=index?'home':'road'
+      const values={...line,g:1,[split+'AB']:line.ab,[split+'Hits']:line.h}
       if(decision?.[0]===id)values[margin>0?'w':'l']=1
       else if(margin>0&&margin<=3&&arms.at(-1)?.[0]===id&&line.outs)values.sv=1
       accumulate(s,id,values)

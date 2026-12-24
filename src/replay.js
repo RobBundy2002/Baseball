@@ -52,6 +52,14 @@ export class Replay {
           Math.abs(r.pos-f.play.pickup.base)<.105&&(r.start!==f.play.pickup.base||r.slide)))
         if(close)clip.review={at:close.time-clip.start,base:close.play.pickup.base}
       }
+      const receipt=clip.frames.findLast(f=>f.play?.pickup?.base)
+      const touch=clip.frames.find(f=>f.play?.runners.some(r=>r.pos>=r.start+.97))
+      const target=decision||receipt||touch
+      if(target){
+        const base=decision?.play.ruling.base||receipt?.play.pickup.base||
+          touch.play.runners.find(r=>r.pos>=r.start+.97).start+1
+        if(base>=1&&base<=4)clip.baseline={base,at:target.time-clip.start}
+      }
       if(g.play?.homer){
         const p=g.play
         clip.duration+=p.followTime||0
@@ -77,7 +85,8 @@ export class Replay {
   }
   start(clip=this.saved){
     this.saved=clip
-    this.reviewSide=0;this.pitchLab=false;this.showArc=!!clip?.arc
+    if(this.baseline)this.speed=this.priorSpeed
+    this.baseline=false;this.reviewSide=0;this.pitchLab=false;this.showArc=!!clip?.arc
     if(!this.saved)return
     this.index=0;this.time=0;this.playing=true;this.paused=false;this.discontinuity=true
   }

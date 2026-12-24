@@ -15,7 +15,7 @@ import {openLeaders} from './league-leaders.js'
 import {openTour} from './park-tour.js'
 import {openKits,savedKits} from './kits.js'
 import './kits.css'
-import {network,telecast,openingGraphic,replayHeader} from './network.js'
+import {stationFor,ident,telecast,openingGraphic,replayHeader} from './network.js'
 import {launchMenu,ticker} from './home.js'
 import {View} from './view.js'
 import {Game,atBase,names,clamp} from './game.js'
@@ -85,6 +85,12 @@ function sound(key){
   if(key!=='crowd')clip.currentTime=0
   clip.play().catch(()=>{})
 }
+let network=ident()
+function tuneIn(){
+  const station=stationFor(opts,config.station)
+  ui.dataset.station=station
+  network=ident(station)
+}
 let view,game,overlay='',loading=0,dirty=-1,loaded=false,hs=0
 let scene=null,pitchers=[]
 let interviewTake=Math.floor(Math.random()*2)
@@ -150,6 +156,7 @@ function mainMenu(first=false){
   homeScreen=launchMenu(ui,view,opts,saves,first,tools)
 }
 function resetMenu(){
+  delete ui.dataset.station
   leaveHome()
   opts=exhibition
   scene=null
@@ -344,6 +351,7 @@ function start(match=exhibition,resume=null){
   if(!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
   game=resume||new Game(opts,sound,match===exhibition?lineupCards:undefined)
   opts=game.opts
+  tuneIn()
   eventTitle=telecast(opts)
   reelLength=0
   pitchers=game.teams.map(team=>team.roster[9].id)
@@ -360,7 +368,7 @@ function start(match=exhibition,resume=null){
     <span>Starting pitcher</span><strong>${t.roster[9].name}</strong>
     <ol>${t.roster.slice(0,9).map((r,i)=>'<li><b>#'+r.number+'</b><span>'+positionAt(t,i)+'</span>'+r.name+'</li>').join('')}</ol></div>`
   ui.innerHTML=`<div class="pregame walkup${opts.championship?' finals':''}" style="${teamStyle(opts.home)}">
-     ${openingGraphic(eventTitle)}<div class="lineups">${lineup(game.teams[0])}<i>VS</i>${lineup(game.teams[1])}</div>
+     ${openingGraphic(eventTitle,network)}<div class="lineups">${lineup(game.teams[0])}<i>VS</i>${lineup(game.teams[1])}</div>
      <h3>${series(opts)||opts.home.stadium}</h3><span>${opts.home.city}, ${opts.home.state} · ${opts.innings} inning${opts.innings===1?'':'s'} · ${times[opts.time]}</span>
      <div class="progress"><b></b></div>${btn('skip','Skip intro','Skip intro '+keycap('Space'),'skip')}
      <div class="venue-intro">${logo(opts.home)}<div><small>${opts.home.city} · ${opts.home.state}</small><h2>${opts.home.stadium}</h2><strong>${opts.away.id} at ${opts.home.id} · ${opts.home.dims.join(' / ')} ft</strong></div></div>
@@ -500,7 +508,7 @@ function playClip(clip){
   const list=(values,current)=>values.map(v=>'<option '+(current===v?'selected':'')+'>'+v+'</option>').join('')
   const pitch=clip.pitch
   ui.innerHTML=`<div class="broadcast">
-    ${replayHeader(clip,reelLength-reel.length,reelLength)}
+    ${replayHeader(clip,reelLength-reel.length,reelLength,network)}
     ${replayTools(clip)}
     <div class="replay-strip"><strong>${clip.verdict}</strong>
       <span>${pitch.name}${pitch.mph?' · '+pitch.mph+' MPH':''}${clip.stats?' · '+clip.stats:''}</span>
@@ -870,6 +878,7 @@ document.addEventListener('change',e=>{
   if(setting){
     config[setting]=e.target.type==='checkbox'?e.target.checked:e.target.value
     persist(config);view.configure(config)
+    if(game&&setting==='station')tuneIn()
     if(game)game.opts.adaptive=config.adaptive
     if(!config.announcer){booth.stop()}
     if(game)dirty=-1
@@ -878,6 +887,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='speed'){replay.speed=Number(e.target.value);e.target.blur()}
   if(e.target.id==='camera'){
     if(replay.reviewSide)reviewAction(replay,'tag',ui)
+    if(replay.baseline)reviewAction(replay,'baseline',ui)
     if(replay.pitchLab)reviewAction(replay,'pitch',ui)
     replay.angle=e.target.value;view.lastPlay=null;e.target.blur()}
   if(e.target.tagName==='SELECT'&&e.target.closest('.menu')){opts[e.target.id]=Number(e.target.value);setup()}

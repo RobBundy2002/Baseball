@@ -30,6 +30,7 @@ export function replayTools(clip){
   return `<div class="film-tools">
     ${pitch?'<button data-film="pitch" aria-pressed="false">Grip & break</button>':''}
     ${clip.arc?`<button data-film="arc" aria-pressed="true">Flight arc</button><span>${clip.arc.height} ft apex · ${clip.arc.distance} ft projected</span>`:''}
+    ${clip.baseline?'<button data-film="baseline" aria-pressed="false">Line cam · ¼×</button>':''}
     ${clip.review?'<button data-film="tag">Freeze tag</button><button data-film="reverse" hidden>Opposite angle</button>':''}
     </div>${pitch?pitchDiagram(clip.pitch):''}`
 }
@@ -42,6 +43,10 @@ export function reviewAction(r,action,ui){
     ui.querySelector('.film-tools span').hidden=!r.showArc
     return
   }
+  const line=action==='baseline'&&!r.baseline
+  if(r.baseline)r.speed=r.priorSpeed
+  r.baseline=line
+  ui.querySelector('[data-film=baseline]')?.setAttribute('aria-pressed',line)
   r.pitchLab=action==='pitch'&&!r.pitchLab
   r.reviewSide=action==='reverse'?-r.reviewSide:action==='tag'&&!r.reviewSide?1:0
   const side=ui.querySelector('[data-film=reverse]')
@@ -50,7 +55,10 @@ export function reviewAction(r,action,ui){
     ui.querySelector('[data-film=tag]').textContent=r.reviewSide?'Exit freeze':'Freeze tag'
   }
   ui.querySelector('[data-film=pitch]')?.setAttribute('aria-pressed',r.pitchLab)
-  if(r.pitchLab){
+  if(line){
+    r.priorSpeed=r.speed;r.speed=.25
+    r.seek(clip.baseline.at-1.06)
+  }else if(r.pitchLab){
     r.speed=.25
     r.seek(clip.pitch.wind-.38)
   }else if(r.reviewSide){
@@ -63,6 +71,7 @@ export function reviewAction(r,action,ui){
 }
 
 export function reviewFrame(g,r,ui){
+  if(r.baseline)g.lineCam=r.saved.baseline
   if(r.reviewSide)g.freeze={side:r.reviewSide,base:r.saved.review.base}
   if(r.showArc)g.arc=r.saved.arc
   const lab=ui.querySelector('.pitch-lab')

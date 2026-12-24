@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {teams} from '../src/data/teams.js'
-import {telecast,weeklyMatch,replayHeader} from '../src/network.js'
+import {stationFor,ident,telecast,weeklyMatch,replayHeader} from '../src/network.js'
 import {rival} from '../src/showcase.js'
 
 test('the weekly game changes on Monday UTC and rotates through all 50 parks',()=>{
@@ -29,4 +29,10 @@ test('only the postgame reel uses SLB Tonight and shows a highlight index',()=>{
   const clip={label:'Top 1'}
   assert.match(replayHeader(clip,2,4),/Tonight.*\n.*Highlight 2 \/ 4/)
   assert.doesNotMatch(replayHeader(clip,0,0),/Tonight|Highlight/)
+})
+
+test('automatic broadcast packages follow the light and allow an override',()=>{
+  assert.equal(new Set([0,1,2].map(time=>ident(stationFor({time},'Auto')))).size,3)
+  assert.equal(stationFor({time:0},'Night Shift'),'Night Shift')
+  assert.equal(stationFor({time:1,championship:true},'Auto'),'SLB Sports')
 })

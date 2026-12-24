@@ -1,5 +1,5 @@
 // The first five keys preserve the legacy batting log. Compact arrays keep three saves manageable.
-export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g','hbp','hb']
+export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g','hbp','hb','homeAB','homeHits','roadAB','roadHits']
 const empty=Object.fromEntries(statKeys.map(key=>[key,0]))
 export const newStatLine=()=>({...empty})
 const add=(line,key,n=1)=>{line[key]=(line[key]||0)+n}

@@ -76,3 +76,20 @@
 @media(max-width:1000px){.hud .change .scroll{display:none}}
 @media(max-height:540px){.hud .change{padding-bottom:15px}.hud .change .primary{bottom:15px}.hud .change .inning-sponsor{display:none}}
 @media(max-width:510px){.hud .change .primary{position:static;height:34px;grid-column:1}}
+
+[data-station="Coastline"]{--gold:#62f8dc;--navy:#032631}
+[data-station="Night Shift"]{--gold:#ff93ce;--navy:#1a1136}
+.coast-mark b{font-style:normal;letter-spacing:.04em}
+.coast-mark i:before{background:#62f8dc;transform:skew(-15deg);border-radius:0 35% 0 35%}
+.night-mark i:before{background:#ff93ce;transform:skew(-16deg)}
+.night-mark b{letter-spacing:.055em;text-shadow:0 0 .3em #f225a5}
+[data-station="Coastline"] .slb-open{background:repeating-radial-gradient(ellipse at 20% 150%,#73fff61c 0 2px,transparent 2px 4vw),linear-gradient(125deg,#071d34,#007773)}
+[data-station="Night Shift"] .slb-open{background:repeating-linear-gradient(125deg,#ffc4ee12 0 3px,transparent 3px 5vw),linear-gradient(120deg,#130933,#511557,#241243)}
+[data-station] .slb-open:before,[data-station] .slb-open:after{border-color:var(--gold)}
+[data-station="Coastline"] .hud .scoreboard{border-radius:14px 3px 14px 3px;border-bottom:4px solid var(--gold)}
+[data-station="Night Shift"] .hud .scoreboard{border-left:4px solid var(--gold);box-shadow:0 3px 22px #2e022abc}
+[data-station="Night Shift"] .hud .counts,[data-station="Coastline"] .hud .counts{background:var(--navy)}
+[data-station] .hud .scoreline.batting strong{background:var(--gold)}
+[data-station] .hud .pitch-tally{color:var(--gold)}
+[data-station="Night Shift"] .film-header,[data-station="Night Shift"] .venue-intro{background:linear-gradient(115deg,#160b2cf5,#351046eb)}
+[data-station="Coastline"] .film-header,[data-station="Coastline"] .venue-intro{background:linear-gradient(115deg,#072235f5,#004553eb)}

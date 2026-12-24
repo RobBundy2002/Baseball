@@ -1,10 +1,11 @@
+import {stations} from './network.js'
 export const commands={
   ' ':'Swing / Pitch / Chase',x:'Power swing',b:'Bunt',e:'Steal',z:'Shorten lead',c:'Lead / Check swing',k:'Pickoff',
   w:'Up / Advance',a:'Left / Return',s:'Down / Hold',d:'Right / Double steal',q:'Switch player',shift:'Dive',j:'Jump',
   1:'Pitch 1 / First',2:'Pitch 2 / Second',3:'Pitch 3 / Third',4:'Pitch 4 / Home',
   f:'Alignment / Runner camera',r:'Replay',t:'Substitution',p:'Pause'
 }
-const defaults={presentation:'Full',quality:'Auto',camera:'Broadcast',adaptive:false,announcer:true,pad:true,bindings:{}}
+const defaults={station:'Auto',presentation:'Full',quality:'Auto',camera:'Broadcast',adaptive:false,announcer:true,pad:true,bindings:{}}
 const storage='slb:controls:1'
 export function preferences(){
   try{return {...defaults,...JSON.parse(localStorage.getItem(storage))}}catch{return {...defaults}}
@@ -41,7 +42,7 @@ export function controlsMarkup(options){
   const select=(name,items)=>'<select data-setting="'+name+'">'+items.map(s=>'<option '+(s===options[name]?'selected':'')+'>'+s+'</option>').join('')+'</select>'
   const toggle=(key,label)=>'<label><input type="checkbox" data-setting="'+key+'" '+(options[key]?'checked':'')+'>'+label+'</label>'
   return '<div class="play-options"><div class="preferences"><label>Graphics '+select('quality',['Auto','Performance','High'])+'</label>'+
-    '<label>Camera '+select('camera',['Broadcast','Wide','Tight'])+'</label><label>Pregame '+select('presentation',['Full','Abbreviated','Instant'])+'</label></div>'+
+    '<label>Camera '+select('camera',['Broadcast','Wide','Tight'])+'</label><label>TV network '+select('station',stations)+'</label><label>Pregame '+select('presentation',['Full','Abbreviated','Instant'])+'</label></div>'+
     '<div class="toggles">'+toggle('adaptive','Adaptive difficulty')+toggle('announcer','Announcer')+toggle('pad','Controller')+'</div>'+
     '<h3>Xbox &amp; PlayStation</h3><p>Use the left stick to aim, move or run. The D-pad selects pitches and bases in diamond order. A / Cross swings, pitches or chases. B / Circle swings for power. X / Square bunts. Y / Triangle switches players.</p>'+
     '<p>LB dives, RB steals, and the triggers adjust your lead. Click the left stick for a pickoff or the right stick to shift. View / Create replays. Start / Options pauses or resumes.</p>'+
