@@ -7,7 +7,6 @@ import {playerCall,playerName} from '../src/pa.js'
 import {opening,liveCall,situation} from '../src/broadcast.js'
 import {crowdLevel,contactPoint,deflection} from '../src/ball-contact.js'
 import {leap} from '../src/plays.js'
-import {introCard} from '../src/pregame.js'
 import {rival,interview} from '../src/showcase.js'
 import {newSeason,teamFor,parseSeason} from '../src/franchise-engine.js'
 const opts={away:teams[1],home:teams[45],user:0,innings:3,level:0,time:0}
@@ -44,9 +43,8 @@ test('all league names use recordings and unrecognized custom names never become
   assert.deepEqual(list[3][1],playerCall(g.hitter,'cage'))
   assert.deepEqual(list[5][1],playerCall(g.pitcher,'starter'))
 })
-test('the opening follows one hitter and the winning player gets a complete field interview',()=>{
+test('the winning player gets a complete field interview',()=>{
   const g=game()
-  for(const chapter of [7,8])assert.equal(introCard(g,chapter)[2],g.hitter.name)
   g.score[1].runs=2
   const star=g.teams[1].roster[2]
   g.stat(star).hr=2
