@@ -66,12 +66,13 @@ const hash = (text) => {
   return (h ^ (h >>> 16)) >>> 0
 }
 const firstNames = ['Mason','Jordan','Kai','Dylan','Eli','Cameron','Micah','Noah','Jules','Andre','Logan','Rafael','Theo','Miles','Nico','Carter','Evan','Jalen','Cole','Archer'];
+const womenNames = ['Naomi','Olivia','Maya','Carmen','Evelyn','Samira','Keira','Valeria','Hannah','Alina','Avery','Brooke','Reese','Riley','Keiko','Elise','Sydney','Taylor','Lily','Mia']
 const lastNames = ['Mercer','Delgado','Bishop','Hollis','Maddox','Navarro','Keane','Ellis','Sato','Cruz','Hendrix','Wilder','Bennett','Reyes','Foster','Parks','Kim','Burke','Dawson','Vega','Tucker','Fields','Price','Hawkins'];
 
-function makeRoster(seed) {
+export function makeRoster(seed, count=10) {
   const used = new Set()
   const nums = new Set()
-  return Array.from({ length: 10 }, (_, index) => {
+  return Array.from({ length: count }, (_, index) => {
     let n = hash(`${seed}-${index}`)
     let name, number
     do {
@@ -81,8 +82,11 @@ function makeRoster(seed) {
     } while (used.has(name) || nums.has(number))
     used.add(name)
     nums.add(number)
+    // Keep original IDs, numbers and ratings stable when changing presentation.
+    const model=(index*7+hash(seed))%16<8?'woman':'man'
+    if(model==='woman')name=womenNames[n%womenNames.length]+' '+name.split(' ')[1]
     return {
-      id: `${seed}-${index}`,
+      id: `${seed}-${index}`,model,
       name, number,
       contact: 48 + ((n >>> 3) % 48),
       power: 42 + ((n >>> 8) % 55),

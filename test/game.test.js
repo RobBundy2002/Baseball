@@ -97,7 +97,8 @@ test('seeded games finish from either side on all three difficulty levels',t=>{
     while(g.phase!=='final'&&pitches<500){
       if(g.phase==='change')g.input(' ')
       assert.equal(g.phase,'ready')
-      g.input(' ')
+      if(g.hitting){while(g.phase==='ready')g.tick(dt,keys)}
+      else g.input(' ')
       if(g.phase==='meter'){
         while(g.meter<.72)g.tick(dt,keys)
         g.input(' ')

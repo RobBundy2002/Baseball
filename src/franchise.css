@@ -1,0 +1,127 @@
+.franchise{
+  --edge:#a9c5e330;
+  --panel:#0a192bed;
+  position:absolute;inset:0;overflow:auto;pointer-events:auto;
+  background:linear-gradient(165deg,#030d1af2 0%,#09192db5 38%,#040e1ee8 85%),
+             radial-gradient(ellipse at 20% 0%,color-mix(in srgb,var(--team) 35%,transparent),transparent 50%);
+  scrollbar-width:thin;
+}
+.fr-shell{width:min(94%,1140px);margin:auto;padding:16px 0 42px;display:grid;gap:17px;grid-template-columns:minmax(0,1fr)}
+.fr-nav,.fr-row,.fr-lead,.franchise footer,.fr-ident,.fr-summary,.fr-buttons,.fr-controls,.fr-match,.fr-team,.fr-deal,.fr-duel>div{
+  display:flex;align-items:center;justify-content:space-between;gap:12px
+}
+.fr-row,.fr-buttons,.fr-nav,.fr-lead,.franchise footer{flex-wrap:wrap}
+.franchise button:not(.primary){background:#0d2138;border:1px solid var(--edge);border-radius:7px;padding:10px 15px}
+.franchise button:not(.primary):enabled:hover,.franchise button.selected:not(.primary){border-color:var(--lime);color:var(--lime);background:#152e37}
+.franchise button:disabled{opacity:.5;box-shadow:none;cursor:default}
+.franchise button.fr-link{background:transparent;border-color:transparent;padding:5px 7px;font-size:.94rem;color:var(--lime)}
+.franchise .primary .icon{width:.79em;fill:currentColor}
+.franchise small:not(.brand small){text-transform:uppercase;letter-spacing:.13em;color:#adbed2;font:700 .76rem/1.3 Barlow}
+.franchise h2{font-size:clamp(1.9rem,3.5vw,3.1rem);line-height:1}
+.franchise h3{font-size:1.6rem;color:#fff}
+.franchise p,.franchise em{color:var(--mist);font-size:.96rem;font-style:normal;line-height:1.46}
+.franchise p .icon{width:1em;vertical-align:middle;color:var(--team)}
+.franchise p b{color:var(--lime)}
+.fr-lead{margin:6px 0}
+.fr-lead h2{margin-top:3px}
+.franchise .fr-lead small{color:var(--team)}
+.fr-ident .mascot{width:86px;flex:none;filter:drop-shadow(0 5px 0 #020b19)}
+.fr-summary{gap:24px;margin-right:1vw}
+.fr-summary strong{display:block;font:italic 900 2.2rem/1 var(--display)}
+.franchise nav{display:flex;gap:6px;overflow:auto;border-bottom:1px solid var(--edge);scrollbar-width:thin}
+.franchise nav button:not(.primary){background:transparent;white-space:nowrap;border:0;border-bottom:3px solid transparent;border-radius:0;padding:11px 19px;font:700 1.17rem/1.1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+.franchise nav button.selected:not(.primary){background:linear-gradient(transparent,#d1fa3f1a)}
+.fr-alert{background:#192d39;padding:10px 16px;color:var(--lime);border-left:3px solid;font-weight:700}
+.fr-grid,.fr-choose,.fr-bracket{display:grid;gap:17px;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr)}
+.fr-choose{grid-template-columns:minmax(320px,2fr) minmax(0,3fr)}
+.fr-panel{border:1px solid var(--edge);border-radius:14px;padding:clamp(14px,2vw,24px);background:var(--panel);box-shadow:0 12px 28px #01091342;min-width:0}
+.fr-panel>p,.fr-panel>.fr-row+.fr-fixture{margin-top:12px}
+.fr-pick,.fr-bill{
+  background:radial-gradient(ellipse 88% 100% at 50% 0%,color-mix(in srgb,var(--team) 29%,transparent),transparent),
+    repeating-linear-gradient(114deg,#e5eff805 0 3px,transparent 3px 29px),#0a192bf7;
+  text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;box-shadow:inset 0 3px var(--team),0 16px 30px #01091342
+}
+.fr-pick>p,.fr-bill>p{margin:0}
+.fr-crest{display:grid;justify-items:center;gap:3px;--ink:var(--team)}
+.fr-crest .mascot{width:min(20vh,180px);max-width:95%;filter:drop-shadow(0 8px 0 #050f1c73) drop-shadow(0 10px 14px #030e1c44);margin-bottom:8px}
+.franchise .fr-crest small{color:var(--ink);letter-spacing:.18em}
+.fr-crest strong{font:italic 900 clamp(1.45rem,2.3vw,2.35rem)/1 var(--display);text-transform:uppercase}
+.fr-match{width:100%;justify-content:center}
+.fr-match .fr-crest{width:42%}
+.fr-match .mascot{width:min(14vh,125px)}
+.fr-match i{font:italic 900 1.9rem/1 var(--display);color:#9fb4cb}
+.fr-stats{display:flex;justify-content:space-evenly;gap:9px;width:100%;text-align:center}
+.fr-stats b{display:block;font:italic 800 1.8rem/1 var(--display)}
+.franchise .fr-stats small{font-size:.71rem;letter-spacing:.06em}
+.fr-controls{width:100%;max-width:470px;padding:10px 0;border-block:1px solid var(--edge)}
+.franchise .fr-controls label{flex:1}
+.franchise label{display:grid;gap:4px;min-width:0;text-align:left;max-width:100%}
+.franchise select{background:#0a1a2e;width:100%;min-width:0;padding:9px;font-weight:700;border:1px solid var(--edge);border-radius:7px}
+.fr-buttons{justify-content:center}
+.fr-pick .primary{width:100%}
+.franchise .fr-search{display:flex;align-items:center;gap:9px;padding:0 11px;background:#041225;border:1px solid var(--edge);border-radius:8px}
+.fr-search input{min-width:0;flex:1;padding:12px 0;cursor:text}
+.fr-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:56vh;overflow:auto;margin-top:15px;padding:4px;scrollbar-width:thin}
+.franchise .fr-list button:not(.primary){text-align:left;justify-content:start;padding:8px}
+.fr-list .mascot{width:54px;flex:none}
+.fr-list b{display:block;font:italic 800 1.16rem/1 var(--display);text-transform:uppercase}
+.fr-list em{font-size:.83rem}
+.fr-scroll{overflow:auto;margin-top:12px;scrollbar-width:thin}
+.fr-scroll+.fr-row{margin-top:13px}
+.franchise table{width:100%;white-space:nowrap;font-variant-numeric:tabular-nums;background:transparent}
+.franchise td,.franchise th{min-width:0;padding:9px 8px;border:0;border-bottom:1px solid var(--edge)}
+.franchise th{text-transform:uppercase;letter-spacing:.05em;font-size:.78rem;color:#b6c9de}
+.franchise td:nth-child(2),.franchise th:nth-child(2){text-align:left;font-weight:700}
+.franchise td:nth-child(2) em{margin-left:6px;font-size:.8rem}
+.fr-team{justify-content:flex-start;font-weight:700;gap:9px}
+.fr-team .mascot{width:30px;flex:none}
+.fr-me{background:#c0ff4214;color:var(--lime)}
+.fr-cut td{border-bottom:2px dashed #d1fa3f8c}
+.fr-fixture{display:grid;grid-template-columns:minmax(45px,12%) 27px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 8px;border-bottom:1px solid var(--edge)}
+.fr-fixture:last-child{border-bottom:none}
+.fr-fixture>span:nth-child(2){color:#94a7bc}
+.fr-W{color:var(--lime)}
+.fr-L{color:#ff9079}
+.franchise .fr-train:not(.primary),.franchise .fr-order:not(.primary){padding:6px 9px}
+.franchise .fr-train span{color:var(--lime)}
+.franchise .fr-order:not(.primary){margin:0 5px}
+.fr-deal{margin:25px 0;gap:20px}
+.fr-deal>.icon{width:30px;height:30px;color:var(--lime)}
+.fr-side{flex:1;min-width:0;padding:18px;background:#061427;border:1px solid var(--edge);border-radius:12px;display:grid;gap:18px}
+.fr-side .fr-team{font:italic 800 1.4rem/1 var(--display);text-transform:uppercase}
+.fr-side .mascot{width:60px}
+.fr-bracket{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:17px}
+.fr-bracket>div{display:flex;flex-direction:column;gap:9px}
+.fr-bracket>div>div{display:flex;flex-direction:column;justify-content:space-around;gap:12px;flex:1}
+.fr-duel{border:1px solid var(--edge);border-radius:8px;background:#041222;overflow:hidden}
+.fr-duel>div,.fr-duel>p{padding:6px 12px}
+.fr-duel>div+div{border-top:1px solid var(--edge)}
+.fr-duel .fr-team{flex:1}
+.fr-confirm{width:min(95vw,470px)}
+@media(max-width:940px){
+  .fr-list{grid-template-columns:1fr}
+  .franchise nav button:not(.primary){padding:10px 12px}
+  .fr-match .fr-crest strong{font-size:1.42rem}
+  .fr-deal{gap:12px}
+  .fr-side{padding:10px}
+  .fr-side .fr-stats{gap:6px}
+}
+@media(max-width:760px){
+  .fr-grid,.fr-choose,.fr-bracket{grid-template-columns:minmax(0,1fr)}
+  .fr-ident .mascot{width:62px}
+  .franchise .fr-lead small{font-size:.68rem}
+  .franchise h2{font-size:1.7rem}
+  .fr-summary{display:none}
+  .fr-deal{flex-direction:column}
+  .fr-side{width:100%}
+  .fr-deal>.icon{transform:rotate(90deg)}
+  .fr-fixture em{display:none}
+  .fr-fixture{padding:10px 4px;gap:6px;font-size:.88rem}
+  .fr-fixture small{overflow-wrap:anywhere}
+  .franchise .fr-stats small{font-size:.64rem}
+  .franchise .brand{font-size:1rem}
+  .franchise .fr-nav button:not(.primary){padding:8px}
+  .fr-controls{gap:5px}
+  .fr-controls select{padding:7px;font-size:.88rem}
+}

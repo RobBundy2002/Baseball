@@ -1,0 +1,285 @@
+import './settings.css'
+import {brand,icon,logo} from './art.js'
+import {teams} from './data/teams.js'
+import {skills,originalRoster,rosterFor,savePlayer,hasEdits} from './rosters.js'
+
+const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
+const controls=['Contact','Power','Speed','Fielding','Arm']
+const role=i=>i<9?'Batter '+(i+1):i===9?'Starting pitcher':i<13?'Bench '+(i-9):'Reliever '+(i-12)
+const short=i=>i<9?'0'+(i+1):i===9?'SP':i<13?'BN':'RP'
+const button=(action,text,cls='',title='')=>`<button type="button" data-edit="${action}" class="${cls}" ${title?'aria-label="'+title+'" title="'+title+'"':''}>${text}</button>`
+const field=(k,label,v,limit,required=true)=>`<label>${label}<input name="${k}" type="text" value="${esc(v)}" maxlength="${limit}" ${required?'required':''} autocomplete="off"></label>`
+const trackOption=(id,label,selected)=>`<option value="${esc(id)}" ${selected?'selected':''}>${esc(label)}</option>`
+const starts=[0,9,10,13],groups=['Batting order','Rotation','Bench','Bullpen']
+const shirt=person=>`<svg viewBox="0 0 80 78" aria-hidden="true"><path d="M27 6Q40 14 53 6L69 13 79 29 65 37 60 30 60 72 20 72 20 30 15 37 1 29 11 13Z" fill="var(--team)" stroke="white" stroke-width="1.8"/>
+  <path d="M28 6Q40 25 52 6M4 26L17 34M63 34L76 26M20 67H60" stroke="#0b1d32" stroke-width="3" fill="none"/>
+  <text x="40" y="53" font-size="35" font-family="Barlow Condensed" fill="#071628" font-style="italic" font-weight="900" text-anchor="middle">${person.number}</text></svg>`
+
+export function openSettings(ui,{onExit,audio,club,onImport}){
+  const root=document.createElement('div')
+  root.className='settings'
+  ui.replaceChildren(root)
+  const $=selector=>root.querySelector(selector)
+  let team=club||teams[0],slot=0,person,dirty=false,busy=false,uploaded=false,revision=0,timer,pending
+  if(!club)try{
+    const prefs=JSON.parse(localStorage.getItem('slb:options'))
+    team=teams[prefs.user?prefs.home:prefs.away]||team
+  }catch{}
+  const announce=(message,error=false)=>{
+    const el=$('.ed-message')
+    el.textContent=message
+    el.classList.toggle('ed-error',error)
+  }
+  function stop(){
+    audio.stop()
+    clearTimeout(timer)
+    $('.ed-preview')?.classList.remove('ed-playing')
+  }
+  function updateTracks(){
+    const select=$('[name="track"]')
+    const effective=audio.trackFor({...person,track:''})
+    const auto=audio.tracks.find(t=>t.id===effective)
+    const custom=uploaded&&person.track==='custom'
+    select.innerHTML=trackOption('','Default'+(auto?' · '+auto.name:''),!person.track)+
+      audio.tracks.map(t=>trackOption(t.id,t.name,t.id===person.track)).join('')+
+      (uploaded?trackOption('custom','My uploaded audio',custom):'')
+    $('[data-edit="remove"]').hidden=!uploaded
+    $('[data-edit="upload"]').textContent=uploaded?'Replace file':'Upload audio'
+    $('[data-edit="default"]').disabled=!person.track
+    $('[data-edit="preview"]').disabled=!custom&&!audio.tracks.length
+  }
+  function render(message=''){
+    stop()
+    const round=++revision
+    const players=rosterFor(team)
+    person=players[slot]
+    uploaded=false
+    dirty=false
+    const [city,state='']=person.hometown.split(', ')
+    const top=$('.ed-list')?.scrollTop||0
+    root.style.setProperty('--team',team.primary)
+    root.innerHTML=`<div class="ed-shell">
+      <div class="ed-nav">${brand}${button('exit',icon('prev')+' Team select')}</div>
+      <div class="ed-heading"><div><span class="ed-kicker">Settings</span><h2>Rosters</h2></div>
+        <div class="ed-club">${button('prev',icon('prev'),'','Previous club')}
+        ${logo(team)}
+        <select aria-label="Club" name="team">${teams.map(t=>trackOption(t.index,t.state+' '+t.nickname,t===team)).join('')}</select>
+        ${button('next',icon('next'),'','Next club')}${onImport?button('import','Import / export','ed-import'):''}</div>
+      </div>
+      <div class="ed-grid">
+        <aside class="ed-side"><div class="ed-row"><h3>Players</h3><span class="ed-kicker">${team.id} · 16</span></div>
+          <div class="ed-list">${players.map((p,i)=>`${starts.includes(i)?'<span class="ed-group">'+groups[starts.indexOf(i)]+'</span>':''}
+            <button type="button" data-edit="slot-${i}" aria-pressed="${i===slot}">
+              <span>${short(i)}</span><b>${esc(p.name)}</b>${hasEdits(p)?'<i title="Edited" aria-label="Edited"></i>':''}<em>#${p.number}</em></button>`).join('')}
+          </div>
+          <select name="player" aria-label="Player">${players.map((p,i)=>trackOption(i,role(i)+' · '+p.name,i===slot)).join('')}</select>
+        </aside>
+        <form class="ed-card">
+          <div class="ed-player">${shirt(person)}<div><span class="ed-kicker">${role(slot)} · ${esc(person.hometown)}</span><h2>${esc(person.name)}</h2></div></div>
+          <div class="ed-fields">
+            ${field('firstName','First name',person.firstName,24)}
+            ${field('lastName','Last name',person.lastName,24)}
+            <label>Jersey #<input name="number" type="number" min="0" max="99" step="1" value="${person.number}" required></label>
+            ${field('city','Hometown',city,42)}
+            ${field('state','State or region (optional)',state,28,false)}
+            <label>Player model<select name="model">${trackOption('man','Man',person.model==='man')}${trackOption('woman','Woman',person.model==='woman')}</select></label>
+          </div>
+          <div class="ed-skills">${skills.map((k,i)=>`<label>${controls[i]}
+            <input name="${k}" type="number" min="1" max="99" step="1" value="${person[k]}" required>
+            <span><i style="width:${person[k]}%"></i></span></label>`).join('')}
+          </div>
+          <div class="ed-row ed-actions">
+            ${button('reset','Restore defaults','ed-link')}
+            <div>${button('cancel','Undo changes')}<button class="primary" type="submit">Save player</button></div>
+          </div>
+          <div class="ed-audio">
+            <div class="ed-row"><h3>Walk-up audio</h3>
+              <label class="ed-volume">Volume<input name="volume" type="range" min="0" max="100" step="1" value="${Math.round(audio.volume*100)}"><output>${Math.round(audio.volume*100)}%</output></label>
+            </div>
+            <div class="ed-row ed-song">
+              <select name="track" aria-label="Walk-up track"></select>
+              ${button('preview',icon('play')+' Preview','ed-preview')}
+              ${button('stop','Stop')}
+              ${button('default','Default','ed-link','Use default track')}
+            </div>
+            <div class="ed-row ed-local">
+              <input type="file" accept="audio/*" aria-label="Choose your audio" hidden>
+              ${button('upload','Upload audio')}
+              ${button('remove','Remove file','ed-link')}
+              <p>Use your own audio, up to 25 MB. Preview up to 4.2 seconds. Music fades as the pitch starts. Audio changes save immediately on this browser.</p>
+            </div>
+          </div>
+          <p role="status" class="ed-message"></p>
+        </form>
+      </div>
+    </div>`
+    $('.ed-list').scrollTop=top
+    $('[data-edit="cancel"]').disabled=true
+    updateTracks()
+    announce(message||'Edits stay on this browser. Player ratings range from 1 to 99.')
+    audio.hasUpload(person).then(exists=>{
+      if(round!==revision||busy||!root.isConnected)return
+      uploaded=exists
+      updateTracks()
+      if(!uploaded&&person.track==='custom')announce('The uploaded file is missing. Choose a track or restore the default.',true)
+    }).catch(()=>{if(round===revision)announce('Audio storage is unavailable. You can still choose a built-in track.',true)})
+  }
+
+  function setTrack(track){
+    stop()
+    try{
+      person=savePlayer(team,slot,{track})
+      const row=$('[data-edit="slot-'+slot+'"]')
+      if(hasEdits(person)&&!row.querySelector('i'))row.querySelector('em').insertAdjacentHTML('beforebegin','<i title="Edited" aria-label="Edited"></i>')
+      else if(!hasEdits(person))row.querySelector('i')?.remove()
+      announce('Walk-up track saved.')
+    }catch(err){announce(err.message,true)}
+    updateTracks()
+  }
+  function edited(){
+    dirty=true
+    $('[data-edit="cancel"]').disabled=false
+    announce('Unsaved player changes')
+  }
+  function changePlayer(destination){
+    if(destination==='exit'){
+      stop()
+      revision++
+      return onExit()
+    }
+    if(destination.startsWith('slot-')){
+      slot=Number(destination.slice(5))
+    }else{
+      team=teams[Number(destination.slice(5))]
+      slot=0
+      $('.ed-list').scrollTop=0
+    }
+    render()
+  }
+  function confirm(action){
+    pending=action
+    const remove=action==='remove',replace=action==='replace'
+    const modal=document.createElement('dialog')
+    modal.className='ed-confirm'
+    modal.innerHTML=`<div class="sheet"><h2>${remove?'Remove audio?':replace?'Replace audio?':'Discard edits?'}</h2>
+      <p>${remove?'This deletes the local audio file for '+esc(person.name)+'.':replace?'Choosing a new file will replace the current upload for this player.':'Your unsaved player edits will be lost. Your audio settings are already saved.'}</p>
+      <div class="actions">${button('stay','Cancel')}${button('accept',remove?'Remove':replace?'Choose file':'Discard','primary')}</div></div>`
+    modal.oncancel=()=>{pending=null;modal.remove()}
+    root.append(modal)
+    modal.showModal()
+  }
+  function navigate(destination){
+    if(dirty)return confirm(destination)
+    changePlayer(destination)
+  }
+  async function changeFile(file){
+    if(busy)return
+    if(file&&file.size>25*1024*1024)return announce('Choose an audio file up to 25 MB.',true)
+    stop()
+    busy=true
+    root.setAttribute('aria-busy','true')
+    announce(file?'Checking and saving audio…':'Removing audio…')
+    try{
+      if(file)await audio.upload(person,file)
+      else await audio.remove(person)
+      uploaded=!!file
+      setTrack(file?'custom':person.track==='custom'?'':person.track)
+    }catch(err){announce(err.message||'Could not update audio. Try again with another file.',true)}
+    finally{
+      busy=false
+      root.removeAttribute('aria-busy')
+      updateTracks()
+    }
+  }
+  root.oninput=e=>{
+    const target=e.target
+    if(target.name==='volume'){
+      audio.volume=Number(target.value)/100
+      $('.ed-volume output').textContent=target.value+'%'
+    }else if(target.closest('.ed-fields,.ed-skills')){
+      edited()
+      if(skills.includes(target.name))target.nextElementSibling.firstElementChild.style.width=Math.max(0,Math.min(99,target.valueAsNumber||0))+'%'
+    }
+  }
+  root.onchange=e=>{
+    e.stopPropagation()
+    const input=e.target
+    if(input.name==='model')edited()
+    else if(input.name==='team'||input.name==='player'){
+      const isTeam=input.name==='team',index=Number(input.value)
+      input.value=isTeam?team.index:slot
+      if(!busy)navigate((isTeam?'team-':'slot-')+index)
+    }else if(input.name==='track'&&!busy)setTrack(input.value)
+    else if(input.type==='file'&&input.files[0]){
+      const file=input.files[0]
+      input.value=''
+      changeFile(file)
+    }
+  }
+  root.onsubmit=e=>{
+    e.preventDefault()
+    if(busy)return
+    const fields=e.target.elements
+    const data={firstName:fields.firstName.value,lastName:fields.lastName.value,
+      hometown:fields.city.value+', '+fields.state.value,number:fields.number.valueAsNumber,model:fields.model.value}
+    for(const key of skills)data[key]=fields[key].valueAsNumber
+    try{
+      const saved=savePlayer(team,slot,data)
+      render(saved.name+' saved.')
+    }catch(err){announce(err.message,true)}
+  }
+  root.onclick=async e=>{
+    e.stopPropagation()
+    const action=e.target.closest('button')?.dataset.edit
+    if(!action||busy)return
+    if(action==='import'&&onImport){
+      if(dirty)return announce('Save or undo your player edits before importing a roster.',true)
+      stop()
+      return onImport(team,()=>render('Roster imported.'))
+    }
+    if(action==='exit')return navigate(action)
+    if(action==='prev'||action==='next')return navigate('team-'+((team.index+(action==='prev'?-1:1)+teams.length)%teams.length))
+    if(action.startsWith('slot-'))return Number(action.slice(5))!==slot&&navigate(action)
+    if(action==='cancel')return render('Changes undone.')
+    if(action==='reset'){
+      const p=originalRoster(team)[slot],inputs=$('form').elements
+      for(const k of ['firstName','lastName','number','model',...skills]){
+        inputs[k].value=p[k]
+        if(skills.includes(k))inputs[k].nextElementSibling.firstElementChild.style.width=p[k]+'%'
+      }
+      inputs.city.value=team.city
+      inputs.state.value=team.id
+      edited()
+      announce('Default profile and ratings loaded. Save player to apply.')
+      return
+    }
+    if(action==='stop')return stop()
+    if(action==='default')return setTrack('')
+    if(action==='preview'){
+      stop()
+      const current=revision
+      $('.ed-preview').classList.add('ed-playing')
+      timer=setTimeout(()=>$('.ed-preview')?.classList.remove('ed-playing'),4200)
+      try{await audio.preview(person)}
+      catch(err){if(current===revision){stop();announce(err.message||'Unable to preview this track.',true)}}
+    }
+    if(action==='upload')return uploaded?confirm('replace'):$('input[type=file]').click()
+    if(action==='remove')return confirm('remove')
+    if(action==='stay'||action==='accept'){
+      const next=pending
+      pending=null
+      const dialog=$('dialog')
+      dialog.close()
+      dialog.remove()
+      if(action==='stay')return
+      if(next==='replace')return $('input[type=file]').click()
+      if(next==='remove')return changeFile(null)
+      changePlayer(next)
+    }
+  }
+  root.onkeydown=e=>{
+    e.stopPropagation()
+    if(!busy&&e.key==='Escape'&&!$('dialog[open]'))navigate('exit')
+  }
+  render()
+}

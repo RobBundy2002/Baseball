@@ -1,3 +1,4 @@
+import {customAnimal} from './mascots.js'
 // Original league marks. Each animal is drawn in a 200-unit design space.
 const ink = '#071524', light = '#fff8e9'
 const path = (d, fill=ink) => '<path fill="'+fill+'" d="'+d+'"/>'
@@ -37,10 +38,12 @@ function animal(t){
   )+path(owl?'M83 121L100 108L117 121L100 164Z':'M78 139L89 132L111 132L122 139L100 159Z',owl?gold:ink)+path('M88 138L95 135L109 138L94 141Z',light)
 }
 export function logo(t){
-  return '<svg class="mascot" viewBox="0 0 200 200" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+animal(t)+
+  return '<svg class="mascot" viewBox="0 0 200 200" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+(customAnimal(t)||animal(t))+
   '<g fill="'+ink+'" stroke="'+light+'" stroke-width="2"><path d="M75 158H125L119 181L100 190L76 181Z"/></g><text x="100" y="180" fill="white" text-anchor="middle" font-size="20" font-weight="900" font-family="Barlow Condensed,sans-serif">'+t.id+'</text></svg>'
 }
 export const icons = {
+ settings:'M3 6H7M11 6H21M3 12H14M18 12H21M3 18H6M10 18H21M7 6A2 2 0 1 0 11 6A2 2 0 1 0 7 6M14 12A2 2 0 1 0 18 12A2 2 0 1 0 14 12M6 18A2 2 0 1 0 10 18A2 2 0 1 0 6 18',
+ trophy:'M6 3H18V10A6 6 0 0 1 6 10ZM6 5H2V7Q2 12 7 12M18 5H22V7Q22 12 17 12M12 16V21M7 21H17',replay:'M3 11A9 9 0 1 1 5 18M3 4V11H10M10 9L16 12L10 15Z',
  swap:'M3 7H20L15 2M21 17H4L9 22', next:'M9 5L16 12L9 19',prev:'M15 5L8 12L15 19',
  shuffle:'M2 6H5C10 6 14 18 18 18H22M18 14L22 18L18 22M2 18H5L9 14M14 9L17 6H22L18 2M22 6L18 10',
  close:'M5 5L19 19M5 19L19 5',expand:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',

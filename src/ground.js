@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {fence} from './data/teams.js'
+export const backstopRadius=13.7
 export const side = 27.432 / Math.SQRT2
 export const bases = [[0,0],[side,-side],[0,-2*side],[-side,-side],[0,0]]
 export const positions = [[0,-18.44],[0,1.25],[19.5,-23],[10,-33],[-19.5,-23],[-10,-33],[-40,-65],[0,-85],[40,-65]]
@@ -24,25 +25,32 @@ export function field(team){
     ctx.scale(16,16)
     ctx.translate(128,153)
     ctx.fillStyle='#344e40';ctx.fillRect(-128,-153,256,192)
-    ctx.fillStyle='#aa6643'
-    ctx.beginPath()
-    ctx.moveTo(-15,6)
-    ctx.lineTo(-84,-63)
-    for(let i=-50;i<=50;i++){
-      const a=i*Math.PI/200
-      ctx.lineTo(...direction(a,fence(team,a)+1.35))
+    // Follow both quarter-circle foul corners and the outfield fence so
+    // the warning track keeps its width around differently shaped parks.
+    const outline=inset=>{
+      const r=backstopRadius-inset
+      const L=fence(team,-Math.PI/4),R=fence(team,Math.PI/4)
+      ctx.beginPath()
+      ctx.moveTo(-r/Math.SQRT2,r/Math.SQRT2)
+      const bend=(sign,length,from,to)=>{
+        for(let j=0;j<=12;j++){
+          const t=from+(to-from)*j/12
+          const u=length-backstopRadius+r*Math.cos(t*Math.PI/2),v=r*Math.sin(t*Math.PI/2)
+          ctx.lineTo(sign*(u+v)/Math.SQRT2,(v-u)/Math.SQRT2)
+        }
+      }
+      bend(-1,L,1,0)
+      for(let i=-50;i<=50;i++){
+        const angle=i*Math.PI/200
+        ctx.lineTo(...direction(angle,fence(team,angle)-inset))
+      }
+      bend(1,R,0,1)
+      ctx.arc(0,0,r,Math.PI/4,3*Math.PI/4)
+      ctx.closePath()
     }
-    ctx.lineTo(84,-63);ctx.lineTo(15,6)
-    ctx.lineTo(10,16);ctx.lineTo(-10,16);ctx.fill()
-    ctx.beginPath()
-    ctx.moveTo(-13,0)
-    for(let i=-50;i<=50;i++){
-      let a=i*Math.PI/200
-      let [x,z]=direction(a,fence(team,a)-4.5)
-      ctx.lineTo(x+i/10,z+Math.abs(i)/10)
-    }
-    ctx.lineTo(13,0);ctx.arc(0,0,13,0,Math.PI)
-    ctx.closePath()
+    outline(-.55)
+    ctx.fillStyle='#a65f3b';ctx.fill()
+    outline(4.15)
     ctx.save();ctx.clip()
     ctx.fillStyle='#3b823d';ctx.fillRect(-128,-153,256,192)
     const mow=(ang,alpha)=>{
@@ -72,9 +80,16 @@ export function field(team){
     disk(0,0,4.1,dirt)
     disk(0,-18.44,2.8,dirt)
     for(let s of [-1,1]){
-      ctx.beginPath();ctx.moveTo(0,.2);ctx.lineTo(s*83,-82.8)
+      const distance=fence(team,s*Math.PI/4)/Math.SQRT2
+      ctx.beginPath();ctx.moveTo(0,.2);ctx.lineTo(s*distance,-distance+.2)
       ctx.lineWidth=.12;ctx.strokeStyle='#fff6de';ctx.stroke()
       ctx.lineWidth=.06;ctx.strokeRect(.37*s,-1.12,1.16*s,2)
+      ctx.save()
+      ctx.rotate(s*Math.PI/4)
+      ctx.strokeRect(4.55*s,-30,2*s,5.7)
+      ctx.strokeStyle='#fff6de90';ctx.lineWidth=.08
+      ctx.beginPath();ctx.arc(9.1*s,-4.4,1.26,0,Math.PI*2);ctx.stroke()
+      ctx.restore()
       ctx.save();ctx.translate(9*s,-3.5);ctx.rotate(s*.785)
       ctx.fillStyle='#ffffffc0';ctx.textAlign='center'
       ctx.font='italic 900 3px "Barlow Condensed",sans-serif';ctx.fillText(team.id,0,0);ctx.restore()
@@ -114,5 +129,20 @@ export function field(team){
   field.rotation.x=-Math.PI/2
   field.position.z=-57
   field.receiveShadow=true
+  // A sloped patch with matching turf UVs blends the pitcher's mound
+  // into the diamond and leaves the pitching rubber slightly proud.
+  const raised=new T.RingGeometry(0,2.76,48,10)
+  const {position,uv}=raised.attributes
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i)
+    const d=Math.hypot(x,y),t=Math.max(0,(d-.63)/2.13)
+    position.setZ(i,.004+.212*(1-t*t*(3-2*t)))
+    uv.setXY(i,.5+x/256,.5+(y+18.44-57)/192)
+  }
+  raised.computeVertexNormals()
+  const mound=new T.Mesh(raised,mat)
+  mound.position.y=18.44-57
+  mound.receiveShadow=true
+  field.add(mound)
   return field
 }

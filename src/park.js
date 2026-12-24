@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { fence } from './data/teams.js'
-import { bases,canvasTex,field,direction,random } from './ground.js'
+import { bases,canvasTex,field,direction,random,backstopRadius } from './ground.js'
 
 const PI=Math.PI
 export const times=['Golden hour','Day game','Night game']
@@ -52,7 +52,7 @@ export function ballpark(team,time){
   // Static details are grouped by primitive so the crowd and railings cost a few draws.
   const batches=new Map(), temp=new T.Object3D()
   const shapes={box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,12),
-    spire:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5),head:new T.IcosahedronGeometry(.5,0),
+    spire:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5),
     mesa:new T.CylinderGeometry(.31,.5,1,9),lit:new T.BoxGeometry()}
   function put(type,color,x,y,z,w,h,d,ry=0,rx=0,rz=0){
     if(!batches.has(type))batches.set(type,[])
@@ -69,13 +69,16 @@ export function ballpark(team,time){
     temp.updateMatrix();batches.get('box').push([temp.matrix.clone(),color])
   }
   function sign(x,y,z,w,h,angle,texture){
-    const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:texture}))
+    // Keep distant graphics separate from their backing even on lower
+    // precision depth buffers when viewed from home plate.
+    const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({
+      map:texture,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
+    }))
     m.position.set(x,y,z);m.rotation.y=angle;root.add(m)
   }
   root.add(field(team))
   for(let i=1;i<=3;i++)box('#fff9ea',bases[i][0],.055,bases[i][1],.51,.11,.51,PI/4)
   box(white,0,.235,-18.44,.61,.05,.15)
-  put('mesa','#be754c',0,.103,-18.44,4.78,.21,4.78)
   const plate=new T.Shape()
   plate.moveTo(0,-.21);plate.lineTo(-.22,0);plate.lineTo(-.22,.22);plate.lineTo(.22,.22);plate.lineTo(.22,0);plate.closePath()
   const plateMesh=new T.Mesh(new T.ShapeGeometry(plate),new T.MeshBasicMaterial({color:0xfffafa,side:T.DoubleSide}))
@@ -89,114 +92,232 @@ export function ballpark(team,time){
     ctx.fillRect(0,0,768,96);ctx.fillStyle=i===2?dark:'white'
     ctx.font='italic 900 65px "Barlow Condensed",sans-serif';ctx.textAlign='center';ctx.fillText(txt,384,70,704)
   }))
-  function stand(x,z,rot,w,count,baseY,roof=false){
-    const cs=Math.cos(rot),sn=Math.sin(rot)
-    const at=(s,h,r)=>[x+s*cs-r*sn,baseY+h,z-s*sn-r*cs]
-    const block=(c,s,h,r,width,height,depth)=>box(c,...at(s,h,r),width,height,depth,rot)
-    block('#394258',0,-.8,0,w,1.6,1)
-    for(let row=0;row<count;row++){
-      const y=row*.57, back=row*.91
-      block(seats,0,y-.24,back,z>13?w+back*.23:w,.6,1)
-      for(let s=-w/2+.6;s<w/2-.35;s+=.73){
-        const close=z>13
-        if(rng()<.11||(!close&&Math.abs(s)<.76))continue
-        const h=.48+rng()*.34
-        const loc=at(s,y+h*.46,back)
-        const shirt=people[Math.floor(rng()*people.length)],face=skin[Math.floor(rng()*4)]
-        if(close){
-          put('rock',shirt,...loc,.55,h*1.26,.42,rot)
-          put('rock',face,...at(s,y+h+.085,back),.26,.32,.27)
-          put('rock',rng()<.35?hue:'#19273c',...at(s,y+h+.19,back),.31,.18,.32)
-          block(dark,s,y+h+.165,back-.14,.235,.037,.2)
-          for(const side of [-1,1]){
-            put('rock',shirt,...at(s+side*.22,y+h*.7,back),.17,.26,.22)
-            put('round',face,...at(s+side*.22,y+h*.44,back-.04),.116,.28,.11,rot,.32)
-          }
-        }else{
-          box(shirt,...loc,.44,h,.39,rot)
-          put('head',face,...at(s,y+h+.105,back),.28,.31,.29)
-        }
+  // A single closed wall runs from the left pole to the right, around the
+  // bullpens, along the dugouts and through the arc behind home plate.
+  const wall=[],fans=[]
+  const cf=fence(team,0)
+  const boardX=((seed%3)-1)*7,boardZ=-cf-4.6
+  const boardY=14+seed%3
+  const boardW=26+seed%6
+  const sections=24,curve=6,straight=8,backstop=8
+  const radius=backstopRadius
+  const node=(x,z,height,depth,base,zone)=>{
+    const distance=Math.hypot(x,z+49)
+    wall.push({x,z,height,depth,base,zone,dx:x/distance,dz:(z+49)/distance})
+  }
+  for(let i=0;i<sections;i++){
+    const a=(i/sections-.5)*PI/2
+    node(...direction(a,fence(team,a)),team.wall,2.2,team.wall+.2,'fence')
+  }
+  // Quarter-circle returns keep the seats continuous past each foul pole.
+  const firstLeft=sections+curve+straight+backstop
+  function foulLine(s){
+    const dist=fence(team,s*PI/4)
+    const add=(u,w,h,d,y,zone)=>node(s*(u+w)/Math.SQRT2,(w-u)/Math.SQRT2,h,d,y,zone)
+    for(let i=0;i<curve+straight;i++){
+      const index=s===1?i:curve+straight-i
+      if(index<curve||(s===-1&&index===curve)){
+        const t=index/curve
+        add(dist-radius+radius*Math.cos(t*PI/2),radius*Math.sin(t*PI/2),
+          team.wall+(1.65-team.wall)*t,2.2+t*5.1,team.wall+.2+(2.9-team.wall)*t,'corner')
+      }else{
+        const t=(index-curve)/straight
+        add((dist-radius)*(1-t),radius,t<.5?1.65:t>.89?2.04:1.14,7.3-Math.max(0,t-.5)*8.2,3.1-.72*t,'line')
       }
     }
-    const y=count*.57
-    block('#8193a2',0,y+.45,count*.91,w,.9,.4)
-    block(hue,0,y+.65,count*.91,w,.26,.45)
-    if(roof){
-      for(let s of [-w*.44,w*.44])block(dark,s,y+1.6,count*.88,.24,6,.24)
-      block(dark,0,y+4.4,count*.6,w,.55,count*.74)
-      block('#e3dcca',0,y+4.45,count*.2,w,.54,.34)
-      put('lit','#fff3cb',...at(0,y+4,count*.26),w*.87,.15,.15,rot)
+  }
+  foulLine(1)
+  for(let i=0;i<backstop;i++){
+    const theta=PI/4-i*PI/(2*backstop)
+    node(radius*Math.sin(theta),radius*Math.cos(theta),2.04,3.2,2.38,'plate')
+  }
+  foulLine(-1)
+  // Keep shared vertices at every section boundary. This closes the gaps
+  // caused by rotating rectangular seating blocks independently at each bend.
+  const vertices=[],tints=[],indices=[],palette=new Map()
+  const tint=c=>{
+    if(!palette.has(c))palette.set(c,new T.Color(c))
+    return palette.get(c)
+  }
+  function panel(c,a,b,d,e){
+    const k=vertices.length/3
+    vertices.push(...a,...b,...d,...e)
+    const {r,g,b:blue}=tint(c)
+    for(let i=0;i<4;i++)tints.push(r,g,blue)
+    indices.push(k,k+1,k+2,k,k+2,k+3)
+  }
+  const rowPitch=.86,rise=.51,count=14+seed%3
+  const edge=(a,y,offset=0)=>[a.x+a.dx*offset,y,a.z+a.dz*offset]
+  const seat=(a,y,step)=>edge(a,a.base+y,a.depth+step)
+  const distance=(a,b)=>Math.hypot(b[0]-a[0],b[2]-a[2])
+  const along=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f)
+  const facing=(a,b)=>-Math.atan2(b[2]-a[2],b[0]-a[0])
+  const masonry=['#733f32','#293d53','#27474b','#73503c'][seed%4]
+  const canopy=['#d4d9d9','#8195a4','#718b89','#bbc2c0'][seed%4]
+  for(let i=0;i<wall.length;i++){
+    const a=wall[i],b=wall[(i+1)%wall.length]
+    const out=i<sections,plate=a.zone==='plate'
+    const A=edge(a,0),B=edge(b,0),len=distance(A,B),rot=facing(A,B)
+    const [x,,z]=along(A,B,.5)
+    const h=Math.min(a.height,b.height),n=[Math.sin(rot),Math.cos(rot)]
+    const strip=(c,h1,r1,h2,r2)=>panel(c,seat(a,h1,r1),seat(b,h1,r1),seat(b,h2,r2),seat(a,h2,r2))
+    const lineIndex=i>=firstLeft?i-firstLeft:i-sections-curve
+    const dugout=a.zone==='line'&&lineIndex>0&&lineIndex<straight-1
+    const pen=dugout&&((i>=firstLeft&&lineIndex>=4)||(i<firstLeft&&lineIndex<=3))
+    panel(out?'#143c40':plate?'#0c2430':'#183c3d',edge(a,-.35),edge(b,-.35),edge(b,b.height),edge(a,a.height))
+    beam(out?'#ffcb43':plate?'#46636b':dark,edge(a,a.height),edge(b,b.height),.16)
+    if(!dugout||pen){
+      const marker=i===0||i===sections-1||i===sections/2
+      const ad=marker?canvasTex(384,96,c=>{
+        c.fillStyle='#143c40';c.fillRect(0,0,384,96);c.fillStyle='white';c.textAlign='center'
+        c.font='bold 85px sans-serif';c.fillText(team.dims[i===0?0:i===sections-1?2:1],192,80)
+      }):banners[(i+seed)%8]
+      sign(x+n[0]*.04,h*.52,z+n[1]*.04,len*.95,Math.min(h*.75,marker?2.2:len*.165),rot,ad)
+    }
+    // Ground-level dugout with a bench, padded rail, open front and team roof.
+    const P=(s,y,d)=>[x+s*n[1]-n[0]*d,y,z-s*n[0]-n[1]*d]
+    const local=(c,s,y,d,w,dy,dz)=>box(c,...P(s,y,d),w,dy,dz,rot)
+    panel(pen?'#56834a':'#303f48',edge(a,.016),edge(b,.016),edge(b,.016,b.depth),edge(a,.016,a.depth))
+    if(dugout&&!pen){
+      local('#0b1622',0,1.17,2.26,len,2.4,.28)
+      local('#916044',0,.58,1.72,len-.3,.12,.43)
+      local('#18263a',0,2.42,1.38,len+.03,.2,3.1)
+      local(hue,0,2.47,-.18,len,.1,.11)
+      const roofAd=new T.Mesh(new T.PlaneGeometry(len*.82,1.45),new T.MeshBasicMaterial({map:banners[lineIndex===2||lineIndex===5?2:6]}))
+      roofAd.position.set(...P(0,2.55,1.38));roofAd.rotation.set(-PI/2,rot,0,'YXZ')
+      root.add(roofAd)
+      for(let j=0;j<4;j++)local('#557377',(j/4-.5)*len,1.62,.04,.076,1.58,.076)
+      local('#82aeb4',0,1.36,.02,len,.068,.068)
+      for(let k=-3;k<=3;k++){
+        const p=(k+.14)*len/8
+        if(rng()<.24)continue
+        put('rock',x>0?'#e6e4de':dark,...P(p,1.13,1.41),.56,.85,.43,rot)
+        put('rock',skin[(k+3)%4],...P(p,1.67,1.41),.26,.31,.28)
+        put('rock',x>0?dark:hue,...P(p,1.78,1.41),.3,.16,.3)
+      }
+    }else if(pen){
+      local('#4b7744',0,.02,1.95,len,.06,3.66)
+      for(const side of [-1,1])local('#ad6845',0,.056,2.03+side*.85,len,.04,.94)
+      local('#e4e2da',0,.081,2.03,.12,.04,3)
+      for(let j=0;j<4;j++)local('#334e52',(j/4-.5)*len,1.84,.28,.06,2.25,.06)
+      local('#405755',0,2.96,.28,len,.066,.066)
+    }else{
+      panel('#172d38',edge(a,a.height),edge(b,b.height),seat(b,-.08,0),seat(a,-.08,0))
+    }
+    strip(masonry,-3.95,0,-rise,0)
+    const center=out&&Math.abs(x-boardX)<boardW*.49
+    const tier=(rows,start,base,upper)=>{
+      for(let j=0;j<rows;j++){
+        const y=base+j*rise,r=start+j*rowPitch
+        strip(seats,y-rise,r,y,r)
+        strip('#415362',y,r,y,r+rowPitch)
+        const L=seat(a,y,r+.45),R=seat(b,y,r+.45)
+        const w=distance(L,R),dir=facing(L,R)
+        const aisle=i%2===0||w>10
+        if(aisle){
+          const frac=.42/w
+          const x1=seat(a,y+.015,r),x2=seat(b,y+.015,r)
+          const x3=seat(a,y+.015,r+rowPitch),x4=seat(b,y+.015,r+rowPitch)
+          panel('#97a3a8',along(x1,x2,.5-frac),along(x1,x2,.5+frac),along(x3,x4,.5+frac),along(x3,x4,.5-frac))
+        }
+        if(center&&!upper)continue
+        const columns=Math.floor(w/.65)
+        for(let col=0;col<columns;col++){
+          const frac=(col+.5)/columns
+          if(aisle&&Math.abs(frac-.5)*w<.6||rng()<.105)continue
+          const pos=along(L,R,frac)
+          fans.push([pos,dir,rng()*.25+.85,people[Math.floor(rng()*people.length)],skin[Math.floor(rng()*4)],plate&&!upper])
+        }
+      }
+      const end=start+rowPitch*rows,top=base+rise*rows
+      strip('#354655',top-rise,end,top+.72,end)
+      strip(hue,top+.72,end,top+.92,end)
+      return [top,end]
+    }
+    const [top,end]=tier(count,0,0,false)
+    // Glass-fronted suites run above the continuous field level. The open
+    // center-field sightline preserves each city's skyline behind the board.
+    const upper=!out||Math.abs(x)>47+(seed%3)*6
+    if(upper){
+      strip('#182c40',top+.9,end,top+2.75,end)
+      strip('#88b2b7',top+2.75,end,top+2.95,end)
+      for(let k=0;k<5;k++){
+        const from=along(seat(a,top+.75,end),seat(b,top+.75,end),k/5)
+        const to=from.slice();to[1]+=2.05;beam('#697d86',from,to,.11)
+      }
+      const lip=end-2.5
+      strip('#253546',top+2.95,end,top+2.95,lip)
+      strip(hue,top+2.95,lip,top+3.14,lip)
+      strip(dark,top+3.14,lip,top+3.82,lip)
+      strip('#b6cfd1',top+3.82,lip,top+3.91,lip)
+      const [y,r]=tier(10,lip,top+4.28,true)
+      const roof=!(seed%3===0&&out)
+      if(roof){
+        const left=seat(a,y+3.35,r-7.3),right=seat(b,y+3.35,r-7.3)
+        strip(canopy,y+3.35,r-7.3,y+2.98,r+1)
+        strip('#213b4a',y+3.35,r-7.3,y+3.75,r-7.3)
+        beam('#9caeb3',seat(a,y,r),seat(a,y+3.12,r),.18)
+        beam('#90a3ac',seat(a,y+1.14,r),left,.14)
+        beam(night?'#ffffdc':hue,left,right,.15)
+      }
     }
   }
-  for(let i=-12;i<12;i++){
-    const a=direction(i*PI/48,fence(team,i*PI/48)),end=direction((i+1)*PI/48,fence(team,(i+1)*PI/48))
-    const x=(a[0]+end[0])/2,z=(a[1]+end[1])/2
-    const w=Math.hypot(end[0]-a[0],end[1]-a[1]),rot=-Math.atan2(end[1]-a[1],end[0]-a[0])
-    const h=team.wall, cs=Math.cos(rot),sn=Math.sin(rot)
-    box('#143c40',x,h/2-.5,z,w+.15,h+1,.5,rot)
-    box('#ffcb43',x,h,z,w+.16,.14,.54,rot)
-    const marker=i===-12||i===11||i===0
-    const ad=marker?canvasTex(384,96,c=>{
-      c.fillStyle='#143c40';c.fillRect(0,0,384,96);c.fillStyle='white';c.textAlign='center'
-      c.font='bold 85px sans-serif';c.fillText(team.dims[i===0?1:i<0?0:2],192,80)
-    }):banners[(i+12+seed)%8]
-    sign(x+sn*.27,h*.53,z+cs*.27,w*.95,marker?2:1.3,rot,ad)
-    if(Math.abs(i+.5)>2 && (Math.abs(i+.5)>6 || (i+seed)%4!==0))
-      stand(x-sn*1.75,z-cs*1.75,rot,w+.5,6+(seed+Math.abs(i))%9,h,seed%3===1&&Math.abs(i)>7)
-  }
+  const concrete=new T.BufferGeometry()
+  concrete.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  concrete.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+  concrete.setIndex(indices);concrete.computeVertexNormals()
+  root.add(new T.Mesh(concrete,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})))
+  // The same pole position is shared by the chalk stripe, seating and wall.
   for(let s of [-1,1]){
     const [px,pz]=direction(s*PI/4,fence(team,s*PI/4))
-    cylinder('#ffce18',px,11,pz,.29,22)
-    for(let r=0;r<32;r++)box('#fecb22',px-s*.45,5+r*.5,pz-.4,1.2,.072,.08,-s*PI/4)
-    const endX=s*(12.5+8.5*8.18),endZ=6-8.5*8.18
-    const length=Math.hypot(endX-px,endZ-pz)
-    const corner=Math.atan2(-s*(endZ-pz),s*(endX-px))
-    box('#143c40',(endX+px)/2,1.14,(endZ+pz)/2,length+.35,2.31,.54,corner)
-    box('#ffcb43',(endX+px)/2,2.31,(endZ+pz)/2,length+.35,.12,.57,corner)
-    stand((endX+px)/2-Math.sin(corner)*2,(endZ+pz)/2-Math.cos(corner)*2,corner,length,10,2.3)
-    for(let i=0;i<9;i++){
-      const x=s*(12.5+i*8.18),z=6-i*8.18,rot=-s*3*PI/4
-      box('#163a3f',x,1,z,11.65,2.1,.6,rot)
-      sign(x-.26*s,1,z-.26,11.45,1.42,rot,banners[(seed+i)%8])
-      const seatsY=i<3?3.5:2.1
-      if(i<3)box('#182539',x+s,3.15,z+1,11.63,.43,4,rot)
-      stand(x+s*1.65,z+1.65,rot,11.75,17,seatsY)
-      if(i<6)stand(x+s*12.2,z+12.2,rot,11.75,13,14,seed%2===1||i<3)
-    }
+    cylinder('#ffce18',px,11,pz,.26,22)
+    for(let r=0;r<32;r++)box('#fecb22',px-s*.45,5+r*.5,pz-.4,1.2,.062,.08,-s*PI/4)
+    cylinder('#ffce18',px-s*.9,12.75,pz-.8,.09,15.6)
   }
-  for(let i=-3;i<=3;i++){
-    const rot=-i*PI/14, x=Math.sin(rot)*14,z=Math.cos(rot)*14
-    box(dark,x,1.04,z,3.34,2.1,.56,rot+PI)
-    box('#435b62',x,2.12,z,3.34,.12,.64,rot+PI)
-    sign(x*.979,1.24,z*.979,3.08,.54,rot+PI,banners[(i+8)%8])
-    stand(x*1.065,z*1.065,rot+PI,3.52,19,2.14,true)
-  }
-
-  const cf=fence(team,0)
-  const boardX=((seed%3)-1)*12,boardZ=-cf-8
-  const boardY=12+seed%5
-  const boardW=26+seed%8
-  box('#0a2932',boardX,5,boardZ+.1,boardW,10,1)
+  populate(root,fans,tint)
+  box('#0a2932',boardX,5,boardZ-.45,boardW,10,1)
   for(let s of [-1,1])box(dark,boardX+s*9,7,boardZ,1,15,1)
   box('#10202c',boardX,boardY,boardZ,boardW+1,13,1.1)
   box(hue,boardX,boardY+6.4,boardZ,boardW+1,.38,1.3)
   let boardCtx
   const board=canvasTex(1024,416,c=>{boardCtx=c})
-  root.userData.board=(away,home,score=[0,0],inning=1)=>{
+  root.userData.board=(away,home,score=[0,0],inning=1,ticker)=>{
     const c=boardCtx
     c.fillStyle='#081826';c.fillRect(0,0,1024,416);c.textAlign='center'
     c.fillStyle=hue;c.fillRect(0,0,1024,100);c.fillStyle=dark;c.font='italic 900 72px "Barlow Condensed"'
     c.fillText(team.stadium.toUpperCase(),512,74,972)
     c.fillStyle='#fef9e6';c.font='italic 900 130px "Barlow Condensed"'
     c.fillText(away?away.id+'     '+score[0]+'   -   '+score[1]+'     '+home.id:team.nickname.toUpperCase(),512,268,966)
-    c.fillStyle=hue;c.font='700 52px "Barlow"';c.fillText(away?'INNING   '+inning+'    /    STATE LEAGUE':team.state.toUpperCase()+'   /   SLB',512,372,950)
+    c.fillStyle=hue;c.font='700 52px "Barlow"';c.fillText(ticker||(away?'INNING   '+inning+'    /    STATE LEAGUE':team.state.toUpperCase()+'   /   SLB'),512,372,950)
     board.needsUpdate=true
   }
   root.userData.board()
-  sign(boardX,boardY,boardZ+.59,boardW,12,0,board)
+  sign(boardX,boardY,boardZ+.66,boardW,12,0,board)
+  // Home colors flank the league pennant. Move the free edge in the wind.
+  const pennants=[]
   for(let i=-1;i<=1;i++){
     cylinder('#bcc9ce',boardX+i*9,boardY+9,boardZ,.15,7)
-    put('lit',i?hue:white,boardX+i*9+1.45,boardY+11.55,boardZ,2.9,1.5,.12)
+    const map=canvasTex(192,96,c=>{
+      c.fillStyle=i?hue:white;c.fillRect(0,0,192,96)
+      c.fillStyle=dark;c.fillRect(0,0,192,8);c.fillRect(0,88,192,8)
+      c.textAlign='center';c.font='italic 900 74px "Barlow Condensed"'
+      c.fillText(i?id:'SLB',96,73,158)
+    })
+    const cloth=new T.Mesh(new T.PlaneGeometry(3.7,1.85,10,2),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
+    cloth.position.set(boardX+i*9+1.85,boardY+11.45,boardZ)
+    root.add(cloth);pennants.push(cloth.geometry.attributes.position)
+  }
+  const crowdMotion=root.userData.animate
+  root.userData.animate=(t,cheer)=>{
+    crowdMotion(t,cheer)
+    pennants.forEach((pos,j)=>{
+      for(let k=0;k<pos.count;k++){
+        const u=(k%11)/10,phase=u*6.8-4.6*t+j*.95
+        pos.setZ(k,.46*Math.sin(phase)*u)
+        pos.setY(k,(1-Math.floor(k/11))*.925+u*(Math.cos(phase*.8)*.2-.13))
+      }
+      pos.needsUpdate=true
+    })
   }
   const lamp=canvasTex(128,128,c=>{
     let grad=c.createRadialGradient(64,64,0,64,64,64)
@@ -327,9 +448,98 @@ export function ballpark(team,time){
   root.userData.fog=new T.FogExp2(night?'#152641':sunset?'#e2a891':'#acd9f5',night?.0037:.00335)
   return root
 }
+// Draw a section of fans with one instanced mesh. The shirt and face use
+// independent palettes, and the terrace nearest home gets caps and sleeves.
+function populate(root,fans,tint){
+  const clock={value:0},cheers={value:0}
+  root.userData.animate=(t,cheer=0)=>{
+    const dt=Math.max(0,Math.min(.1,t-clock.value))
+    clock.value=t
+    cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
+  }
+  const groups=Array.from({length:9},()=>[])
+  for(const fan of fans){
+    const [[x,,z],,,,,close]=fan
+    const section=Math.floor((Math.atan2(z+45,x)+Math.PI)*4/Math.PI)%8
+    groups[close?8:section].push(fan)
+  }
+  const material=new T.MeshLambertMaterial({vertexColors:true})
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.stadiumTime=clock;shader.uniforms.cheers=cheers
+    // Instance translation supplies a stable phase independent of frame rate.
+    shader.vertexShader='attribute vec3 skinTone; uniform float stadiumTime, cheers;\n'+shader.vertexShader
+      .replace('#include <color_vertex>',`
+        vColor=vec4(instanceColor*color.r + skinTone*color.g + vec3(.028,.052,.09)*color.b,1.);
+      `)
+      .replace('#include <begin_vertex>',`
+        vec3 transformed=position;
+        float phase=dot(instanceMatrix[3].xz,vec2(8.21,17.91));
+        float wave=sin(phase+stadiumTime*(1.6+fract(phase)));
+        float impulse=max(0.,sin(phase+stadiumTime*6.3));
+        transformed.y+=(wave*.026+cheers*(.15+.24*impulse))*smoothstep(0.,.5,position.y);
+        transformed.x+=wave*(.027+cheers*.04)*position.y;
+      `)
+  }
+  for(let j=0;j<groups.length;j++){
+    const rows=groups[j]
+    if(!rows.length)continue
+    const geometry=spectator(j===8)
+    const mesh=new T.InstancedMesh(geometry,material,rows.length)
+    const faces=new T.InstancedBufferAttribute(new Float32Array(rows.length*3),3)
+    geometry.setAttribute('skinTone',faces)
+    const transform=new T.Object3D()
+    rows.forEach(([pos,rot,size,shirt,skin],i)=>{
+      transform.position.set(...pos)
+      transform.scale.set(.94,size,.94)
+      transform.rotation.y=rot+Math.sin(i*6.86)*.28
+      transform.updateMatrix()
+      mesh.setMatrixAt(i,transform.matrix)
+      mesh.setColorAt(i,tint(shirt))
+      const {r,g,b}=tint(skin);faces.setXYZ(i,r,g,b)
+    })
+    root.add(mesh)
+  }
+}
+
+function spectator(close){
+  const points=[],colors=[],indices=[]
+  const shirt=[1,0,0],face=[0,1,0],navy=[0,0,1]
+  // Elliptical rings taper toward the shoulder, chin and brim.
+  function form(color,rings,n,x=0,z=0){
+    const start=points.length/3
+    for(const [y,w,d] of rings)for(let j=0;j<n;j++){
+      const a=j*2*PI/n
+      points.push(x+w*Math.sin(a),y,z+d*Math.cos(a))
+      colors.push(...color)
+    }
+    for(let i=0;i<rings.length-1;i++)for(let j=0;j<n;j++){
+      const a=start+i*n+j,b=start+i*n+(j+1)%n
+      indices.push(a,b,b+n,a,b+n,a+n)
+    }
+  }
+  const n=close?9:5
+  form(shirt,[[.02,.195,.16],[.54,.258,.14],[.63,.1,.11]],n)
+  form(face,[[.605,.064,.084],[.79,.119,.126]],n,0,.035)
+  form(navy,[[.78,.13,.136],[.917,.012,.012]],n,0,.031)
+  if(close){
+    form([.28,0,.72],[[.779,.116,.081],[.804,.109,.081],[.81,.006,.006]],8,0,.16)
+    form(navy,[[.592,.142,.12],[.635,.093,.101]],9)
+    for(const s of [-1,1]){
+      form(shirt,[[.368,.079,.081],[.518,.085,.086],[.57,.014,.014]],6,s*.216,.002)
+      form(face,[[.15,.038,.057],[.38,.063,.068]],6,s*.218,.038)
+      form(navy,[[.733,.011,.009],[.75,.011,.009]],5,s*.047,.145)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  return geo
+}
 export function dispose(group){
   const maps=new Set()
   group.traverse(o=>{
+    if(o.isSkinnedMesh)o.skeleton.dispose()
     if(o.isInstancedMesh||o.isLight)o.dispose?.()
     if(o.geometry&&!o.isSprite)o.geometry.dispose()
     if(o.material?.map)maps.add(o.material.map)

@@ -1,0 +1,105 @@
+.settings{
+  --face:#0c1c30f7;
+  --stroke:#b8d8ff30;
+  position:absolute;inset:0;overflow:auto;pointer-events:auto;scrollbar-width:thin;
+  background:linear-gradient(158deg,#031021ed,#0b1c33c9 40%,#040d1cef),
+    radial-gradient(ellipse at 70% 30%,color-mix(in srgb,var(--team) 49%,transparent),transparent 55%);
+}
+.ed-shell{width:min(94%,1100px);margin:auto;padding:17px 0 22px}
+.ed-nav,.ed-heading,.ed-row,.ed-player,.ed-club,.ed-actions>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.settings button:not(.primary){border:1px solid var(--stroke);background:#0d2138;min-height:39px;border-radius:7px;padding:8px 14px}
+.settings button:not(.primary):enabled:hover,.settings button.ed-playing:not(.primary){color:var(--lime);border-color:var(--lime);background:#172f38}
+.settings button:not(.primary).ed-link{color:var(--lime);background:none;border-color:transparent}
+.settings button:disabled{cursor:default;opacity:.44}
+.settings button .icon{width:1em}
+.settings button.primary{font-size:1.35rem;height:43px}
+.settings[aria-busy] button,.settings[aria-busy] select{pointer-events:none;opacity:.54}
+.ed-heading{margin:clamp(14px,2vh,24px) 0}
+.ed-heading h2{font-size:clamp(2rem,5vh,3rem)}
+.ed-kicker,.ed-group,.ed-card label{font:700 .73rem/1.3 Barlow;letter-spacing:.105em;text-transform:uppercase;color:var(--mist)}
+.ed-heading .ed-kicker{color:var(--lime)}
+.ed-club .mascot{width:54px;filter:drop-shadow(0 4px 0 #06131a99)}
+.ed-club{max-width:74%}
+.settings button.ed-import:not(.primary){flex:none;background:#172d38;color:var(--lime);border-color:#d1fa3f56}
+.settings input:not([type=range]),.settings select{min-width:0;width:100%;height:40px;border-radius:6px;background:#061325;border:1px solid var(--stroke);padding:7px 10px;font:700 1rem/1.25 Barlow;letter-spacing:0;color:white}
+.settings input:not([type=range]){cursor:text}
+.settings input:hover,.settings select:hover{border-color:var(--team)}
+.settings .ed-club select{height:46px;font:italic 800 1.3rem/1 var(--display);text-transform:uppercase}
+.ed-grid{display:grid;grid-template-columns:minmax(243px,30%) minmax(0,1fr);align-items:stretch;gap:17px}
+.ed-side,.ed-card{border-radius:14px;border:1px solid var(--stroke);background:var(--face);box-shadow:0 12px 28px #05112463;min-width:0}
+.ed-side{display:flex;flex-direction:column;padding:16px 9px 8px}
+.ed-side>.ed-row{padding:0 8px 12px}
+.ed-side select{display:none}
+.ed-side h3,.ed-card h3{color:#fff;font-size:1.5rem}
+.ed-list{overflow-y:auto;scrollbar-width:thin;height:0;flex:1;padding:1px 3px}
+.ed-group{display:block;position:sticky;top:0;color:var(--team);background:#0c1c30;font-size:.7rem;letter-spacing:.14em;padding:9px 11px;z-index:1}
+.ed-list button:not(.primary){background:none;border-color:transparent;width:100%;justify-content:flex-start;gap:11px;min-height:36px;padding:6px 9px}
+.ed-list button[aria-pressed="true"]:not(.primary){
+  background:linear-gradient(95deg,color-mix(in srgb,var(--team) 22%,#091724),#0b1c2a);
+  border-color:var(--team);box-shadow:inset 3px 0 var(--team)
+}
+.ed-list button b{font-size:.98rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-list button span,.ed-list button em{font:700 .83rem/1 Barlow;color:#afc0d5;min-width:21px}
+.ed-list button em{margin-left:auto;text-align:right}
+.ed-list button i{display:block;flex:none;width:6px;height:6px;background:var(--lime);border-radius:50%}
+.ed-card{--pad:clamp(16px,2vw,26px);padding:0 var(--pad) 16px;overflow:hidden}
+.ed-player{
+  margin:0 calc(-1 * var(--pad)) 17px;padding:12px var(--pad);justify-content:flex-start;gap:16px;
+  background:repeating-linear-gradient(115deg,#ffffff03 0 3px,transparent 3px 19px),
+    linear-gradient(94deg,color-mix(in srgb,var(--team) 23%,#061122),transparent);
+  border-top:3px solid var(--team);border-bottom:1px solid var(--stroke)
+}
+.ed-player svg{width:clamp(56px,8.3vh,76px);flex:none;filter:drop-shadow(0 5px 0 #06122296)}
+.ed-player h2{font-size:clamp(1.78rem,3.55vw,2.55rem);line-height:1.07;overflow-wrap:anywhere}
+.ed-player .ed-kicker{color:#e0efff}
+.ed-fields,.ed-skills{display:grid;gap:12px}
+.ed-fields{grid-template-columns:1fr 1fr minmax(122px,20%)}
+.ed-card label{display:grid;gap:5px;min-width:0}
+.ed-skills{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:14px}
+.ed-skills label span{height:3px;background:#2c3e54;border-radius:4px;overflow:hidden}
+.ed-skills label i{height:100%;background:var(--team);display:block}
+.ed-actions{margin:16px 0}
+.ed-audio{border-block:1px solid var(--stroke);margin-inline:calc(-1 * var(--pad));padding:14px var(--pad);background:#03102170;display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+.ed-card label.ed-volume{display:flex;flex-direction:row;align-items:center;gap:8px;letter-spacing:.06em}
+.ed-volume input{width:clamp(80px,10vw,140px);accent-color:var(--lime)}
+.ed-volume output{min-width:37px;text-align:right;font-size:.85rem;color:white;letter-spacing:0}
+.ed-song button{flex:none}
+.ed-song .icon{fill:currentColor}
+.ed-local{justify-content:flex-start}
+.ed-local button{flex:none}
+.ed-local p,.ed-message{font-size:.87rem;line-height:1.37;color:#abc0d7}
+.ed-message{padding-top:10px;font-weight:700;color:var(--lime)}
+.ed-message.ed-error{color:#ffad8e}
+.ed-confirm{width:min(94%,460px)}
+@media(max-width:945px){
+  .ed-grid{grid-template-columns:225px minmax(0,1fr);gap:12px}
+  .ed-list button:not(.primary){gap:6px;padding:5px}
+  .ed-song,.ed-local,.ed-actions{flex-wrap:wrap}
+  .settings .ed-song select{flex:1;min-width:165px}
+  .ed-local p{flex:1;min-width:190px}
+  .settings .ed-card button:not(.primary){padding:7px 9px;font-size:.91rem}
+}
+@media(max-width:760px){
+  .ed-grid{grid-template-columns:minmax(0,1fr)}
+  .ed-side{padding:10px}
+  .ed-side select{display:block}
+  .ed-list,.ed-side>.ed-row{display:none}
+  .ed-shell{width:95%}
+  .ed-heading{flex-wrap:wrap}
+  .ed-club{max-width:100%;width:100%;gap:6px;flex-wrap:wrap}
+  .settings .ed-club select{flex:1;min-width:140px}
+  .ed-club .mascot{width:41px}
+  .settings .ed-club select{font-size:1.07rem}
+  .settings .ed-nav button,.settings .ed-club button{padding:6px 9px;font-size:.85rem}
+  .ed-player{gap:9px}
+  .ed-fields{grid-template-columns:1fr 1fr;gap:9px}
+  .ed-fields label:last-child{grid-column:2;grid-row:2}
+  .ed-skills{gap:6px}
+  .ed-card label{font-size:.67rem;letter-spacing:.05em}
+  .ed-skills input[type=number]{padding:4px}
+  .ed-actions,.ed-actions>div{justify-content:center;gap:8px}
+  .ed-audio .ed-row{flex-wrap:wrap}
+  .ed-audio h3{font-size:1.28rem}
+  .ed-nav .brand{font-size:1.04rem}
+  .ed-player .ed-kicker{font-size:.68rem}
+}

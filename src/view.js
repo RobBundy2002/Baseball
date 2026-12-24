@@ -50,7 +50,7 @@ export class View {
   }
   resize(){
     const w=innerWidth,h=innerHeight
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(2600000/(w*h))))
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt((this.economy?1100000:2450000)/(w*h))))
     this.renderer.setSize(w,h,false)
     this.camera.aspect=w/h
     this.camera.updateProjectionMatrix()
@@ -70,19 +70,26 @@ export class View {
     this.park.children[0].position.copy(pos)
   }
   rebuild(g){
-    dispose(this.crew)
-    this.crew=new T.Group();this.scene.add(this.crew)
+    const previous=this.models||new Map()
+    this.models=new Map()
     const add=(kind,person,team=g.defense,detail=true)=>{
-      const actor=player(team,team===g.opts.home,kind,person,detail)
+      const key=[kind,team.id,team.id===g.opts.home.id,person.id,person.number,person.model,person.lastName].join('|')
+      const actor=previous.get(key)||player(team,team.id===g.opts.home.id,kind,person,detail)
+      previous.delete(key);this.models.set(key,actor)
       this.crew.add(actor.root)
       return actor
     }
     this.fielders=g.fielders.map((_,i)=>add(i===0?'pitch':i===1?'catch':'glove',g.defense.roster[i===0?9:i-1],g.defense,i<2))
     this.batter=add('bat',g.hitter,g.offense)
     this.runners=[g.hitter,...g.on].map(r=>r?add('run',r,g.offense,false):null)
-    this.rosterKey=g.hitter.id+g.inning+g.outs+g.score[g.half].order
+    for(const unused of previous.values())dispose(unused.root)
+    this.rosterKey=this.lineupKey(g)
     this.lastHalf=g.half
-    this.actorGame=g
+    this.actorGame=g.cameraId
+    this.trace=[]
+  }
+  lineupKey(g){
+    return [g.hitter.id,g.pitcher.id,...g.on.map(r=>r?.id)].join('|')
   }
   project(x,y,z){
     const p=vec(x,y,z).project(this.camera)
@@ -115,6 +122,12 @@ export class View {
     return [2*(x-cx)/w*dir,2*(cy-y)/h]
   }
   render(g,t,dt,intro=0){
+    // Leave the simulation rate alone. On slow GPUs reduce pixel work before the first pitch.
+    if(g&&!this.economy&&dt>0){
+      this.slowFrames=dt>.034?(this.slowFrames||0)+1:0
+      if(this.slowFrames>=9){this.economy=true;this.resize()}
+    }
+    this.park.userData.animate?.(t,g?.active||g?.phase==='result'&&!!g.play?1:0)
     this.cursor.visible=this.drop.visible=this.baseball.visible=this.shade.visible=false
     this.ghosts.forEach(o=>o.visible=false)
     this.flags.forEach(o=>o.hidden=true)
@@ -125,16 +138,26 @@ export class View {
       const sway=Math.sin(t*.118)*7.4
       this.shot(vec(sway,26,-0+32),vec(-sway*.8,12,-59),Math.max(49,61-this.camera.aspect*6))
     }else{
-      if(this.actorGame!==g||this.lastHalf!==g.half||this.rosterKey!==g.hitter.id+g.inning+g.outs+g.score[g.half].order&&g.phase==='ready')this.rebuild(g)
-      const boardKey=g.runs.join()+g.inning
-      if(this.lastBoard!==boardKey||this.boardGame!==g){
-        this.park.userData.board(...g.teams,g.runs,g.inning);this.lastBoard=boardKey;this.boardGame=g
+      if(this.actorGame!==g.cameraId||this.lastHalf!==g.half||this.rosterKey!==this.lineupKey(g)&&!['result','final'].includes(g.phase))this.rebuild(g)
+      const ticker=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():
+        (g.half?'BOT ':'TOP ')+g.inning+'    /    '+g.balls+' – '+g.strikes+'    /    '+g.outs+' OUT'+(g.outs===1?'':'S')
+      const boardKey=g.runs.join()+ticker
+      if(this.lastBoard!==boardKey||this.boardGame!==g.cameraId){
+        this.park.userData.board(...g.teams,g.runs,g.inning,ticker);this.lastBoard=boardKey;this.boardGame=g.cameraId
       }
-      const live=!!g.play,p=g.play,delivery=g.phase==='delivery',after=g.phase==='result'
+      const p=g.play,delivery=g.phase==='delivery',after=g.phase==='result'
+      // Let the bat cross the plate before the cut to the tracking camera.
+      const followThrough=p&&g.active&&g.age<.185&&g.pitch
+      const live=!!p&&!followThrough
+      const pitchTime=g.pitch?(delivery?g.age:g.pitch.wind+g.pitch.travel+g.age):0
       const aspect=this.camera.aspect
       if(intro||g.phase==='change'||g.phase==='final'){
-        const angle=intro?1-intro:.6+Math.sin(t*.2)*.3
-        this.shot(vec(57-angle*82,46-angle*20,26),vec(0,6,-45),58)
+        const sweep=intro?intro*intro*(3-2*intro):.6+Math.sin(t*.2)*.3
+        this.shot(vec(-54+66*sweep,47-17*sweep,15+11*sweep),vec(0,6,-45),58-9*sweep)
+      }else if(g.replay&&!live){
+        const travel=clamp((pitchTime-g.pitch.wind)/g.pitch.travel)
+        const a=travel*travel*(3-2*travel)
+        this.shot(vec(4.85-.8*a,1.54-.28*a,-1.8+1.72*a),vec(-.38,1,-.68+.58*a),31)
       }else if(live){
         const bp=g.ball
         const aim=p.throw?bp:p.holder>=0?bp:[mix(bp[0],p.dest[0],.27),0,mix(bp[2],p.dest[1],.27)]
@@ -142,12 +165,16 @@ export class View {
         const h=38+Math.max(0,-z-22)*.25
         const nextCam=vec(x*.31,h,31+z*.095)
         const nextLook=vec(x*.56,1,Math.min(-14,z*.55-11))
-        if(this.lastPlay!==p){
-          this.follow=nextCam;this.look=nextLook;this.lastPlay=p;this.trace=[]
+        if(g.replay){
+          nextCam.set(x*.6-14,12+Math.max(0,bp[1])*.64,z*.62+11)
+          nextLook.set(bp[0],bp[1],bp[2])
         }
-        this.follow.lerp(nextCam,1-Math.exp(-dt*4.9));this.look.lerp(nextLook,1-Math.exp(-dt*4.9))
-        this.shot(this.follow,this.look,Math.min(89,Math.max(53,76/aspect)))
-        if(g.active){
+        if(this.lastPlay!==(p.token||p)){
+          this.follow=nextCam;this.look=nextLook;this.lastPlay=p.token||p;this.trace=[]
+        }
+        this.follow.lerp(nextCam,1-Math.exp(-dt*4.9));this.look.lerp(nextLook,1-Math.exp(-dt*(g.replay?15:4.9)))
+        this.shot(this.follow,this.look,g.replay?44:Math.min(89,Math.max(53,76/aspect)))
+        if(g.active&&!g.replay){
           this.cursor.visible=!g.hitting
           this.cursor.position.copy(flat(g.fielders[p.selected],.075))
           this.drop.visible=p.holder<0&&!p.throw
@@ -165,38 +192,47 @@ export class View {
       }else{
         if(g.hitting)this.shot(vec(.012,1.52,3.19),vec(0,1.11,-5.6),Math.max(36,31/aspect))
         else this.shot(vec(-3.1,2.36,-31.3),vec(1.52,1.1,0),Math.max(15.6,20/aspect))
-        this.strikeZone(g);this.zone.hidden=false
+        if(!followThrough){this.strikeZone(g);this.zone.hidden=false}
       }
       for(let i=0;i<9;i++){
         const o=this.fielders[i],loc=g.fielders[i],obj=o.root
         const vel=live&&g.active?Math.min(.21,Math.hypot(obj.position.x-loc[0],obj.position.z-loc[1])):0
         obj.position.copy(flat(loc,i===0&&!live?.22:.01))
         obj.rotation.y=live?face(loc,p.throw?bases[p.throw.base]:p.pos):i===1?PI:face(loc,[0,0])
-        obj.visible=i!==1||!g.hitting||live
+        obj.visible=i!==1||!g.hitting||live||!!g.replay
         obj.scale.setScalar(live?1.46:1)
-        const wind=i===0&&!live?g.wind*clamp(1-(g.age-(g.pitch?.wind||0))*.96):0
-        o.pose(t,{speed:vel,wind,live,reach:live&&p.selected===i&&p.holder<0&&!p.throw?clamp(1-flat(loc).distanceTo(flat(p.pos))/4):0,throwing:p?.throw?.from===i?clamp(1-p.throw.elapsed*3):0})
+        const wind=i===0&&!live&&g.pitch?pitchTime/g.pitch.wind:0
+        const dive=live&&p.dive?.index===i?Math.sin(Math.PI*clamp((g.age-p.dive.start)/.82)):0
+        const reach=live&&p.selected===i&&p.holder<0&&!p.throw?clamp(1-flat(loc).distanceTo(flat(p.pos))/4):0
+        o.pose(t,{speed:vel,wind,live,dive,reach,throwing:p?.throw?.from===i?clamp(1-p.throw.elapsed*3):0})
       }
       const bat=this.batter
       bat.root.visible=!live
       bat.root.position.set(-.857,.01,.066);bat.root.rotation.y=PI/2
-      const swing=g.swing?clamp(((delivery?g.age:g.pitch.wind+g.pitch.travel+g.age)-g.swing.at)/.39):-1
-      bat.pose(t,{swing,aim:g.hitting?g.swing?.aim:[g.pitch?.x||0,g.pitch?.y||0]})
+      const swing=g.swing?clamp((pitchTime-g.swing.at)/.39):-1
+      const load=g.pitch?clamp(pitchTime/g.pitch.wind)*clamp(1-(after?g.age*2:0)):0
+      const target=[g.pitch?.x||0,g.pitch?.y||0]
+      const handEye=g.hitting&&g.swing?g.swing.aim.map((v,i)=>mix(v,target[i],.8*clamp(1-Math.abs(target[i]-v)*.28))):target
+      bat.pose(t,{swing,load,bunt:g.swing?.bunt,aim:handEye})
       for(let i=0;i<4;i++){
         const runner=this.runners[i]
         if(!runner)continue
         const run=p?.runners.find(r=>r.start===i)
-        const pos=run?run.pos:i
+        const stealing=i>0&&i===g.steal&&delivery
+        const pos=run?run.pos:i+(stealing?.32*clamp((g.age-.45)/1.4):0)
         runner.root.visible=live?!run?.out&&!run?.scored:i>0
         runner.root.scale.setScalar(live?1.44:1)
         runner.root.position.copy(flat(runnerPosition(pos)))
-        runner.root.rotation.y=face(runnerPosition(pos),bases[run&&run.goal<pos?Math.floor(pos):Math.min(4,Math.floor(pos)+1)])
-        runner.pose(t,{speed:run&&Math.abs(run.goal-pos)>.01&&g.active?dt*5.2:0})
-        if(g.hitting&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
+        const slideTime=run?.slide?(g.active?g.age:p.elapsed+g.age)-run.slide.start:-1
+        const slide=slideTime>0?clamp(slideTime/.42)*clamp((.94-slideTime)/.32):0
+        runner.root.rotation.y=slide?face(bases[run.slide.base-1],bases[run.slide.base]):
+          face(runnerPosition(pos),bases[run&&run.goal<pos?Math.floor(pos):Math.min(4,Math.floor(pos)+1)])
+        runner.pose(t,{slide,speed:stealing||run&&Math.abs(run.goal-pos)>.01&&g.active?dt*5.2:0})
+        if(!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
           this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))
         }
       }
-      if(g.ball&&(live||delivery||after&&g.age<.12)){
+      if(g.ball&&(live||followThrough||delivery||after&&g.age<.12)){
         const o=this.baseball
         o.visible=true;o.position.set(...g.ball)
         const dist=o.position.distanceTo(this.camera.position)

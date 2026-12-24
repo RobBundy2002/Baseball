@@ -1,0 +1,61 @@
+// Record the last pitch as a sequence of immutable view samples. Replay never
+// runs the AI, scoring, sound triggers, or franchise persistence a second time.
+import {Game,clamp,mix} from './game.js'
+
+function capture(g,clip){
+  const p=g.play
+  const play=p&&{
+    ...p,token:clip.token,
+    runners:p.runners.map(r=>({...r})),throw:p.throw&&{...p.throw}
+  }
+  return Object.assign(Object.create(Game.prototype),{
+    replay:true,cameraId:clip.token,opts:g.opts,teams:clip.teams,
+    score:g.score.map(s=>({...s})),half:g.half,inning:g.inning,outs:g.outs,
+    phase:g.phase,age:g.age,time:g.time,aim:g.aim,wind:g.wind,pitch:g.pitch,
+    steal:g.steal,swing:g.swing,fielders:g.fielders.slice(),play,ball:g.ball,on:clip.on
+  })
+}
+const interpolate=(v,w,f)=>v.map((value,i)=>mix(value,w[i],f))
+
+export class Replay {
+  record(g){
+    if(g.phase==='delivery'&&this.current?.pitch!==g.pitch){
+      this.current={
+        token:{},pitch:g.pitch,start:g.time,on:g.on.slice(),frames:[],
+        teams:g.teams.map(team=>({...team,roster:team.roster.slice()}))
+      }
+    }
+    const clip=this.current
+    if(!clip)return
+    const last=clip.frames.at(-1)
+    // Keep full resolution through release and contact. Downsample long plays.
+    if(!last||last.phase!==g.phase||g.time-last.time>=(g.active?.032:.015))clip.frames.push(capture(g,clip))
+    if(g.phase==='result'){
+      clip.duration=g.time-clip.start
+      clip.verdict=g.msg
+      this.saved=clip
+      this.current=null
+    }
+  }
+  start(){
+    if(!this.saved)return
+    this.index=0;this.time=0;this.playing=true
+  }
+  advance(dt){
+    const {frames,duration,pitch}=this.saved
+    const speed=this.time<pitch.wind-.2?.91:this.time<pitch.wind+pitch.travel+.45?.48:duration>6?1:.79
+    this.time+=dt*speed
+    if(this.time>duration+.65){this.playing=false;return}
+    const t=frames[0].time+this.time
+    while(this.index+1<frames.length&&frames[this.index+1].time<=t)this.index++
+    const a=frames[this.index],b=frames[this.index+1]
+    if(!b||a.phase!==b.phase)return a
+    const f=clamp((t-a.time)/(b.time-a.time))
+    const copy=Object.assign(Object.create(Game.prototype),a)
+    copy.time=t;copy.age=mix(a.age,b.age,f)
+    if(a.ball&&b.ball)copy.ball=interpolate(a.ball,b.ball,f)
+    copy.fielders=a.fielders.map((pos,i)=>interpolate(pos,b.fielders[i],f))
+    if(a.play)copy.play={...a.play,runners:a.play.runners.map((r,i)=>({...r,pos:mix(r.pos,b.play.runners[i].pos,f)}))}
+    return copy
+  }
+}
