@@ -72,3 +72,4 @@ dialog.weekly header,dialog.weekly nav{padding:15px 5%;display:flex;align-items:
 @media(prefers-reduced-motion:reduce){.tv-desk *,.tv-break *,.tv-break,.tv-week>div{animation:none!important}}
 
 .league-home .toolbar .weekly-button{white-space:nowrap;padding:6px 13px;letter-spacing:.08em;color:var(--gold);font:italic 800 clamp(12px,1.3vw,22px) var(--display);text-transform:uppercase;width:auto}
+.charts .tv-defense{grid-column:1/-1;align-items:center}.charts .tv-defense svg{height:clamp(150px,26vh,300px)}.tv-defense p{margin:1em 0;color:#d6e6ee}

@@ -561,6 +561,7 @@ export class Game {
           if(r.out||r.scored||(p.focus>=0&&p.focus!==i))return
           const next=r.retouch?r.start:Math.ceil(r.pos)
           r.advancing=k==='w'
+          if(!p.caught&&!p.ground&&r.start)r.sent=k==='w'
           const target=k==='w'?next+1:k==='s'?next:Math.floor(r.pos)
           r.goal=clamp(target,r.min,4)
         })
@@ -801,7 +802,8 @@ export class Game {
               if(r===p.runners[p.focus])p.focus=-1
             }
             else{
-              r.goal=r.min=r.start;r.forced=false;r.advancing=false
+              r.goal=r.min=r.start;r.forced=false;r.advancing=r.sent=false
+              r.slide=null;r.turn=null;r.velocity=0
               r.retouch=r.pos>r.start+.001
               if(!this.hitting&&r.start===3&&gap(p.pos,bases[4])>77)r.goal=4
             }
@@ -826,7 +828,7 @@ export class Game {
     let cap=4,moving=false
     for(const r of p.runners){
       if(r.out||r.scored)continue
-      const standby=r.start>0&&!p.ground&&!p.caught&&p.air>1.16&&this.outs<2
+      const standby=!r.sent&&r.start>0&&!p.ground&&!p.caught&&p.air>1.16&&this.outs<2
       const goal=Math.min(cap,r.retouch?r.start:standby?Math.min(r.goal,r.start+.116):r.goal)
       const old=r.pos
       const dir=Math.sign(goal-old)
@@ -858,7 +860,9 @@ export class Game {
       }
       if(!standby&&r.pos>old&&r.pos>=r.min)r.forced=false
       if(Math.abs(r.pos-r.goal)>.001||r.retouch)moving=true
-      if(r.pos>=4){
+      // Crossing home on a deep fly is provisional until it drops. A
+      // catch sends the runner back, and a fence clearance scores once.
+      if(r.pos>=4&&!r.retouch&&(p.ground||p.caught)){
         r.scored=true;r.scoredAt=t;p.runs++
         if(r===p.runners[p.focus])p.focus=-1
         p.lastRun=t;this.revision++

@@ -348,7 +348,7 @@ i.occupied{background:var(--lime)}
 
 .walkup>*{transition:opacity .32s ease}
 .walkup.flyover{background:linear-gradient(#06152744,transparent 45%,#0512218c)}
-.walkup.flyover>:not(.venue-intro,.skip,.progress){opacity:0;pointer-events:none}
+.walkup.flyover>:not(.venue-intro,.skip,.progress,.tv-desk){opacity:0;pointer-events:none}
 .venue-intro{display:flex;align-items:center;gap:15px;position:absolute;bottom:11vh;left:5vw;max-width:90vw;opacity:0;transform:translateY(14px);transition:transform .48s ease,opacity .42s ease;background:linear-gradient(105deg,#071320f7,#061528dc);text-align:left;border-left:7px solid var(--club);border-radius:6px;padding:13px 32px 14px 18px;pointer-events:none}
 .venue-intro .mascot{width:clamp(50px,7vw,105px)}
 .venue-intro small,.venue-intro strong{font-weight:700;font-size:clamp(11px,1.55vh,15px);letter-spacing:.11em;text-transform:uppercase}

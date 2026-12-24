@@ -120,10 +120,20 @@ export function createBooth(mix=1){
 export function liveCall(g){
   const p=g.play
   if(!g.active||!p||p.dash)return
-  if(p.pickup&&p.touches?.length===2&&p.pickup.base==null&&!p.throw)return 'host-19'
   if(p.holder>=0&&p.runners.some(r=>r.turnUntil>g.age))return 'host-18'
   if(p.throw&&!p.throw.carry){
-    if(p.throw.relay)return line(22)
+    if(p.throw.relay){
+      // Save urgency for a genuine race. The cutoff and the final throw
+      // belong to one play, so leave room for the call at the bag.
+      const th=p.throw
+      const race=p.runners.some(r=>!r.out&&!r.scored&&r.rate>0&&
+        (r.retouch?r.start===th.base:r.goal>=th.base&&r.pos<th.base)&&
+        Math.abs(Math.abs(th.base-r.pos)/r.rate-th.duration-(th.relayTime||0))<.32)
+      if(race)return play(18-th.base)
+      if((g.score[1-g.half].pitches+g.inning)%4===0)return 'analyst-5'
+      return
+    }
+    if(p.touches?.length>1&&!p.pickup?.base)return
     return play(18-p.throw.base)
   }
   if(p.holder>=0||g.age>.45)return
