@@ -1,3 +1,5 @@
+import {design} from './parks.js'
+export {fence} from './parks.js'
 import {defaultAppearance,skinTones} from '../appearance.js'
 
 const rows = [
@@ -173,14 +175,8 @@ export const teams = rows.map(([state, city, nickname, mascot, stadium, biome], 
   if (validLabel(local?.nickname)) nickname = local.nickname
   if (validLabel(local?.mascot)) mascot = local.mascot
   const avg = trait => Math.round(roster.slice(0,9).reduce((a,b)=>a+b[trait],0)/9)
-  const dims = [315 + seed%34, 390 + (seed>>>12)%33, 316 + (seed>>>20)%33]
+  const {stakes,caps}=design(id)
+  const dims=[stakes[0],stakes[4],stakes[8]]
   return { id, manager:managers[index], rosterSeed:key, index, state, city, nickname, mascot, stadium, biome, primary, secondary, seed, roster,
-    dims, wall: 2.45 + (seed%14)/10, ratings: [avg('contact'),avg('power'),roster[9].arm,avg('speed')] }
+    dims, wall: caps[2]*.3048, ratings: [avg('contact'),avg('power'),roster[9].arm,avg('speed')] }
 });
-
-// Stadium distances use the same curve for the fence mesh, marker boards and fair balls.
-export function fence(team, angle) {
-  const [l,c,r] = team.dims
-  const t = Math.min(1, Math.abs(angle) / (Math.PI/4))
-  return .3048 * (c + ((angle<0?l:r)-c)*t**1.7 + Math.sin(t*Math.PI*2)*((team.seed%17)-8))
-}

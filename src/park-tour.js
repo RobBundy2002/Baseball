@@ -1,3 +1,4 @@
+import {design} from './data/parks.js'
 import {flagShot} from './colors.js'
 import {rotundaCenter} from './rotunda.js'
 import {Vector3} from 'three'
@@ -8,11 +9,15 @@ import {turfCut} from './turf.js'
 import {times} from './park.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','City']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','City','Scoreboard']
 const vector=a=>new Vector3(...a)
-export function parkCamera({site,dugouts,pens,cf,arrival,stretch},angle,t,aspect){
+export function parkCamera({site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
   const slide=Math.sin(t*.16)
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
+  if(angle===12){
+    const {w,y,point}=screen
+    return frame(point(slide*10,y+2,w*1.2),point(0,y-2),36,56)
+  }
   if(angle===1)return frame([slide*6,12,-4],[0,17,-126],31,42)
   if(angle===2){
     const {P}=dugouts.find(b=>b.side===1&&b.panel===5)
@@ -71,7 +76,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     root.querySelector('.tour-caption').innerHTML=`${crest(club)}
       <div><small>${club.city}, ${club.id} &nbsp; / &nbsp; ${angle===11?view.park.userData.tour.site.name:panorama(club).name}</small>
       <h1>${club.stadium}</h1>
-      <p>${club.dims.map((d,j)=>['LF','CF','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
+      <p>${design(club.id).stakes.filter((_,i)=>i%2===0).map((d,j)=>['LF','LC','CF','RC','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
       <div class="tour-wordmark">${wordmark(club)}</div>`
   }
   function cut(index){

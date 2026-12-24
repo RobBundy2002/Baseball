@@ -1,3 +1,4 @@
+import {wallPanel} from './data/parks.js'
 import {foulLimit,leap,slideRadius,avoidCollision,landmark,updateConfidence} from './plays.js'
 import {contactPoint} from './ball-contact.js'
 import {enterShowcase,countAppearance} from './showcase.js'
@@ -424,6 +425,12 @@ export class Game {
     }
   }
   trajectory(...args){return trajectory(...args)}
+  reboundPoint(range){
+    const p=this.play
+    const [x,z]=direction(p.angle,p.wall),[dx,dz]=direction(p.angle+(p.impact.turn||0),p.wall-range)
+    const angle=clamp(Math.atan2(x-dx,dz-z),-Math.PI/4,Math.PI/4)
+    return direction(angle,Math.min(Math.hypot(x-dx,z-dz),fence(this.opts.home,angle)-.05))
+  }
   overFence(){
     const p=this.play
     p.homer=p.hit=true
@@ -479,7 +486,7 @@ export class Game {
     let target=p.dest
     for(let t=start;t<start+6;t+=.075){
       if(!p.ground && t<p.air && p.elev(t)>2.6)continue
-      target=direction(p.angle,p.impact?carom(p.wall,t,p.impact).range:p.range(t))
+      target=p.impact?this.reboundPoint(carom(p.wall,t,p.impact).range):direction(p.angle,p.range(t))
       const eta=gap(target,this.fielders[i])/this.reachSpeed(i)
       if(eta<=Math.max(0,t-ready)+.12)return {target,time:t,eta}
     }
@@ -560,7 +567,8 @@ export class Game {
       p.pos=direction(p.angle,distance)
       this.ball=[p.pos[0],p.elev(t),p.pos[1]]
       if(distance>=p.wall||t>=p.air){
-        if(t<p.air&&this.ball[1]>this.opts.home.wall&&!p.foul){
+        const crossed=t-dt*clamp((distance-p.wall)/Math.max(.00001,distance-p.flight(t-dt)))
+        if(!p.foul&&distance>=p.wall&&crossed<p.air&&p.elev(crossed)>wallPanel(this.opts.home,p.angle).height){
           this.overFence()
           this.sound('cheer')
           return this.result('Home run!',p.rangeFeet+' ft · '+Math.round(p.speed*2.237)+' MPH',false)
@@ -621,11 +629,11 @@ export class Game {
       if(!p.foul&&travel>=p.wall&&!p.wallHit){
         const delta=Math.max(.00001,travel-p.flight(t-dt))
         const time=t-dt*clamp((travel-p.wall)/delta)
-        const height=p.elev(time)
+        const height=p.elev(time),panel=wallPanel(this.opts.home,p.angle)
         const rob=jumpHeight>.23&&height<=2.69+jumpHeight&&gap(this.fielders[p.selected],direction(p.angle,p.wall))<1.54
         if(rob){
           p.robbed=true
-        }else if(time<p.air&&height>this.opts.home.wall){
+        }else if(time<p.air&&height>panel.height){
           const tally=p.runners.length
           for(const r of p.runners)this.scoreRun(r.player)
           this.score[this.half].hits++
@@ -636,11 +644,13 @@ export class Game {
           return this.result(tally===4?'Grand slam!':'Home run!',Math.round(travel/.3048)+' FT to wall  ·  '+tally+' R  ·  '+Math.round(p.speed*2.237)+' MPH',true)
         }
         const down=airborne?Math.max(0,(p.elev(time-dt)-height)/dt)*.6:0
-        p.impact={time,height,down,speed:delta/dt,land:(Math.sqrt(down*down+19.62*Math.max(0,height-ballRadius))-down)/9.81}
+        // Reflect off the panel normal, retaining a tangential component.
+        const turn=clamp((panel.normal-p.angle)*1.75,-1.17,1.17)
+        p.impact={time,height,down,turn,speed:delta/dt,land:(Math.sqrt(down*down+19.62*Math.max(0,height-ballRadius))-down)/9.81}
         p.wallHit=true;p.ground=!p.robbed;p.clock=1
       }
       const rebound=p.impact&&carom(p.wall,t,p.impact)
-      p.pos=direction(p.angle,rebound?rebound.range:p.range(t))
+      p.pos=rebound?this.reboundPoint(rebound.range):direction(p.angle,p.range(t))
       this.ball=[p.pos[0]+p.sourceX*clamp(1-t*2),rebound?rebound.y:y,p.pos[1]]
       if(!airborne)p.ground=true
       // If a grounder gets through, let an outfielder charge it. A player

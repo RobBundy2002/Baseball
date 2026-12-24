@@ -41,8 +41,8 @@ export function field(team){
         }
       }
       bend(-1,L,1,0)
-      for(let i=-50;i<=50;i++){
-        const angle=i*Math.PI/200
+      for(let i=-48;i<=48;i++){
+        const angle=i*Math.PI/192
         ctx.lineTo(...direction(angle,fence(team,angle)-inset))
       }
       bend(1,R,0,1)

@@ -1,3 +1,4 @@
+import {wallPanel} from './data/parks.js'
 import {teams,fence} from './data/teams.js'
 import {rosterFor} from './rosters.js'
 import {battedBall,trajectory} from './flight.js'
@@ -47,7 +48,7 @@ export function simulateRound(hitter,park,rng=Math.random,level=1){
       if(f.flight(mid)<wall)a=mid
       else b=mid
     }
-    if(f.elev(b)>park.wall){hr++;best=Math.max(best,Math.round(f.distance/.3048))}
+    if(f.elev(b)>wallPanel(park,angle).height){hr++;best=Math.max(best,Math.round(f.distance/.3048))}
     else outs++
   }
   return {hr,best}

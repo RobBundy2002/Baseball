@@ -1,3 +1,5 @@
+import {deck,wallPanel} from './data/parks.js'
+import {boardLayout} from './video-wall.js'
 import {ballRadius,skipHeight,rollDistance} from './fielding.js'
 import {blueprint} from './park-venue.js'
 
@@ -36,18 +38,20 @@ export function trajectory(speed,degrees,initial,wall){
 // Intersect the descending flight with a radial profile of the bleachers.
 // Beyond the last row the ball can carry all the way to ground level.
 export function landing(p,team){
-  const {side,bays,roof}=blueprint(team)
-  const rows=14+team.seed%3
-  const x=p.wall*Math.sin(p.angle)
-  const upper=Math.abs(x)>(Math.sign(x)===side?58:42+bays)
-  const section=clamp(Math.floor((p.angle/Math.PI+.25)*48),0,23)
+  const {bays,roof}=blueprint(team)
+  const {height,i:section,u,length}=wallPanel(team,p.angle)
+  const {a,w}=boardLayout(team)
+  const layout=deck(team,section),rows=layout.rows
+  const upper=layout.upper&&Math.abs(p.wall*Math.sin(p.angle-a))>=w/2+1
+  const aisle=(section%2===0||length>10)&&Math.abs(u-.5)*length<.5
+  const seatHeight=aisle?.06:1.05
   const upperRows=8+(roof==='step'?section%5:bays%4)
   function surface(d){
     const row=(d-p.wall-2.2)/.86
     if(row<0)return ballRadius
     if(upper&&row>=rows-2.5/.86&&row<rows-2.5/.86+upperRows)
-      return team.wall+.2+.51*rows+4.28+.51*Math.floor(row-rows+2.5/.86)+1.05
-    return row<rows?team.wall+.2+Math.floor(row)*.51+1.05:ballRadius
+      return height+.2+.51*rows+4.28+.51*Math.floor(row-rows+2.5/.86)+seatHeight
+    return row<rows?height+.2+Math.floor(row)*.51+seatHeight:ballRadius
   }
   const end=p.landmark?.time??p.air
   for(let t=p.elapsed;t<end;t+=1/240){
@@ -67,7 +71,10 @@ export function homerPosition(p,age){
     return [d*Math.sin(p.angle),p.elev(t),-d*Math.cos(p.angle)]
   }
   const [x,y,z]=hit.point,u=t-hit.time
-  if(hit.kind==='structure')return [x,Math.max(ballRadius,y-2*u-4.905*u*u),z+Math.min(7,6*u)]
+  if(hit.kind==='structure'){
+    const [nx,nz]=hit.normal??[0,1],bounce=Math.min(7,6*u)
+    return [x+nx*bounce,Math.max(ballRadius,y-2*u-4.905*u*u),z+nz*bounce]
+  }
   if(hit.kind==='stands')return [x,y+skipHeight(u,1.76)-ballRadius,z]
   const d=p.flight(t)
   return [d*Math.sin(p.angle),p.elev(t),-d*Math.cos(p.angle)]

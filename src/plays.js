@@ -1,3 +1,6 @@
+import {boardLayout,signLocations} from './video-wall.js'
+import {blueprint} from './park-venue.js'
+import {cityView} from './city.js'
 import {bases,backstopRadius} from './ground.js'
 import {clamp} from './game.js'
 export function foulLimit(angle,pole){
@@ -55,13 +58,26 @@ export function landmark(g){
     }
     return hi
   }
-  const cf=g.opts.home.dims[1]*.3048
-  const targets=[[0,cf+2.6,23,0,27.6,'Scoreboard'],[-51,122,5,31,41,'Light tower'],[51,122,5,31,41,'Light tower']]
-  if(g.opts.home.id==='VA')targets.push([-43,155,16,5,35,'Rotunda'])
-  for(const [x,z,w,low,high,name] of targets){
-    const d=z/Math.cos(p.angle),time=at(d),y=p.elev(time)
-    if(d>=p.wall&&d<p.flight(p.air)&&Math.abs(x-d*Math.sin(p.angle))<w&&y>=low&&y<=high)
-      return {name,time,point:[d*Math.sin(p.angle),y,-z]}
+  const team=g.opts.home,cf=team.dims[1]*.3048
+  const {a,w,h,d,y}=boardLayout(team)
+  const {side}=blueprint(team)
+  const light=cityView(team,cf,side).companion?67:51
+  const hits=[]
+  function face(x,z,rot,width,low,high,name){
+    const u=Math.sin(rot),v=Math.cos(rot)
+    const range=(x*u+z*v)/(-Math.cos(p.angle+rot))
+    if(range<p.wall||range>=p.flight(p.air))return
+    const time=at(range),height=p.elev(time)
+    const X=range*Math.sin(p.angle),Z=-range*Math.cos(p.angle)
+    if(Math.abs((X-x)*v-(Z-z)*u)<=width/2&&height>=low&&height<=high)
+      hits.push({name,time,point:[X,height,Z],normal:[u,v]})
   }
-  return null
+  face((d-.9)*Math.sin(a),-(d-.9)*Math.cos(a),-a,w+1.6,y-h/2-.8,y+h/2+.8,'Scoreboard')
+  face(0,-cf-2.95,0,team.id==='VA'?46.8:22,0,9.2,'Batter’s eye')
+  for(const x of [-light,light])face(x,-122,Math.atan2(-x,110),11,30.55+team.seed%6,35.45+team.seed%6,'Light tower')
+  if(team.id==='VA')face(-43,-155,0,32,5,35,'Rotunda')
+  const signs=signLocations(team,side)
+  for(const [x,y,z,rot] of signs.slice(0,team.index%3===0&&team.id!=='VA'?2:1))
+    face(x,z,rot,21.52,y-2.79,y+2.79,'Roof sign')
+  return hits.sort((a,b)=>a.time-b.time)[0]??null
 }

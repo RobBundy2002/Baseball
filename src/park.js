@@ -1,3 +1,5 @@
+import {cap,deck,design} from './data/parks.js'
+import {boardLayout,videoWall,signLocations} from './video-wall.js'
 import {passingScene} from './passing-scene.js'
 import {horizon as buildSkyline,panorama,landscape} from './park-horizon.js'
 import {sidelines} from './park-sidelines.js'
@@ -132,8 +134,10 @@ export function ballpark(team,time){
   const cf=fence(team,0)
   const site=cityView(team,cf,plan.side)
   let signal
-  const boardX=0,boardZ=-cf-3.5
-  const boardY=18,boardW=45,boardH=18
+  const screen=boardLayout(team),{a:azimuth,w:boardW,h:boardH,y:boardY,point}=screen
+  const boardZ=-cf-3.5
+  const {stakes}=design(id)
+  const wallColor=({lodge:'#174333',forge:'#26374a',clock:'#254a44',mission:'#633b36',sail:'#104665',bridge:'#193254',garage:'#343841',barn:'#532c30',silo:'#284850'})[plan.style]||'#143c40'
   const sections=24,curve=6,straight=8,backstop=8
   const radius=backstopRadius
   const node=(x,z,height,depth,base,zone)=>{
@@ -142,7 +146,7 @@ export function ballpark(team,time){
   }
   for(let i=0;i<sections;i++){
     const a=(i/sections-.5)*PI/2
-    node(...direction(a,fence(team,a)),team.wall,2.2,team.wall+.2,'fence')
+    node(...direction(a,fence(team,a)),cap(team,i),2.2,cap(team,i)+.2,'fence')
   }
   // Quarter-circle returns keep the seats continuous past each foul pole.
   const firstLeft=sections+curve+straight+backstop
@@ -152,9 +156,9 @@ export function ballpark(team,time){
     for(let i=0;i<curve+straight;i++){
       const index=s===1?i:curve+straight-i
       if(index<curve||(s===-1&&index===curve)){
-        const t=index/curve
+        const t=index/curve,end=cap(team,s===1?24:0)
         add(dist-radius+radius*Math.cos(t*PI/2),radius*Math.sin(t*PI/2),
-          team.wall+(1.65-team.wall)*t,2.2+t*5.1,team.wall+.2+(2.9-team.wall)*t,'corner')
+          end+(1.65-end)*t,2.2+t*5.1,end+.2+(2.9-end)*t,'corner')
       }else{
         const t=(index-curve)/straight
         add((dist-radius)*(1-t),radius,t<.5?1.65:t>.89?2.04:1.14,7.3-Math.max(0,t-.5)*8.2,3.1-.72*t,'line')
@@ -181,7 +185,7 @@ export function ballpark(team,time){
     for(let i=0;i<4;i++)tints.push(r,g,blue)
     indices.push(k,k+1,k+2,k,k+2,k+3)
   }
-  const rowPitch=.86,rise=.51,count=14+seed%3
+  const rowPitch=.86,rise=.51
   const edge=(a,y,offset=0)=>[a.x+a.dx*offset,y,a.z+a.dz*offset]
   const seat=(a,y,step)=>edge(a,a.base+y,a.depth+step)
   const distance=(a,b)=>Math.hypot(b[0]-a[0],b[2]-a[2])
@@ -200,7 +204,7 @@ export function ballpark(team,time){
     const dugout=a.zone==='line'&&lineIndex>0&&lineIndex<straight-1
     const pen=dugout&&((i>=firstLeft&&lineIndex>=4)||(i<firstLeft&&lineIndex<=3))
     if(!dugout||pen){
-      panel(out?'#143c40':plate?'#0c2430':'#183c3d',edge(a,-.35),edge(b,-.35),edge(b,b.height),edge(a,a.height))
+      panel(out?wallColor:plate?'#0c2430':'#183c3d',edge(a,-.35),edge(b,-.35),edge(b,b.height),edge(a,a.height))
       beam(out?'#ffcb43':plate?'#46636b':dark,edge(a,a.height),edge(b,b.height),.16)
     }
     // Keep bright sponsor artwork clear of the ball in both pitch cameras.
@@ -230,10 +234,17 @@ export function ballpark(team,time){
       }
     }
     if(!plate&&(!dugout||pen)&&!behindPlate&&i!==sections/2-1){
-      const marker=i===0||i===sections-1||i===sections/2
+      const marker=[0,6,12,18,23].includes(i)
+      if(out&&h>4){
+        for(let k=0;k<5;k++){
+          const m=k/5
+          beam('#0f2733',along(edge(a,.11),edge(b,.11),m),along(edge(a,a.height-.18),edge(b,b.height-.18),m),.075)
+        }
+        beam(team.secondary,edge(a,a.height-.32),edge(b,b.height-.32),.07)
+      }
       const ad=marker?canvasTex(384,96,c=>{
-        c.fillStyle='#143c40';c.fillRect(0,0,384,96);c.fillStyle='white';c.textAlign='center'
-        c.font='bold 85px sans-serif';c.fillText(team.dims[i===0?0:i===sections-1?2:1],192,80)
+        c.fillStyle=wallColor;c.fillRect(0,0,384,96);c.fillStyle='white';c.textAlign='center'
+        c.font='bold 85px sans-serif';c.fillText(stakes[i===23?8:i/3],192,80)
       }):banners[(i+seed)%8]
       sign(x+n[0]*.04,h*.52,z+n[1]*.04,len*.97,Math.min(h*.84,marker?2.2:len*(plate?.214:.18)),rot,ad)
     }
@@ -248,7 +259,9 @@ export function ballpark(team,time){
       panel('#172d38',edge(a,a.height),edge(b,b.height),seat(b,-.08,0),seat(a,-.08,0))
     }
     strip(masonry,-3.95,0,-rise,0)
-    const center=out&&Math.abs(x-boardX)<boardW*.5
+    const screenBay=out&&Math.abs(x*Math.cos(azimuth)+z*Math.sin(azimuth))<boardW/2+1
+    const center=out&&(Math.abs(x)<10||screenBay)
+    const {upper,rows:count}=deck(team,out?i:-1)
     const tier=(rows,start,base,upper)=>{
       for(let j=0;j<rows;j++){
         const y=base+j*rise,r=start+j*rowPitch
@@ -296,8 +309,8 @@ export function ballpark(team,time){
     }
     // Glass-fronted suites run above the continuous field level. The open
     // center-field sightline preserves each city's skyline behind the board.
-    const upper=!out||Math.abs(x)>(Math.sign(x)===plan.side?58:42+plan.bays)
-    if(upper){
+
+    if(upper&&!screenBay){
       strip('#182c40',top+.9,end,top+2.75,end)
       strip('#88b2b7',top+2.75,end,top+2.95,end)
       for(let k=0;k<5;k++){
@@ -354,7 +367,7 @@ export function ballpark(team,time){
   const streamers=entrance(team,{root,box,beam,cylinder,put,sign,night})
   root.userData.wet=0
   const mascot=roofMascot(root,team,dugouts)
-  root.userData.tour={site,dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
+  root.userData.tour={site,screen,dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
   const concrete=new T.BufferGeometry()
   concrete.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   concrete.setAttribute('color',new T.Float32BufferAttribute(tints,3))
@@ -375,31 +388,14 @@ export function ballpark(team,time){
   root.userData.fog=new T.FogExp2(night?'#152641':sunset?'#e2a891':'#acd9f5',night?.0037:.00335)
   const weather=showers(root,team)
   const daylight=sunCycle(sky,key,fill,rim,root.userData.fog,team,time)
-  // Leave the batter's eye matte below the center-field video wall.
-  box('#09232b',boardX,4.6,boardZ,boardW+1.8,9.2,1.1)
-  box('#09121f',boardX,boardY,boardZ,boardW+1.8,boardH+1.7,1.55)
-  for(const side of [-1,1]){
-    const x=side*(boardW/2+.61)
-    box('#415266',x,boardY,boardZ+.8,.48,boardH+1.5,.33)
-    box(hue,x,boardY,boardZ+.99,.16,boardH+1.3,.15)
-    box('#35465a',boardX,boardY+side*(boardH/2+.52),boardZ+.82,boardW+.8,.36,.3)
-    for(const end of [-1,1]){
-      const post=x+end*1.1
-      cylinder('#35465a',post,14,boardZ-1.4,.33,27.9)
-    }
-    for(let j=0;j<8;j++){
-      const w=j%2?1.1:-1.1
-      beam('#667885',[x-w,8+j*2.5,boardZ-1.4],[x+w,10.5+j*2.5,boardZ-1.4],.24)
-    }
-  }
-  for(let i=-19;i<=19;i++){
-    put('lit',night?white:'#d3d9d5',i*1.16,boardY+9.55,boardZ+1,.65,.16,.12)
-  }
+  // The eye and flag stay on the pitching axis even in corner-board parks.
+  box('#09232b',0,4.6,boardZ,id==='VA'?46.8:22,9.2,1.1)
+  cylinder('#abbabe',-.3,13,boardZ-.18,.31,26.3)
+  videoWall(team,screen,plan,{box,beam,put,night})
   // Paired roof signs sit above the lower bowl, outside the batter's eye.
-  const sponsors=parkSponsors(team)
+  const sponsors=parkSponsors(team),placements=signLocations(team,plan.side)
   for(const [index,texture] of sponsors.entries()){
-    const side=id==='VA'?1:index===0?-plan.side:plan.side
-    const x=side*35,y=15.4,z=-cf-2,angle=-side*.16
+    const [x,y,z,angle]=placements[index]
     for(const k of [-1,1]){
       const X=x+k*8.45,Z=z-1-k*8.45*Math.sin(angle)
       box('#283c4b',X,9.5,Z,.43,10,.42)
@@ -412,12 +408,13 @@ export function ballpark(team,time){
   const board=scoreboard(team)
   root.userData.board=board.update
   root.userData.boardReady=board.ready
-  sign(boardX,boardY,boardZ+.9,boardW,boardH,0,board.texture,true)
+  sign(...point(0,boardY,.9),boardW,boardH,-azimuth,board.texture,true)
   // Home colors flank the league pennant. Move the free edge in the wind.
   const flyColors=nationalColors(root,boardZ,cylinder,put)
   const pennants=[]
   for(const i of [-1,1]){
-    cylinder('#bcc9ce',boardX+i*13,boardY+12.5,boardZ,.15,7)
+    const [px,py,pz]=point(i*boardW*.31,boardY+boardH/2+3.5)
+    cylinder('#bcc9ce',px,py,pz,.15,7)
     const map=canvasTex(192,96,c=>{
       c.fillStyle=i?hue:white;c.fillRect(0,0,192,96)
       c.fillStyle=dark;c.fillRect(0,0,192,8);c.fillRect(0,88,192,8)
@@ -425,7 +422,7 @@ export function ballpark(team,time){
       c.fillText(i?id:'SLB',96,73,158)
     })
     const cloth=new T.Mesh(new T.PlaneGeometry(3.7,1.85,10,2),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
-    cloth.position.set(boardX+i*13+1.85,boardY+14.95,boardZ)
+    cloth.position.set(px+1.85,py+2.45,pz)
     root.add(cloth);pennants.push(cloth.geometry.attributes.position)
   }
   const glows=[]
