@@ -149,6 +149,19 @@ const colors = [
   'ff964b','6387fc','30caf1','77b763','f23254','fb913f','31c591','ffd12f','438cf5','f1884b',
   'db9657','37b7e5','ef4b31','be72ff','4ab675','fd5834','21d5cb','e1ae55','3f9ef2','f4ab4c'
 ]
+// Fictional skippers follow the club through lineup changes and franchise saves.
+const managers=[
+  'Wes Whitaker','Cal Hanley','Diego Solís','Lou Briscoe','Vince Serrano',
+  'Dean Holloway','Frank Dwyer','Tony Moretti','Luis Ferrer','Marcus Bell',
+  'Kenji Mori','Gene Easton','Curt Wallace','Leon Briggs','Jim Talbot',
+  'Ray Sutton','Bo Harlan','André Landry','Hal Porter','Otis Coleman',
+  'Jack Callahan','Sam Wilkes','Troy Nystrom','Roy Ellis','Art Maddox',
+  'Walt Greer','Nate Henson','Hector Vera','Gus Doyle','Al Russo',
+  'Jaime Lucero','Victor Padilla','Clay Bennett','Karl Larsen','Mitch Brennan',
+  'Tom Raines','Owen Rhodes','Raymond Price','Pete Marino','Silas Boyd',
+  'Scott Jensen','Wayne Tucker','Eddie Villarreal','Cole Harmon','Ben Mercer',
+  'Russ Colton','Felix Soto','Neal Hays','Dale Fischer','Hank Mercer'
+]
 export const teams = rows.map(([state, city, nickname, mascot, stadium, biome], index) => {
   const id = states[index], local = localClubs[id]
   const primary = /^#[a-f0-9]{6}$/i.test(local?.primary) ? local.primary : '#' + colors[index]
@@ -161,7 +174,7 @@ export const teams = rows.map(([state, city, nickname, mascot, stadium, biome], 
   if (validLabel(local?.mascot)) mascot = local.mascot
   const avg = trait => Math.round(roster.slice(0,9).reduce((a,b)=>a+b[trait],0)/9)
   const dims = [315 + seed%34, 390 + (seed>>>12)%33, 316 + (seed>>>20)%33]
-  return { id, rosterSeed:key, index, state, city, nickname, mascot, stadium, biome, primary, secondary, seed, roster,
+  return { id, manager:managers[index], rosterSeed:key, index, state, city, nickname, mascot, stadium, biome, primary, secondary, seed, roster,
     dims, wall: 2.45 + (seed%14)/10, ratings: [avg('contact'),avg('power'),roster[9].arm,avg('speed')] }
 });
 

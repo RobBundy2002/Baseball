@@ -1,7 +1,11 @@
 import {playerCall} from './pa.js'
 
 export const introDuration=45
-const teamClip=t=>'matchup-'+(t.id==='VA'&&t.nickname==='Cardinals'?50:t.index)
+// Start after the article in "the [club]" when the PA lead-in supplies it.
+// Offsets in hundredths of a second, indexed like the matchup recordings.
+const clubStart=[29,24,23,23,19,22,24,19,19,20,22,24,24,30,22,24,18,17,18,15,16,15,15,22,21,18,
+  13,12,12,12,12,11,12,12,20,19,21,17,18,16,14,19,18,24,20,18,22,25,18,18,17]
+export const teamClip=t=>'matchup-'+(t.id==='VA'&&t.nickname==='Cardinals'?50:t.index)
 const line=i=>'pregame-'+i
 const play=i=>'calls-'+i
 const intro=i=>'opening-'+i
@@ -70,6 +74,8 @@ export function createBooth(){
     if(force)stop()
     const token=++generation
     const keys=Array.isArray(index)?index:[index]
+    const pa=typeof keys[0]==='string'&&keys[0].startsWith('lineupPASolo-')
+    const home=pa&&keys[0]!=='lineupPASolo-0'
     const data=await Promise.all(keys.map(fetchClip))
     if(token!==generation||data.some(clip=>!clip))return
     last=index
@@ -77,14 +83,24 @@ export function createBooth(){
     for(let i=0;i<keys.length;i++){
       const key=keys[i],buffer=data[i]
       const old=typeof key==='number'
-      const duration=old?1.795:buffer.duration
+      const club=pa&&i===1&&typeof key==='string'&&key.startsWith('matchup-')
+      const offset=old?key*1.8:club?clubStart[Number(key.slice(8))]/100:0
+      const duration=old?1.795:buffer.duration-offset
+      const accent=home&&i===keys.length-1
+      const rate=accent?(club||!i?1:.94):home&&!i?1.04:1
       const source=context.createBufferSource(),volume=context.createGain()
       source.buffer=buffer;playing.add(source)
-      volume.gain.value=old?.86:.76
+      source.playbackRate.value=rate
+      volume.gain.value=accent?.94:old?.86:.76
+      if(home){
+        const reflection=context.createDelay(),level=context.createGain()
+        reflection.delayTime.value=.102;level.gain.value=.115
+        volume.connect(reflection).connect(level).connect(context.destination)
+      }
       source.connect(volume).connect(context.destination)
       source.onended=()=>playing.delete(source)
-      source.start(start,old?key*1.8:0,duration)
-      start+=duration+(typeof key==='string'&&key.startsWith('venues-')?.23:.008)
+      source.start(start,offset,duration)
+      start+=duration/rate+(typeof key==='string'&&key.startsWith('venues-')?.23:.008)
     }
     until=start-.04
   }

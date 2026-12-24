@@ -29,7 +29,7 @@ import {createWalkups,trackName} from './walkups.js'
 import {rosterFor} from './rosters.js'
 import {availableGames,discardGame,saveGame} from './checkpoint.js'
 import {playerCall} from './pa.js'
-import {planFor,frameAt,ceremonyCard} from './pregame-plan.js'
+import {planFor,frameAt,ceremonyCard,flyoverAt} from './pregame-plan.js'
 import {chapters,introCard} from './pregame.js'
 import {createBooth,cue,starOfGame,opening,liveCall,situation} from './broadcast.js'
 import {lessons,feedLesson} from './lessons.js'
@@ -88,6 +88,9 @@ let introTake=Math.floor(Math.random()*140)
 let rundown=[],chapter=-1,deliveryCalled,lastAtBat,openTime,plan
 const anthem=new Audio(import.meta.env.BASE_URL+'sounds/service-1918.wav')
 anthem.preload='none';anthem.volume=.83
+const jets=new Audio(import.meta.env.BASE_URL+'sounds/broadcast/flyover.wav')
+jets.preload='none';jets.volume=.53
+function stopCeremony(){anthem.pause();jets.pause()}
 let last=performance.now(),lastPaint=0,steps=0
 const keys=new Set()
 const slot=i=>i===0?'away':'home'
@@ -364,8 +367,10 @@ function start(match=exhibition,resume=null){
     rundown=plan.calls.slice()
     if(plan.segments.length>1){
       $('.walkup').insertAdjacentHTML('beforeend',btn('chapter','Next pregame scene','Next scene '+keycap('N'),'skip advance-scene'))
-      anthem.preload='auto'
-      if(!muted){anthem.muted=true;anthem.play().then(()=>{if(anthem.muted)anthem.pause()}).catch(()=>{})}
+      for(const clip of [anthem,jets]){
+        clip.preload='auto'
+        if(!muted){clip.muted=true;clip.play().then(()=>{if(clip.muted)clip.pause()}).catch(()=>{})}
+      }
     }
     if(!muted&&config.announcer){
       booth.call(rundown.shift()[1],true)
@@ -712,15 +717,15 @@ function refresh(){
 function nextScene(){
   if(!loading||!view.pregame)return
   const {elapsed}=view.pregame
-  const stops=[...chapters.filter(t=>t<27.95),...plan.segments.filter(s=>s.part!=='lineup'||!s.i).map(s=>s.at)]
+  const stops=[...chapters.filter(t=>t<27.95),...plan.segments.filter(s=>s.part!=='lineup').map(s=>s.at)]
   if(plan.segments.length>1)stops.push(plan.duration-(45-chapters[9]))
   const next=stops.find(t=>t>elapsed+.12&&t<plan.duration)
   if(next==null)return resumeFromIntro()
-  booth.stop();anthem.pause()
+  booth.stop();stopCeremony()
   openTime=performance.now()-next*1000
   rundown=plan.calls.filter(([t])=>t>=next-.8)
 }
-function resumeFromIntro(){anthem.pause();view.pregame=null;booth.stop();rundown=[];loading=0;dirty=-1;last=performance.now()}
+function resumeFromIntro(){stopCeremony();view.pregame=null;booth.stop();rundown=[];loading=0;dirty=-1;last=performance.now()}
 function press(k){
   if(overlay||!game)return
   if(replay.playing){if(['r','escape',' '].includes(k))endReplay();return}
@@ -784,7 +789,7 @@ document.addEventListener('click',e=>{
   if(a==='skip')return scene?endScene():resumeFromIntro()
   if(a==='sound'){
     muted=!muted;Object.values(clips).forEach(c=>c.muted=muted)
-    if(muted){booth.stop()}
+    if(muted){booth.stop();stopCeremony()}
     music.muted=muted
     el.innerHTML=icon(muted?'mute':'sound')
     el.title=muted?'Enable sound':'Mute sound'
@@ -965,10 +970,18 @@ function frame(now){
           anthem.muted=false;anthem.currentTime=Math.max(0,cue.age-.2)
           anthem.play().catch(()=>{})
         }
-      }else if(prior?.part==='anthem'){anthem.pause();sound('cheer')}
+      }else if(prior?.part==='anthem'){stopCeremony();sound('cheer')}
       const [club,kicker,title,caption]=ceremonyCard(game,cue)||introCard(game,next)
       $('.walkup').classList.toggle('flyover',next!==3)
       $('.venue-intro').innerHTML=logo(club)+'<div><small>'+kicker+'</small><h2>'+title+'</h2><strong>'+caption+'</strong></div>'
+    }
+    if(cue.part==='anthem'||prior?.part==='anthem'){
+      $('.venue-intro').style.opacity=cue.part==='anthem'&&cue.age>=flyoverAt-.4&&cue.age<flyoverAt+9?'0':''
+    }
+    if(cue.part==='anthem'&&!muted&&cue.age>=flyoverAt&&cue.age<flyoverAt+8&&
+      (prior?.part!=='anthem'||prior.age<flyoverAt)){
+      jets.muted=false;jets.currentTime=cue.age-flyoverAt
+      jets.play().catch(()=>{})
     }
     while(rundown.length&&rundown[0][0]<=elapsed){
       const [at,sequence]=rundown.shift()

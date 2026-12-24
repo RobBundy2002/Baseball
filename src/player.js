@@ -179,7 +179,7 @@ export function player(team,home,role,person,detail=true){
   const skin=skinTones[person.skinTone]??skinTones[(seed>>>2)%6]
   const hair=hairColors[person.hairColor]??hairColors[(seed>>>12)%6]
   const ink='#0c192c',white='#faf7ec'
-  const {cloth,pants,cap,trim}=reporter?{cloth:'#153350',pants:'#263041',cap:ink,trim:'#5ccbd9'}:kitColors(team,home)
+  const {cloth,pants,cap,trim}=person.official?{cloth:'#16253b',pants:'#606775',cap:ink,trim:'#eff5f9'}:reporter?{cloth:'#153350',pants:'#263041',cap:ink,trim:'#5ccbd9'}:kitColors(team,home)
   const {gloveLeather,gloveLaces,battingGloves,armSleeve}=gearColors(kit,team,home)
   const variant=((seed>>>7)%7)/6
   const fabric=detail?new T.MeshStandardMaterial({vertexColors:true,roughness:.82}):
@@ -231,14 +231,14 @@ export function player(team,home,role,person,detail=true){
     return mesh(parent,geo)
   }
   const pelvis=group(body),trunk=group(body),head=group(trunk,0,.676,0)
-  const shirt=detail&&!reporter?new T.MeshStandardMaterial({map:jerseyMap(team,person,home,cloth,trim,ink),roughness:.96,vertexColors:true}):fabric
+  const shirt=detail&&!reporter&&!person.official?new T.MeshStandardMaterial({map:jerseyMap(team,person,home,cloth,trim,ink),roughness:.96,vertexColors:true}):fabric
   if(mirrored&&detail){
     // Keep each half of the jersey atlas readable from its original side.
     shirt.map.wrapS=T.RepeatWrapping
     shirt.map.repeat.x=-1
     shirt.map.offset.x=.5
   }
-  const color=detail&&!reporter?'#ffffff':cloth
+  const color=detail&&!reporter&&!person.official?'#ffffff':cloth
   // Both uniforms use the same UVs and skeleton. Fit the pattern to the
   // athlete without moving the pitching hand, strike zone or grip.
   const build=.017*(variant-.5)
@@ -385,7 +385,10 @@ export function player(team,home,role,person,detail=true){
   }
   if(detail)visor.push([ink,0,.036,.159,.126,.009,.094,.087])
   shapes(hat,visor)
-  if(detail){
+  if(person.official){
+    shapes(trunk,[[white,.101,.383,.128,.046,.052,.01],[ink,.101,.385,.137,.034,.041,.009],
+      [white,0,.435,.13,.012,.054,.008]])
+  }else if(detail){
     const tex=canvasTex(192,192,c=>c.drawImage(uniformArt(team).shield,0,0,192,192))
     if(mirrored){tex.repeat.x=-1;tex.offset.x=1}
     const m=mesh(hat,new T.PlaneGeometry(.09,.089),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}))
@@ -446,7 +449,7 @@ export function player(team,home,role,person,detail=true){
   }
   const down=point(0,-1,0)
   function bone(rings,width=1,area,side){
-    const patch=detail&&!reporter&&area==='arm'
+    const patch=detail&&!reporter&&!person.official&&area==='arm'
     const m=shell(body,rings,patch?24:detail?14:7),axis=point()
     if(patch){
       // The shoulder is at the top of the cloth. The elbow is at the bottom.
@@ -507,7 +510,7 @@ export function player(team,home,role,person,detail=true){
       for(const v of [-.058,.078,.135])boot.push([ink,side*.035,-.06,v,.012,.011,.012])
     }
     shapes(shoe,boot)
-    const hand=group(body),leather=hit||run&&!reporter&&!guest?battingGloves:skin
+    const hand=group(body),leather=hit||run&&!reporter&&!guest&&!person.staff?battingGloves:skin
     hand.name=s>0?'leadHand':'rearHand'
     const fingers=[[leather,0,0,0,.046,.059,.042]]
     if(detail){
@@ -980,13 +983,6 @@ export function player(team,home,role,person,detail=true){
     if(cup!=null){
       for(const [i,s] of [-1,1].entries())fists[i].set(s*.117,1.18+.684*cup,.326)
     }
-    if(greeting){
-      const {hand,high,weight,target}=greeting
-      fists[hand].lerp(target,weight)
-      poles[hand].set(hand?1:-1,high?-.62:-1,-.52)
-      if(high)palms[hand].scale.set(1,1+.54*weight,1-.25*weight)
-      gaze+=weight*Math.atan2(target.x,target.z)*.48
-    }
     // Carry the actual cap in the right hand. Values 0..1 follow the
     // reach to the brim, lift over the crown and settle against the heart.
     if(salute>=0){
@@ -997,6 +993,13 @@ export function player(team,home,role,person,detail=true){
       fists[1].set(.25,.84,.106)
       poles[0].set(-1,-.87,.22)
       if(waveHello)fists[0].lerp(point(-.42+.105*Math.sin(10*t),1.805,.265),waveHello)
+    }
+    if(greeting){
+      const {hand,high,weight,target}=greeting
+      fists[hand].lerp(target,weight)
+      poles[hand].set(hand?1:-1,high?-.62:-1,-.52)
+      if(high)palms[hand].scale.set(1,1+.54*weight,1-.25*weight)
+      gaze+=weight*Math.atan2(target.x,target.z)*.48
     }
     if(reporter||guest){
       const side=reporter?1:-1

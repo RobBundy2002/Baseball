@@ -1,9 +1,10 @@
 import {playerName} from './pa.js'
 import {positionCodes} from './data/teams.js'
 import {innings} from './franchise-stats.js'
-import {introDuration} from './broadcast.js'
+import {introDuration,teamClip} from './broadcast.js'
 
-const introStep=2.18
+export const flyoverAt=51
+const positionCall={C:2,'1B':3,'2B':4,'3B':5,SS:6,LF:7,CF:8,RF:9,DH:10,SP:11}
 export const anthemLength=62
 export const entranceTime=13
 const insertion=27.95
@@ -16,13 +17,22 @@ export function planFor(g,mode,variation,calls){
   if(short)return {duration:17.3,calls:calls.slice(0,2),angles,segments}
   const schedule=calls.filter(([time])=>time<27)
   let at=insertion
-  for(let side=0;side<2;side++)for(let i=0;i<10;i++){
-    const person=g.teams[side].roster[i]
-    segments.push({at,part:'lineup',side,i})
-    const name=playerName(person)
-    if(name.length)schedule.push([at+.16,name])
-    at+=introStep
+  for(let side=0;side<2;side++){
+    const team=g.teams[side]
+    const cards=side&&teamClip(team)==='matchup-50'
+    segments.push({at,part:'team',side})
+    schedule.push([at+.05,cards?['lineupPASolo-12']:['lineupPASolo-'+side,teamClip(team)]])
+    at+=cards?2.4:5.25
+    for(let i=0;i<10;i++){
+      const name=playerName(team.roster[i])
+      const featured=!!side&&name.length>0
+      segments.push({at,part:'lineup',side,i,featured})
+      if(featured)name.unshift('lineupPASolo-'+positionCall[positionCodes[i]])
+      if(name.length)schedule.push([at+.08,name])
+      at+=featured?4.55:2.32
+    }
   }
+  segments.push({at,part:'meeting'});at+=7.6
   segments.push({at,part:'anthem'});at+=anthemLength
   segments.push({at,part:'field'});at+=entranceTime
   segments.push({at,part:'warmup',offset:insertion})
@@ -41,6 +51,14 @@ export function pitcherLine(p){
     (p.throws==='L'?'Left':'Right')+' arm · '+p.arm+' arm strength'
 }
 export function ceremonyCard(g,c){
+  if(c.part==='team'){
+    const team=g.teams[c.side]
+    return [team,c.side?'On your feet for your':'Visiting lineup',team.state+' '+team.nickname,'Manager · '+team.manager]
+  }
+  if(c.part==='meeting'){
+    const [away,home]=g.teams
+    return [home,'At home plate · Managers',away.manager+' & '+home.manager,away.nickname+' · '+home.nickname]
+  }
   if(c.part==='lineup'){
     const team=g.teams[c.side],p=team.roster[c.i]
     return [team,team.nickname+' · '+(c.i===9?'Starting pitcher':'Batting '+(c.i+1)),p.name,

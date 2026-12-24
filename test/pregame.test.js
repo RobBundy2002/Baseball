@@ -27,3 +27,26 @@ test('short presentation skips the ceremony, instant mode skips all pregame call
   assert.deepEqual(planFor(g,'Instant',0,calls).calls,[])
   assert.match(pitcherLine({season:{outs:25,era:3.24,so:9}}),/8.1 IP · 3.24 ERA · 9 K/)
 })
+
+test('home and road calls use different introductions before the managers meet',()=>{
+  assert.equal(new Set(teams.map(t=>t.manager)).size,50)
+  for(const team of teams)assert.ok(team.manager.length>4)
+  const {segments,calls:audio}=planFor(g,'Full',0,calls)
+  const meetings=segments.filter(s=>s.part==='meeting')
+  assert.equal(meetings.length,1)
+  assert.equal(segments[segments.indexOf(meetings[0])+1].part,'anthem')
+  for(const team of g.teams)assert.ok(ceremonyCard(g,meetings[0])[2].includes(team.manager))
+  for(const [i,cue] of segments.entries()){
+    if(!['team','lineup'].includes(cue.part))continue
+    const [at,keys]=audio.find(([time])=>time>=cue.at&&time<segments[i+1].at)
+    if(cue.part==='team')assert.equal(keys[0],'lineupPASolo-'+cue.side)
+    else if(cue.side)assert.equal(keys[0],'lineupPASolo-'+(cue.i+2))
+    else assert.match(keys[0],/^given-/)
+    let duration=0
+    for(const key of keys){
+      const file=readFileSync('public/sounds/broadcast/'+key+'.wav')
+      duration+=(file.length-44)/file.readUInt32LE(28)+.008
+    }
+    assert.ok(at+duration<segments[i+1].at)
+  }
+})
