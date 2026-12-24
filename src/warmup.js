@@ -40,7 +40,7 @@ export function homeDrills(view,g,c){
   }
   const yaw=loc.map(p=>face(p,v(0,0,0)))
   yaw[0]=0;yaw[1]=Math.PI
-  const flights=[]
+  const flights=[],held=[]
   function toss(lane,a,b,f,h,ground=false){
     if(f<0||f>1)return
     const p=arc(a,b,f,h)
@@ -54,9 +54,11 @@ export function homeDrills(view,g,c){
   pose[0].wind=Math.max(0,t-.1)
   const catchAt=final?3.64:3.28
   Object.assign(pose[1],{receive:v(.055,1.04,.49),reach:smooth((t-1.14)/.46)*(1-smooth((t-1.72)/.31)),
-    catchAge:t-1.62,returnThrow:clamp((t-1.75)/.94)})
+    catchAge:t-1.62,throwDown:final,returnThrow:clamp((t-1.75)/.94)})
   toss(0,v(...release).multiply(v(actors[0].body.scale.x,1,1)).add(loc[0]),loc[1].clone().add(v(0,1.04,-.49)),(t-1.1)/.52,.14)
   const pop=1.75+.94*.55
+  if(t>1.62&&t<pop)held.push([0,1])
+  if(t>catchAt&&t<catchAt+.44)held.push([0,battery])
   const to=loc[battery].clone().add(v(0,final?.74:1.37,.51))
   toss(0,loc[1].clone().add(v(-catcherRelease[0]*actors[1].body.scale.x,catcherRelease[1],-catcherRelease[2])),to,
     (t-pop)/(catchAt-pop),final?.81:1.08)
@@ -75,13 +77,17 @@ export function homeDrills(view,g,c){
     for(const [a,b,lane] of [[2,target,1],[7,wing,2]]){
       const low=lane===1
       const distance=loc[a].distanceTo(loc[b])
-      for(const [i,j,start,end,ground] of [[a,b,.48,1.91,low],[b,a,2.65,4.03,false]]){
+      const first=low?.48:.53,last=2.61
+      const back=last+Math.max(.72,Math.min(1.46,distance/32))
+      if(t<first||t>back)held.push([lane,a])
+      else if(t>1.91&&t<last)held.push([lane,b])
+      for(const [i,j,start,end,ground] of [[a,b,first,1.91,low],[b,a,last,back,false]]){
         yaw[i]=face(loc[i],loc[j])
-        const age=t-(i===a?4.03:1.91)
+        const age=t-(i===a?back:1.91)
         const reach=smooth((age+.48)/.41)*(1-smooth(age/.33))
         pose[i]={live:true,throwing:Math.max(0,(t-start+.4)/.4),distance:ground?18:distance,
           receive:v(.05,i===b&&low?.17:1.34,.53),reach,catchAge:age>=-.5?age:-1,
-          transfer:age<0?0:smooth(age/.32)}
+          transfer:i===a&&t<first?1:age<0?0:smooth(age/.32)}
         // Finish the first throw before returning to the receiving stance.
         if(pose[i].throwing>2.57)pose[i].throwing=0
         const hand=v(...throwRelease)
@@ -89,7 +95,7 @@ export function homeDrills(view,g,c){
         hand.applyAxisAngle(v(0,1,0),yaw[i]).add(loc[i])
         const glove=loc[j].clone().add(loc[i].clone().sub(loc[j]).normalize().multiplyScalar(.53))
         glove.y+=ground?.17:1.34
-        toss(lane,hand,glove,(t-start)/(end-start),low?.93:2.12,ground)
+        toss(lane,hand,glove,(t-start)/(end-start),1.02*(end-start)**2,ground)
       }
     }
   }
@@ -98,6 +104,7 @@ export function homeDrills(view,g,c){
     a.root.position.copy(loc[i]);a.root.rotation.y=yaw[i]
     a.pose(c.elapsed,pose[i])
   })
+  for(const [lane,i] of held)flights.push({lane,p:actors[i].ballPosition(),yaw:yaw[i],f:0})
   for(const {lane,p,yaw,f,ground} of flights){
     const key='finish|practiceBall'+lane
     if(!view.models.has(key)){
@@ -111,7 +118,7 @@ export function homeDrills(view,g,c){
     ball.visible=true;ball.position.copy(p)
     ball.rotation.set(0,yaw,.16,'YZX')
     ball.rotateX(f*(ground?56:lane? -66:-31))
-    ball.scale.setScalar(Math.max(.041,Math.min(.082,view.camera.position.distanceTo(p)*.0027)))
+    ball.scale.setScalar(f?Math.max(.039,Math.min(.067,view.camera.position.distanceTo(p)*.0024)):.038)
   }
   const aspect=view.camera.aspect
   if(final){
