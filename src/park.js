@@ -199,7 +199,31 @@ export function ballpark(team,time){
     }
     // Keep bright sponsor artwork clear of the ball in both pitch cameras.
     const behindPlate=plate&&Math.abs(x)<1.6
-    if((!dugout||pen)&&!behindPlate&&i!==sections/2-1){
+    if(plate){
+      const pad=(color,d,y,w,thick,t)=>box(color,x+n[0]*d,y,z+n[1]*d,w,thick,t,rot)
+      // Keep the catcher's sightline dark, frame both camera-side corners.
+      pad('#102337',.046,1,len-.014,2,.115)
+      pad(hue,.09,1.94,len,.14,.13)
+      pad('#ccad70',.12,1.81,len,.026,.074)
+      pad('#091722',.11,.083,len,.17,.13)
+      for(const k of [-1,0,1]){
+        const f=.5+k/3
+        box('#1a3547',...along(edge(a,.96,-.105),edge(b,.96,-.105),f),len/3-.025,1.56,.05,rot)
+      }
+      for(const y of [2.28,2.79])beam('#384754',edge(a,y,1.43),edge(b,y,1.43),.058)
+      beam('#485766',edge(a,2,1.43),edge(a,2.81,1.43),.068)
+      if(!behindPlate){
+        const plaque=canvasTex(768,220,c=>{
+          c.fillStyle='#102337';c.fillRect(0,0,768,220)
+          c.fillStyle='#dab875';c.textAlign='center';c.font='bold 36px Barlow'
+          c.fillText(team.city.toUpperCase()+'   /   '+team.id,384,62,694)
+          c.fillStyle='#fff5dd';c.font='italic 900 96px "Barlow Condensed"'
+          c.fillText(team.nickname.toUpperCase(),384,163,710)
+        })
+        sign(x+n[0]*.16,1,z+n[1]*.16,len*.95,len*.27,rot,plaque)
+      }
+    }
+    if(!plate&&(!dugout||pen)&&!behindPlate&&i!==sections/2-1){
       const marker=i===0||i===sections-1||i===sections/2
       const ad=marker?canvasTex(384,96,c=>{
         c.fillStyle='#143c40';c.fillRect(0,0,384,96);c.fillStyle='white';c.textAlign='center'
