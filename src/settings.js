@@ -1,3 +1,4 @@
+import {stances} from './batting.js'
 import './settings.css'
 import {skinTones,hairColors} from './appearance.js'
 import {createPortrait} from './portrait.js'
@@ -102,6 +103,11 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
             ${field('city','Hometown',city,42)}
             ${field('state','State or region (optional)',state,28,false)}
             <label>Player model<select name="model">${trackOption('man','Man',person.model==='man')}${trackOption('woman','Woman',person.model==='woman')}</select></label>
+          </div>
+          <div class="ed-fields ed-mechanics">
+            ${[['bats','Bats',['R','L']],['throws','Throws',['R','L']],['stance','Stance',stances]].map(([key,label,choices])=>
+              '<label>'+label+'<select name="'+key+'">'+choices.map(v=>trackOption(v,v==='L'?'Left':v==='R'?'Right':v,person[key]===v)).join('')+'</select></label>'
+            ).join('')}
           </div>
           <section class="ed-look" aria-label="Appearance">
             <button type="button" class="ed-portrait" data-edit="rotate" aria-label="Toggle side view of player" aria-pressed="${side}" title="Rotate preview"></button>
@@ -253,7 +259,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     const fields=e.target.elements
     const data={firstName:fields.firstName.value,lastName:fields.lastName.value,
       hometown:fields.city.value+', '+fields.state.value,number:fields.number.valueAsNumber,model:fields.model.value}
-    data.race=fields.race.value
+    for(const k of ['bats','throws','stance','race'])data[k]=fields[k].value
     data.skinTone=Number(fields.skinTone.value)
     data.hairColor=Number(fields.hairColor.value)
     for(const key of skills)data[key]=fields[key].valueAsNumber
@@ -282,7 +288,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     if(action==='cancel')return render('Changes undone.')
     if(action==='reset'){
       const p=originalRoster(team)[slot],inputs=$('form').elements
-      for(const k of ['firstName','lastName','number','model','skinTone','hairColor','race',...skills]){
+      for(const k of ['firstName','lastName','number','model','skinTone','hairColor','bats','throws','stance','race',...skills]){
         inputs[k].value=p[k]
         if(skills.includes(k))inputs[k].nextElementSibling.firstElementChild.style.width=p[k]+'%'
       }

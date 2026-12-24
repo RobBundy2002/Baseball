@@ -1,5 +1,6 @@
 // Record the last pitch as a sequence of immutable view samples. Replay never
 // runs the AI, scoring, sound triggers, or franchise persistence a second time.
+import {thrownBall} from './fielding.js'
 import {Game,clamp,mix} from './game.js'
 
 function capture(g,clip){
@@ -9,7 +10,7 @@ function capture(g,clip){
     runners:p.runners.map(r=>({...r})),throw:p.throw&&{...p.throw}
   }
   return Object.assign(Object.create(Game.prototype),{
-    replay:true,cameraId:clip.token,opts:g.opts,teams:clip.teams,
+    replay:true,featured:clip.featured,cameraId:clip.token,opts:g.opts,teams:clip.teams,
     score:g.score.map(s=>({...s})),half:g.half,inning:g.inning,outs:g.outs,
     phase:g.phase,age:g.age,time:g.time,aim:g.aim,wind:g.wind,pitch:g.pitch,
     steal:g.steal,swing:g.swing,fielders:g.fielders.slice(),play,ball:g.ball,on:clip.on
@@ -21,12 +22,16 @@ export class Replay {
   record(g){
     if(g.phase==='delivery'&&this.current?.pitch!==g.pitch){
       this.current={
-        token:{},pitch:g.pitch,start:g.time,on:g.on.slice(),frames:[],
+        token:{},featured:new Set(),pitch:g.pitch,start:g.time,on:g.on.slice(),frames:[],
         teams:g.teams.map(team=>({...team,roster:team.roster.slice()}))
       }
     }
     const clip=this.current
     if(!clip)return
+    if(g.play){
+      if(g.play.pickup)clip.featured.add(g.play.pickup.index)
+      if(g.play.throw)clip.featured.add(g.play.throw.receiver)
+    }
     const last=clip.frames.at(-1)
     // Keep full resolution through release and contact. Downsample long plays.
     if(!last||last.phase!==g.phase||g.time-last.time>=(g.active?.032:.015))clip.frames.push(capture(g,clip))
@@ -53,9 +58,15 @@ export class Replay {
     const f=clamp((t-a.time)/(b.time-a.time))
     const copy=Object.assign(Object.create(Game.prototype),a)
     copy.time=t;copy.age=mix(a.age,b.age,f)
-    if(a.ball&&b.ball)copy.ball=interpolate(a.ball,b.ball,f)
+    const th=a.play?.throw,next=b.play?.throw
+    const sameFlight=th&&next&&th.from===next.from&&th.base===next.base
+    if(a.ball&&b.ball&&(!th||sameFlight))copy.ball=interpolate(a.ball,b.ball,f)
     copy.fielders=a.fielders.map((pos,i)=>interpolate(pos,b.fielders[i],f))
-    if(a.play)copy.play={...a.play,runners:a.play.runners.map((r,i)=>({...r,pos:mix(r.pos,b.play.runners[i].pos,f)}))}
+    if(a.play){
+      const flight=sameFlight?{...th,elapsed:mix(th.elapsed,next.elapsed,f)}:th
+      if(flight&&!flight.carry&&flight.elapsed>=flight.setup)copy.ball=thrownBall(flight)
+      copy.play={...a.play,throw:flight,runners:a.play.runners.map((r,i)=>({...r,pos:mix(r.pos,b.play.runners[i].pos,f)}))}
+    }
     return copy
   }
 }

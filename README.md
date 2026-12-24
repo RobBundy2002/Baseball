@@ -6,7 +6,7 @@ Choose from 50 fictional state clubs and play an exhibition or manage a franchis
 
 ## First game
 
-Try one inning on Rookie as the away team. Space skips the lineup and flyover. The CPU automatically starts its windup after 2.9 seconds for each new batter and 2.1 seconds between pitches. Follow the shrinking white ring, aim over the plate and swing when the ring turns green.
+Try one inning on Rookie as the away team. Space skips the lineup and flyover. The CPU automatically starts its windup after 2.9 seconds for each new batter and 2.1 seconds between pitches. Follow the shrinking white ring, aim over the plate and swing when the ring turns green. Earlier swings tend to pull the ball. A late swing favors the opposite field. You can also square up early and hold a bunt through the pitch.
 
 | Situation | Controls |
 | --- | --- |
@@ -15,8 +15,8 @@ Try one inning on Rookie as the away team. Space skips the lineup and flyover. T
 | Pitch | 1 fastball, 2 slider, 3 curve, 4 changeup. Aim with mouse or WASD. Space starts the meter. Press Space again in the green band. |
 | Set the defense | F cycles through standard, infield in, guard lines and deep positioning before starting the meter. |
 | Field | WASD moves the marked fielder. Space chases the intercept point. Rookie chases automatically until you steer. Q switches fielders. Shift dives. |
-| Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. |
-| Run | Runners start automatically. W advances another base, S holds at the next bag, A returns when allowed and Q cycles through runners. |
+| Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. Fielders run to the bag when that is faster. |
+| Run | Runners start automatically. W advances another base, S holds at the next bag, A returns when allowed and Q cycles through runners. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. |
 | Substitute | Press T between pitches to bring in a pinch hitter or relief pitcher. Pitchers lose velocity and accuracy as energy drops. |
 | Replay | R replays the last pitch and ensuing play. Press R or Space to return. |
 | Pause | Esc opens the line score, recent plays and walk-up volume. |
@@ -26,6 +26,8 @@ Arrow keys also move and clicking the field works like Space. Use a desktop keyb
 ## Personal rosters
 
 Choose **Settings → Rosters**, pick any club, then select a player. Edit the name, hometown, jersey number, player model and ratings, then choose **Save player**. Each team has nine batters, a starting pitcher, three bench players and three relievers. Men's and women's models use identical gameplay and rating rules.
+
+**Bats** and **Throws** control handedness independently. Left-handed hitters use the opposite batter's box. Left-handed pitchers use a mirrored camera, release point and pitch break. Pick Balanced, Open, Compact or Upright under **Stance**. These choices follow the player in exhibitions, franchise games and replays. CSV files use `L` or `R` in the `bats` and `throws` columns, plus the stance name in `stance`.
 
 Choose a skin tone and hair color, then click the 3D portrait to see a side view. **Race or ethnicity** is optional and stays in the profile. Appearance and identity are independent of ratings. CSV files include the two color choices and omit the identity field. Exporting a club includes all its names, so keep those files private.
 
@@ -83,4 +85,4 @@ Three.js draws the field, articulated players, uniforms, baseball, crowd and sta
 
 This is a stylized 3D game. Steal outcomes, catches, tagging up, hit scoring, substitutions and CPU decisions are simplified. Ties start each extra half with a runner on second. There is no online multiplayer, cloud sync or live commentary.
 
-[See 20 visual ideas for future releases](VISUAL_IDEAS.md).
+[See the visual feature checklist](VISUAL_IDEAS.md).

@@ -130,3 +130,10 @@
   .ed-palette div{gap:4px}
   .ed-palette input[type=radio]:checked{box-shadow:0 0 0 1px #061325,0 0 0 3px var(--lime)}
 }
+
+.ed-fields.ed-mechanics{margin-top:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ed-mechanics label:last-child{grid-column:auto;grid-row:auto}
+@media(max-width:540px){
+  .ed-fields.ed-mechanics{grid-template-columns:1fr 1fr 1.3fr}
+  .ed-mechanics select{padding-inline:5px;font-size:.92rem}
+}

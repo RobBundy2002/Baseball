@@ -151,11 +151,14 @@ i.occupied{background:var(--lime)}
 .guidebar{padding:12px 16px}
 .guidebar span,.throws span,.pitchlist span{font-size:.93rem;white-space:nowrap}
 .pitchlist,.throws{gap:4px;padding:4px}
-.pitchlist button,.throws button,.runner-list>div{padding:8px;border-radius:5px}
+.pitchlist button,.throws button,.runner-list>button{padding:8px;border-radius:5px}
 .chosen{color:var(--lime);background:#d1fa3f22}
 .chosen kbd{background:var(--lime);color:var(--bg)}
 .runner-list{display:flex;font-size:.9rem}
-.runner-list progress{display:block;width:80px;accent-color:var(--lime);height:9px}
+.runner-list>button{display:grid;grid-template-columns:1fr auto;column-gap:6px;row-gap:4px;text-align:left;min-width:78px}
+.runner-list>button span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.runner-list>button b{font-size:.87em;color:var(--lime)}
+.runner-list progress{display:block;grid-column:1/-1;width:100%;accent-color:var(--lime);height:9px}
 .speed{padding:11px 22px}
 .change{position:absolute;inset:0;background:#081423ba}
 .change .mascot{margin:0}
@@ -259,7 +262,7 @@ i.occupied{background:var(--lime)}
  .pitchlist button{padding:4px}
  .guidebar kbd,.pitchlist kbd{font-size:10px;padding:3px}
  .runner-list{gap:3px;padding:3px}
- .runner-list>div{padding:3px;font-size:.73rem}
+ .runner-list>button{padding:3px;font-size:.73rem;min-width:50px;max-width:21vw}
  .lineups{gap:2%}
  .lineup{width:46%;padding:1vh 5px}
  .lineup ol{font-size:12px;padding-left:20px}
@@ -361,8 +364,8 @@ i.occupied{background:var(--lime)}
 .music-volume input{flex:1;accent-color:var(--lime)}
 .music-volume output{width:45px}
 .lineup li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.broadcast-card,.bottom .left,.runner-list>div{max-width:27vw;overflow-wrap:anywhere}
-.runner-list>div{max-width:8rem}
+.broadcast-card,.bottom .left,.runner-list>button{max-width:27vw;overflow-wrap:anywhere}
+.runner-list>button{max-width:8rem}
 @keyframes arrive{from{opacity:0;translate:22px 0}}
 @media(max-width:850px){.now-batting .mascot{display:none}.now-batting{padding:8px}.now-batting strong{font-size:1.2rem}}
 @media(max-width:650px),(max-height:530px){.now-batting{display:none}.menu header .brand{font-size:1rem}.menu header{padding:0 1.2vw}.menu header .toolbar{gap:3px}.toolbar .season-link{padding:0 5px}}

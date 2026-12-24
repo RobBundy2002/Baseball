@@ -1,3 +1,4 @@
+import {stances} from './batting.js'
 import {skinTones,hairColors} from './appearance.js'
 import {clubRoster,teams} from './data/teams.js'
 
@@ -43,6 +44,11 @@ export function validatePlayer(input){
     const race=clean(input.race)
     if(typeof input.race!=='string'||race.length>64||/[<>\p{Cc}]/u.test(race))throw Error('Use up to 64 characters for race or ethnicity.')
     out.race=race
+  }
+  for(const [field,allowed] of [['bats',['R','L']],['throws',['R','L']],['stance',stances]]){
+    if(input[field]===undefined)continue
+    if(!allowed.includes(input[field]))throw Error('Choose a valid '+field+' option.')
+    out[field]=input[field]
   }
   if(input.model!==undefined){
     if(!['man','woman'].includes(input.model))throw Error('Choose Man or Woman as the player model.')

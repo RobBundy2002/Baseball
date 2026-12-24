@@ -141,12 +141,12 @@ function help(){
   <div class="guide">
   <section><h3>Batting</h3><p>The pitcher starts automatically. Press ${keycap('Space')} to swing as the ball approaches the plate. Use ${keycap('X')} for power or ${keycap('B')} to bunt. A foul bunt with two strikes is an out.</p>
   <p>Move the mouse over the strike zone or use ${keycap('WASD')} to aim. On Rookie, the white ring shows where the ball will cross. Swing when it turns green. Take a pitch by letting it pass.</p></section>
-  <section><h3>Pitching</h3><p>${keycap('1–4')} Choose a pitch. Place the target with the mouse or ${keycap('WASD')}. Press ${keycap('Space')} to start the meter. Press again in the green band for an accurate pitch.</p>
+  <section><h3>Pitching</h3><p>${keycap('1–4')} Choose a pitch. The camera follows your throwing arm. Place the target with the mouse or ${keycap('WASD')}. Press ${keycap('Space')} to start the meter. Press again in the green band for an accurate pitch.</p>
   <p>Before the meter, ${keycap('F')} cycles defensive alignments. Pitchers lose velocity and control as energy drops. Open ${keycap('T')} between pitches to make a substitution.</p></section>
   <section><h3>Fielding</h3><p>Rookie chases automatically. Move the marked fielder with ${keycap('WASD')} or hold ${keycap('Space')} to chase the white circle. ${keycap('Shift')} dives and ${keycap('Q')} switches defenders.</p>
-  <p>Queue a throw at any time with ${keycap('1')} first, ${keycap('2')} second, ${keycap('3')} third, or ${keycap('4')} home. Throw again for a double play.</p></section>
+  <p>Queue a throw at any time with ${keycap('1')} first, ${keycap('2')} second, ${keycap('3')} third, or ${keycap('4')} home. Long throws can use a cutoff. Queue another throw to redirect the relay or turn two.</p></section>
   <section><h3>Running</h3><p>Runners start toward the next base on contact. ${keycap('W')} sends them one base farther, ${keycap('S')} stops at the next bag, and ${keycap('A')} sends them back when allowed.</p>
-  <p>${keycap('Q')} cycles runners. On a catch they return automatically. Send them again to tag up. Before release, ${keycap('E')} toggles a steal of second or third when open.</p></section>
+  <p>${keycap('Q')} cycles runners. Click a runner card to select one player. Click it again to control everyone. After a catch, runners touch their base before advancing. Before release, ${keycap('E')} toggles a steal of second or third when open.</p></section>
   </div>
   <p class="foot">Arrow keys also move. Click the field to use Space. ${keycap('R')} replays the last pitch between plays. ${keycap('Esc')} pauses for the line score and substitutions.</p>
   ${btn('close','Got it','Got it','primary')}`)
@@ -237,7 +237,7 @@ function profile(g){
   const row=g.hitting?
     stat.h+' FOR '+stat.ab+' <em>·</em> '+person.contact+' CON <em>·</em> '+person.power+' PWR':
     g.score[1-g.half].stint+' P <em>·</em> '+Math.round(g.energy)+'% ENERGY'
-  return `<div class="broadcast-card" style="${teamStyle(g.teams[g.opts.user])}"><div><small>${g.hitting?'AB':'P'}</small> ${person.name} <i>#${person.number}</i></div><span>${row}</span></div>`
+  return `<div class="broadcast-card" style="${teamStyle(g.teams[g.opts.user])}"><div><small>${g.hitting?person.bats+'HB':person.throws+'HP'}</small> ${person.name} <i>#${person.number}</i></div><span>${row}</span></div>`
 }
 function walkup(g){
   const key=[g.inning,g.half,g.score[g.half].order,g.hitter.id].join(':')
@@ -249,7 +249,7 @@ function walkup(g){
   const h=g.hitter
   return `<aside class="now-batting" style="${teamStyle(g.offense)}">
     ${logo(g.offense)}
-    <div><small>Now batting · #${h.number}</small><strong>${h.name}</strong>
+    <div><small>Now batting · #${h.number} · ${h.bats}HB</small><strong>${h.name}</strong>
     <span>${h.hometown}</span>
     <em>${icon('sound')}${trackName(h)}</em></div></aside>`
 }
@@ -267,7 +267,8 @@ function hud(){
     center=`<div class="change" style="${teamStyle(g.offense)}">${logo(g.offense)}<span>${g.label} · ${g.offense.state} at bat</span><h2>${g.hitting?'Your turn to bat':'Take the mound'}</h2>
       ${lineScore()}${btn('action','Continue','Continue '+keycap('Space'),'primary')}</div>`
   }else if(g.phase==='result'){
-    const timing=g.feedback?.label
+    const ms=Math.round(Math.abs(g.feedback?.timing||0)*1000)
+    const timing=ms>12?ms+' ms '+(g.feedback.timing>0?'early':'late'):g.feedback?.label
     const extra=[timing,p&&Math.round(p.launch)+'° launch',p?.homer&&p.rangeFeet+' ft projected'].filter(Boolean).join(' · ')
     center='<div class="verdict"><strong>'+g.msg+'</strong><span>'+g.detail+'</span>'+(extra?'<small>'+extra+'</small>':'')+'</div>'
     action=g.outs>=3?'Side retired':g.done?'Next batter':'Next pitch';sub='Space to skip'
@@ -278,10 +279,17 @@ function hud(){
       action=p.caught?'Tag up':'Run the bases'
       sub=p.focus<0?'All runners':p.runners[p.focus].player.name
       guide=instruction('W','Advance')+instruction('S','Hold next')+instruction('A','Return')+instruction('Q','Select')
-      control='<div class="runner-list"></div>'
+      const cards=p.runners.map((r,i)=>{
+        if(r.out||r.scored)return ''
+        const selected=p.focus===i
+        const label=selected?'Control all runners':'Control '+r.player.name
+        return '<button data-action="runner-'+i+'" aria-pressed="'+selected+'" aria-label="'+label+'" title="'+label+'" class="'+(selected?'chosen':'')+'">'+
+          '<span>'+r.player.lastName+'</span><b>'+(r.retouch?'Tag up':atBase[r.goal])+'</b><progress aria-label="Bases reached" value="'+r.pos+'" max="4"></progress></button>'
+      }).join('')
+      control=cards?'<div class="runner-list">'+cards+'</div>':''
     }else{
-      action=p.throw?'Throwing to '+atBase[receiver]:p.holder>=0?'Throw to a base':'Field the ball'
-      sub=names[p.selected]+(p.queue?'  ·  Queued '+atBase[p.queue]:'')
+      action=p.throw?(p.throw.carry?'Running to ':p.throw.relay?'Relay to ':'Throwing to ')+atBase[receiver]:p.holder>=0?'Throw to a base':'Field the ball'
+      sub=names[p.selected]+' · '+g.defender(p.selected).lastName+(p.queue?'  ·  Queued '+atBase[p.queue]:'')
       guide=instruction('WASD','Move')+(opts.level===0?'<span>Auto chase</span>':instruction('Space','Chase'))+instruction('Q','Switch')+instruction('Shift','Dive')
       control='<div class="throws">'+atBase.slice(1).map((n,i)=>btn('key'+(i+1),'Throw to '+n,instruction(i+1,n),receiver===i+1?'chosen':'')).join('')+'</div>'
     }
@@ -317,7 +325,13 @@ function refresh(){
   if(game.phase==='meter')$('.meter b').style.left=(game.meter*100)+'%'
   if(game.active&&game.hitting&&game.age>=hs){
     hs=game.age+.08
-    $('.runner-list').innerHTML=game.play.runners.map((r,i)=>r.out||r.scored?'':'<div class="'+(game.play.focus===i?'chosen':'')+'">'+r.player.lastName+' · '+atBase[r.goal]+'<progress value="'+r.pos+'" max="4"></progress></div>').join('')
+    game.play.runners.forEach((r,i)=>{
+      const card=$('[data-action="runner-'+i+'"]')
+      if(card){
+        card.querySelector('progress').value=r.pos
+        card.querySelector('b').textContent=r.retouch?'Tag up':atBase[r.goal]
+      }
+    })
   }
   if(!game.active)hs=0
 }
@@ -363,6 +377,11 @@ document.addEventListener('click',e=>{
   if(a==='full'){
     if(document.fullscreenElement)document.exitFullscreen()
     else document.documentElement.requestFullscreen?.().catch(()=>{})
+    return
+  }
+  if(a.startsWith('runner-')&&game?.active&&game.hitting){
+    const index=Number(a.slice(7))
+    game.focusRunner(index===game.play.focus?-1:index)
     return
   }
   if(a==='action')return press(' ')

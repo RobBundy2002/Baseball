@@ -154,3 +154,24 @@ test('appearance follows the player, while identity stays out of roster files',(
   }
   assert.deepEqual(savePlayer(team,slot,original),original)
 })
+
+test('handedness and stance carry across substitutions, franchise and CSV',()=>{
+  const team=teams[19]
+  const base=originalRoster(team)
+  for(const slot of [0,9,10,13]){
+    savePlayer(team,slot,{bats:'L',throws:'R',stance:'Open'})
+  }
+  const game=new Game({away:team,home:teams[3],user:0,innings:1,level:0},()=>{})
+  const starters=teamFor(newSeason(team.index),team.index).roster
+  assert.ok(game.substitute(0))
+  const csv=prepareImport(rosterCsv(team),team)
+  for(const p of [game.hitter,game.offense.pen[0],starters[0],starters[9],csv.entries[0].patch]){
+    assert.equal(p.bats,'L')
+    assert.equal(p.throws,'R')
+    assert.equal(p.stance,'Open')
+  }
+  for(const bad of [{bats:'both'},{throws:0},{stance:'<html>'}]){
+    assert.throws(()=>savePlayer(team,0,bad))
+  }
+  for(const slot of [0,9,10,13])savePlayer(team,slot,base[slot])
+})
