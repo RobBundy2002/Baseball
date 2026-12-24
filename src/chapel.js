@@ -47,7 +47,7 @@ export function chapel(cf,{box,beam,put,night}){
   // The nave ends at x = 8. The four belfry piers start beyond the eave.
   B(wall,0,12,0,16,24,23)
   put('pediment',wall,...P(0,24,11.5),16,12,23,yaw)
-  masonry(-8,8,13,36,11.52,24)
+  masonry(-8,8,17.6,36,11.52,24)
   for(const k of [-1,1]){
     B(slate,k*4,30,0,14.42,.34,23.3,-k*Math.atan(1.5))
     bar([0,36.22,11.84],[k*8.09,24,11.84],.32)
@@ -66,16 +66,27 @@ export function chapel(cf,{box,beam,put,night}){
     }
   }
   B(wall,0,9,13.1,15.8,18,3.2)
-  for(const k of [-1,1])B(slate,k*5.45,18.27,13.3,5.1,.28,4.2)
+  masonry(-7.9,7.9,.12,18,14.725)
+  for(const k of [-1,1]){
+    B(slate,k*5.45,18.27,13.3,5.1,.28,4.2)
+    B(trim,k*5.45,18.02,14.83,5,.18,.28)
+    for(const x of [3.25,7.52]){
+      B(wall,k*x,9.02,14.98,.63,17.98,.6)
+      masonry(k*x-.32,k*x+.32,.12,17.98,15.3)
+      B(trim,k*x,17.86,15.08,.76,.18,.79)
+    }
+    window(k*5.39,12,1.36,3.52,14.87)
+  }
   put('pediment',wall,...P(0,17,15),6.8,4.8,3.4,yaw)
+  masonry(-3.4,3.4,17,21.8,15.025,17)
   for(const side of [-1,1])bar([side*3.45,17,15.2],[0,21.93,15.2],.35,slate)
-  window(0,10,3.52,7.53,15)
+  window(0,10,3.52,7.53,15.16)
   B(trim,0,37.1,11.8,.21,2.38,.27)
   B(trim,0,37.55,11.8,1.44,.24,.27)
   // Recessed open bell chamber with a level, crenellated parapet.
   const x=11.15,z=4.3,w=5.9
   B(wall,x,14.22,z,w,28.44,w)
-  masonry(x-w/2,x+w/2,13,28.4,z+w/2)
+  masonry(x-w/2,x+w/2,.12,28.4,z+w/2+.02)
   for(const y of [21,28.48,34.63,35.32])B(trim,x,y,z,6.18,.22,6.18)
   for(const k of [-1,1])for(const j of [-1,1]){
     B(wall,x+k*2.53,31.58,z+j*2.53,.84,6.19,.84)

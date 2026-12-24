@@ -39,7 +39,7 @@ export function signLocations(team){
 }
 export function towerX(team){
   const {angle}=design(team.id)
-  if(team.id==='VA')return 51
+  if(team.id==='VA')return 82
   return Math.abs(angle)>.31?99:74
 }
 export function seating(team){
