@@ -1,5 +1,5 @@
 import {playerName} from './pa.js'
-import {positionCodes} from './data/teams.js'
+import {positionAt} from './lineup.js'
 import {innings} from './franchise-stats.js'
 import {introDuration,teamClip} from './broadcast.js'
 
@@ -27,7 +27,7 @@ export function planFor(g,mode,variation,calls){
       const name=playerName(team.roster[i])
       const featured=!!side&&name.length>0
       segments.push({at,part:'lineup',side,i,featured})
-      if(featured)name.unshift('lineupPASolo-'+positionCall[positionCodes[i]])
+      if(featured)name.unshift('lineupPASolo-'+positionCall[positionAt(team,i)])
       if(name.length)schedule.push([at+.08,name])
       at+=featured?4.55:2.32
     }
@@ -62,7 +62,7 @@ export function ceremonyCard(g,c){
   if(c.part==='lineup'){
     const team=g.teams[c.side],p=team.roster[c.i]
     return [team,team.nickname+' · '+(c.i===9?'Starting pitcher':'Batting '+(c.i+1)),p.name,
-      '#'+p.number+' · '+positionCodes[c.i]+' · '+(c.i===9?pitcherLine(p):p.hometown||team.city)]
+      '#'+p.number+' · '+positionAt(team,c.i)+' · '+(c.i===9?pitcherLine(p):p.hometown||team.city)]
   }
   if(c.part==='anthem')return [g.defense,'National anthem','The Star-Spangled Banner','1918 Service Version · John Stafford Smith']
   if(c.part==='field')return [g.defense,'Taking the field',g.defense.nickname,g.defense.stadium]

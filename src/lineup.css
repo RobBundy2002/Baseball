@@ -1,0 +1,53 @@
+.club-actions{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);background:#020b175c}
+.club-actions .groundname{border:0;border-left:1px solid var(--line);background:none}
+.club-actions .edit-card{font:700 .84rem Barlow;text-transform:uppercase;color:var(--lime);letter-spacing:.06em}
+.club-actions .edit-card:hover{background:#1b3453;color:white}
+.club-actions .edit-card svg{color:var(--club)}
+.lineup-editor{width:min(94vw,790px)}
+.lineup-editor .sheet{padding:clamp(12px,2.5vh,26px)}
+.lineup-editor .sheethead{justify-content:flex-start}
+.lineup-editor .sheethead .mascot{width:clamp(47px,8vh,70px)}
+.lineup-editor .sheethead .close{margin-left:auto}
+.lineup-editor small,.card-labels,.card-pitch b{font:700 .77rem Barlow;letter-spacing:.095em;text-transform:uppercase;color:var(--mist)}
+.lineup-editor h2{font-size:clamp(26px,4.8vh,42px)}
+.card-pitch{display:grid;grid-template-columns:45% 1fr;align-items:center;gap:12px;margin:1.4vh 0 1.9vh;padding:12px 15px;border-left:4px solid var(--lime);border-radius:5px;background:#19324c}
+.card-pitch small,.card-row b{color:var(--lime)}
+.card-pitch span{display:block;font-size:.87rem;margin-top:5px}
+.card-fields select{width:100%;min-width:0;background:#09192d;border:1px solid var(--line);padding:5px;font-weight:700;border-radius:5px}
+.card-pitch select{margin-top:4px}
+.card-grid{display:grid;align-items:center;text-align:center;grid-template-columns:28px 39px minmax(0,1fr) repeat(5,7%) 78px;font-variant-numeric:tabular-nums}
+.card-labels{margin-bottom:6px}
+.card-labels b:first-child{grid-column:span 3;text-align:left;padding-left:6px}
+.card-row{border-top:1px solid var(--line);padding:clamp(2px,.47vh,6px) 0;font-size:.92rem}
+.card-row i{font:italic 800 1.24rem var(--display)}
+.card-row b{font:700 1.04rem var(--display)}
+.card-row .elite{color:var(--lime);font-weight:700}
+.card-row button{width:32px;height:30px;font-size:19px;margin:0 2px;background:#203853;border-radius:4px}
+.card-row button:disabled{opacity:.28;cursor:default}
+.card-fields p{font-size:.85rem;line-height:1.4;margin:10px 0;color:var(--mist)}
+.card-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0c1d30;padding-top:8px}
+.card-actions .primary{padding:10px 22px;font-size:1.05rem}
+@media(max-width:660px){
+  .club-actions .edit-card,.club-actions .groundname small{font-size:.68rem;letter-spacing:0}
+  .club-actions svg{display:none}
+  .card-pitch{grid-template-columns:1fr;gap:6px;padding:8px}
+  .card-grid{grid-template-columns:20px 29px minmax(0,1fr) 66px}
+  .card-grid span,.card-actions small{display:none}
+  .card-row button{width:28px}
+  .card-row select{font-size:.82rem}
+}
+
+.card-actions{position:sticky;bottom:0;border-top:1px solid var(--line);padding-bottom:6px}
+@media(min-width:661px) and (max-height:740px){
+  dialog.lineup-editor{max-height:97dvh}
+  .lineup-editor .sheet{padding:9px 16px 4px}
+  .lineup-editor .sheethead .mascot{width:42px}
+  .lineup-editor h2{font-size:24px}
+  .card-pitch{margin:6px 0 9px;padding:6px 12px}
+  .card-row{padding:clamp(1px,.35vh,3px) 0}
+  .card-fields select{padding:3px}
+  .card-row button{height:clamp(23px,4.5vh,29px)}
+  .card-fields p{margin:5px 0}
+  .card-actions{padding:5px 0}
+  .card-actions .primary{padding:6px 18px}
+}

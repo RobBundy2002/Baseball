@@ -1,5 +1,6 @@
 import {Vector3} from 'three'
 import {player} from './player.js'
+import {defensiveSlot} from './lineup.js'
 import {flagShot} from './colors.js'
 import {smooth} from './fielding.js'
 import {moundHeight} from './pitching.js'
@@ -22,7 +23,7 @@ function lineup(view,g,side,i,featured){
 function entrance(view,g,t){
   const aspect=view.camera.aspect
   for(let i=0;i<9;i++){
-    const f=view.fielders[i],a=onLine(1,i===0?9:i-1)
+    const f=view.fielders[i],a=onLine(1,defensiveSlot(g.teams[1],i))
     const [x,z]=g.fielders[i]
     const b=v(x,i===0?moundHeight:.012,z)
     const d=a.distanceTo(b),span=d/7.9+1.1

@@ -107,7 +107,7 @@ export class View {
       this.crew.add(actor.root)
       return actor
     }
-    this.fielders=g.fielders.map((_,i)=>add(i===0?'pitch':i===1?'catch':'glove',g.defense.roster[i===0?9:i-1],g.defense,i<2||!!g.featured?.has(i)))
+    this.fielders=g.fielders.map((_,i)=>add(i===0?'pitch':i===1?'catch':'glove',g.defender(i),g.defense,i<2||!!g.featured?.has(i)))
     this.batter=add('bat',g.hitter,g.offense)
     if(!g.replay)g.bodyTrace=pitch=>intersectBatter(this.batter,pitch)
     this.runners=[g.hitter,...g.on].map(r=>r?add('run',r,g.offense,!!g.replay||g.hitting):null)

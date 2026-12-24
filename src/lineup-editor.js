@@ -1,0 +1,62 @@
+import {defaultCard,swap} from './lineup.js'
+import {positionCodes} from './data/teams.js'
+import {rosterFor} from './rosters.js'
+import {repertoire} from './strategy.js'
+
+export function editLineup(team,side,current,{showOverlay,closeButton,logo,teamStyle,save}){
+  const players=rosterFor(team),base=defaultCard()
+  let card=current?structuredClone(current):defaultCard()
+  showOverlay('lineup-editor',`<div class="sheethead" style="${teamStyle(team)}">
+    ${logo(team)}<div><small>${side} · ${team.state} ${team.nickname}</small><h2>Set lineup</h2></div>${closeButton()}</div>
+    <div class="card-fields"></div>
+    <div class="card-actions"><button data-reset>Reset lineup</button>
+    <small>This matchup only</small><button class="primary" data-save>Use lineup</button></div>`)
+  const dialog=document.querySelector('dialog.lineup-editor')
+  const field=dialog.querySelector('.card-fields')
+  function playerMenu(slot,order){
+    const pitch=slot===9
+    const label=pitch?'Starting pitcher':'Batter '+(order+1)+' at '+positionCodes[slot]
+    const choices=card.slots.map((index,i)=>{
+      if(pitch!==(i===9||i>=13))return ''
+      const p=players[index]
+      const suffix=i===slot?'':i<9?' · Swap '+positionCodes[i]:i<13?' · Bench':' · Bullpen'
+      return `<option value="${i}" ${i===slot?'selected':''}>#${p.number}  ${p.name}${suffix}</option>`
+    }).join('')
+    return `<select data-slot="${slot}" aria-label="${label}">${choices}</select>`
+  }
+  function render(focus){
+    const pitcher=players[card.slots[9]]
+    const pitches=repertoire(pitcher)
+    field.innerHTML=`<div class="card-pitch">
+      <div><small>Starting pitcher</small>${playerMenu(9)}</div>
+      <div><b>${pitcher.throws}HP · ${pitcher.arm} ARM · ${pitches[0].speed} MPH</b>
+      <span>${pitches.map(p=>p.name).join(' / ')}</span></div></div>
+    <div class="card-grid card-labels"><b>Batting order</b><span>Bat</span><span>Con</span><span>Pow</span><span>Spd</span><span>Fld</span><b>Order</b></div>
+    ${card.order.map((slot,i)=>{
+      const p=players[card.slots[slot]]
+      const move=(delta,label)=>`<button data-move="${delta}" data-index="${i}" aria-label="Move ${p.name} ${label}" ${i+delta<0||i+delta>8?'disabled':''}>${delta<0?'↑':'↓'}</button>`
+      return `<div class="card-grid card-row">
+        <i>${i+1}</i><b>${positionCodes[slot]}</b>${playerMenu(slot,i)}
+        <span>${p.bats}</span>${['contact','power','speed','field'].map(key=>`<span class="${p[key]>=85?'elite':''}">${p[key]}</span>`).join('')}
+        <div>${move(-1,'up')}${move(1,'down')}</div></div>`
+    }).join('')}
+    <p>Use the arrows to reorder hitters. Choose a name to swap positions or bring in a bench player.</p>`
+    if(focus)field.querySelector(focus)?.focus({preventScroll:true})
+  }
+  field.onchange=e=>{
+    const select=e.target
+    const slot=Number(select.dataset.slot)
+    swap(card.slots,slot,Number(select.value))
+    render('[data-slot="'+slot+'"]')
+  }
+  field.onclick=e=>{
+    const button=e.target.closest('[data-move]')
+    if(!button)return
+    const index=Number(button.dataset.index),delta=Number(button.dataset.move),next=index+delta
+    swap(card.order,index,next)
+    render(`[data-index="${next}"][data-move="${next===8||next===0?-delta:delta}"]`)
+  }
+  dialog.querySelector('[data-reset]').onclick=()=>{card=defaultCard();render()}
+  dialog.querySelector('[data-save]').onclick=()=>save(JSON.stringify(card)===JSON.stringify(base)?null:card)
+  render()
+}

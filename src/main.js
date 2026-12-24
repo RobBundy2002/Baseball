@@ -5,7 +5,11 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
-import {teams,positionCodes} from './data/teams.js'
+import {teams} from './data/teams.js'
+import {arrange,positionAt} from './lineup.js'
+import {editLineup} from './lineup-editor.js'
+import './lineup.css'
+const lineupCards=new Map()
 import {icon,logo,brand} from './art.js'
 import {openLeaders} from './league-leaders.js'
 import {openTour} from './park-tour.js'
@@ -98,7 +102,7 @@ const ratings=t=>'<div class="ratings">'+['Contact','Power','Pitch','Speed'].map
 const teamStyle=t=>'--club:'+t.primary+';--second:'+t.secondary
 function teamPanel(i){
   const team=opts[slot(i)],mine=opts.user===i
-  const roster=rosterFor(team),avg=k=>Math.round(roster.slice(0,9).reduce((sum,p)=>sum+p[k],0)/9)
+  const roster=arrange(rosterFor(team),lineupCards.get(team.id)),avg=k=>Math.round(roster.slice(0,9).reduce((sum,p)=>sum+p[k],0)/9)
   const prefix=slot(i)
   return `<section class="club ${mine?'mine':''}" style="${teamStyle(team)}">
     <div class="clubtop"><span>${prefix}</span>
@@ -111,7 +115,11 @@ function teamPanel(i){
     ${btn('pick'+i,'Choose '+prefix+' team, '+team.state+' '+team.nickname,
       '<span>'+team.state+'</span><strong style="--count:'+team.nickname.length+'">'+team.nickname+icon('down')+'</strong>','clubname')}
     ${ratings({ratings:[avg('contact'),avg('power'),roster[9].arm,avg('speed')]})}
-    <button class="groundname" data-action="tour-${i}" aria-label="Tour ${team.stadium}">${icon('pin')}<span>${team.stadium}</span><small>Tour park ›</small></button>
+    <div class="club-actions">
+      <button class="edit-card" data-action="lineup-${i}" aria-label="Edit ${prefix} lineup and starting pitcher">
+        ${icon('user')}${lineupCards.has(team.id)?'Lineup set ✓':'Edit lineup'}</button>
+      <button class="groundname" data-action="tour-${i}" aria-label="Tour ${team.stadium}">${icon('pin')}<small>Tour park ›</small></button>
+    </div>
   </section>`
 }
 function setting(label,field,values){
@@ -135,6 +143,7 @@ function leaveHome(){
   homeScreen=null
 }
 function mainMenu(first=false){
+  lineupCards.clear()
   resetMenu()
   clearTimeout(parkTimer)
   view.setPark(opts.home,opts.time)
@@ -333,7 +342,7 @@ function start(match=exhibition,resume=null){
   opts={...(!resume?savedKits():{}),...match,adaptive:config.adaptive};replay=new Replay();seasonResult=undefined;steps=0
   hide();clearTimeout(parkTimer);keys.clear()
   if(!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
-  game=resume||new Game(opts,sound)
+  game=resume||new Game(opts,sound,match===exhibition?lineupCards:undefined)
   opts=game.opts
   eventTitle=telecast(opts)
   reelLength=0
@@ -349,7 +358,7 @@ function start(match=exhibition,resume=null){
   dirty=-1;loading=.001;sound('crowd')
   const lineup=t=>`<div class="lineup" style="${teamStyle(t)}">${logo(t)}<h2>${t.state} ${t.nickname}</h2>
     <span>Starting pitcher</span><strong>${t.roster[9].name}</strong>
-    <ol>${t.roster.slice(0,9).map((r,i)=>'<li><b>#'+r.number+'</b><span>'+positionCodes[i]+'</span>'+r.name+'</li>').join('')}</ol></div>`
+    <ol>${t.roster.slice(0,9).map((r,i)=>'<li><b>#'+r.number+'</b><span>'+positionAt(t,i)+'</span>'+r.name+'</li>').join('')}</ol></div>`
   ui.innerHTML=`<div class="pregame walkup${opts.championship?' finals':''}" style="${teamStyle(opts.home)}">
      ${openingGraphic(eventTitle)}<div class="lineups">${lineup(game.teams[0])}<i>VS</i>${lineup(game.teams[1])}</div>
      <h3>${series(opts)||opts.home.stadium}</h3><span>${opts.home.city}, ${opts.home.state} · ${opts.innings} inning${opts.innings===1?'':'s'} · ${times[opts.time]}</span>
@@ -817,6 +826,15 @@ document.addEventListener('click',e=>{
   if(a==='end')return showOverlay('confirm','<h2>End this game?</h2><p>Current progress will be lost.</p><div class="actions">'+btn('pause','Keep playing','Keep playing','primary')+btn('abandon','End game','End game')+'</div>')
   if(game||!a)return
   const i=+a.slice(-1)
+  if(a.startsWith('lineup-')){
+    const team=opts[slot(i)]
+    return editLineup(team,slot(i),lineupCards.get(team.id),{showOverlay,closeButton,logo,teamStyle,save:card=>{
+      if(card)lineupCards.set(team.id,card)
+      else lineupCards.delete(team.id)
+      hide();setup()
+      $('[data-action="lineup-'+i+'"]').focus()
+    }})
+  }
   if(a.startsWith('pick'))return picker(i)
   if(a.startsWith('team')){
     opts[slot(+a[4])]=teams[Number(a.slice(6))]

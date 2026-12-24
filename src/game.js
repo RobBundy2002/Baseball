@@ -9,6 +9,7 @@ import {direction} from './ground.js'
 import {fence} from './data/teams.js'
 import {release,moundHeight} from './pitching.js'
 import {rosterFor} from './rosters.js'
+import {arrange,defensiveSlot} from './lineup.js'
 
 import {newStatLine,recordResult} from './franchise-stats.js'
 import {repertoire,manageCPU,adjustChallenge,jump,handlingError,loosePitch} from './strategy.js'
@@ -24,8 +25,8 @@ const atBase=['','1B','2B','3B','Home']
 export const runnerPosition=p=>p>=4?[0,0]:between(bases[Math.floor(p)],bases[Math.ceil(p)],p%1)
 const clock=()=>({runs:0,hits:0,errors:0,order:0,pitches:0,stint:0,byInning:[]})
 const alignments=['Standard','Infield in','Guard lines','Deep']
-function matchTeam(t,franchise){
-  const players=rosterFor(t)
+function matchTeam(t,franchise,card){
+  const players=arrange(rosterFor(t),card)
   const roster=(franchise?t.roster:players.slice(0,10)).map(person=>({...person}))
   const reserves=(franchise&&t.reserves?t.reserves:players.slice(10)).map(p=>({...p}))
   const used=new Set()
@@ -33,13 +34,13 @@ function matchTeam(t,franchise){
     while(used.has(person.number))person.number=(person.number+1)%100
     used.add(person.number)
   }
-  return {...t,roster,bench:franchise?reserves.filter(p=>!p.relief):reserves.slice(0,3),pen:franchise?reserves.filter(p=>p.relief):reserves.slice(3,6)}
+  return {...t,roster,order:card?.order.slice(),bench:franchise?reserves.filter(p=>!p.relief):reserves.slice(0,3),pen:franchise?reserves.filter(p=>p.relief):reserves.slice(3,6)}
 }
 
 export class Game {
-  constructor(opts,sound){
+  constructor(opts,sound,cards){
     this.opts=opts
-    this.teams=[opts.away,opts.home].map((t,i)=>matchTeam({...t,kit:i?opts.homeKit:opts.awayKit},opts.franchise));this.sound=sound
+    this.teams=[opts.away,opts.home].map((t,i)=>matchTeam({...t,kit:i?opts.homeKit:opts.awayKit},opts.franchise,cards?.get(t.id)));this.sound=sound
     this.stats=new Map()
     this.players=this.teams.map(t=>[...t.roster,...t.bench,...t.pen])
     this.drill={pitches:0,success:0}
@@ -467,7 +468,7 @@ export class Game {
     }
     this.sound('cheer')
   }
-  defender(i){return this.defense.roster[i===0?9:i-1]}
+  defender(i){return this.defense.roster[defensiveSlot(this.defense,i)]}
   reachSpeed(i){
     const player=this.defender(i)
     const pace=6.47+player.speed*.021+player.field*.009+(i>=6?.43:0)
