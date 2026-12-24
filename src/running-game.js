@@ -1,3 +1,4 @@
+import {tagAttempt} from './tag.js'
 import {bases} from './ground.js'
 import {throwPath,thrownBall} from './fielding.js'
 import {runnerRate,jump} from './strategy.js'
@@ -59,11 +60,14 @@ export function dashStep(g,dt){
     if(t>=th.setup)g.ball=thrownBall(th)
     if(f===1){
       p.throw=null;g.possess(th.receiver,th)
-      p.ruling={base:to,at:t,tag:true,runner:from,label:'Tag at '+labels[to]}
+
     }
   }
-  if(t<th.duration+.105)return
-  const out=Math.abs(runner.pos-to)>.012
+  if(p.throw)return
+  p.tag=tagAttempt(p,g.fielders,runner,t)
+  const out=!!p.tag?.touch
+  if(!out&&Math.abs(runner.pos-to)>.00001)return
+  p.ruling={base:to,at:t,tag:out,runner:from,label:(out?'Tag at ':'Safe at ')+labels[to]}
   if(out){
     runner.out=true;runner.outAt=t;p.outs++;g.outs++
     g.on[from-1]=null

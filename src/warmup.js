@@ -14,20 +14,23 @@ const arc=(a,b,f,h)=>{
   return pos
 }
 
+// Use the actual defensive assignment and full uniform art for every
+// starter on camera, without upgrading the distant gameplay mesh.
+export function starter(view,g,i){
+  if(i<2)return view.fielders[i]
+  const key='finish|homeGlove'+i
+  if(!view.models.has(key)){
+    const actor=player(g.defense,true,'glove',g.defender(i),true)
+    view.models.set(key,actor);view.crew.add(actor.root)
+  }
+  return view.models.get(key)
+}
+
 // All three drills use the chapter clock. Seeking around the introductions
 // never advances the box score, consumes pitches or changes fielding slots.
 export function homeDrills(view,g,c){
-  const t=c.age,final=c.part==='throwdown',actors=view.fielders.slice()
+  const t=c.age,final=c.part==='throwdown',actors=view.fielders.map((_,i)=>starter(view,g,i))
   const featured=actors.findIndex((_,i)=>defensiveSlot(g.defense,i)===c.i)
-  const close=final?5:featured
-  if(close>=2){
-    const key='finish|homeGlove'+close
-    if(!view.models.has(key)){
-      const a=player(g.defense,true,'glove',g.defender(close),true)
-      view.models.set(key,a);view.crew.add(a.root)
-    }
-    actors[close]=view.models.get(key)
-  }
   const loc=g.fielders.map(([x,z],i)=>v(x,i?.012:moundHeight,z))
   const pose=actors.map((_,i)=>({live:i>=2,emotion:i===featured?.5:.12}))
   const bag=v(.18,.012,bases[2][1]-.23)

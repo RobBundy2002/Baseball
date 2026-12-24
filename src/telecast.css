@@ -1,0 +1,74 @@
+.tv-desk,.tv-break,.tv-week{--accent:var(--gold,#ffce6c);font-family:Barlow,sans-serif;color:#fcfbef}
+.tv-desk,.tv-break{position:fixed;inset:0;z-index:6;overflow:hidden;pointer-events:none}
+.tv-desk,.tv-week,.tv-break.scores{background:radial-gradient(ellipse at 50% 57%,#2970a4aa,transparent 69%),repeating-linear-gradient(110deg,#051627 0,#0e2944 12vw,#1b415d 12.12vw,#081626 12.4vw)}
+.tv-desk{display:block!important;text-align:center}
+.tv-desk header,.tv-desk footer,.tv-break footer{position:absolute;left:0;right:0;display:flex;align-items:center;gap:2vw;text-transform:uppercase}
+.tv-desk header{top:4%;padding:0 6%;font-weight:700;letter-spacing:.17em;font-size:clamp(11px,1.4vw,22px)}
+.tv-desk header .slb-mark{font-size:2em}
+.tv-desk footer{bottom:0;height:32%;flex-direction:column;justify-content:center;gap:.6em;background:linear-gradient(170deg,#29465b,#051423 65%);border-top:1.3vh solid #d6e3ec;box-shadow:0 -8px 0 #123146,inset 0 1vh var(--accent);transform:perspective(100vh) rotateX(-8deg)}
+.tv-desk footer b,.tv-break h2,.tv-week h2{font:italic 900 min(6vw,9vh)/1 var(--display);text-transform:uppercase;letter-spacing:-.025em;margin:0}
+.tv-desk footer span,.tv-board small,.tv-week small,.tv-commercial small,.tv-ritual small,.tv-report b{color:var(--accent);font:700 clamp(10px,1.3vw,23px) Barlow;letter-spacing:.14em;text-transform:uppercase}
+.tv-wall{position:absolute;left:24%;right:24%;top:16%;height:46%;display:flex;border:5px solid #5e7b95;box-shadow:0 1em 3em #010914}
+.tv-wall>div{flex:1;display:grid;align-content:center;justify-items:center;background:linear-gradient(165deg,var(--club),#051322);gap:1.5vh}
+.tv-wall svg{width:min(13vw,20vh);height:19vh}
+.tv-wall b{font:italic 900 min(3vw,5.4vh)/1 var(--display);text-transform:uppercase}
+.tv-wall span{font-size:clamp(10px,1.5vw,24px)}
+.tv-people{position:absolute;inset:auto 0 31%;display:flex;justify-content:space-between}
+.tv-person{width:min(29vw,46vh);display:block}
+.tv-face,.tv-lips{transform-origin:center;transform-box:fill-box}
+.tv-face{animation:talk-nod 3.5s ease-in-out infinite alternate}
+.tv-desk[data-host="0"] .p0 .tv-lips,.tv-desk[data-host="1"] .p1 .tv-lips,.tv-desk[data-host="2"] .p0 .tv-lips{animation:talk-mouth .17s ease-in-out infinite alternate}
+@keyframes talk-mouth{to{transform:scale(.85,2.7)}}
+@keyframes talk-nod{to{transform:translateY(3px) rotate(3deg)}}
+.walkup:has(.tv-desk) .skip{z-index:10;pointer-events:auto}
+.walkup:has(.tv-desk) .slb-open{display:none}
+.tv-break{animation:tv-wipe .38s ease-out both}
+.tv-break footer{background:#041323f2;bottom:0;padding:1.7vh 4vw;border-top:3px solid var(--accent);font-weight:700;font-size:clamp(12px,1.6vw,25px)}
+.tv-break footer button{margin-left:auto;pointer-events:auto}
+.tv-report,.tv-ritual{display:flex;align-items:end;text-align:left;gap:1em;background:linear-gradient(100deg,#071425f7,#153b57f5);border-left:6px solid var(--accent);padding:0 1.5em;box-shadow:0 6px 36px #00122555}
+.tv-break .tv-report,.tv-ritual{position:absolute;bottom:21%;left:5vw}
+.tv-report .tv-person{width:min(10vw,14vh)}
+.tv-report div{align-self:center;padding:1em 0;max-width:54vw}
+.tv-report span,.tv-board strong,.tv-week strong{display:block;font-size:clamp(14px,2vw,36px);margin-top:.4em;font-weight:700}
+.hud>.tv-report{position:fixed;left:4vw;bottom:22%;animation:report-vanish 3s both;pointer-events:none}
+@keyframes report-vanish{0%,100%{opacity:0}12%,82%{opacity:1}}
+.tv-board{position:absolute;inset:7vh 6vw 17vh;display:flex;justify-content:center;align-items:center;gap:5vw}
+.tv-board h2,.tv-week h2{margin:1.6vh 0 2vh}
+.tv-gem{width:min(32vw,58vh)}
+.tv-gem path[pathLength]{stroke-dasharray:1;animation:base-run 2.55s linear both}
+@keyframes base-run{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.tv-score,.tv-leader{display:flex;align-items:center;justify-content:center;gap:1.4vw}
+.tv-score{font:italic 900 min(5vw,9vh)/1 var(--display)}
+.tv-score svg{width:min(9vw,14vh)}
+.tv-commercial{position:absolute;inset:0;text-align:center;display:grid;align-content:center;padding-bottom:9vh;background:linear-gradient(160deg,#142c24,#325c48);color:#ffe5bb}
+.tv-commercial.jet{background:linear-gradient(180deg,#0f345c,#2997c9);color:#fff}
+.tv-commercial h2{font-size:16vmin;margin:1vh 0}
+.tv-commercial p{font:700 4vmin Barlow;margin:0}
+.tv-commercial svg{width:53vmin;margin:2vh auto;animation:tv-hills 4s ease-out both}
+.tv-commercial.jet svg{animation:tv-air 3.3s linear both}
+@keyframes tv-air{from{transform:translate(-72vw,10vh)}to{transform:translate(78vw,-14vh)}}
+@keyframes tv-hills{from{transform:scale(.75)}to{transform:scale(1.1)}}
+.tv-ritual{flex-direction:column;align-items:start;gap:1vh;padding:2vh 2vw;background:linear-gradient(115deg,#081625,var(--home))}
+.tv-ritual>div{display:flex;gap:.48vw;height:4vh;align-items:center}
+.tv-ritual i{width:1.7vw;height:.69vh;background:var(--accent);animation:chant var(--period) infinite alternate ease-in-out;animation-delay:calc(var(--step)*-.05s)}
+.tv-ritual.beat-1 i{border-radius:100%;height:1.7vw;background:#fff;box-shadow:0 0 13px var(--accent)}
+.tv-ritual.beat-3 i{transform:rotate(-35deg);height:1.35vh;background:white}
+.tv-ritual.beat-4 i:nth-child(even){animation-direction:alternate-reverse}
+.tv-ritual.beat-0 i{animation-delay:0s}
+@keyframes chant{to{transform:translateY(-1.25vh) scaleY(2);opacity:.32}}
+.tv-week{display:grid;text-align:center;min-height:min(58vh,510px);align-content:center;overflow:hidden;background-size:cover}
+dialog.weekly .sheet{padding:0}
+dialog.weekly header,dialog.weekly nav{padding:15px 5%;display:flex;align-items:center;justify-content:space-between;background:#081728}
+.tv-week>div{animation:tv-wipe .38s ease-out both}
+.tv-leader{justify-content:start;margin:1vh auto;width:83%;font-size:clamp(13px,2.2vw,28px);border-bottom:1px solid #ffffff33;padding:4px}
+.tv-leader svg{width:min(6vh,70px)}
+.tv-leader span{margin-left:auto;color:var(--accent)}
+@keyframes tv-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+[data-station="Coastline"] .film-wipe{background:#007769;animation-name:coast-cut}
+[data-station="Night Shift"] .film-wipe{background:#471247;animation-name:night-cut}
+@keyframes coast-cut{0%,100%{clip-path:circle(0)}50%{clip-path:circle(90%)}}
+@keyframes night-cut{0%,100%{clip-path:inset(50% 0)}50%{clip-path:inset(0)}}
+@media(max-width:680px){.tv-desk footer{align-items:start;padding-left:4vw}.tv-desk footer span{max-width:55%;text-align:left}.tv-board{flex-direction:column;gap:1vh;text-align:center}.tv-break footer .slb-mark{display:none}.tv-person{width:23vw}.tv-wall{left:21%;right:21%}}
+@media(prefers-reduced-motion:reduce){.tv-desk *,.tv-break *,.tv-break,.tv-week>div{animation:none!important}}
+
+.league-home .toolbar .weekly-button{white-space:nowrap;padding:6px 13px;letter-spacing:.08em;color:var(--gold);font:italic 800 clamp(12px,1.3vw,22px) var(--display);text-transform:uppercase;width:auto}

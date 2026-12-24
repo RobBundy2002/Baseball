@@ -29,7 +29,7 @@ export function opening(opts,cloud,rivalry,variation=0,game,station){
     [18.84,[topics[Math.floor(variation/7)%topics.length]]]]
 }
 
-export function createBooth(){
+export function createBooth(mix=1){
   let context,last,generation=0,until=0,echo=.102,gain=.115
   const playing=new Set(),cache=new Map()
   function unlock(){
@@ -87,7 +87,7 @@ export function createBooth(){
       const source=context.createBufferSource(),volume=context.createGain()
       source.buffer=buffer;playing.add(source)
       source.playbackRate.value=rate
-      volume.gain.value=accent?.94:old?.86:.76
+      volume.gain.value=(accent?.94:old?.86:.76)*mix
       if(name){
         // Let the PA lean into the last syllable. For a single local recording,
         // keep the first half of the name at its original pace.

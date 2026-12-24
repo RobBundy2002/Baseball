@@ -96,7 +96,7 @@ export function launchMenu(ui,view,opts,saves,first,tools){
   function hub(){
     title=false
     ui.innerHTML=`<div class="league-home">
-      <header>${brand}<div class="toolbar">${tools()}</div></header>
+      <header>${brand}<div class="toolbar"><button class="weekly-button" data-action="weekly">SLB Weekly</button>${tools()}</div></header>
       <div class="home-body">
         <div class="home-nav"><div class="home-eyebrow">Main menu</div>
         <nav class="game-list" aria-label="Game modes">${list.map(([a,name,glyph])=>`<button data-action="${a}">${icon(glyph)}<span>${name}</span>${icon('next')}</button>`).join('')}</nav>

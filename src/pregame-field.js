@@ -5,7 +5,7 @@ import {flagShot} from './colors.js'
 import {smooth} from './fielding.js'
 import {moundHeight} from './pitching.js'
 import {anthemLength,flyoverAt} from './pregame-plan.js'
-import {homeDrills} from './warmup.js'
+import {homeDrills,starter} from './warmup.js'
 import {flyover} from './flyover.js'
 
 const v=(...args)=>new Vector3(...args)
@@ -14,6 +14,7 @@ function onLine(side,i){
   return v((side?1:-1)*(lane+.48),.012,-lane+.48)
 }
 function lineup(view,g,side,i,featured){
+  if(side&&i<10)featured=true
   const key='finish|anthem'+side+'-'+i+(featured?'star':'')
   if(!view.models.has(key)){
     const model=player(g.teams[side],!!side,'lineup',g.players[side][i],featured)
@@ -93,7 +94,7 @@ function entrance(view,g,t){
   clearLines(view,g,t)
   const aspect=view.camera.aspect
   for(let i=0;i<9;i++){
-    const f=view.fielders[i],a=onLine(1,defensiveSlot(g.teams[1],i))
+    const f=starter(view,g,i),a=onLine(1,defensiveSlot(g.teams[1],i))
     const [x,z]=g.fielders[i]
     const b=v(x,i===0?moundHeight:.012,z)
     const d=a.distanceTo(b),span=d/7.9+1.1
@@ -109,9 +110,12 @@ function entrance(view,g,t){
     f.pose(t,{live:true,sprint:{meters:fwd*d,pace:speed*d/(span-ramp),top:7.9}})
   }
   if(t<3.8)view.shot(v(18-t*2,2.7,-20),v(7,1,-8-t*2),52)
-  else if(t<8.4)view.shot(v(-23,20,-4-4*t),v(3,0,-12-3.3*t),63)
+  else if(t<8.4){
+    const focus=starter(view,g,8).root.position.clone()
+    view.shot(focus.clone().add(v(-4.4,1.55,3.6)),focus.add(v(0,1.06,0)),39)
+  }
   else{
-    const focus=view.fielders[7].root.position.clone()
+    const focus=starter(view,g,7).root.position.clone()
     view.shot(focus.clone().add(v(7,3,-9)),focus.add(v(0,1,0)),Math.max(31,41/aspect))
   }
 }

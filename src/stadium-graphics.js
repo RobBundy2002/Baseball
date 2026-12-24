@@ -1,3 +1,4 @@
+import {tradition} from './telecast-data.js'
 import {positionAt} from './lineup.js'
 import {RepeatWrapping} from "three"
 import {canvasTex} from './ground.js'
@@ -341,7 +342,7 @@ export function ribbonFeed(team,plan){
       map.offset.x=t*(homer?.44:.088)
       if(key===last)continue
       const sponsor=(step+team.index+i)%4
-      const title=homer?(i?team.nickname+'  •  HOME RUN':plan.show+'  /  '+team.id+'  •  HOME RUN'):
+      const title=g?.phase==='change'&&g.half&&g.inning===7?tradition(team).name+'  •  '+team.nickname:homer?(i?team.nickname+'  •  HOME RUN':plan.show+'  /  '+team.id+'  •  HOME RUN'):
         rally?'MAKE SOME NOISE   •   '+team.id:g?.phase==='change'?team.city+'  •  '+team.nickname:
         (step+i)%3?sponsors[sponsor]:team.stadium
       const c=map.image.getContext('2d')

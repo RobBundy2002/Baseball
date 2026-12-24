@@ -1,6 +1,7 @@
 import {wallReach,overWall,throwFault} from './defense.js'
 import {wallPanel} from './data/parks.js'
-import {foulLimit,slideRadius,avoidCollision,landmark,updateConfidence} from './plays.js'
+import {tagAttempt} from './tag.js'
+import {foulLimit,avoidCollision,landmark,updateConfidence} from './plays.js'
 import {contactPoint} from './ball-contact.js'
 import {enterShowcase,countAppearance} from './showcase.js'
 import {resultTime,plateTime} from './finish.js'
@@ -182,11 +183,11 @@ export class Game {
     const cpu=this.hitting,level=this.opts.level
     const attack=this.balls>this.strikes
     const fastball=attack?.64:this.strikes===2?.23:.43
-    const pitch=this.arsenal[this.opts.derby?0:cpu?(Math.random()<fastball?0:1+Math.floor(rand(0,3))):this.pitchId]
+    const pitch=this.opts.derby?{name:'Fastball',speed:76,dx:0,dy:0}:this.arsenal[cpu?(Math.random()<fastball?0:1+Math.floor(rand(0,3))):this.pitchId]
     const fatigue=clamp((55-this.energy)/55)
     const staff=this.score[1-this.half]
     const cold=(staff.cold||0)*clamp(1-staff.stint/6)
-    const mph=Math.round(pitch.speed-cold*2.6+rand(-2,1)+(this.pitcher.arm-70)*.095-fatigue*5)
+    const mph=this.opts.derby?76:Math.round(pitch.speed-cold*2.6+rand(-2,1)+(this.pitcher.arm-70)*.095-fatigue*5)
     const nerves=(64-this.confidence)/100
     const err=cpu?0:(.055+cold*.215+miss*1.86+fatigue*.39+Math.max(0,nerves)*.55)*(1.35-this.pitcher.arm/190)
     let x,y
@@ -207,7 +208,7 @@ export class Game {
     this.stat(this.pitcher).pitches++
     const side=this.pitcher.throws==='L'?-1:1
     const origin=[positions[0][0]+release[0]*side,moundHeight+release[1],positions[0][1]+release[2]]
-    this.pitch={...pitch,origin,stretch:this.on.some(Boolean),side,dx:pitch.dx*side,x,y,mph,wind,travel:(cpu?[.88,.766,.647][level]:.64)*93/mph,miss}
+    this.pitch={...pitch,origin,stretch:this.on.some(Boolean),side,dx:pitch.dx*side,x,y,mph,wind,travel:this.opts.derby?.995:(cpu?[.88,.766,.647][level]:.64)*93/mph,miss}
     this.score[1-this.half].pitches++;this.score[1-this.half].stint++
     this.set('delivery')
   }
@@ -286,7 +287,7 @@ export class Game {
         aimErr=3
       }
       const window=(power?.123:.151)+skill*.145+(this.hitting?(1-this.opts.level)*.018:0)
-      const q=1-Math.abs(timing)*.64/window-aimErr*(power?.34:.25)+skill
+      const q=1-Math.abs(timing)*(this.opts.derby?.53:.64)/window-aimErr*(power?.34:.25)+skill
       if(this.hitting)this.feedback={timing,offset:[p.x-aim[0],p.y-aim[1]],label:timing>.067?'Early':timing<-.046?'Late':aimErr>1.2?'Off center':q>.84?'Squared up':'On time'}
       if(this.swing.inTime && q>.09 && Math.abs(timing)<window && this.swing.onPlane){
         this.sound('bat')
@@ -365,7 +366,7 @@ export class Game {
     if(this.pitch?.mph&&!this.play?.dash?.pickoff){
       const {x,y}=this.pitch,hit=!!this.play?.hit||!!this.play?.homer
       this.heat??=[]
-      this.heat.push({half:this.half,id:this.hitter.id,x,y,hit,angle:hit?this.play.angle:null,
+      this.heat.push({half:this.half,id:this.hitter.id,pitcherId:this.pitcher.id,pitcher:this.pitcher.name,x,y,hit,angle:hit?this.play.angle:null,
         distance:hit?this.play.rangeFeet:0})
       if(this.heat.length>500)this.heat.shift()
     }
@@ -884,16 +885,21 @@ export class Game {
   }
   rundown(dt){
     const p=this.play,i=p.holder,owner=this.fielders[i]
-    if(p.holdTime<p.gather||p.queue||this.needsReturn())return false
+    if(p.queue||this.needsReturn())return false
+    if(p.tag?.touch&&this.age-p.tag.at<.24)return true
+    p.tag=null
     for(const r of p.runners){
       if(r.out||r.scored||r.retouch||r.forced||r.pos<1||Number.isInteger(r.pos))continue
       const pos=runnerPosition(r.pos),dist=gap(owner,pos)
-      // A tag depends on the glove and runner positions, not the direction key.
-      if(dist<=slideRadius(r)){
-        this.putout(Math.round(r.pos),r)
-        return true
+      const attempt=tagAttempt(p,this.fielders,r,this.age)
+      if(attempt){
+        p.tag=attempt
+        if(attempt.touch){
+          this.putout(Math.round(r.pos),r)
+          return true
+        }
       }
-      if(dist>14.7)continue
+      if(p.holdTime<p.gather||dist>14.7)continue
       const base=r.goal>r.pos?Math.ceil(r.pos):Math.floor(r.pos)
       const closing=gap(owner,bases[base])<gap(pos,bases[base])
       if(!closing&&r.turnUntil>this.age&&dist>5&&this.throwTime(base)<Math.abs(base-r.pos)/r.rate)return false
@@ -901,7 +907,10 @@ export class Game {
       if(!closing&&!(r.turnUntil>this.age)&&
          (dist>2.1||p.holdTime>p.gather+.19))continue
       this.fielders[i]=toward(owner,pos,dt*this.reachSpeed(i))
-      if(gap(this.fielders[i],pos)<=slideRadius(r))this.putout(base,r)
+      if(dist<2.55){
+        p.tag=tagAttempt(p,this.fielders,r,this.age)
+        if(p.tag?.touch)this.putout(base,r)
+      }
       return true
     }
     return false
@@ -909,6 +918,7 @@ export class Game {
   possess(i,th){
     const p=this.play
     p.touches??=[];p.touches.push(i)
+    p.tag=null
     p.holder=p.selected=i;p.holdTime=0;p.settled=0
     const recovery=p.dive?.index===i?p.dive.start+.86-this.age:0
     p.gather=Math.max(gatherTime,recovery,p.wallContact?.index===i?p.wallContact.at+.52-this.age:0)
@@ -978,6 +988,7 @@ export class Game {
     p.queue=0
     const start=this.fielders[i].slice(),target=bases[base]
     if(gap(start,target)<.65){this.putout(base);return}
+    p.tag=null
     const th=p.throw=this.routeTo(base)
     throwFault(this,th)
     p.route=undefined
@@ -991,11 +1002,17 @@ export class Game {
       if(r.out||r.scored||!r.retouch&&r.pos===r.goal)return false
       if(r.retouch)return r.start===base
       const force=r.forced&&base===r.min&&r.pos<base
-      const aboutToArrive=(base-r.pos)*(r.goal-r.pos)>0&&Math.abs(base-r.pos)<slideRadius(r)/27.432
-      return force||aboutToArrive
+      return force
     })
-    if(!r)return
+    if(!r||p.holder<0||p.throw)return
     const force=r.forced&&base===r.min
+    if(force||r.retouch){
+      if(gap(this.fielders[p.holder],bases[base])>.65)return
+    }else{
+      const contact=tagAttempt(p,this.fielders,r,this.age)
+      if(!contact?.touch)return
+      p.tag=contact
+    }
     r.out=true;r.outAt=this.age;p.outs++;this.outs++
     if(r===p.runners[p.focus])p.focus=-1
     const ruling=(r.retouch?'Appeal at ':force?'Force at ':'Tag at ')+atBase[base]

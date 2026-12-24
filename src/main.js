@@ -5,6 +5,8 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
+import {desk,deskCue,intermission,report,weekly} from './telecast.js'
+import {analysisCall,micLine} from './telecast-data.js'
 import {classic} from './data/parks.js'
 let heritage=''
 import {teams} from './data/teams.js'
@@ -47,7 +49,17 @@ import {openFranchise,completeFranchiseGame,canResumeFranchise} from './franchis
 
 const $=q=>document.querySelector(q)
 const canvas=$('#stadium'), ui=$('#interface')
-const config=preferences(),booth=createBooth()
+const config=preferences(),booth=createBooth(),fieldMic=createBooth(.42)
+let deskStage=-1,weeklyTimer,weeklyPages=[],weekIndex=0
+function weeklyPage(i){
+  clearTimeout(weeklyTimer)
+  weekIndex=(i+weeklyPages.length)%weeklyPages.length
+  const {voice,html}=weeklyPages[weekIndex]
+  $('.tv-week').innerHTML='<div>'+html+'</div>'
+  $('.week-progress').textContent=(weekIndex+1)+' / '+weeklyPages.length
+  announce(voice,true)
+  if(weekIndex+1<weeklyPages.length)weeklyTimer=setTimeout(()=>weeklyPage(weekIndex+1),5100)
+}
 let listening='',priorPad=new Set(),saves=[],lastSave='',reel=[],lastReplay,called='',tutorialPause=false
 const keyLabel=k=>keyName(binding(config,k))
 const keycap=k=>{
@@ -73,7 +85,7 @@ const music=createWalkups()
 for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>{
   if(muted)return
   music.unlock()
-  if(config.announcer)booth.unlock()
+  if(config.announcer){booth.unlock();fieldMic.unlock()}
   if(game&&!overlay&&game.phase==='ready'&&music.failed)music.play(game.hitter)
 },{capture:true})
 const clips=Object.fromEntries(['bat','mitt','crowd','cheer','swoosh','slide'].map(k=>[k,new Audio(import.meta.env.BASE_URL+'sounds/'+k+'.wav')]))
@@ -163,7 +175,7 @@ function resetMenu(){
   leaveHome()
   opts=exhibition
   scene=null
-  booth.stop();saves=availableGames(canResumeFranchise,sound);tutorialPause=false
+  booth.stop();fieldMic.stop();saves=availableGames(canResumeFranchise,sound);tutorialPause=false
   music.stop();music.muted=muted
   game=null;keys.clear();overlay='';loading=0;dirty=-1
   clips.crowd.pause()
@@ -197,7 +209,7 @@ function setup(){
   parkTimer=setTimeout(()=>view?.setPark(venue,opts.time),110)
 }
 function showOverlay(name,markup){
-  overlay=name;keys.clear();booth.stop();listening=''
+  overlay=name;keys.clear();booth.stop();fieldMic.stop();listening=''
   let d=$('dialog')
   if(!d){d=document.createElement('dialog');document.body.append(d)}
   d.className=name
@@ -209,6 +221,7 @@ function showOverlay(name,markup){
   clips.crowd.pause()
 }
 function hide(){
+  if(overlay==='weekly'){clearTimeout(weeklyTimer);booth.stop()}
   $('dialog')?.close()
   overlay='';last=performance.now()
   if(game&&game.phase!=='final')sound('crowd')
@@ -347,7 +360,7 @@ function beginExhibition(){
 }
 function start(match=exhibition,resume=null){
   leaveHome()
-  scene=null;booth.stop();called='';lastSave='';tutorialPause=false
+  scene=null;booth.stop();fieldMic.stop();called='';lastSave='';tutorialPause=false
   reel=[];lastReplay=null
   if(!loaded)return
   entryKey=introduced='';music.unlock();music.stop();music.muted=muted
@@ -365,7 +378,7 @@ function start(match=exhibition,resume=null){
     dirty=-1;loading=0;view.setPark(opts.home,opts.time)
     refresh();view.render(game,game.time,0);pause();return
   }
-  chapter=-1;rundown=[];lastAtBat=deliveryCalled=null
+  deskStage=-1;chapter=-1;rundown=[];lastAtBat=deliveryCalled=null
   if(!muted&&config.announcer){
     booth.preload([...playerCall(game.hitter,'batter'),...playerCall(game.offense.roster[1],'batter',1)])
   }
@@ -389,6 +402,10 @@ function start(match=exhibition,resume=null){
     view.pregame=frameAt(plan,0)
     rundown=plan.calls.slice()
     if(plan.segments.length>1){
+      deskStage=0
+      openTime+=10200
+      $('.walkup').classList.add('flyover')
+      $('.walkup').insertAdjacentHTML('beforeend',desk(game,network))
       $('.walkup').insertAdjacentHTML('beforeend',btn('chapter','Next pregame scene','Next scene '+keycap('N'),'skip advance-scene'))
       for(const clip of [anthem,jets]){
         clip.preload='auto'
@@ -396,7 +413,10 @@ function start(match=exhibition,resume=null){
       }
     }
     if(!muted&&config.announcer){
-      booth.call(rundown.shift()[1],true)
+      if(deskStage===0){
+        booth.preload([deskCue(game,1),'studio-1',...rundown[0][1]])
+        announce(deskCue(game,0),true)
+      }else booth.call(rundown.shift()[1],true)
       booth.preload([0,...rundown.flatMap(row=>row[1])])
     }
   }
@@ -425,7 +445,7 @@ function beginScene(type){
   keys.clear();steps=0
   scene={type,start:performance.now(),duration:relief?11.55:8.35}
   if(relief){
-    booth.stop()
+    booth.stop();fieldMic.stop()
     music.entrance(game.pitcher)
     announce(playerCall(game.pitcher,'relief'),true)
   }else sound('crowd')
@@ -438,7 +458,7 @@ function beginScene(type){
 function beginInterview(){
   const data=interview(game,interviewTake++%12)
   const club=game.teams[data.side]
-  keys.clear();steps=0;music.stop();booth.stop()
+  keys.clear();steps=0;music.stop();booth.stop();fieldMic.stop()
   scene={type:'interview',start:performance.now(),...data,index:-1}
   if(!muted&&config.announcer)booth.preload(data.lines.map(line=>line[1]))
   clips.crowd.volume=.14;sound('crowd')
@@ -463,7 +483,7 @@ function updateInterview(age){
 function endScene(){
   if(!scene)return
   const type=scene.type
-  booth.stop()
+  booth.stop();fieldMic.stop()
   if(type==='ceremony')return beginInterview()
   if(type==='interview')clips.crowd.pause()
   else {game.age=0;music.fadeOut(310)}
@@ -506,7 +526,7 @@ const canReplay=()=>replay.saved&&['result','ready','change','final'].includes(g
 const replayButton=()=>canReplay()?btn('replay','Instant replay',icon('replay')+'Replay '+keycap('R'),'replay-button'):''
 function startReplay(highlights=false){
   if(!canReplay()||loading||replay.playing)return
-  music.stop();booth.stop()
+  music.stop();booth.stop();fieldMic.stop()
   lastReplay=replay.saved
   reel=highlights?[...replay.highlights]:[]
   reelLength=reel.length
@@ -607,7 +627,11 @@ function hud(){
     called=callId
     if(g.phase==='ready'&&g.half===1&&!g.strikes&&!g.balls&&g.stat(g.hitter).h>=2)view.park.userData.rally()
     if(g.cage&&g.phase==='result'&&p?.homer)announce(cue(g),true)
-    if(!opts.practice)announce(situation(g)??cue(g),g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
+    if(!opts.practice){
+      const analyst=config.presentation==='Full'&&g.score[1-g.half].pitches%3===1?analysisCall(g):null
+      if(g.phase==='change'&&g.inning===7&&g.half)view.park.userData.rally()
+      if(g.phase!=='change'||config.presentation!=='Full')announce(analyst||situation(g)||cue(g),g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
+    }
   }
   if(!g.opts.practice&&['ready','change','result'].includes(g.phase)){
     const marker=callId+'|'+g.revision
@@ -625,7 +649,12 @@ function hud(){
     <div class="outs" aria-label="${g.outs} outs">${[1,2,3].map(i=>'<i class="'+(i<=g.outs?'occupied':'')+'"></i>').join('')}</div></div>`
   let action='',sub='',guide='',control='',center=''
   if(g.phase==='change'){
-    center=`<div class="change ${g.inning===7&&g.half===1?'seventh':''}" style="${teamStyle(g.offense)}"><div class="inning-sponsor">${network} ${g.half?(g.inning===7?'Seventh-inning stretch':g.offense.mascot+' · Inning break'):'Northline grounds crew'}</div>${logo(g.offense)}<span>${g.label} · ${g.offense.state} at bat</span><h2>${g.hitting?'Your turn to bat':'Take the mound'}</h2>
+    if(config.presentation==='Full'){
+      const cut=intermission(g,btn('action','Continue','Continue '+keycap('Space'),'primary'),network)
+      center=cut.markup
+      if(cut.clip&&g.age<.2)announce(cut.clip,true)
+      else if(!cut.clip)announce(situation(g)??cue(g))
+    }else center=`<div class="change ${g.inning===7&&g.half===1?'seventh':''}" style="${teamStyle(g.offense)}"><div class="inning-sponsor">${network} ${g.half?(g.inning===7?'Seventh-inning stretch':g.offense.mascot+' · Inning break'):'Northline grounds crew'}</div>${logo(g.offense)}<span>${g.label} · ${g.offense.state} at bat</span><h2>${g.hitting?'Your turn to bat':'Take the mound'}</h2>
       ${lineScore()}${btn('action','Continue','Continue '+keycap('Space'),'primary')}</div>${ticker({away:g.teams[0],home:g.teams[1]})}`
   }else if(g.phase==='result'){
     const ms=Math.round(Math.abs(g.feedback?.timing||0)*1000)
@@ -698,6 +727,7 @@ function hud(){
   ui.innerHTML=`<div class="hud${opts.championship?' finals':''}">
     ${g.cage?'<div class="cage-board"><b>'+(g.opts.derby?.round?g.opts.derby.round+' · Beat '+g.opts.derby.target+' HR':g.opts.derby?'Home Run Derby':'Batting practice')+'</b><strong>'+g.drill.success+' HR</strong><span>'+(g.opts.derby?g.challenge.outs+' / 10 OUTS · '+g.challenge.best+' FT BEST':g.drill.pitches+' PITCHES')+'</span></div>':'<div class="scoreboard"><div>'+score+'</div>'+counts+'</div>'}
     ${profile(g)}${walkup(g)}
+    ${!opts.practice&&config.presentation==='Full'&&g.phase==='ready'&&g.age<.5&&(g.warmingArm||g.on[2]||['Pinch hitter','New pitcher'].includes(g.events[0]?.what))?report(g):''}
     ${g.cage?'':g.challenge?'<aside class="session-tag">'+(opts.pro?'Career · '+opts.pro.xp+' XP':'Derby · '+g.challenge.hr+' HR')+' · '+(g.challenge.n+1)+' / '+g.challenge.limit+'</aside>':opts.practice?'<aside class="session-tag">'+(opts.tutorial?(opts.lesson+1)+' / 4 · '+lessons[opts.lesson].name:opts.practice==='bat'?'Batting':'Pitching')+' <b>'+g.drill.success+' / '+g.drill.pitches+'</b>'+(!opts.tutorial?(g.hitting?' hits':' strikes'):'')+'</aside>':''}
     ${opts.adaptive&&!opts.practice?'<span class="adaptive-level">Adaptive · '+levels[opts.level]+'</span>':''}
     <div class="toolbar">${g.canSub?btn('dugout','Substitutions','Subs '+keycap('T'),'subs'):''}${tools()}${btn('pause','Pause game',icon('pause'))}${!opts.practice?'<div class="slb-live">'+network+'</div>':''}</div>
@@ -716,6 +746,10 @@ function refresh(){
     if(deliveryCalled!==event){
       deliveryCalled=event
       announce(liveCall(game))
+      if(!muted&&config.announcer&&config.presentation==='Full'){
+        const call=micLine(p)
+        if(call!=null)fieldMic.call('diamondMic-'+call,true)
+      }
     }
     if(!p.throw&&p.holder<0&&p.air>3&&game.age>2.2&&game.age<p.air&&p.rangeFeet>365&&lastAtBat!==p){
       lastAtBat=p;announce(game.station==='Coastline'?'host-24':p.rangeFeet>425?'host-23':'calls-13')
@@ -754,17 +788,19 @@ function refresh(){
 }
 function nextScene(){
   if(!loading||!view.pregame)return
+  if(deskStage>=0){openTime=performance.now();return}
   const {elapsed}=view.pregame
   const stops=[...chapters.filter(t=>t<27.95),...plan.segments.filter(s=>s.part!=='lineup'&&s.part!=='manager').map(s=>s.at)]
   const next=stops.find(t=>t>elapsed+.12&&t<plan.duration)
   if(next==null)return resumeFromIntro()
-  booth.stop();stopCeremony()
+  booth.stop();fieldMic.stop();stopCeremony()
   openTime=performance.now()-next*1000
   rundown=plan.calls.filter(([t])=>t>=next-.8)
 }
-function resumeFromIntro(){stopCeremony();view.pregame=null;booth.stop();rundown=[];loading=0;dirty=-1;last=performance.now()}
+function resumeFromIntro(){deskStage=-1;stopCeremony();view.pregame=null;booth.stop();fieldMic.stop();rundown=[];loading=0;dirty=-1;last=performance.now()}
 function press(k){
   if(overlay||!game)return
+  if(k===' '&&game.phase==='change'&&!replay.playing){booth.stop();fieldMic.stop()}
   if(replay.playing){if(['r','escape',' '].includes(k))endReplay();return}
   if(scene){if(k===' '||k==='escape')endScene();return}
   if(loading){if(k===' ')resumeFromIntro();return}
@@ -786,6 +822,14 @@ document.addEventListener('click',e=>{
   const a=el.dataset.action
   if(!a)return
   el.blur()
+  if(a==='weekly'){
+    weeklyPages=weekly()
+    showOverlay('weekly',`<header>${ident('SLB Sports')} <b>State League Weekly</b>${closeButton()}</header>
+      <section class="tv-week" aria-live="polite"></section>
+      <nav>${btn('week-prev','Previous segment','Previous')}<span class="week-progress"></span>${btn('week-next','Next segment','Next')}</nav>`)
+    return weeklyPage(0)
+  }
+  if(a==='week-next'||a==='week-prev')return weeklyPage(weekIndex+(a==='week-next'?1:-1))
   if(a==='classic'){heritage=heritage?'':opts.home.id;return setup()}
   if(a==='enter-home')return homeScreen.enter()
   if(a==='home'||a==='menu'){hide();return mainMenu()}
@@ -819,7 +863,7 @@ document.addEventListener('click',e=>{
   if(a.startsWith('highlight-')&&reelLength&&replay.playing){
     const index=Number(a.slice(10))
     if(!replay.highlights[index])return
-    booth.stop()
+    booth.stop();fieldMic.stop()
     reel=replay.highlights.slice(index+1)
     return playClip(replay.highlights[index])
   }
@@ -857,7 +901,7 @@ document.addEventListener('click',e=>{
   if(a==='skip')return scene?endScene():resumeFromIntro()
   if(a==='sound'){
     muted=!muted;Object.values(clips).forEach(c=>c.muted=muted)
-    if(muted){booth.stop();stopCeremony()}
+    if(muted){booth.stop();fieldMic.stop();stopCeremony()}
     music.muted=muted
     el.innerHTML=icon(muted?'mute':'sound')
     el.title=muted?'Enable sound':'Mute sound'
@@ -931,7 +975,7 @@ document.addEventListener('change',e=>{
     persist(config);view.configure(config)
     if(game&&setting==='station')tuneIn()
     if(game)game.opts.adaptive=config.adaptive
-    if(!config.announcer){booth.stop()}
+    if(!config.announcer){booth.stop();fieldMic.stop()}
     if(game)dirty=-1
     return
   }
@@ -1044,7 +1088,8 @@ function frame(now){
     }
     reviewFrame(sample,replay,ui)
     sample.contactCam=focus&&replay.time<replay.saved.contact+.18
-    sample.replayAngle=replay.angle
+    sample.replayAngle=replay.angle==='Director'&&!sample.arc?
+      (game.station==='Coastline'?'Outfield':game.station==='Night Shift'?'Baseline':'Director'):replay.angle
     sample.replaySeek=replay.discontinuity;replay.discontinuity=false
     $('#scrub').value=clamp(replay.time/replay.saved.duration)
     view.render(sample,sample.time,replay.paused?0:dt*replay.speed)
@@ -1053,13 +1098,27 @@ function frame(now){
   if(loading){
     // Use wall time for the tour so the booth and camera stay in sync on slower GPUs.
     const elapsed=(now-openTime)*.001,prior=view.pregame
+    if(deskStage>=0){
+      if(elapsed<0){
+        const stage=elapsed< -6.29?0:elapsed< -2.66?1:2
+        if(stage!==deskStage){
+          deskStage=stage
+          $('.tv-desk').dataset.host=String(stage)
+          announce(deskCue(game,stage),true)
+        }
+        return
+      }
+      $('.tv-desk')?.remove()
+      deskStage=-1
+      booth.stop()
+    }
     loading=clamp(elapsed/plan.duration,.001,1)
     const cue=view.pregame=frameAt(plan,elapsed)
     const next=cue.source==null?cue.at:chapters.findLastIndex(t=>cue.source>=t)
     if(next!==chapter){
       chapter=next
       if(cue.part==='anthem'){
-        booth.stop()
+        booth.stop();fieldMic.stop()
         if(!muted){
           anthem.muted=false;anthem.currentTime=Math.max(0,cue.age-.2)
           anthem.play().catch(()=>{})

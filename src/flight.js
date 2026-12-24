@@ -16,7 +16,7 @@ export function battedBall(q,power,rating,under,derby,random=Math.random){
   const lift=attack+under*48+(random()*2-1)*spread
   const elevation=clamp(under<0?Math.min(lift,attack+spread+under*108):lift,-35,79)
   const barrel=clamp(q,0,1.08)
-  const pace=24+barrel*19+barrelFit*(power?1.75:2.65)+(rating-65)*.15+(power?2.5:0)+(derby?1.8:0)
+  const pace=24+barrel*19+barrelFit*(power?1.75:2.65)+(rating-65)*.15+(power?2.5:0)+(derby?1.8+1.45*quality:0)
     +(random()-.5)*4.4-Math.abs(under)*2
   const perfect=power&&rating>=90&&q>=.99&&under>=-.04&&under<.24
   const bonus=perfect&&random()<.035?(derby?3.8:2.45):0

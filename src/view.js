@@ -414,6 +414,8 @@ export class View {
         if(g.replay)this.shot(vec(-1,2.4,-25),vec(0,1,0),14)
         else if(this.angle==='Wide')this.shot(g.hitting?vec(.012,1.71,3.86):vec(-3.8*armSide,3.1,-32),g.hitting?vec(0,1.11,-5.6):vec(1.48*armSide,1,0),g.hitting?Math.max(39,35/aspect):Math.max(18,23/aspect))
         else if(this.angle==='Tight')this.shot(g.hitting?vec(0,1.44,2.78):vec(-2.1*armSide,2.49,-28),g.hitting?vec(0,1.14,-5.6):vec(1.48*armSide,1,0),g.hitting?Math.max(33,30/aspect):Math.max(14.6,19/aspect))
+        else if(g.station==='Coastline')this.shot(g.hitting?vec(.08*batSide,1.62,3.47):vec(-3.72*armSide,2.98,-32.3),g.hitting?vec(0,1.1,-5.6):vec(1.48*armSide,1.04,0),g.hitting?Math.max(37,33/aspect):Math.max(16,21/aspect))
+        else if(g.station==='Night Shift')this.shot(g.hitting?vec(-.09*batSide,1.4,3):vec(-2.53*armSide,2.21,-29.8),g.hitting?vec(0,1.1,-5.6):vec(1.38*armSide,1.09,0),g.hitting?Math.max(35,31/aspect):Math.max(15,19/aspect))
         else if(g.hitting)this.shot(vec(.012,1.52,3.19),vec(0,1.11,-5.6),Math.max(36,31/aspect))
         else this.shot(vec(-3.1*armSide,2.36,-31.3),vec(1.52*armSide,1.1,0),Math.max(15.6,20/aspect))
         if(!followThrough&&!g.replay){this.strikeZone(g);this.zone.hidden=false}
@@ -443,7 +445,7 @@ export class View {
         const wind=i===0&&!live&&g.pitch
           ? (pitchTime<=g.pitch.wind ? pitchTime/g.pitch.wind : 1+pitchTime-g.pitch.wind) : 0
         const dive=live&&p.dive?.index===i?diveExtension(playTime-p.dive.start):0
-        let reach=0,transfer=0,tag=0,throwing=0,receive=null
+        let reach=0,transfer=0,tag=0,tagPoint=null,throwing=0,receive=null
         if(live){
           const th=p.throw
           const distance=Math.hypot(loc[0]-g.ball[0],loc[1]-g.ball[2])
@@ -469,11 +471,13 @@ export class View {
               const arc=face(loc,bases[p.queue])-look
               look+=Math.atan2(Math.sin(arc),Math.cos(arc))*smooth(transfer)*.64
             }
-            if(p.ruling?.tag&&p.ruling.at>=p.pickup.at){
-              const elapsed=playTime-p.ruling.at
-              tag=smooth((elapsed+.05)/.13)*(1-smooth((elapsed-.18)/.29))
-              transfer*=1-tag
-              if(tag)look=face(loc,bases[p.ruling.base-1])
+            if(p.tag?.owner===i){
+              tag=p.tag.sweep*(1-smooth((playTime-p.tag.at-.16)/.29))
+              if(tag){
+                look=face(loc,p.tag.target)
+                transfer=0
+                tagPoint=vec(...p.tag.glove)
+              }
             }
           }
           if(p.delivery?.index===i&&!holding){
@@ -493,6 +497,7 @@ export class View {
             const turn=replaySnap?1:Math.max(1-Math.exp(-dt*16),reach*.38)
             obj.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*turn
           }
+          if(tagPoint)o.body.worldToLocal(tagPoint)
           if(receive){
             o.body.worldToLocal(receive)
             receive.y=clamp(receive.y,.092,1.885)
@@ -519,7 +524,7 @@ export class View {
         const stumble=live&&p.wallContact?.index===i?Math.sin(PI*clamp((playTime-p.wallContact.at)/.58)):live&&p.collision?.pair.includes(i)?Math.sin(Math.PI*clamp((playTime-p.collision.at)/.62)):0
         if(jump)obj.position.y+=wallReach(playTime,p.jump)
         const unmask=i===1&&live&&(p.foul||p.dropped)?smooth(playTime/.37):0
-        o.pose(t,{breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive,wallPlant:p?.jump?.plant})
+        o.pose(t,{breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage
