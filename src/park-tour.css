@@ -45,3 +45,8 @@ button.groundname:hover{background:#152941}
 }
 
 .park-tour.tour-landmark:has([data-tour="11"][aria-pressed=true]) .tour-caption{display:flex}
+.park-tour button[data-tour="rally"]{background:var(--lime);color:var(--bg)}
+@media(max-width:740px){
+  .tour-top{flex-wrap:wrap}
+  .tour-top button[data-tour="rally"]{order:5;margin:auto}
+}

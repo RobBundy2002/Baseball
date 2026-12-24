@@ -35,7 +35,7 @@ export function standFor(g){
   return !!(g.walkoff||g.phase==='change'&&g.half===1||close&&g.inning>=g.opts?.innings&&(g.strikes===2||g.on?.[2]||g.outs===2))
 }
 export function populate(root,fans,tint,hue,id='SLB'){
-  const standing={value:0},chant={value:0}
+  const standing={value:0},chant={value:0},rally={value:-1}
   const clock={value:0},cheers={value:0}
   const target={value:new T.Vector3()},contact={value:0}
   const crowd=[],impact={value:new T.Vector3(0,0,-1)}
@@ -65,6 +65,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     clock.value=t
     standing.value+=(Number(standFor(g))-standing.value)*(1-Math.exp(-dt*4.7))
     chant.value=g?.phase==='change'&&g.half===1?g.age:0
+    rally.value=g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
     // The nearest sections stand and track the ball over the railing.
     const play=g?.play,ball=g?.ball,hit=homeRunWave(g)
@@ -97,14 +98,14 @@ export function populate(root,fans,tint,hue,id='SLB'){
     shader.uniforms.stadiumTime=clock
     shader.uniforms.cheers=cheers
     shader.uniforms.standing=standing;shader.uniforms.chant=chant
-    shader.uniforms.hitPoint=target
+    shader.uniforms.hitPoint=target;shader.uniforms.rallyTime=rally
     shader.uniforms.contactStrength=contact
     shader.uniforms.homerImpact=impact
     shader.vertexShader=`
       attribute vec3 skinTone;
       attribute vec4 headwear;
       attribute vec2 part;
-      uniform float stadiumTime, cheers, contactStrength, standing, chant;
+      uniform float stadiumTime, cheers, contactStrength, standing, chant, rallyTime;
       uniform vec3 hitPoint,homerImpact;
     `+shader.vertexShader
       .replace('#include <color_vertex>',`
@@ -135,6 +136,14 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float ordinary=cheers*smoothstep(.1,.78,fract(phase*.47));
         float energy=max(reach,max(surge,ordinary*(homerImpact.z>=0.?.34:1.)));
         float stand=standing*smoothstep(.05,.64,fract(phase*.314));
+        if(rallyTime>=0.&&rallyTime<6.){
+          vec2 p=instanceMatrix[3].xz+vec2(0.,49.);
+          float phaseAngle=atan(p.y,p.x);
+          float ripple=smoothstep(.77,.998,cos(phaseAngle-.91+rallyTime*1.24));
+          float waveFront=ripple*smoothstep(.0,.45,rallyTime)*(1.-smoothstep(5.,5.9,rallyTime));
+          energy=max(energy,waveFront);
+          stand=max(stand,waveFront);
+        }
         if(chant>0.){
           float call=sin(chant*6.25-1.1-instanceMatrix[3].x*.087)*.5+.5;
           energy=max(energy,stand*(.26+.74*call));
@@ -158,6 +167,10 @@ export function populate(root,fans,tint,hue,id='SLB'){
         transformed.z-=stand*.166*(1.-lift);
         transformed.y+=(wave*.017+energy*(.19+.16*impulse))*lift;
         transformed.x+=wave*(.033+energy*.034)*lift;
+        float chat=(1.-energy)*(1.-standing)*smoothstep(.54,.92,sin(phase+stadiumTime*.69));
+        float turn=.48*chat*sign(sin(phase))*smoothstep(.69,.95,position.y);
+        transformed.xz=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*transformed.xz;
+        transformed.x+=chat*.074*sign(sin(phase))*lift;
         float gapX=homerImpact.x-instanceMatrix[3].x;
         transformed.x+=sign(gapX)*.32*surge*lift*(1.-smoothstep(.4,4.,distance(instanceMatrix[3].xz,homerImpact.xy)));
         transformed.z+=.043*lift*sin(phase+stadiumTime*1.27);

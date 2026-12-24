@@ -56,6 +56,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   root.innerHTML=`<div class="tour-top">
     <button type="button" data-tour="exit">${icon('prev')}Back</button>
     <select aria-label="Choose ballpark" name="park">${teams.map(t=>`<option value="${t.index}">${t.state} · ${t.stadium}</option>`).join('')}</select>
+    <button type="button" data-tour="rally" hidden>Start the wave</button>
     <select name="light" aria-label="Lighting">${times.map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select>
   </div>
   <div class="tour-bottom">
@@ -85,10 +86,12 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     angle=index
     const label=root.querySelector('.tour-caption small')
     if(label)label.textContent=club.city+', '+club.id+'   /   '+(index===11?view.park.userData.tour.site.name:panorama(club).name)
+    root.querySelector('[data-tour="rally"]').hidden=angle!==8||reduced
     root.classList.toggle('tour-landmark',angle>=6)
     for(const b of root.querySelectorAll('.tour-nav div button'))b.setAttribute('aria-pressed',+b.dataset.tour===angle)
   }
   function act(action){
+    if(action==='rally')return view.park.userData.rally()
     if(action==='exit'){
       window.removeEventListener('keydown',keydown)
       view.tourShot=null
