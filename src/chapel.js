@@ -4,7 +4,7 @@ import {random} from './ground.js'
 // All distances are scaled to the right-field plaza.
 export function chapel(cf,{box,beam,put,night}){
   const yaw=-.25,c=Math.cos(yaw),s=Math.sin(yaw),rng=random(1889)
-  const P=(x,y,z)=>[43+c*x+s*z,y,-cf-24-s*x+c*z]
+  const P=(x,y,z)=>[43+c*x+s*z,y+3.5,-cf-30-s*x+c*z]
   const B=(color,x,y,z,w,h,d,roll=0)=>box(color,...P(x,y,z),w,h,d,yaw,0,roll)
   const trim='#c8b595',wall='#79695c',iron='#262833',slate='#404856'
   const bar=(a,b,w=.16,col=trim)=>beam(col,P(...a),P(...b),w)
@@ -83,6 +83,16 @@ export function chapel(cf,{box,beam,put,night}){
   window(0,10,3.52,7.53,15.16)
   B(trim,0,37.1,11.8,.21,2.38,.27)
   B(trim,0,37.55,11.8,1.44,.24,.27)
+  // A raised forecourt separates the entry from the last occupied row.
+  B('#776d62',3,4.32,16.7,25.6,8.64,4.4)
+  B(trim,3,8.7,16.7,25.8,.27,4.5)
+  for(let i=0;i<6;i++)B(i%2?'#b6a997':'#cdc2b2',0,9.92-i*.195,15.3+i*.47,5,.195,.52)
+  for(const k of [-1,1]){
+    B(iron,k*.84,10.98,15.34,1.62,2.02,.18)
+    B('#633b26',k*.84,10.98,15.46,1.45,1.92,.14)
+    B(trim,k*.26,10.93,15.58,.085,.28,.12)
+    for(let i=0;i<8;i++)put('leaf',i%2?'#27482c':'#365e36',...P(k*(3.2+i*.86),9.32,17),1.45,1.67,1.51)
+  }
   // Recessed open bell chamber with a level, crenellated parapet.
   const x=11.15,z=4.3,w=5.9
   B(wall,x,14.22,z,w,28.44,w)

@@ -532,7 +532,7 @@ export function ballpark(team,time){
   for(let i=0;i<185;i++){
     const a=rng()*2.2-1.1,[x,z]=direction(a,143+rng()*23)
     const h=5+rng()*13
-    if(id==='VA'&&x<-23&&x>-74&&z<-113)continue
+    if(id==='VA'&&z<-113&&((x<-23&&x>-74)||(x>23&&x<65)))continue
     if(site.width&&Math.abs(x-site.x)<site.width*.44&&z< -109)continue
     if([screen,...ads].some(({point,w,y})=>{
       const [cx,,cz]=point(0,y)
