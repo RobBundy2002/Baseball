@@ -1,0 +1,118 @@
+import * as T from 'three'
+import {fence} from './data/teams.js'
+export const side = 27.432 / Math.SQRT2
+export const bases = [[0,0],[side,-side],[0,-2*side],[-side,-side],[0,0]]
+export const positions = [[0,-18.44],[0,1.25],[19.5,-23],[10,-33],[-19.5,-23],[-10,-33],[-40,-65],[0,-85],[40,-65]]
+export const names = ['Pitcher','Catcher','First base','Second base','Third base','Shortstop','Left field','Center field','Right field']
+export function random(seed){
+  return ()=>((seed = Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+}
+export function canvasTex(w,h,draw) {
+  const c=document.createElement('canvas')
+  c.width=w;c.height=h
+  draw(c.getContext('2d'),w,h)
+  const tex=new T.CanvasTexture(c)
+  tex.colorSpace=T.SRGBColorSpace
+  tex.anisotropy=8
+  return tex
+}
+export const direction = (a,d)=>[d*Math.sin(a),-d*Math.cos(a)]
+export function field(team){
+  // One continuous surface for the turf, base paths, warning track and chalk.
+  const rng=random(team.seed)
+  const texture = canvasTex(4096,3072,(ctx,w,h)=>{
+    ctx.scale(16,16)
+    ctx.translate(128,153)
+    ctx.fillStyle='#344e40';ctx.fillRect(-128,-153,256,192)
+    ctx.fillStyle='#aa6643'
+    ctx.beginPath()
+    ctx.moveTo(-15,6)
+    ctx.lineTo(-84,-63)
+    for(let i=-50;i<=50;i++){
+      const a=i*Math.PI/200
+      ctx.lineTo(...direction(a,fence(team,a)+1.35))
+    }
+    ctx.lineTo(84,-63);ctx.lineTo(15,6)
+    ctx.lineTo(10,16);ctx.lineTo(-10,16);ctx.fill()
+    ctx.beginPath()
+    ctx.moveTo(-13,0)
+    for(let i=-50;i<=50;i++){
+      let a=i*Math.PI/200
+      let [x,z]=direction(a,fence(team,a)-4.5)
+      ctx.lineTo(x+i/10,z+Math.abs(i)/10)
+    }
+    ctx.lineTo(13,0);ctx.arc(0,0,13,0,Math.PI)
+    ctx.closePath()
+    ctx.save();ctx.clip()
+    ctx.fillStyle='#3b823d';ctx.fillRect(-128,-153,256,192)
+    const mow=(ang,alpha)=>{
+      ctx.save();ctx.rotate(ang);ctx.fillStyle='rgba(180,219,93,'+alpha+')'
+      for(let i=-180;i<180;i+=11)ctx.fillRect(i,-180,5.5,360)
+      ctx.restore()
+    }
+    if(team.seed%3===0){
+      for(let r=6;r<140;r+=11){
+        ctx.beginPath();ctx.arc(0,-18,r,0,7);ctx.lineWidth=5.5;ctx.strokeStyle='#bfde722d';ctx.stroke()
+      }
+    }else{mow(team.seed%2?.78:.32,.16);mow(-.78,.105)}
+    ctx.restore()
+    const disk=(x,y,r,color)=>{
+      ctx.beginPath();ctx.fillStyle=color;ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
+    }
+    const dirt='#c07850'
+    ctx.beginPath();ctx.moveTo(0,1.7)
+    ctx.lineTo(-27,-25.3);ctx.bezierCurveTo(-26,-54,26,-54,27,-25.3)
+    ctx.closePath();ctx.fillStyle=dirt;ctx.fill()
+    ctx.save()
+    ctx.translate(0,-side);ctx.rotate(Math.PI/4)
+    ctx.beginPath();ctx.roundRect(-12.4,-12.4,24.8,24.8,1.3)
+    ctx.fillStyle='#428844';ctx.fill()
+    ctx.save();ctx.clip();mow(0,.12);ctx.restore();ctx.restore()
+    for(let i=1;i<4;i++)disk(...bases[i],3,dirt)
+    disk(0,0,4.1,dirt)
+    disk(0,-18.44,2.8,dirt)
+    for(let s of [-1,1]){
+      ctx.beginPath();ctx.moveTo(0,.2);ctx.lineTo(s*83,-82.8)
+      ctx.lineWidth=.12;ctx.strokeStyle='#fff6de';ctx.stroke()
+      ctx.lineWidth=.06;ctx.strokeRect(.37*s,-1.12,1.16*s,2)
+      ctx.save();ctx.translate(9*s,-3.5);ctx.rotate(s*.785)
+      ctx.fillStyle='#ffffffc0';ctx.textAlign='center'
+      ctx.font='italic 900 3px "Barlow Condensed",sans-serif';ctx.fillText(team.id,0,0);ctx.restore()
+    }
+    // Multiscale grass and clay granularity.
+    ctx.resetTransform()
+    const im=ctx.getImageData(0,0,w,h)
+    let n=341
+    for(let i=0;i<im.data.length;i+=4){
+      n=Math.imul(1664525,n)+1013904223|0
+      const delta=n/160000000
+      im.data[i]+=delta;im.data[i+1]+=delta;im.data[i+2]+=delta
+    }
+    ctx.putImageData(im,0,0)
+    for(let i=0;i<14000;i++){
+      const x=2048+(rng()-.5)*340,y=(rng()>.45?2448:2153)+(rng()-.5)*120
+      ctx.fillStyle=rng()>.5?'#fff0be24':'#4d1c002c';ctx.fillRect(x,y,rng()*1.7,.9)
+    }
+  })
+  const mat = new T.MeshStandardMaterial({map:texture,roughness:1})
+  // A second UV frequency keeps the dirt detailed up close at home plate.
+  const noise=canvasTex(512,512,(ctx,w,h)=>{
+    const im=ctx.createImageData(w,h)
+    for(let p=0;p<im.data.length;p+=4){
+      const k=160+95*rng()
+      im.data.set([k,k,k,255],p)
+    }
+    ctx.putImageData(im,0,0)
+  })
+  noise.wrapS=noise.wrapT=T.RepeatWrapping
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.grain={value:noise}
+    shader.fragmentShader='uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb *= mix(vec3(1.),texture2D(grain,vMapUv*vec2(74.,56.)).rgb,0.46);')
+  }
+  const field=new T.Mesh(new T.PlaneGeometry(256,192),mat)
+  field.userData.noise=noise
+  field.rotation.x=-Math.PI/2
+  field.position.z=-57
+  field.receiveShadow=true
+  return field
+}

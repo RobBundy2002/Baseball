@@ -1,0 +1,121 @@
+const rows = [
+  ['Alabama','Birmingham','Iron Hammers','Forge Hound','Foundry Field','red-earth'],
+  ['Alaska','Anchorage','Aurora Foxes','Arctic Fox','Aurora Basin','arctic'],
+  ['Arizona','Phoenix','Dust Devils','Desert Hawk','Copper Mesa Park','desert'],
+  ['Arkansas','Little Rock','River Runners','River Otter','Delta Bend Stadium','river'],
+  ['California','San Diego','Pacific Breakers','Sea Lion','Pacific Crown Park','coast'],
+  ['Colorado','Denver','Summit Owls','Snowy Owl','Continental Divide Field','mountain'],
+  ['Connecticut','Hartford','Nutmeg Navigators','Harbor Seal','Nutmeg Harbor Park','coast'],
+  ['Delaware','Wilmington','Blue Coast Captains','Osprey','First State Landing','bay'],
+  ['Florida','Tampa','Suncoast Manatees','Manatee','Gulf Lantern Stadium','tropical'],
+  ['Georgia','Atlanta','Peachtree Firebirds','Firebird','Piedmont Orchard Park','forest'],
+  ['Hawaii','Honolulu','Volcano Royals','Nene Goose','Pacific Ember Grounds','island'],
+  ['Idaho','Boise','Sawtooth Stags','Elk','Sawtooth Crown Field','mountain'],
+  ['Illinois','Chicago','Lakefront Riveters','Coyote','Foundry Skyline Park','urban'],
+  ['Indiana','Indianapolis','Heartland Racers','Fox','Crossroads Stadium','prairie'],
+  ['Iowa','Des Moines','Cornfield Corsairs','Red-Tailed Hawk','Golden Row Grounds','prairie'],
+  ['Kansas','Wichita','Windrider Comets','Prairie Dog','Prairie Sky Park','prairie'],
+  ['Kentucky','Louisville','Bluegrass Stallions','Thoroughbred','Bluegrass Lantern Field','rolling'],
+  ['Louisiana','New Orleans','Bayou Egrets','Great Egret','Crescent Bayou Grounds','bayou'],
+  ['Maine','Portland','Pine Coast Lobsters','Lobster','Granite Tide Park','coast'],
+  ['Maryland','Baltimore','Chesapeake Ospreys','Osprey','Chesapeake Beacon Park','bay'],
+  ['Massachusetts','Boston','Harbor Pilgrims','Peregrine Falcon','Liberty Beacon Field','urban'],
+  ['Michigan','Detroit','Great Lakes Caribou','Caribou','Motor Harbor Park','lake'],
+  ['Minnesota','Minneapolis','Northstar Lynx','Lynx','Northstar Aurora Field','lake'],
+  ['Mississippi','Jackson','Delta Mudcats','Catfish','Magnolia Bend Park','river'],
+  ['Missouri','St. Louis','Gateway Archers','Red Fox','Gateway Foundry Field','urban'],
+  ['Montana','Bozeman','Big Sky Ravens','Raven','Big Sky Ridge Park','mountain'],
+  ['Nebraska','Omaha','Sandhills Stampede','Bison','Sandhills Crossing','prairie'],
+  ['Nevada','Las Vegas','Silver State Jackrabbits','Jackrabbit','Silver Mirage Park','desert'],
+  ['New Hampshire','Manchester','White Mountain Wolverines','Wolverine','Granite Summit Grounds','mountain'],
+  ['New Jersey','Newark','Garden State Titans','Red-Tailed Hawk','Garden Gate Park','urban'],
+  ['New Mexico','Albuquerque','Roadrunner Saints','Roadrunner','High Desert Mesa','desert'],
+  ['New York','Buffalo','Empire Knights','Snowy Owl','Empire Crown Stadium','urban'],
+  ['North Carolina','Charlotte','Cape Fear Flyers','Red Wolf','Blue Ridge Crown Park','coast'],
+  ['North Dakota','Fargo','Frostline Bisons','Bison','Frostline Fieldhouse','prairie'],
+  ['Ohio','Cincinnati','Buckeye Riveters','White-Tailed Deer','Riverfront Foundry Park','river'],
+  ['Oklahoma','Tulsa','Tornado Chasers','Coyote','Red Dirt Cyclone Park','prairie'],
+  ['Oregon','Portland','Timber Bears','Black Bear','Cascade Falls Park','forest'],
+  ['Pennsylvania','Pittsburgh','Liberty Foundry','Bald Eagle','Three Rivers Forge','urban'],
+  ['Rhode Island','Providence','Ocean State Admirals','Harbor Seal','Ocean Lantern Park','coast'],
+  ['South Carolina','Charleston','Lowcountry Herons','Blue Heron','Palmetto Tide Grounds','coast'],
+  ['South Dakota','Rapid City','Badlands Bison','Bison','Badlands Crown Park','badlands'],
+  ['Tennessee','Nashville','Music City Notes','Cardinal','Music Row Ballpark','city'],
+  ['Texas','Austin','Lone Star Longhorns','Longhorn','Lone Star Horizon Park','desert'],
+  ['Utah','Salt Lake City','Wasatch Summit','Mountain Goat','Wasatch Sky Park','mountain'],
+  ['Vermont','Burlington','Green Mountain Bears','Black Bear','Green Mountain Commons','forest'],
+  ['Virginia','Richmond','Blue Ridge Falcons','Peregrine Falcon','Old Dominion Overlook','mountain'],
+  ['Washington','Seattle','Orcas','Orca','Rainline Harbor Park','coast'],
+  ['West Virginia','Charleston','Mountain Railers','Black Bear','Appalachian Switchyard','mountain'],
+  ['Wisconsin','Milwaukee','Dairyland Waves','Badger','Cream City Lake Park','lake'],
+  ['Wyoming','Cheyenne','High Plains Outlaws','Pronghorn','High Plains Frontier Park','prairie']
+];
+
+const palette = [
+  ['#dc6046','#f4cf85'], ['#5dc2b7','#172d45'], ['#d68d43','#172b3d'], ['#72bd8a','#263f56'],
+  ['#5f9fca','#f5d69e'], ['#a78bd0','#d8c7a5'], ['#db8b58','#213653'], ['#e5b34b','#31506a'],
+  ['#3faeaa','#ebcf8c'], ['#d66e69','#e3bb62'], ['#4ca8c0','#f0a15c'], ['#ad8050','#cddbe2'],
+  ['#bd634f','#8fc4d5'], ['#5a9b73','#e2c777'], ['#ccad52','#5f7c69'], ['#d78d5e','#d4cfb2'],
+  ['#5e8faf','#d6b55f'], ['#539e91','#e4a86f'], ['#b7645c','#a8d0ce'], ['#477f91','#edc16f']
+];
+
+const hash = (text) => {
+  let h = [...text].reduce((v, c) => Math.imul(v ^ c.charCodeAt(0), 16777619), 2166136261)
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return (h ^ (h >>> 16)) >>> 0
+}
+const firstNames = ['Mason','Jordan','Kai','Dylan','Eli','Cameron','Micah','Noah','Jules','Andre','Logan','Rafael','Theo','Miles','Nico','Carter','Evan','Jalen','Cole','Archer'];
+const lastNames = ['Mercer','Delgado','Bishop','Hollis','Maddox','Navarro','Keane','Ellis','Sato','Cruz','Hendrix','Wilder','Bennett','Reyes','Foster','Parks','Kim','Burke','Dawson','Vega','Tucker','Fields','Price','Hawkins'];
+
+function makeRoster(seed) {
+  const used = new Set()
+  const nums = new Set()
+  return Array.from({ length: 10 }, (_, index) => {
+    let n = hash(`${seed}-${index}`)
+    let name, number
+    do {
+      n = hash(String(n))
+      name = firstNames[n % firstNames.length] + ' ' + lastNames[(n >>> 6) % lastNames.length]
+      number = (n % 89) + 1
+    } while (used.has(name) || nums.has(number))
+    used.add(name)
+    nums.add(number)
+    return {
+      id: `${seed}-${index}`,
+      name, number,
+      contact: 48 + ((n >>> 3) % 48),
+      power: 42 + ((n >>> 8) % 55),
+      speed: 44 + ((n >>> 13) % 54),
+      field: 45 + ((n >>> 18) % 53),
+      arm: 44 + ((n >>> 22) % 54)
+    };
+  });
+}
+
+const states = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
+const colors = [
+  'ed4235','ff6627','f59122','23cc96','03a6ff','a78aff','eb6642','ffbd2b','21dacc','ef414a',
+  'ea5492','ef9e34','ff534c','48bc8c','fbcb32','d08cff','299fee','18c9a8','f14143','32a4d7',
+  'e3475c','31a7de','18cbb7','ffa935','f96243','9a8cfa','fb803d','fd4ca8','65c8f2','2dd795',
+  'ff964b','6387fc','30caf1','77b763','f23254','fb913f','31c591','ffd12f','438cf5','f1884b',
+  'db9657','37b7e5','ef4b31','be72ff','4ab675','fd5834','21d5cb','e1ae55','3f9ef2','f4ab4c'
+]
+export const teams = rows.map(([state, city, nickname, mascot, stadium, biome], index) => {
+  const primary = '#' + colors[index]
+  const secondary = palette[index % palette.length][1]
+  const key = `${state}-${nickname}`;
+  const seed = hash(key)
+  const roster = makeRoster(key)
+  const avg = trait => Math.round(roster.slice(0,9).reduce((a,b)=>a+b[trait],0)/9)
+  const dims = [315 + seed%34, 390 + (seed>>>12)%33, 316 + (seed>>>20)%33]
+  return { id: states[index], index, state, city, nickname, mascot, stadium, biome, primary, secondary, seed, roster,
+    dims, wall: 2.45 + (seed%14)/10, ratings: [avg('contact'),avg('power'),roster[9].arm,avg('speed')] }
+});
+
+// Stadium distances use the same curve for the fence mesh, marker boards and fair balls.
+export function fence(team, angle) {
+  const [l,c,r] = team.dims
+  const t = Math.min(1, Math.abs(angle) / (Math.PI/4))
+  return .3048 * (c + ((angle<0?l:r)-c)*t**1.7 + Math.sin(t*Math.PI*2)*((team.seed%17)-8))
+}
