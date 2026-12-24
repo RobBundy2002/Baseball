@@ -21,7 +21,7 @@ export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
     const {P}=pens.find(b=>b.side===1)
     return frame(P(2.4+slide*.65,3.16,3.94),P(-8.53,1.14,2.02),27)
   }
-  if(angle===9)return frame([26+slide*3,29,-cf+33],[45,28,-cf-18],39,46)
+  if(angle===9)return frame([34+slide*3,27,-cf+34],[45,26,-cf-14],38,46)
   if(angle===6)return frame([-24+slide*2,28,-79],rotundaCenter,28,35)
   if(angle===7||angle===8){
     const [pos,focus,fov]=angle===7?arrival(.5-.5*Math.cos(t*.33)):stretch(t)
