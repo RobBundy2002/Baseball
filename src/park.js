@@ -1,3 +1,4 @@
+import {garden} from './garden.js'
 import {volcano,newYork} from './state-skylines.js'
 import {cap,deck,design} from './data/parks.js'
 import {seating,videoWall,rearRail,towerX} from './video-wall.js'
@@ -532,7 +533,7 @@ export function ballpark(team,time){
   for(let i=0;i<185;i++){
     const a=rng()*2.2-1.1,[x,z]=direction(a,143+rng()*23)
     const h=5+rng()*13
-    if(id==='VA'&&z<-113&&((x<-23&&x>-74)||(x>23&&x<65)))continue
+    if(id==='VA'&&z<-113&&x>-74&&x<65)continue
     if(site.width&&Math.abs(x-site.x)<site.width*.44&&z< -109)continue
     if([screen,...ads].some(({point,w,y})=>{
       const [cx,,cz]=point(0,y)
@@ -553,6 +554,7 @@ export function ballpark(team,time){
     }else put('leaf',['#316648','#497b37','#285740'][i%3],x,h*.51,z,h*.66,h*.86,h*.7)
   }
   // Landmarks framed just outside the batter's eye.
+  if(id==='VA')garden(cf,{box,beam,put,cylinder,night})
   pavilion(team,id==='VA'?cf:cf+17,{box,cylinder,beam,put,night})
   function ridge(profile,palette,snow){
     const points=[],tints=[],triangles=[],rng=random(team.seed+873)
