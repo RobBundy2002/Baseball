@@ -13,6 +13,7 @@ export function planFor(g,mode,variation,calls){
   const short=mode==='Abbreviated'
   const angles=[[0,5,1],[0,1,4],[0,7,1],[0,11,5]][variation%4].slice()
   if(g.opts.home.id==='VA')angles[2]=variation%2?6:9
+  else if(!angles.includes(11))angles[2]=11
   const segments=[{at:0,part:'tour',offset:0}]
   if(short)return {duration:17.3,calls:calls.slice(0,2),angles,segments}
   const schedule=calls.filter(([time])=>time<27)

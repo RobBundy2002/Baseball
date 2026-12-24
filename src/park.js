@@ -84,10 +84,12 @@ export function ballpark(team,time){
     globe:new T.SphereGeometry(.5,24,14),spire:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5),
     leaf:new T.DodecahedronGeometry(.5),needle:new T.ConeGeometry(.5,1,9),
     mesa:new T.CylinderGeometry(.31,.5,1,9),lit:new T.BoxGeometry()}
-  if(id==='VA'){
+  {
     const front=new T.Shape()
     front.moveTo(-.5,0);front.lineTo(.5,0);front.lineTo(0,1);front.closePath()
     shapes.pediment=new T.ExtrudeGeometry(front,{depth:1,bevelEnabled:false}).translate(0,0,-1)
+  }
+  if(id==='VA'){
     shapes.cupola=new T.SphereGeometry(.5,56,18,0,2*PI,0,PI/2)
     shapes.drum=new T.CylinderGeometry(.5,.5,1,48)
   }
@@ -459,7 +461,7 @@ export function ballpark(team,time){
     c.fillStyle=grad;c.fillRect(0,0,128,128)
   })
   for(const s of [-1,1])for(const [d,z] of [[47,-11],[89,-62],[51,-122],[30,32]]){
-    const x=d*s,h=33+seed%6
+    const x=(site.companion&&d===51?67:d)*s,h=33+seed%6
     cylinder('#536579',x,h/2,z,.64,h)
     for(let i=0;i<9;i++){
       beam('#8293a2',[x-1,h-i*3,z],[x+1,h-(i+1)*3,z],.15)
@@ -477,11 +479,12 @@ export function ballpark(team,time){
   }
   box(water?'#3d849e':dry?'#b47c52':'#45643c',0,-2,-100,610,2,530)
   // Contiguous ridges with broken snowlines and foothills behind the outfield.
-  if(dry)for(let i=0;i<30;i++){
+  if(dry&&id==='SD')for(let i=0;i<30;i++){
     const h=12+rng()*32
     put('mesa',['#a96143','#c27956','#994c3f'][i%3],(rng()-.5)*620,h*.45-4,-205-rng()*92,35+rng()*84,h,66,rng()*3)
   }
-  if(relief){
+  const slope=relief??({AZ:24,NV:22,NM:27})[id]
+  if(slope){
     // Broad overlapping woodlands. The far range is bluer, the closer one
     // lower and greener. Only the western alpine parks get steep snowcaps.
     const phase=rng()*6.28
@@ -490,14 +493,14 @@ export function ballpark(team,time){
       for(let i=0;i<=256;i++){
         const x=(i-128)*3,z=-260+layer*34
         const u=x*.026+phase+layer*3.5
-        const y=relief*(1.14-layer*.22+.095*Math.sin(u)+.062*Math.cos(u*2.37)+.028*Math.cos(u*3.82))+rng()*.53
+        const y=slope*(1.14-layer*.22+.095*Math.sin(u)+.062*Math.cos(u*2.37)+.028*Math.cos(u*3.82))+rng()*.53
         xyz.push(x,-3,z,x,y,z)
         const a=i*2
         if(i)indices.push(a-2,a,a-1,a-1,a,a+1)
       }
       geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
       geo.setIndex(indices)
-      const tone=['#354f75','#295565','#244c38'][layer]
+      const tone=(dry?['#68577a','#864e46','#b87653']:['#354f75','#295565','#244c38'])[layer]
       root.add(new T.Mesh(geo,new T.MeshBasicMaterial({color:tone,side:T.DoubleSide})))
     }
   }
@@ -523,11 +526,12 @@ export function ballpark(team,time){
     geo.setIndex(indices)
     root.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})))
   }
-  buildSkyline(team,{box,beam,cylinder,put,night,sunset,city})
+  buildSkyline(team,{box,beam,cylinder,put,night,sunset,city,site})
   for(let i=0;i<185;i++){
     const a=rng()*2.2-1.1,[x,z]=direction(a,143+rng()*23)
     const h=5+rng()*13
     if(id==='VA'&&x<-23&&x>-74&&z<-113)continue
+    if(site.width&&Math.abs(x-site.x)<site.width*.44&&z< -109)continue
     if(dry){
       put('rock','#955b45',x,1,z,h,.63*h,h,2*rng());continue
     }
@@ -544,7 +548,32 @@ export function ballpark(team,time){
   }
   // Landmarks framed just outside the batter's eye.
   pavilion(team,cf,{box,cylinder,beam,put,night})
-  cityModel(site,{box,beam,cylinder,put,night})
+  function ridge(profile,palette,snow){
+    const points=[],tints=[],triangles=[],rng=random(team.seed+873)
+    const rows=15,cols=104
+    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+      const u=i/8,k=Math.min(profile.length-2,Math.floor(u)),f=u-k
+      const peak=profile[k]+(profile[k+1]-profile[k])*f
+      const v=j/rows,fold=Math.sin(i*.9+.6*v)+Math.sin(i*.31+v)*2
+      const h=peak*(1-v**1.18)+fold*(.65+v)+rng()*.85-1
+      points.push(site.x+(i-cols/2)*.72*(1+v*.19),h,site.z-13+v*22+fold)
+      const tone=new T.Color(palette[Math.min(2,Math.floor(v*3))])
+      if(snow)tone.lerp(new T.Color('#ecf4ff'),Math.max(0,Math.min(1,(h-32+fold)*.114)))
+      tints.push(...tone.multiplyScalar(.94+rng()*.14).toArray())
+      const a=j*(cols+1)+i
+      if(i&&j)triangles.push(a-1,a-cols-2,a,a,a-cols-2,a-cols-1)
+    }
+    const mesh=new T.BufferGeometry()
+    mesh.setAttribute('position',new T.Float32BufferAttribute(points,3))
+    mesh.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+    mesh.setIndex(triangles);mesh.computeVertexNormals()
+    root.add(new T.Mesh(mesh,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true})))
+  }
+  cityModel(site,{box,beam,cylinder,put,night,ridge,sign:(x,y,z,w,h,canvas)=>{
+    const texture=new T.CanvasTexture(canvas)
+    texture.colorSpace=T.SRGBColorSpace
+    sign(x,y,z,w,h,0,texture,true)
+  }})
   for(const [shape,batch] of batches){
     const leaves=shape==='leaf'||shape==='needle'
     const lamps=shape==='festival'

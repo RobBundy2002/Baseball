@@ -19,9 +19,9 @@ const plans={
   MN:['lodge',-1,3,25,'wave','aurora'], MS:['bridge',1,3,26,'wave','surf'],
   MO:['arcade',-1,3,23,'cantilever','stars'], MT:['lodge',1,2,26,'peak','snow'],
   NE:['barn',1,4,24,'step','sun'], NV:['spire',-1,5,28,'wave','stars'],
-  NH:['clock',1,2,24,'peak','snow'], NJ:['bridge',-1,4,25,'cantilever','sparks'],
+  NH:['brick',1,2,23,'peak','snow'], NJ:['bridge',-1,4,25,'cantilever','sparks'],
   NM:['mission',-1,3,24,'step','sun'], NY:['spire',1,5,30,'truss','stars'],
-  NC:['sail',-1,3,27,'gable','surf'], ND:['silo',-1,2,27,'gable','snow'],
+  NC:['brick',-1,3,25,'gable','sparks'], ND:['silo',-1,2,27,'gable','snow'],
   OH:['forge',1,4,27,'truss','sparks'], OK:['silo',1,4,23,'wave','sun'],
   OR:['lodge',1,4,29,'cantilever','spray'], PA:['bridge',1,2,29,'truss','sparks'],
   RI:['port',1,2,27,'wave','surf'], SC:['arcade',-1,5,22,'gable','spray'],
@@ -29,7 +29,7 @@ const plans={
   TX:['mission',-1,5,26,'cantilever','stars'], UT:['lodge',-1,3,30,'peak','sun'],
   VT:['barn',1,3,26,'gable','snow'], VA:['brick',1,5,20,'gable','stars'],
   WA:['bridge',1,3,26,'truss','surf'], WV:['forge',-1,2,27,'peak','sparks'],
-  WI:['clock',-1,3,25,'truss','bells'], WY:['silo',-1,3,22,'peak','sun']
+  WI:['clock',-1,3,25,'truss','bells'], WY:['lodge',-1,3,22,'peak','sun']
 }
 export function blueprint(team){
   const [style,side,bays,height,roof,show]=plans[team.id]

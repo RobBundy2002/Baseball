@@ -29,8 +29,8 @@ const scenes={
   MN:['Twin Shores','span','steps','ice'],
   MS:['Magnolia Bend','steamer','mill','orchard'],
   MO:['Gateway Riverfront','arch','steps','steel'],
-  MT:['Glacier Country','lift','mills','cedar'],
-  NE:['Platte Crossing','truss','grain','gold'],
+  MT:['Bridger Foothills','lift','mills','cedar'],
+  NE:['Missouri River Crossing','truss','grain','gold'],
   NV:['Neon Valley','tower','pyramid','neon'],
   NH:['Granite Hills','clock','grove','violet'],
   NJ:['Ironbound Wharf','span','cranes','steel'],
@@ -70,8 +70,8 @@ const terrain={
   foothills:'AL AR GA ID KY NC NH OR PA TN TX VA VT WA WV WY',
   mesa:'AZ NV NM SD',
   plain:'IA IN KS ND NE OK',
-  water:'CA CT DE FL HI IL LA MA MD ME MI MN MS NJ NY RI SC WI',
-  river:'MO OH'
+  water:'CA DE FL HI IL LA MA MD ME MI MN NJ NY RI SC WI',
+  river:'CT MO MS OH'
 }
 const regions=new Map(Object.entries(terrain).flatMap(([land,ids])=>ids.split(' ').map(id=>[id,land])))
 export function landscape(team){
@@ -86,7 +86,7 @@ export function panorama(team){
   return {name,left,right,palette,sky:palettes[palette],polar:team.id==='AK'||team.id==='MN'}
 }
 
-export function horizon(team,{box,beam,cylinder,put,night,sunset,city}){
+export function horizon(team,{box,beam,cylinder,put,night,sunset,city,site}){
   const scene=panorama(team),rnd=random(team.seed+516)
   const iron='#233044',fog='#bacad7',cream='#faf0d2',brick='#9b493b',gold='#edb74d',mint='#2d7b7b'
   const color=team.primary,glow=night?'#ffe18f':sunset?'#ffd384':'#d3edee'
@@ -114,7 +114,8 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,city}){
       const x=j*14+row*6+rnd()*2,z=-198+row*26+rnd()*5
       const tallest=['IL','PA','GA','NC','NJ','MI'].includes(team.id)
       const h=9+(tallest?37:22)*(.24+rnd()*.76)*(row?.68:1)
-      highrise(x,z,6+rnd()*7,h,Math.floor(rnd()*4))
+      const backdrop=site?.companion&&Math.abs(x-site.x*1.24)<site.width*.77
+      highrise(x,z,6+rnd()*7,backdrop?Math.min(16,h):h,Math.floor(rnd()*4))
     }
   }
   const torus=(c,x,y,z,r,w,begin=0,end=2*Math.PI)=>{
@@ -329,5 +330,6 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,city}){
       }
     }
   }
-  landmark(scene.left,-1);landmark(scene.right,1)
+  if(site?.companion)landmark(site.companion,-Math.sign(site.x))
+  else{landmark(scene.left,-1);landmark(scene.right,1)}
 }

@@ -25,7 +25,9 @@ export function parkCamera({site,dugouts,pens,cf,arrival,stretch},angle,t,aspect
   if(angle===11&&site?.style==='grounds')return frame([slide*3,22,-18],[0,21,-150],34,56)
   if(angle===11&&site){
     const y=(site.top+12)*.5
-    return frame([site.x+slide*8,y+6,site.z+50],[site.x,y,site.z],Math.max(37,site.top*1.22-6),63)
+    const range=52+site.width*.21
+    const fov=2*Math.atan(Math.max((site.top-5)*.6,site.width*.61/aspect)/range)*180/Math.PI
+    return frame([site.x*1.06+slide*8,y+11,site.z+range],[site.x,y,site.z],fov,fov)
   }
   if(angle===10)return flagShot(cf,t,aspect)
   if(angle===9)return frame([34+slide*3,27,-cf+34],[45,26,-cf-14],38,46)
