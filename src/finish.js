@@ -4,15 +4,15 @@ import {smooth} from './fielding.js'
 // The scoring decision is recorded once. The on-field celebration and the
 // broadcast scorebug follow this clock and can be skipped or resumed safely.
 export const cutTime=.92
-export const cutAt=g=>g.play?.homer?cutTime:0
+export const cutAt=g=>g.play?.homer?(g.play.followTime??cutTime):0
 const secondsPerBase=4.5
 export const hasFinish=g=>g.phase==='result'&&!g.replay&&!g.opts?.practice&&(g.walkoff||g.play?.homer||g.play?.insideHomer)
 export function trot(g,age=g.age){
   const progress=Math.min(.78,g.play.runners.at(-1).pos)
-  return progress+(age-cutTime)/secondsPerBase
+  return progress+(age-cutAt(g))/secondsPerBase
 }
 export function plateTime(g){
-  return cutTime+(4-trot(g,cutTime))*secondsPerBase
+  return cutAt(g)+(4-trot(g,cutAt(g)))*secondsPerBase
 }
 export function resultTime(g){
   if(hasFinish(g)){

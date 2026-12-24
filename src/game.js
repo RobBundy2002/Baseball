@@ -2,7 +2,8 @@ import {foulLimit,leap,slideRadius,avoidCollision,landmark,updateConfidence} fro
 import {contactPoint} from './ball-contact.js'
 import {enterShowcase,countAppearance} from './showcase.js'
 import {resultTime,plateTime} from './finish.js'
-import {ballRadius,skipHeight,rollDistance,carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
+import {battedBall,trajectory,landing,homerPosition} from './flight.js'
+import {ballRadius,carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
 import {planSwing,impactTime} from './batting.js'
 import {bases,positions,names} from './ground.js'
 import {direction} from './ground.js'
@@ -289,8 +290,7 @@ export class Game {
           if(this.strikes<2)this.strikes++
           return this.result('Foul ball',info,false)
         }
-        const exit=clamp(26+q*20+(this.opts.derby?4:0)+(this.hitter.power-63)*.106+rand(-3.1,4.2)+(power?3:0),17,this.opts.derby||q>1.02&&power?56:51.5)
-        const elevation=(this.opts.derby?rand(15,32):rand(-7,35))+(power?6:0)+(this.hitting?(p.y-aim[1])*12:0)
+        const {speed:exit,elevation}=battedBall(q,power,this.hitter.power,p.y-aim[1],this.opts.derby)
         const jam=!this.opts.derby&&p.x*pull>.65&&q<.62&&p.mph>86
         this.startPlay(angle,jam?exit*.61:exit,elevation,q)
         if(jam)this.play.broken=true
@@ -417,23 +417,18 @@ export class Game {
     }else if(this.phase==='delivery')this.pitchStep()
     else if(this.active)this.liveStep(dt,keys,move)
     else if(this.phase==='result'){
+      if(this.play?.homer&&this.age<=this.play.followTime)this.ball=homerPosition(this.play,this.age)
       if(this.play?.homer&&!this.opts.practice&&this.age>=plateTime(this)&&this.age-dt<plateTime(this))this.sound('cheer')
-      if(this.age>(this.cage?(this.play?.homer?2.12:.95):resultTime(this)))this.advance()
+      if(this.age>(this.cage?(this.play?.homer?Math.max(2.12,this.play.followTime||0):.95):resultTime(this)))this.advance()
     }
   }
-  trajectory(speed,degrees,initial,wall){
-    const rad=degrees*Math.PI/180
-    const vy=speed*Math.sin(rad),vx=speed*Math.cos(rad)
-    const gravity=10.6,air=(vy+Math.sqrt(vy*vy+2*gravity*(initial-ballRadius)))/gravity
-    const drag=.162
-    const travel=t=>vx*(1-Math.exp(-drag*t))/drag
-    const distance=travel(air)
-    const roll=clamp(vx*Math.exp(-drag*air)*.74,0,27)
-    const up=Math.min(4.6,(gravity*air-vy)*.39)
-    const flight=t=>t<=air?travel(t):distance+rollDistance(t-air,roll)
-    const range=t=>Math.min(wall-.55,flight(t))
-    const elev=t=>t<=air?initial+vy*t-gravity*t*t/2:skipHeight(t-air,up)
-    return {flight,elev,range,distance,air}
+  trajectory(...args){return trajectory(...args)}
+  overFence(){
+    const p=this.play
+    p.homer=p.hit=true
+    p.landmark=landmark(this)
+    p.landing=landing(p,this.opts.home)
+    p.followTime=Math.max(.92,p.landing.time-p.elapsed+(p.landing.kind==='structure'?1.17:.54))
   }
   startPlay(angle,speed,degrees,q){
     const foul=Math.abs(angle)>Math.PI/4
@@ -565,7 +560,7 @@ export class Game {
       this.ball=[p.pos[0],p.elev(t),p.pos[1]]
       if(distance>=p.wall||t>=p.air){
         if(t<p.air&&this.ball[1]>this.opts.home.wall&&!p.foul){
-          p.homer=p.hit=true;p.landmark=landmark(this)
+          this.overFence()
           this.sound('cheer')
           return this.result('Home run!',p.rangeFeet+' ft · '+Math.round(p.speed*2.237)+' MPH',false)
         }
@@ -634,7 +629,7 @@ export class Game {
           for(const r of p.runners)this.scoreRun(r.player)
           this.score[this.half].hits++
           this.on=[null,null,null];this.sound('cheer')
-          p.homer=p.hit=true;p.landmark=landmark(this)
+          this.overFence()
           p.pos=direction(p.angle,travel)
           this.ball=[p.pos[0],y,p.pos[1]]
           return this.result(tally===4?'Grand slam!':'Home run!',Math.round(travel/.3048)+' FT to wall  ·  '+tally+' R  ·  '+Math.round(p.speed*2.237)+' MPH',true)

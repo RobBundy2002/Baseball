@@ -6,6 +6,10 @@ export function homeRunWave(g){
   const p=g?.play
   if(g?.walkoff&&g.phase==='result'&&!p?.homer)return {x:0,z:0,age:g.age}
   if(!p?.homer||g.phase!=='result')return null
+  if(p.landing){
+    const [x,,z]=p.landing.point
+    return {x,z,age:g.age-Math.max(0,p.landing.time-p.elapsed-.35)}
+  }
   const [x,z]=p.pos||[g.ball?.[0]||0,g.ball?.[2]??-120]
   const r=Math.max(1,Math.hypot(x,z))
   const projected=p.flight&&p.air?p.flight(p.air):r+6
@@ -42,10 +46,10 @@ export function populate(root,fans,tint,hue,id='SLB'){
   root.userData.souvenir=g=>{
     const p=g.play
     const foul=p.foul&&g.msg==='Foul ball'&&g.ball?.[1]>1.8&&p.elapsed<p.air
-    if(p.landmark||!p.homer&&!foul)return null
+    if(!foul)return null
     if(last!==(p.token||p)){
       last=p.token||p
-      const {x,z}=foul?{x:g.ball[0]+Math.sign(g.ball[0])*5,z:g.ball[2]+3}:homeRunWave(g)
+      const x=g.ball[0]+Math.sign(g.ball[0])*5,z=g.ball[2]+3
       let distance=12
       landing=null
       for(const [[a,b,c],,size] of fans){

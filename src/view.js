@@ -199,19 +199,12 @@ export class View {
       const live=!!p&&!followThrough
       const following=live&&runnerToWatch(g)
       let tracked=g.ball
-      if(after&&(p?.homer||p?.foul)){
-        const landing=this.park.userData.souvenir(g)
-        const point=p.landmark?.point||landing
+      if(after&&p?.foul){
+        const point=this.park.userData.souvenir(g)
         if(point){
           const elapsed=Math.min(g.age,.67)
-          const f=elapsed/.67
-          tracked=g.ball.map((x,i)=>mix(x,point[i],f))
+          tracked=g.ball.map((x,i)=>mix(x,point[i],elapsed/.67))
           tracked[1]+=4.9*elapsed*(.67-elapsed)
-          if(p.landmark&&g.age>.67){
-            const bounce=g.age-.67
-            tracked[2]+=6*bounce
-            tracked[1]=Math.max(.06,tracked[1]-4*bounce-4.9*bounce*bounce)
-          }
         }
       }
       if(!following)this.shoulder=null
@@ -328,9 +321,10 @@ export class View {
           cut='foulCatch'
           nextCam.set(bp[0]-Math.sign(bp[0])*5,bp[1]+1.5,bp[2]-4)
           nextLook.set(...bp)
-        }else if(after&&p.homer&&tracked!==g.ball){
+        }else if(after&&p.homer){
           cut='seats'
-          nextCam.set(bp[0]*.8+5,bp[1]+4.5,bp[2]+13)
+          const a=p.angle,r=p.wall-12
+          nextCam.set(Math.sin(a)*r+7,Math.max(21,bp[1]+6),-Math.cos(a)*r+5)
           nextLook.set(...bp)
         }else if(p.homer||(!p.ground&&bp[1]>7&&p.rangeFeet>325)){
           const advance=after?Math.min(1,g.age*.52):0
@@ -341,7 +335,7 @@ export class View {
         if(this.lastPlay!==(p.token||p)){
           this.follow=nextCam;this.look=nextLook;this.lastPlay=p.token||p;this.trace=[]
         }
-        this.follow.lerp(nextCam,1-Math.exp(-dt*(g.replay?10:4.9)));this.look.lerp(nextLook,1-Math.exp(-dt*(g.replay?17:5.6)))
+        this.follow.lerp(nextCam,1-Math.exp(-dt*(g.replay?10:4.9)));this.look.lerp(nextLook,cut==='seats'?1:1-Math.exp(-dt*(g.replay?17:5.6)))
         this.shot(this.follow,this.look,cut==='arc'?Math.max(44,72/aspect):g.replay?44:Math.min(89,Math.max(53,76/aspect)))
         if(g.active&&!g.cage&&!g.replay&&!p.dash){
           this.cursor.visible=!g.hitting
@@ -537,7 +531,7 @@ export class View {
           }
         }
         const dist=o.position.distanceTo(this.camera.position)
-        const scale=after&&p?.homer&&g.age>.6?.12:showReturn?Math.max(.042,dist*.0031):Math.max(.042,dist*Math.tan(this.camera.fov*PI/360)*(following?.007:live?.014:.013))
+        const scale=after&&p?.homer?Math.max(.06,dist*.006):showReturn?Math.max(.042,dist*.0031):Math.max(.042,dist*Math.tan(this.camera.fov*PI/360)*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)
         const rolling=live&&p.ground&&!p.dash&&!p.throw&&carrier<0
         if(rolling){

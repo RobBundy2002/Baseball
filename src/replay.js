@@ -1,5 +1,6 @@
 // Record the last pitch as a sequence of immutable view samples. Replay never
 // runs the AI, scoring, sound triggers, or franchise persistence a second time.
+import {homerPosition} from './flight.js'
 import {thrownBall} from './fielding.js'
 import {Game,clamp,mix} from './game.js'
 
@@ -53,6 +54,7 @@ export class Replay {
       }
       if(g.play?.homer){
         const p=g.play
+        clip.duration+=p.followTime||0
         const peak=p.speed*Math.sin(p.launch*Math.PI/180)/10.6
         clip.arc={height:Math.round(p.elev(peak)/.3048),distance:p.rangeFeet,
           points:Array.from({length:81},(_,i)=>{
@@ -94,7 +96,8 @@ export class Replay {
       const sample=Object.assign(Object.create(Game.prototype),a)
       // Let the players complete the motion during the short end hold.
       if(!b&&a.phase==='result'){
-        sample.age=Math.min(.61,Math.max(0,this.time-duration))
+        sample.age=Math.max(0,t-a.time)
+        if(a.play?.homer)sample.ball=homerPosition(a.play,sample.age)
         sample.time=a.time+sample.age
       }
       return sample
