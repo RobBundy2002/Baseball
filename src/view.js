@@ -583,7 +583,8 @@ export class View {
         const runner=this.runners[i]
         if(!runner)continue
         if(g.cage){runner.root.visible=false;continue}
-        const run=p?.runners.find(r=>r.start===i)
+        const player=i?g.on[i-1]:g.hitter
+        const run=p?.runners.find(r=>r.player?.id===player?.id)
         const stealing=i>0&&(i===g.steal||g.doubleSteal&&i===1)&&delivery
         const lead=i===g.stealBase&&i>0?(g.lead||0)/27.432:0
         const turn=live&&p.pivot?.start===i?clamp((playTime-p.pivot.at)/.52):-1
