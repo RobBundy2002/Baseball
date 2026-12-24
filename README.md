@@ -67,7 +67,9 @@ The skippable pregame tour shows the matchup, batting cage and starting pitcher.
 
 Every player has an entrance track. Select a built-in track or use a local audio file you have permission to play, up to 25 MB. A preview plays the first 4.2 seconds. Walk-ups fade when the pitch starts. Track and volume changes save immediately.
 
-Spoken player names use an installed English voice. When the browser has none on a Mac, the loopback development server can render the line with macOS speech and discard the temporary clip. Player names and audio stay on your device. Turn off commentary in game settings to silence the announcer and the PA. Profiles and franchise saves use localStorage. Custom audio uses IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
+The broadcast uses recorded introductions for the league roster. Unknown custom names get a generic call. An optional private `announcer.json` next to the local roster maps names to base64 WAVs. Only the loopback dev server loads these recordings. The game never submits names to a speech service. Turn off commentary in game settings to silence the announcer and interviews. The leadoff hitter takes both practice swings. After the final out, an on-field interview features the winning team's standout player. Press Space to skip it or select Interview on the final screen to watch again.
+
+Profiles and franchise saves use localStorage. Custom audio uses IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
 
 ## Franchise
 

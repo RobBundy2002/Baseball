@@ -2,12 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Game} from '../src/game.js'
-import {teams} from '../src/data/teams.js'
-import {localVoice} from '../src/pa.js'
+import {teams,makeRoster} from '../src/data/teams.js'
+import {playerCall,playerName} from '../src/pa.js'
 import {opening,liveCall,situation} from '../src/broadcast.js'
 import {crowdLevel,contactPoint,deflection} from '../src/ball-contact.js'
 import {leap} from '../src/plays.js'
-import {rival} from '../src/showcase.js'
+import {introCard} from '../src/pregame.js'
+import {rival,interview} from '../src/showcase.js'
 import {newSeason,teamFor,parseSeason} from '../src/franchise-engine.js'
 const opts={away:teams[1],home:teams[45],user:0,innings:3,level:0,time:0}
 const game=(o={})=>new Game({...opts,...o},()=>{})
@@ -31,11 +32,31 @@ test('every matchup gets the correct visit, club and park recordings without ros
     assert.ok(bytes.length>10000,key)
   }
 })
-test('the PA never selects an online or unknown voice',()=>{
-  const voices=[{lang:'en-US',name:'Enhanced',localService:false},{lang:'en-US',name:'New'}]
-  assert.equal(localVoice(voices),undefined)
-  const voice={lang:'en-US',name:'Samantha',localService:true}
-  assert.equal(localVoice([...voices,voice]),voice)
+test('all league names use recordings and unrecognized custom names never become URLs',()=>{
+  for(const team of teams)for(const person of makeRoster(team.rosterSeed,16)){
+    const keys=playerName(person)
+    assert.equal(keys.length,2)
+    for(const key of keys)assert.equal(readFileSync('public/sounds/broadcast/'+key+'.wav').toString('ascii',0,4),'RIFF')
+  }
+  assert.deepEqual(playerCall({name:'Unknown Player'},'batter'),['lead-11'])
+  const g=game(),list=opening(opts,0,false,0,g)
+  assert.equal(list[0][0],0)
+  assert.deepEqual(list[3][1],playerCall(g.hitter,'cage'))
+  assert.deepEqual(list[5][1],playerCall(g.pitcher,'starter'))
+})
+test('the opening follows one hitter and the winning player gets a complete field interview',()=>{
+  const g=game()
+  for(const chapter of [7,8])assert.equal(introCard(g,chapter)[2],g.hitter.name)
+  g.score[1].runs=2
+  const star=g.teams[1].roster[2]
+  g.stat(star).hr=2
+  const scene=interview(g)
+  assert.equal(scene.player,star)
+  assert.equal(scene.lines[1][1],'field-0')
+  for(const [i,[start,key]] of scene.lines.entries()){
+    const bytes=readFileSync('public/sounds/broadcast/'+key+'.wav')
+    assert.ok(start+(bytes.length-44)/48000<(scene.lines[i+1]?.[0]??scene.duration))
+  }
 })
 test('ten-out derby keeps the same hitter, ignores takes and has no live defense or runners',()=>{
   const g=game({practice:'bat',derby:{club:1,slot:3}}),h=g.hitter

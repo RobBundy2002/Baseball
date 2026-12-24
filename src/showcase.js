@@ -112,13 +112,23 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
   return {handle,summary}
 }
 
+const exchanges=[["Take me back to that home run. What were you looking for?","Something up. I caught it out front, and then I heard the dugout. That's when I knew."],
+  ["You had them guessing out there. What was working for you?","We changed speeds a lot. My catcher kept seeing things I missed, so I just went with it."],
+  ["You came through with runners on. What's going through your mind there?","Just get a good pitch. I shortened up a little and let the ball travel."],
+  ["You found a way to get on base today. How'd you approach those at-bats?","I was chasing a little in warm-ups. I told myself, pick a spot and stick to it."],
+  ["One run was the difference. How'd you handle the pressure?","Honestly, I was nervous. Then I looked over at our bench. Everybody was up on that top step."],
+  ["Quite a scene down here. What stands out about this win?","The little things. You know, backing each other up, talking out there. We did that all game."]]
 export function interview(g){
   const {player,summary}=starOfGame(g),s=g.stat(player)
-  const best=g.events.find(e=>e.name===player.name)
-  const answer=s.hr?'I got a pitch I could drive. I knew I got it when I heard our bench.':
-    s.so>=3?'We kept changing speeds. The catcher and I were on the same page.':
-    s.rbi?'With runners on I kept the swing short and tried to find a gap.':
-    'I just wanted to make the next play. Everybody in that dugout had a part in this.'
-  return `<div class="pro-line">${logo(g.teams[g.runs[1]>g.runs[0]?1:0])}<div><strong>${player.name}</strong><p>${summary}</p></div></div>
-    <p>${best?best.inning+' · '+best.what:'Final · '+g.runs.join(' – ')}</p><h3>What made the difference today?</h3><p>“${answer}”</p>`
+  const side=Number(g.runs[1]>g.runs[0]),close=Math.abs(g.runs[1]-g.runs[0])===1
+  const i=s.hr?0:s.pitches?1:s.rbi?2:s.h||s.bb?3:close?4:5
+  const [question,answer]=exchanges[i]
+  const woman=player.model==='woman'
+  const end=8.6+(woman?[4.59,5.01,4.72,5.41,5.57,5.37]:[4.07,5.73,4.72,6.25,6.52,6.07])[i]
+  return {player,summary,side,duration:end+3,lines:[
+    [0,'field-7',"We're down on the field with our player of the game."],
+    [3.8,'field-'+i,question],
+    [8.32,(woman?'reply-woman-':'reply-man-')+i,answer],
+    [end,'field-6',"Thanks for the time. Enjoy this one."]
+  ]}
 }

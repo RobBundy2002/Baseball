@@ -69,6 +69,40 @@ export function bullpenScene(view,g,age,dt){
   view.shot(eye,pos.clone().add(v(0,1.05,0)),Math.max(28,42/view.camera.aspect))
 }
 
+export function onField(view,g){
+  for(const o of view.crew.children)o.visible=false
+  const {age:t,player:star,side,lines}=g.interview
+  const host=actor(view,g,{id:'broadcast',model:'man',number:0,skinTone:2,hairColor:1,
+    facialHair:'Stubble',height:72,weight:175,eyeWear:'None',sleeves:'Short'},side,'reporter')
+  const guest=actor(view,g,star,side,'guest')
+  const reach=smooth((t-7.89)/.45)*(1-smooth((t-lines[3][0]+.27)/.4))
+  const x=side?5:-5,z=-12
+  host.root.position.set(x-.55,.015,z);host.root.rotation.y=.78
+  guest.root.position.set(x+.55,.015,z);guest.root.rotation.y=-.82
+  const speaking=.48+.33*Math.sin(t*26)+.18*Math.cos(t*41)
+  host.pose(t,{emotion:.44,talk:speaking*(1-reach),mic:reach})
+  guest.pose(t,{emotion:.65,talk:speaking*reach})
+  let mic=view.models.get('finish|microphone')
+  if(!mic){
+    const root=new T.Group()
+    for(const [geo,color,y] of [[new T.CylinderGeometry(.018,.013,.216,12),0x132332,.026],
+      [new T.BoxGeometry(.087,.064,.087),0x168dab,.116],
+      [new T.SphereGeometry(.047,16,12),0x0e1521,.184]]){
+      const part=new T.Mesh(geo,new T.MeshStandardMaterial({color}))
+      part.position.y=y;root.add(part)
+    }
+    mic={root,hand:host.root.getObjectByName('leadHand')}
+    view.models.set('finish|microphone',mic);view.crew.add(root)
+  }
+  mic.root.visible=true
+  mic.hand.getWorldPosition(mic.root.position)
+  mic.root.rotation.set(-.48,-.05,.39-.97*reach)
+  const close=smooth((t-8)/.89)*(1-smooth((t-lines[3][0]+.42)/.64))
+  const aspect=view.camera.aspect
+  view.shot(v(x+.16-.31*close,1.58,z+3.35-.78*close),
+    v(x+.43*close,1.36+.087*close,z),Math.max(25,39/aspect))
+}
+
 export function ceremony(view,g,age,dt){
   for(const o of view.crew.children)o.visible=false
   const side=Number(g.runs[1]>g.runs[0]),club=g.teams[side]

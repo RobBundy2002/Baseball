@@ -2,8 +2,8 @@ import {intersectBatter,deflection} from './ball-contact.js'
 import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
 import {cutAt,retiredBatter,hasFinish,visibleRuns} from './finish.js'
-import {battingCage,bullpenScene,ceremony} from './cutscenes.js'
-import {warmup} from './pregame.js'
+import {battingCage,bullpenScene,ceremony,onField} from './cutscenes.js'
+import {warmup,inCage} from './pregame.js'
 import {finishScene} from './celebration.js'
 import {fieldScale,ballRadius,diveExtension,smooth} from './fielding.js'
 import {impactTime,batPhase,boxOffset,boxDepth} from './batting.js'
@@ -156,7 +156,7 @@ export class View {
       this.slowFrames=dt>.034?(this.slowFrames||0)+1:0
       if(this.slowFrames>=9){this.economy=true;this.resize()}
     }
-    const preview=!!intro&&intro*45>=28.65&&intro*45<34.55
+    const preview=inCage(intro)
     this.cage.visible=preview||!!g?.cage&&!g.opts.derby
     const parkState=preview?Object.assign(Object.create(g),{warming:true}):g
     this.park.userData.animate?.(t,g?.active||g?.phase==='result'&&!!g.play?1:0,parkState,this.economy)
@@ -182,8 +182,9 @@ export class View {
         this.park.userData.board(scorebug,message)
         this.lastBoard=boardKey;this.boardGame=g.cameraId
       }
-      if(intro||g.reliefEntry!=null||g.ceremony||hasFinish(g)&&g.age>=cutAt(g)){
-        if(g.reliefEntry!=null)bullpenScene(this,g,g.reliefEntry,dt)
+      if(intro||g.interview||g.reliefEntry!=null||g.ceremony||hasFinish(g)&&g.age>=cutAt(g)){
+        if(g.interview)onField(this,g)
+        else if(g.reliefEntry!=null)bullpenScene(this,g,g.reliefEntry,dt)
         else if(g.ceremony)ceremony(this,g,g.ceremony,dt)
         else if(intro)warmup(this,g,intro,dt)
         else finishScene(this,g,t,dt)

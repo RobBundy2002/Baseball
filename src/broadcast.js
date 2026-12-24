@@ -1,16 +1,22 @@
-// Only public club slots select audio. Personal rosters stay on the device.
+import {playerCall} from './pa.js'
+
 export const introDuration=45
 const teamClip=t=>'matchup-'+(t.id==='VA'&&t.nickname==='Cardinals'?50:t.index)
 const line=i=>'pregame-'+i
 const play=i=>'calls-'+i
-export function opening(opts,cloud,rivalry,variation=0){
+const intro=i=>'opening-'+i
+export function opening(opts,cloud,rivalry,variation=0,game){
   const {away,home,time}=opts
   const weather=cloud>.69?4:time===2?1:cloud>.48?3:time===0?2:0
   const local=away.id==='AK'&&home.id==='VA'&&home.nickname==='Cardinals'
-  const call=local?[line(16)]:['venues-'+home.index,line(5),teamClip(away),line(6),teamClip(home)]
+  const call=local?[intro(5)]:['venues-'+home.index,teamClip(away),intro(6),teamClip(home)]
   const park=rivalry?9:home.dims[1]>=406?7:8
-  return [[.12,[line(weather)]],[6.52,call],[21.78,[line(park)]],[28.65,[line(10+variation%2)]],
-    [34.55,[line(12+(variation>>1)%2)]],[40.55,[line(14+variation%2)]]]
+  // Start the throw to the cage and mound just ahead of each camera cut.
+  return [[0,[intro(weather)]],[6.92,call],[18.84,[intro(park)]],
+    [27.25,playerCall(game?.offense.roster[0],'cage')],
+    [31.25,[intro(variation%2?18:11)]],
+    [34.26,playerCall(game?.pitcher,'starter')],[38.55,[intro(13)]],
+    [41.04,[intro(14+(variation>>1)%2)]]]
 }
 
 export function createBooth(){
@@ -27,13 +33,17 @@ export function createBooth(){
     playing.clear()
   }
   function fetchClip(key){
-    const file=typeof key==='number'?'booth':'broadcast/'+key
+    const file=typeof key==='number'?'booth':key
     if(!cache.has(file)){
-      const promise=fetch(import.meta.env.BASE_URL+'sounds/'+file+'.wav')
-        .then(r=>{if(!r.ok)throw Error('Missing booth clip');return r.arrayBuffer()})
-        .then(bytes=>context.decodeAudioData(bytes))
-        .catch(()=>{cache.delete(file);return null})
-      cache.set(file,promise)
+      const bytes=async()=>{
+        if(typeof file==='object')return Uint8Array.from(atob(file.wav),c=>c.charCodeAt(0)).buffer
+        const path=file==='booth'?file:'broadcast/'+file
+        const r=await fetch(import.meta.env.BASE_URL+'sounds/'+path+'.wav')
+        if(!r.ok)throw Error('Missing booth clip')
+        return r.arrayBuffer()
+      }
+      cache.set(file,bytes().then(data=>context.decodeAudioData(data))
+        .catch(()=>{cache.delete(file);return null}))
     }
     return cache.get(file)
   }
@@ -49,12 +59,11 @@ export function createBooth(){
     const token=++generation
     const keys=Array.isArray(index)?index:[index]
     const data=await Promise.all(keys.map(fetchClip))
-    if(token!==generation)return
+    if(token!==generation||data.some(clip=>!clip))return
     last=index
     let start=context.currentTime+.01
     for(let i=0;i<keys.length;i++){
       const key=keys[i],buffer=data[i]
-      if(!buffer)continue
       const old=typeof key==='number'
       const duration=old?1.795:buffer.duration
       const source=context.createBufferSource(),volume=context.createGain()
@@ -63,7 +72,7 @@ export function createBooth(){
       source.connect(volume).connect(context.destination)
       source.onended=()=>playing.delete(source)
       source.start(start,old?key*1.8:0,duration)
-      start+=duration+(key==='pregame-5'?.18:.013)
+      start+=duration+(typeof key==='string'&&key.startsWith('venues-')?.23:.008)
     }
     until=start-.04
   }

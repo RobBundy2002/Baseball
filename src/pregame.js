@@ -1,15 +1,14 @@
 import {Vector3} from 'three'
-import {player} from './player.js'
 import {parkCamera} from './park-tour.js'
 import {batPhase,boxOffset,boxDepth} from './batting.js'
 import {moundHeight,release} from './pitching.js'
 import {introDuration} from './broadcast.js'
 const v=(...args)=>new Vector3(...args)
-export const chapters=[0,4,9.5,13,17.3,21.78,25.4,28.65,31.48,34.55,37.6,40.55]
+export const chapters=[0,4,9.5,13,17.3,21.2,24.6,27.95,31.36,34.94,37.95,40.95]
 
 export function introCard(g,index){
   const {away,home}=g.opts
-  const hitter=g.offense.roster[index===8?1:0],arm=g.pitcher
+  const hitter=g.offense.roster[0],arm=g.pitcher
   if(index===7||index===8)return [away,'Batting practice · '+away.id,hitter.name,'#'+hitter.number+' · '+hitter.contact+' contact · '+hitter.power+' power']
   if(index===9||index===10)return [home,'Starting pitcher · '+arm.throws+'HP',arm.name,g.arsenal.map(p=>p.name).join(' · ')]
   if(index===5)return [home,'Home dugout',home.state+' '+home.nickname,home.stadium]
@@ -17,14 +16,9 @@ export function introCard(g,index){
   if(index===2||index===11)return [home,'State League Baseball',away.id+' at '+home.id,away.nickname+' · '+home.nickname]
   return [home,home.city+', '+home.state,home.stadium,home.dims.map((d,j)=>['LF','CF','RF'][j]+' '+d+'′').join(' · ')]
 }
-function hitter(view,g,slot){
-  if(!slot)return view.batter
-  const key='finish|bp'
-  if(!view.models.has(key)){
-    const actor=player(g.offense,false,'bat',g.offense.roster[slot],true)
-    view.models.set(key,actor);view.crew.add(actor.root)
-  }
-  return view.models.get(key)
+export function inCage(progress){
+  const time=progress*introDuration
+  return time>=chapters[7]&&time<chapters[9]
 }
 
 // These shots run on the opening clock and never touch the real pitch,
@@ -57,17 +51,24 @@ export function warmup(view,g,progress,dt){
     ball.position.y+=.6*flight*(1-flight)
     if(flight>1){
       const s=(flight-1)*.58
-      ball.position.set(s*(chapter===8?10:-6),1+13*s-4.9*s*s,-35*s)
+      const pull=g.hitter.bats==='L'?1:-1
+      ball.position.set(s*(chapter===8?14*pull:1.2),1+(chapter===8?16:9)*s-4.9*s*s,-35*s)
     }
   }
   if(bp){
-    const actor=hitter(view,g,chapter===8?1:0)
-    const side=g.offense.roster[chapter===8?1:0].bats==='L'?-1:1
+    const actor=view.batter
+    const side=g.hitter.bats==='L'?-1:1
     actor.root.visible=true;actor.root.position.set(-side*boxOffset,.01,boxDepth)
     actor.root.rotation.y=side*Math.PI/2
     actor.bat.visible=true
     actor.pose(age,{swing:batPhase({at:1.58-.176,duration:.176},pitchTime),load:Math.max(0,1-Math.abs(flight-.59)*2)})
-    view.shot(v(side*(chapter===7?3.6-.24*t:-1.92),chapter===7?1.4:1.86,chapter===7?-5.66:-4.98),v(-.4*side,1.04,0),Math.max(30,44/aspect))
+    if(chapter===7)view.shot(v(side*(3.4-.25*t),1.36,-5.36),v(-.4*side,1.04,0),Math.max(30,44/aspect))
+    else{
+      // Inside the net, over the hitter's shoulder, then follow the pull.
+      const follow=Math.min(1,Math.max(0,(t-1.94)/1.22))
+      view.shot(v(-1.88*side,1.82+.26*follow,3.18-.2*t),
+        v(-side*(.46+1.46*follow),1.13+2.28*follow,-.3-5*follow),Math.max(40,50/aspect))
+    }
   }else if(mound){
     const side=g.pitcher.throws==='L'?1:-1
     view.shot(chapter===9?v(side*(4.48-t*.39),1.76,-14.36):v(-side*2.14,2.13,-23.9+t*.26),

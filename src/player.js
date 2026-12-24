@@ -161,7 +161,8 @@ export const catcherRelease=[-.30,1.47,.52]
 export function player(team,home,role,person,detail=true){
   const root=new T.Group(),body=new T.Group()
   root.add(body)
-  const hit=role==='bat',pitch=role==='pitch',catcher=role==='catch',run=role==='run'||role==='relief'
+  const reporter=role==='reporter',guest=role==='guest'
+  const hit=role==='bat',pitch=role==='pitch',catcher=role==='catch',run=role==='run'||role==='relief'||reporter||guest
   // Use the persistent roster slot for appearance. Renaming a player or
   // changing their jersey number shouldn't change their face or build.
   const woman=person.model==='woman'
@@ -178,7 +179,7 @@ export function player(team,home,role,person,detail=true){
   const skin=skinTones[person.skinTone]??skinTones[(seed>>>2)%6]
   const hair=hairColors[person.hairColor]??hairColors[(seed>>>12)%6]
   const ink='#0c192c',white='#faf7ec'
-  const {cloth,pants,cap,trim}=kitColors(team,home)
+  const {cloth,pants,cap,trim}=reporter?{cloth:'#153350',pants:'#263041',cap:ink,trim:'#5ccbd9'}:kitColors(team,home)
   const {gloveLeather,gloveLaces,battingGloves,armSleeve}=gearColors(kit,team,home)
   const variant=((seed>>>7)%7)/6
   const fabric=detail?new T.MeshStandardMaterial({vertexColors:true,roughness:.82}):
@@ -230,14 +231,14 @@ export function player(team,home,role,person,detail=true){
     return mesh(parent,geo)
   }
   const pelvis=group(body),trunk=group(body),head=group(trunk,0,.676,0)
-  const shirt=detail?new T.MeshStandardMaterial({map:jerseyMap(team,person,home,cloth,trim,ink),roughness:.96,vertexColors:true}):fabric
+  const shirt=detail&&!reporter?new T.MeshStandardMaterial({map:jerseyMap(team,person,home,cloth,trim,ink),roughness:.96,vertexColors:true}):fabric
   if(mirrored&&detail){
     // Keep each half of the jersey atlas readable from its original side.
     shirt.map.wrapS=T.RepeatWrapping
     shirt.map.repeat.x=-1
     shirt.map.offset.x=.5
   }
-  const color=detail?'#ffffff':cloth
+  const color=detail&&!reporter?'#ffffff':cloth
   // Both uniforms use the same UVs and skeleton. Fit the pattern to the
   // athlete without moving the pitching hand, strike zone or grip.
   const build=.017*(variant-.5)
@@ -390,6 +391,13 @@ export function player(team,home,role,person,detail=true){
     const m=mesh(hat,new T.PlaneGeometry(.09,.089),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}))
     m.position.set(0,.107,.156);m.rotation.x=-.245;m.castShadow=false
   }
+  if(reporter){
+    hat.visible=false
+    shapes(head,[[hair,0,.095,-.022,.119,.084,.147],[hair,0,.058,-.069,.122,.108,.104]])
+    for(const side of [-1,1])shapes(head,[[ink,.125*side,-.006,0,.031,.059,.059],[ink,.114*side,.092,0,.011,.105,.015,0,0,side*.22]])
+    shapes(head,[[ink,0,.181,0,.104,.011,.017]])
+    shapes(trunk,[[white,.092,.396,.124,.047,.017,.006],[trim,.092,.385,.13,.047,.005,.005]])
+  }
   if(catcher){
     const pad=[[ink,0,.312,.13,.238,.219,.042]]
     for(let j=0;j<6;j++)pad.push([j===0?trim:'#283949',0,.15+j*.052,.171,.163+j*.008,.025,.011])
@@ -437,7 +445,7 @@ export function player(team,home,role,person,detail=true){
   }
   const down=point(0,-1,0)
   function bone(rings,width=1,area,side){
-    const patch=detail&&area==='arm'
+    const patch=detail&&!reporter&&area==='arm'
     const m=shell(body,rings,patch?24:detail?14:7),axis=point()
     if(patch){
       // The shoulder is at the top of the cloth. The elbow is at the bottom.
@@ -498,7 +506,7 @@ export function player(team,home,role,person,detail=true){
       for(const v of [-.058,.078,.135])boot.push([ink,side*.035,-.06,v,.012,.011,.012])
     }
     shapes(shoe,boot)
-    const hand=group(body),leather=hit||run?battingGloves:skin
+    const hand=group(body),leather=hit||run&&!reporter&&!guest?battingGloves:skin
     hand.name=s>0?'leadHand':'rearHand'
     const fingers=[[leather,0,0,0,.046,.059,.042]]
     if(detail){
@@ -550,7 +558,7 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
@@ -960,8 +968,22 @@ export function player(team,home,role,person,detail=true){
       if(high)palms[hand].scale.set(1,1+.54*weight,1-.25*weight)
       gaze+=weight*Math.atan2(target.x,target.z)*.48
     }
+    if(reporter||guest){
+      const side=reporter?1:-1
+      lean=.025+.018*Math.sin(t*2)
+      turn=side*.12
+      gaze=side*(.56+.045*Math.sin(t*3))
+      nod=.038*Math.sin(t*4)+.018*Math.sin(t*7)
+      hip.x=.016*Math.sin(t*1.9)
+      fists[0].set(-.25,.87,.12)
+      fists[1].set(.25,.87,.12)
+      if(reporter){
+        fists[1].set(.075+.325*mic,1.313-.064*mic+.008*Math.sin(t*3),.29+.13*mic)
+        poles[1].set(1,-1,-.5)
+      }else fists[1].y+=talk*.08
+    }
     const mood=celebrate||emotion
-    mouth.scale.set(1+.18*mood,1+.34*Math.abs(mood),1)
+    mouth.scale.set(1+.18*mood,1+.34*Math.abs(mood)+talk*1.35,1)
     for(let i=0;i<smile.length;i++)smile[i].rotation.z=(i?1:-1)*mood*.59
     sweat.visible=sequence>12||jog>.6
     sweat.position.y=-.012*(1+Math.sin(t*2.5))
