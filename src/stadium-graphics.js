@@ -1,3 +1,4 @@
+import {positionAt} from './lineup.js'
 import {RepeatWrapping} from "three"
 import {canvasTex} from './ground.js'
 import {logo} from './art.js'
@@ -104,8 +105,9 @@ export function parkSponsors(team){
 }
 
 export function scoreboard(team) {
-  const texture=canvasTex(1440,576,()=>{})
+  const texture=canvasTex(2880,1152,()=>{})
   const c=texture.image.getContext('2d')
+  c.scale(2,2)
   const badges=new Map()
   const white='#fffbee',gold='#ffcf54'
   let state
@@ -130,6 +132,93 @@ export function scoreboard(team) {
   function text(value,x,y,size,width,color=white,italic=false){
     c.font=(italic?'italic 900 ':'700 ')+size+'px "Barlow Condensed",sans-serif'
     c.fillStyle=color;c.fillText(value,x,y,width)
+  }
+  function lineup(club,side,hitter){
+    const x=side?1076:0
+    rect(x,0,364,576,'#091627')
+    rect(x,0,364,10,club.primary)
+    rect(x,10,364,79,'#142943')
+    badge(club,x+48,49,70)
+    c.textAlign='left'
+    text(club.nickname.toUpperCase(),x+93,51,43,255,white,true)
+    for(let i=0;i<9;i++){
+      const person=club.roster?.[i]
+      if(!person)continue
+      const active=side===state.half&&person.id===hitter?.id
+      const color=active?'#061724':white,mid=active?color:'#9fb5ce'
+      const y=90+i*54
+      rect(x,y,364,53,active?gold:i%2?'#10253c':'#0b1c30')
+      if(active)rect(x,y,7,53,club.primary)
+      c.textAlign='center'
+      text(i+1,x+26,y+28,31,32,mid)
+      c.textAlign='left'
+      const [first,...rest]=person.name.split(' ')
+      const last=person.lastName||rest.join(' ')
+      text((last?first[0]+'. '+last:first).toUpperCase(),x+55,y+28,36,242,color)
+      c.textAlign='center'
+      text(positionAt(club,i),x+330,y+28,31,52,mid)
+    }
+    c.textAlign='center'
+  }
+  function matchup(){
+    const {teams,runs,half,inning,hitter,balls,strikes,outs,pitches,line,message}=state
+    const club=teams[half]
+    const registered=club.roster?.find(p=>p.id===hitter?.id)
+    lineup(teams[0],0,hitter);lineup(teams[1],1,hitter)
+    rect(364,0,712,576,'#071422')
+    for(const i of [0,1]){
+      const x=i?811:369
+      rect(x,0,260,117,'#152d45')
+      rect(x,0,260,9,teams[i].primary)
+      text(teams[i].id,x+67,65,78,112,white,true)
+      text(runs[i],x+193,63,109,112,half===i?gold:white)
+    }
+    text((half?'BOT  ':'TOP  ')+inning,720,61,56,147,gold)
+    const fill=c.createLinearGradient(364,0,1076,0)
+    fill.addColorStop(0,club.primary);fill.addColorStop(.6,'#0f2239')
+    rect(369,122,702,345,fill)
+    c.save()
+    c.beginPath();c.rect(369,123,702,344);c.clip()
+    c.fillStyle='#ffffff1a'
+    c.fill(new Path2D('M400 467L532 122H585L453 467Z M472 467L604 122H621L489 467Z'))
+    if(hitter){
+      c.save();c.translate(359,-21);c.scale(1.15,1.15)
+      drawHitter(c,club,hitter,half===1);c.restore()
+      rect(645,122,426,345,'#0b1c30de')
+      text('AT BAT    /    #'+hitter.number,856,163,41,370,gold,true)
+      const label=registered?.name.toUpperCase().split(' ')??['PLAYER',String(hitter.number)]
+      text(label[0],856,221,48,369)
+      text(label.slice(1).join(' '),856,293,94,371,white,true)
+      rect(675,346,365,4,club.primary)
+      const season=hitter.season
+      const rate=n=>n==null?'—':n.toFixed(3).replace(/^0/,'')
+      const stat=season?.pa&&pitches%3===1?rate(season.avg)+' AVG   '+season.hr+' HR   '+season.rbi+' RBI':
+        season?.pa&&pitches%3===2?rate(season.obp)+' OBP   '+rate(season.slg)+' SLG':
+        season?.pa&&pitches%3===0&&season.homeAB&&season.roadAB?
+          rate(season.homeHits/season.homeAB)+' HOME   '+rate(season.roadHits/season.roadAB)+' ROAD':
+        line.hr+' HR   '+line.bb+' BB'
+      text(line.h+' FOR '+line.ab,856,384,50,365,gold)
+      text(stat,856,436,35,371)
+    }else{
+      badge(club,720,295,301)
+    }
+    c.restore()
+    rect(369,470,702,105,'#132d47')
+    if(message)text(message,720,523,61,665,gold,true)
+    else{
+      text(balls+' – '+strikes,471,524,65,161)
+      text(outs+(outs===1?' OUT':' OUTS'),687,523,51,198,gold)
+      text(pitches+(pitches===1?' PITCH':' PITCHES'),933,523,49,231)
+      for(const x of [575,798])rect(x,493,2,58,'#53708e')
+    }
+    // Periodically use the center footer for the franchise out-of-town ticker.
+    const town=state.town
+    if(!message&&town?.games?.length&&pitches%5===4){
+      const m=town.games[state.start%town.games.length]
+      rect(801,470,270,105,'#132d47')
+      text('OUT OF TOWN',934,495,29,237,gold)
+      text(m.away+' '+(m.awayRuns==null?' @ ':m.awayRuns+' – '+m.homeRuns)+' '+m.home,934,539,44,240)
+    }
   }
   function paint(){
     c.textAlign='center';c.textBaseline='middle'
@@ -185,53 +274,7 @@ export function scoreboard(team) {
       text(drill.success+' HR',745,331,164,619,gold,true)
       text(challenge?challenge.outs+' / 10 OUTS   ·   '+challenge.best+' FT BEST':drill.pitches+' PITCHES',720,514,64,1170,white)
     }else if(away){
-      const {teams,runs,half,inning,balls,strikes,outs,message,hitter,line,pitches}=state
-      if(hitter){
-        drawHitter(c,teams[half],hitter,half===1)
-        rect(14,367,261,78,'#091525')
-        rect(14,367,261,6,teams[half].primary)
-        text('#'+hitter.number,144,409,66,235,white,true)
-        rect(1168,114,258,326,'#0c1a2c')
-        const season=hitter.season
-        const split=season?.homeAB||season?.roadAB
-        const panel=season?.pa?pitches%(split?4:3):0
-        const rate=n=>n==null?'—':n.toFixed(3).replace(/^0/,'')
-        const average=key=>season[key+'AB']?rate(season[key+'Hits']/season[key+'AB']):'—'
-        const [heading,lead,sub]=panel===1?['SEASON',rate(season.avg)+' AVG',season.hr+' HR   '+season.rbi+' RBI']:
-          panel===2?['SEASON',rate(season.obp)+' OBP',rate(season.slg)+' SLG']:
-          panel===3?['AVG SPLITS',average('home')+' HOME',average('road')+' ROAD']:
-          ['TODAY',line.h+' FOR '+line.ab,line.hr+' HR   '+line.bb+' BB']
-        text(heading,1297,155,58,238,gold,true)
-        text(lead,1297,232,75,230,white,true)
-        text(sub,1297,312,52,231)
-        rect(1184,345,226,4,teams[half].primary)
-        text(pitches+(pitches===1?' PITCH':' PITCHES'),1297,389,50,232,gold)
-      }else{
-        badge(teams[0],141,280,260);badge(teams[1],1299,280,260)
-      }
-      for(let i=0;i<2;i++){
-        const club=teams[i]
-        const x=i?1074:366
-        badge(club,x,211,166)
-        text(club.id,x,359,100,165,white,true)
-        rect(i?801:453,124,186,302,'#081627')
-        rect(i?801:453,418,186,8,i===half?gold:club.primary)
-        text(runs[i],i?893:547,284,238,166,i===half?gold:white)
-      }
-      rect(645,124,150,302,'#172e47')
-      text(half?'BOT':'TOP',720,182,57,126,gold,true)
-      text(inning,720,295,144,127,white)
-      rect(673,385,94,6,gold)
-      if(message)text(message,720,513,84,1360,gold,true)
-      else for(const [x,label,count,max,color] of [
-        [147,'BALL',balls,3,'#6eff98'],[635,'STRIKE',strikes,2,gold],[1075,'OUT',outs,2,'#ff5447']
-      ]){
-        text(label,x,514,72,185)
-        for(let i=0;i<max;i++){
-          c.fillStyle=i<count?color:'#405470'
-          c.beginPath();c.arc(x+146+72*i,515,27,0,Math.PI*2);c.fill()
-        }
-      }
+      matchup()
     }else{
       badge(team,156,277,275);badge(team,1284,277,275)
       text(team.state.toUpperCase(),720,185,87,735)

@@ -384,3 +384,5 @@ i.occupied{background:var(--lime)}
 .transfer [role=status]{color:var(--lime);font-weight:700}
 .transfer h3{margin-top:20px}
 .transfer .close{font-size:25px}
+dialog.videoBoard{width:min(96vw,1590px)}
+.stadium-screen canvas{position:static;display:block;width:100%;height:auto;aspect-ratio:2.5;margin-top:18px;border-radius:6px}

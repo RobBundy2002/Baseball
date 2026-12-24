@@ -209,7 +209,7 @@ function hide(){
 }
 function closeOverlay(){
   if(overlay==='lesson'||overlay==='round'||overlay==='round derby-draw'){hide();mainMenu();return}
-  if(['helpSheet','playSettings','dugout','boxscore'].includes(overlay)&&game&&game.phase!=='final'){pause();return}
+  if(['helpSheet','playSettings','dugout','boxscore','videoBoard'].includes(overlay)&&game&&game.phase!=='final'){pause();return}
   hide()
 }
 const closeButton=()=>btn('close','Close',icon('close'),'close')
@@ -409,7 +409,7 @@ function pause(){
     <p>${game.label} · ${opts.home.stadium}</p>${lineScore()}
     <label class="music-volume">Walk-up music <input type="range" min="0" max="100" value="${Math.round(music.volume*100)}"><output>${Math.round(music.volume*100)}%</output></label>
     <div class="plays"><h3>Recent at-bats</h3>${(game.atBats||[]).slice(0,5).map(e=>'<p>'+e.inning+' · '+e.name+'<b>'+e.what+(e.runs?' · '+e.runs+' R':'')+'</b></p>').join('')||'<p>No completed at-bats yet.</p>'}</div>
-    <div class="actions">${!opts.practice?btn('save-game','Save and leave','Save & leave'):''}${btn('options','Gameplay options','Game settings')}${btn('box','View box score','Box score')}</div>
+    <div class="actions">${!opts.practice?btn('save-game','Save and leave','Save & leave'):''}${btn('options','Gameplay options','Game settings')}${btn('box','View box score','Box score')}${btn('big-board','View stadium scoreboard','Scoreboard')}</div>
     <div class="actions">${btn('close','Resume game','Resume','primary')}${game.canSub?btn('dugout','Substitutions','Substitutions'):''}${replayButton()}${btn('help','How to play','Controls')}${btn('end','End game','End game')}</div>`)
 }
 function beginScene(type){
@@ -798,6 +798,13 @@ document.addEventListener('click',e=>{
   }
   if(a==='replay')return startReplay()
   if(a==='skip-replay')return endReplay()
+  if(a==='big-board'&&game){
+    const canvas=view.park.userData.boardCanvas
+    showOverlay('videoBoard',`<div class="sheethead"><h2>${opts.home.stadium}</h2>${closeButton()}</div><div class="stadium-screen"></div>`)
+    canvas.setAttribute('aria-label','Stadium scoreboard with both batting orders')
+    $('.stadium-screen').append(canvas)
+    return
+  }
   if(a==='dugout')return dugout()
   if(a==='resume')return hide()
   if(a.startsWith('warm-')&&game?.canSub){

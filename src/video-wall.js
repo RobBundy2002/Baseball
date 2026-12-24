@@ -35,7 +35,7 @@ export function boardLayout(team){
 // Align to the chord of that rail instead of building a separate pedestal.
 export function signLocations(team){
   const right=design(team.id).angle<0
-  const starts=team.id==='VA'?[4]:team.index%3===0?(right?[16,18]:[6,4]):[right?17:5]
+  const starts=team.id==='VA'?[0]:team.index%3===0?(right?[16,18]:[6,4]):[right?17:5]
   return starts.map(i=>{
     const [x,y,z]=rearRail(team,i),[X,,Z]=rearRail(team,i+2)
     const a=Math.atan2(Z-z,X-x),sin=Math.sin(a),cos=Math.cos(a)

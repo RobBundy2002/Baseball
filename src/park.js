@@ -411,6 +411,7 @@ export function ballpark(team,time){
   }
   const board=scoreboard(team)
   root.userData.board=board.update
+  root.userData.boardCanvas=board.texture.image
   root.userData.boardReady=board.ready
   sign(...point(0,boardY,.9),boardW,boardH,-screen.a,board.texture,true)
   // Home colors flank the league pennant. Move the free edge in the wind.
