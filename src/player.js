@@ -1042,6 +1042,15 @@ export function player(team,home,role,person,detail=true){
         fists[1].set(.075+.325*mic,1.313-.064*mic+.008*Math.sin(t*3),.29+.13*mic)
         poles[1].set(1,-1,-.5)
       }else fists[1].y+=talk*.08
+      // Keep the pen hand locked to the card after applying the guest stance.
+      if(guest&&greeting?.signing){
+        const {target,weight}=greeting
+        lean+=.19*weight
+        nod+=.58*weight
+        gaze=mix(.06,Math.atan2(target.x,target.z)*.69,weight)
+        turn=.09*weight
+        fists[0].copy(target)
+      }
     }
     const mood=celebrate||emotion
     mouth.scale.set(1+.18*mood,1+.34*Math.abs(mood)+talk*1.35,1)
@@ -1114,5 +1123,5 @@ export function player(team,home,role,person,detail=true){
     shadow.position.z=hip.z
     for(let i=0;i<2;i++)limbs[i](feet[i],fists[i],poles[i],knees[i],footYaw[i],roll[i],sign)
   }
-  return {root,pose,body,ballPosition,bat,stain:wear.stain,clean:wear.clean}
+  return {root,pose,body,head,ballPosition,bat,stain:wear.stain,clean:wear.clean}
 }

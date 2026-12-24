@@ -1,7 +1,8 @@
+import {canvasTex} from './ground.js'
 import {pregameField} from './pregame-field.js'
 import {pitcherLine} from './pregame-plan.js'
 import {player} from './player.js'
-import {Vector3,Mesh,SphereGeometry,BoxGeometry,MeshStandardMaterial,CylinderGeometry,Group} from 'three'
+import {Vector3,Mesh,SphereGeometry,BoxGeometry,MeshStandardMaterial,CylinderGeometry,Group,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {parkCamera} from './park-tour.js'
 import {batPhase,boxOffset,boxDepth} from './batting.js'
 import {moundHeight,release} from './pitching.js'
@@ -33,17 +34,18 @@ function autographs(view,g,t){
     const root=new Group(),pro=player(g.teams[1],true,'guest',g.teams[1].roster[2])
     const fan=new Group()
     // A spectator in a pullover and jeans on the raised first-row landing.
-    const part=(color,x,y,z,w,h,d,roll=0,round=true)=>{
+    const part=(color,x,y,z,w,h,d,roll=0,round=true,parent=fan)=>{
       const piece=new Mesh(round?new SphereGeometry(.5,18,14):new BoxGeometry(),new MeshStandardMaterial({color}))
-      piece.scale.set(w,h,d);piece.position.set(x,y,z);piece.rotation.z=roll;fan.add(piece)
+      piece.scale.set(w,h,d);piece.position.set(x,y,z);piece.rotation.z=roll;parent.add(piece)
     }
     const skin='#ba7851',shirt=g.teams[1].secondary,denim='#344e72',hair='#3b221a'
-    part('#526575',1.56,.19,0,2.9,.38,2.35,0,false)
+    part('#526575',1.56,.279,0,2.9,.19,2.35,0,false)
+    fan.position.y=-.178
     for(const k of [-1,1]){
       part(denim,.58,.81,k*.1,.17,.9,.18,0,false)
       part('#f5e7cd',.51,.43,k*.1,.29,.11,.17)
-      part(shirt,.302,1.42,k*.162,.53,.155,.17,.54)
-      part(skin,.093,1.302,k*.138,.132,.113,.117)
+      part(shirt,.334,1.42,k*.231,.53,.155,.17,.54)
+      part(skin,.157,1.302,k*.249,.132,.113,.117)
     }
     part(shirt,.48,1.412,0,.375,.636,.49,-.32)
     part(shirt,.538,1.673,0,.315,.21,.416)
@@ -56,31 +58,81 @@ function autographs(view,g,t){
       part(skin,.379,1.814,k*.132,.036,.055,.03)
     }
     part('#733f39',.225,1.757,0,.02,.013,.072)
-    const card=new Mesh(new BoxGeometry(.36,.014,.25),new MeshStandardMaterial({color:0xfff8df}))
-    const pen=new Mesh(new CylinderGeometry(.009,.006,.17),new MeshStandardMaterial({color:0x12294b}))
-    pro.root.rotation.y=1.43
-    pro.root.position.x=-.49
-    root.position.set(14.64,.015,4.735)
+    const club=g.teams[1],signer=club.roster[2]
+    // A small field-side shelf keeps the card in front of the actual wall.
+    part('#162b44',.286,.53,0,.12,1.06,1.92,0,false,root)
+    part(club.primary,.158,1.04,0,.51,.086,1.94,0,false,root)
+    part('#c8d4d6',.15,1.09,0,.52,.023,1.93,0,false,root)
+    const card=new Mesh(new BoxGeometry(.252,.012,.398),new MeshStandardMaterial({color:0xfff8df}))
+    card.position.set(.061,1.11,0)
+    const autograph=canvasTex(768,480,()=>{})
+    const face=new Mesh(new PlaneGeometry(.398,.252),new MeshBasicMaterial({map:autograph}))
+    face.rotation.set(-Math.PI/2,-Math.PI/2,0,'YXZ')
+    face.position.y=.007;card.add(face)
+    const ctx=autograph.image.getContext('2d')
+    // Sample the pen path once from the lettering, including custom names.
+    const font='italic 125px "Snell Roundhand", "Brush Script MT", cursive'
+    ctx.font=font
+    const span=Math.min(649,ctx.measureText(signer.name).width)
+    const origin=(768-span)/2
+    ctx.save();ctx.translate(origin,328);ctx.rotate(-.066)
+    ctx.fillText(signer.name,0,0,649);ctx.restore()
+    const pixels=ctx.getImageData(0,0,768,480).data
+    const path=new Float32Array(769)
+    for(let x=0;x<768;x++){
+      let sum=0,count=0
+      for(let y=125;y<398;y++)if(pixels[(y*768+x)*4+3]>100){sum+=y;count++}
+      path[x]=count?sum/count:303-.066*(x-origin)
+    }
+    function write(f){
+      const u=Math.min(1,f/.83),line=Math.max(0,(f-.83)/.17)
+      const x=origin+span*u
+      const y=path[Math.round(x)]
+      ctx.fillStyle='#fff7df';ctx.fillRect(0,0,768,480)
+      ctx.fillStyle=club.primary;ctx.fillRect(0,0,768,100)
+      ctx.fillStyle='#ffffff';ctx.font='italic 900 52px "Barlow Condensed"'
+      ctx.fillText(club.nickname.toUpperCase(),40,69,505)
+      ctx.fillText('#'+signer.number,626,69)
+      ctx.fillStyle=club.secondary;ctx.fillRect(0,100,768,12)
+      ctx.fillStyle='#1a3045';ctx.font='700 28px Barlow'
+      ctx.fillText('STATE LEAGUE BASEBALL',282,446)
+      ctx.save();ctx.beginPath();ctx.rect(0,120,f?x+20:0,282);ctx.clip()
+      ctx.translate(origin,328);ctx.rotate(-.066);ctx.fillStyle='#15396f'
+      ctx.font=font
+      ctx.fillText(signer.name,0,0,649)
+      ctx.beginPath();ctx.moveTo(span,34);ctx.lineTo(span*(1-line),34-11*Math.sin(line*Math.PI))
+      ctx.lineWidth=5;ctx.strokeStyle=ctx.fillStyle;ctx.stroke()
+      ctx.restore();autograph.needsUpdate=true
+      return line>0?[origin+span*(1-line),362-11*Math.sin(line*Math.PI)-.066*span*(1-line)]:[x,y]
+    }
+    const pen=new Mesh(new CylinderGeometry(.009,.004,.19,12),new MeshStandardMaterial({color:0x12294b}))
+    pro.root.rotation.y=Math.PI/2
+    pro.root.position.x=-.396
+    root.position.set(13.44,.015,3.535)
     root.rotation.y=-Math.PI/4
     root.add(pro.root,fan,card,pen)
-    const ink=[]
-    for(let i=0;i<30;i++){
-      const stroke=new Mesh(new BoxGeometry(.012,.004,.037),pen.material)
-      stroke.position.set(Math.sin(i*.93)*.028,.009,(i-15)*.006)
-      stroke.rotation.y=Math.cos(i*.93)*.96
-      ink.push(stroke);card.add(stroke)
-    }
-    view.models.set(key,{root,pro,fan,card,pen,ink});view.crew.add(root)
+    view.models.set(key,{root,pro,fan,card,pen,write});view.crew.add(root)
   }
-  const {root,pro,fan,card,pen,ink}=view.models.get(key)
+  const {root,pro,fan,card,pen,write}=view.models.get(key)
   root.visible=true
-  const f=Math.max(0,Math.min(1,(t-.45)/2)),lift=Math.max(0,Math.min(1,(t-2.45)*2))
-  card.position.set(.015,1.32,.04)
-  pen.position.set(.015+.028*Math.sin(f*28)-lift*.08,1.41+lift*.14,.04+(f-.5)*.18)
-  ink.forEach((m,i)=>m.visible=i<30*f)
-  pro.pose(t,{emotion:.5,greeting:{hand:0,weight:1,target:pro.root.worldToLocal(root.localToWorld(pen.position.clone()))}})
-  fan.rotation.z=.013*Math.sin(t*3)
-  view.shot(root.localToWorld(v(-1+t*.12,2.15,2.65)),root.localToWorld(v(0,1.47,0)),Math.max(28,41/view.camera.aspect))
+  const ease=x=>{const a=Math.max(0,Math.min(1,x));return a*a*(3-2*a)}
+  const f=Math.max(0,Math.min(1,(t-.41)/2.14)),lift=ease((t-2.55)/.6),lower=ease(t/.41)
+  const [x,y]=write(f)
+  const tip=v(.061+.252*(.5-y/480),1.117+.092*(1-lower)+.093*lift,.398*(x/768-.5))
+  const hand=pro.body.scale.x
+  const axis=v(-.56,.82,hand*.56).normalize()
+  pen.quaternion.setFromUnitVectors(v(0,1,0),axis)
+  pen.position.copy(tip).addScaledVector(axis,.095)
+  pen.position.x-=.166*lift
+  const grip=pen.position.clone().addScaledVector(axis,-.019)
+  const target=pro.body.worldToLocal(root.localToWorld(grip))
+  pro.pose(t,{emotion:.51,greeting:{hand:0,weight:1-.88*lift,target,signing:true}})
+  const close=t>=.94
+  // Keep the cap out of the overhead insert on taller player models.
+  pro.head.visible=!close
+  const eye=close?v(.047,1.65+.014*(t-.94),0):v(-.8+t*.12,1.76,2.48)
+  const aim=close?card.position:v(0,1.35,0)
+  view.shot(root.localToWorld(eye),root.localToWorld(aim.clone()),close?Math.max(39,55/view.camera.aspect):Math.max(33,45/view.camera.aspect))
 }
 
 // These shots run on the opening clock and never touch the real pitch,
