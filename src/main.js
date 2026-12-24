@@ -212,7 +212,9 @@ function setup(){
     <div class="venue">${icon('pin')} <b>${venue.stadium}</b> ${classic(opts.home)?btn('classic','Change ballpark era',heritage?'Modern park':'Historic park','era-toggle'):''} <span>·</span> ${opts.home.city}, ${opts.home.state} <span>·</span> ${venue.dims.join(' / ')} ft</div>
   </div></div>`
   clearTimeout(parkTimer)
-  parkTimer=setTimeout(()=>view?.setPark(venue,opts.time),110)
+  // Direct room invites skip the main menu, so the first frame needs a park now.
+  if(view && !view.park)view.setPark(venue,opts.time)
+  else parkTimer=setTimeout(()=>view?.setPark(venue,opts.time),110)
 }
 function showOverlay(name,markup){
   overlay=name;keys.clear();booth.stop();fieldMic.stop();listening=''
