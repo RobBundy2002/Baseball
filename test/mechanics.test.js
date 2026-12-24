@@ -125,6 +125,7 @@ test('focused runners advance individually and return to touch up after a catch'
   assert.equal(batter.goal,1)
   const p=g.play
   g.fielders[p.selected]=[0,-17]
+  p.checked=true // Require a clean catch for the retouch scenario, without a random fielding error.
   for(let i=0;i<500&&!p.caught&&!p.ground;i++)step(g)
   assert.ok(p.caught&&lead.retouch)
   const before=lead.pos

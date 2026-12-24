@@ -125,7 +125,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     const top=$('.ed-list')?.scrollTop||0
     root.style.setProperty('--team',team.primary)
     root.innerHTML=`<div class="ed-shell">
-      <div class="ed-nav">${brand}${button('exit',icon('prev')+' Team select')}</div>
+      <div class="ed-nav">${brand}${button('exit',icon('prev')+' Back')}</div>
       <div class="ed-heading"><div><span class="ed-kicker">Settings</span><h2>Rosters</h2></div>
         <div class="ed-club">${button('prev',icon('prev'),'','Previous club')}
         ${logo(team)}

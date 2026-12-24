@@ -11,6 +11,7 @@ import {openLeaders} from './league-leaders.js'
 import {openTour} from './park-tour.js'
 import {openKits,savedKits} from './kits.js'
 import './kits.css'
+import {launchMenu} from './home.js'
 import {View} from './view.js'
 import {Game,atBase,names,clamp} from './game.js'
 import {times} from './park.js'
@@ -119,15 +120,30 @@ function series(o,winner){
     return 'Rivalry · '+[o.away,o.home].map(t=>t.id+' '+(Number(scores[t.id])||0)).join(' – ')
   }catch{return 'Rivalry game'}
 }
-function setup(){
+let homeScreen
+function leaveHome(){
+  homeScreen?.close()
+  homeScreen=null
+}
+function mainMenu(first=false){
+  resetMenu()
+  clearTimeout(parkTimer)
+  view.setPark(opts.home,opts.time)
+  homeScreen=launchMenu(ui,view,opts,saves,first,tools)
+}
+function resetMenu(){
+  leaveHome()
   opts=exhibition
   scene=null
   booth.stop();saves=availableGames(canResumeFranchise,sound);tutorialPause=false
   music.stop();music.muted=muted
   game=null;keys.clear();overlay='';loading=0;dirty=-1
   clips.crowd.pause()
+}
+function setup(){
+  resetMenu()
   ui.innerHTML=`<div class="menu">
-  <header>${brand}<div class="toolbar">${btn('season','Franchise',icon('trophy')+'Franchise','season-link')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
+  <header>${btn('home','Main menu',icon('prev')+' Main menu','menu-back')}<div class="toolbar">${btn('season','Franchise',icon('trophy')+'Franchise','season-link')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
   <div class="stage">
     <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('career','Batter career','Career')}${btn('derby','Home Run Derby','Derby')}${btn('training','Open practice and tutorial','Practice')}${btn('kits','Choose uniforms','Uniforms')}${btn('leaders','League leaders','Leaders')}${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
     <div class="matchup">
@@ -168,12 +184,12 @@ function hide(){
   if(game&&game.phase!=='final')sound('crowd')
 }
 function closeOverlay(){
-  if(overlay==='lesson'||overlay==='round'){setup();hide();return}
+  if(overlay==='lesson'||overlay==='round'){hide();mainMenu();return}
   if(['helpSheet','playSettings','dugout','boxscore'].includes(overlay)&&game&&game.phase!=='final'){pause();return}
   hide()
 }
 const closeButton=()=>btn('close','Close',icon('close'),'close')
-const special=showcaseUI({show:showOverlay,btn,close:closeButton,start,exhibition,menu:()=>{hide();setup()}})
+const special=showcaseUI({show:showOverlay,btn,close:closeButton,start,exhibition,menu:()=>{hide();if(!homeScreen)mainMenu()}})
 function picker(i){
   const current=opts[slot(i)],other=opts[slot(1-i)]
   showOverlay('picker',`<div class="sheethead"><h2>Select ${slot(i)} team</h2>${closeButton()}</div>
@@ -259,10 +275,10 @@ function handleFeature(a){
   else if(a==='continue')chooseSave()
   else if(a.startsWith('load-')){const g=saves[+a.slice(5)];if(g)start(g.opts,g)}
   else if(a==='save-game'){
-    if(saveGame(game)){setup();hide()}
+    if(saveGame(game)){hide();mainMenu()}
     else showOverlay('confirm','<h2>Couldn’t save this game</h2><p>Browser storage may be full. Your game is still open.</p>'+btn('pause','Back to game','Back to game','primary'))
   }
-  else if(a==='abandon'){discardGame(game);if(opts.franchise)clubhouse();else{hide();setup()}}
+  else if(a==='abandon'){discardGame(game);if(opts.franchise)clubhouse();else{hide();mainMenu()}}
   else if(a.startsWith('practice-'))start({...exhibition,practice:a.slice(9)})
   else if(a.startsWith('learn-')){
     const lesson=+a.slice(6)
@@ -284,11 +300,12 @@ function handleFeature(a){
   return true
 }
 function clubhouse(){
+  leaveHome()
   music.stop()
   clearTimeout(parkTimer)
   game=null;hide();keys.clear();loading=0;clips.crowd.pause()
   opts=exhibition
-  openFranchise(ui,{settings:opts,onExit:setup,onPlay:match=>{
+  openFranchise(ui,{settings:opts,onExit:mainMenu,onPlay:match=>{
     const pending=availableGames(canResumeFranchise,sound).find(g=>g.opts.franchise&&g.opts.fixtureId===match.fixtureId&&g.opts.franchiseSlot===match.franchiseSlot)
     if(pending)start(pending.opts,pending)
     else start(match)
@@ -299,6 +316,7 @@ function beginExhibition(){
   showOverlay('confirm','<h2>Replace saved exhibition?</h2><p>Playing a new matchup will replace your unfinished exhibition when the first pitch is ready.</p><div class="actions">'+btn('continue','Resume game','Resume')+btn('replace-game','Start new game','New game','primary')+'</div>')
 }
 function start(match=exhibition,resume=null){
+  leaveHome()
   scene=null;booth.stop();called='';lastSave='';tutorialPause=false
   reel=[];lastReplay=null
   if(!loaded)return
@@ -422,7 +440,7 @@ function finish(){
     <span>${who===opts.user?'Victory':'Defeat'} · Final / ${game.inning}</span><h1>${team.nickname} win!</h1>
     <div class="star"><small>Player of the game</small><strong>${star.player.name}</strong><span>${star.summary}</span></div>
     ${lineScore()}${seasonResult?'<strong>'+seasonResult+'</strong>':''}
-    <div class="actions">${opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}${replay.highlights.length?btn('reel','Play highlight reel',icon('replay')+' Highlights'):''}${btn('interview','Postgame interview','Interview')}${btn('box','Box score','Box score')}${btn('menu','Team select','Team select')}</div></div>`
+    <div class="actions">${opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}${replay.highlights.length?btn('reel','Play highlight reel',icon('replay')+' Highlights'):''}${btn('interview','Postgame interview','Interview')}${btn('box','Box score','Box score')}${btn('menu','Main menu','Main menu')}</div></div>`
 }
 
 function dugout(){
@@ -697,23 +715,33 @@ document.addEventListener('click',e=>{
   const a=el.dataset.action
   if(!a)return
   el.blur()
+  if(a==='enter-home')return homeScreen.enter()
+  if(a==='home'||a==='menu'){hide();return mainMenu()}
+  if(a==='featured'){
+    const [away,home]=homeScreen.feature
+    Object.assign(exhibition,{away,home})
+    return setup()
+  }
+  if(a==='play-now')return setup()
   if(handleFeature(a))return
   if(a==='season')return clubhouse()
   if(a==='kits'){
     clearTimeout(parkTimer);overlay='kits'
     return openKits(ui,opts,setup)
   }
+  const back=homeScreen?mainMenu:setup
+  if(a==='leaders'||a.startsWith('tour-')||a==='settings')leaveHome()
   if(a==='leaders'){
     clearTimeout(parkTimer);overlay='leaders'
-    return openLeaders(ui,{onExit:setup})
+    return openLeaders(ui,{onExit:back})
   }
   if(a.startsWith('tour-')){
     clearTimeout(parkTimer);overlay='tour'
-    return openTour(ui,view,opts[slot(+a.slice(-1))],opts.time,setup)
+    return openTour(ui,view,opts[slot(+a.slice(-1))],opts.time,back)
   }
   if(a==='settings'){
     clearTimeout(parkTimer);music.muted=false;overlay='settings'
-    return openSettings(ui,{onExit:setup,audio:music,club:opts[slot(opts.user)],onImport:transferRoster})
+    return openSettings(ui,{onExit:back,audio:music,club:opts[slot(opts.user)],onImport:transferRoster})
   }
   if(a==='replay')return startReplay()
   if(a==='skip-replay')return endReplay()
@@ -752,7 +780,6 @@ document.addEventListener('click',e=>{
   if(a==='start')return game?.phase==='final'?start():beginExhibition()
   if(a==='replace-game')return start()
   if(a==='end')return showOverlay('confirm','<h2>End this game?</h2><p>Current progress will be lost.</p><div class="actions">'+btn('pause','Keep playing','Keep playing','primary')+btn('abandon','End game','End game')+'</div>')
-  if(a==='menu'){hide();setup();return}
   if(game||!a)return
   const i=+a.slice(-1)
   if(a.startsWith('pick'))return picker(i)
@@ -804,6 +831,18 @@ document.addEventListener('change',e=>{
 })
 const code=e=>command(config,e.key)
 window.addEventListener('keydown',e=>{
+  if(!overlay&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if(homeScreen){
+      if(homeScreen.title&&e.key!=='Tab'&&!e.repeat){e.preventDefault();homeScreen.enter();return}
+      if(!homeScreen.title&&['ArrowUp','ArrowDown','w','s'].includes(e.key)){
+        e.preventDefault();homeScreen.move(['ArrowUp','w'].includes(e.key)?-1:1);return
+      }
+      if(['Enter',' '].includes(e.key)&&e.target.tagName!=='BUTTON'){
+        e.preventDefault();if(!e.repeat)homeScreen.select()
+        return
+      }
+    }else if(!game&&e.key==='Escape'&&$('.menu'))return mainMenu()
+  }
   if(overlay==='playSettings'&&listening){
     e.preventDefault()
     if(e.key==='Escape'||remap(config,listening,e.key.toLowerCase())){persist(config);options()}
@@ -834,7 +873,13 @@ function pollController(){
   const next=padState(pad)
   for(const key of next){
     if(priorPad.has(key))continue
-    if(overlay==='paused'&&(key==='p'||key===' '))hide()
+    if(homeScreen&&!overlay){
+      if(homeScreen.title){homeScreen.enter();break}
+      if(key==='w'||key==='2')homeScreen.move(-1)
+      if(key==='s'||key==='4')homeScreen.move(1)
+      if(key===' '||key==='p')homeScreen.select()
+    }else if(!overlay&&!game&&key==='x'&&$('.menu'))mainMenu()
+    else if(overlay==='paused'&&(key==='p'||key===' '))hide()
     else if(!overlay&&game)press(key)
     else if(!overlay&&key===' '&&$('.menu'))beginExhibition()
   }
@@ -918,13 +963,13 @@ async function boot(){
     view=new View(canvas);view.configure(config)
     view.setPark(opts.home,opts.time)
     view.render(null,0,0)
-    loaded=true;setup()
+    loaded=true
     const park=new URLSearchParams(location.search).get('park')
     const club=teams.find(t=>t.id===park)
     if(club){
       clearTimeout(parkTimer);overlay='tour'
-      openTour(ui,view,club,opts.time,setup,club.id==='VA'?6:0)
-    }
+      openTour(ui,view,club,opts.time,mainMenu,club.id==='VA'?6:0)
+    }else mainMenu(true)
     requestAnimationFrame(frame)
   }catch(err){
     console.error(err)

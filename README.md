@@ -6,15 +6,17 @@ Choose from 50 fictional state clubs and play an exhibition or manage a franchis
 
 ## Where to start
 
-- **Tour park** on either team opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). All venues and sponsor brands are fictional.
+Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a controller to pick a mode. **Play Now** opens the team picker. The matchup in the footer picks both teams for you. **Continue** appears when a saved game is available.
+
+- **Stadium Explorer** or **Tour park** on either team opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). All venues and sponsor brands are fictional.
 - **Derby** gives one hitter ten outs against a pitcher. A home run keeps the round going. A miss, foul or ball in the park costs an out. Takes are free. The round tracks your longest homer and saves your best total.
-- **Career** follows a single hitter from a pinch-hitting role to the starting lineup. Spend training points between games. **Rivalry** sets up a nearby opponent and tracks your exhibition series.
-- **Leaders** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. Pick a franchise save for season and career statistics.
+- **Road to Glory** follows a single hitter from a pinch-hitting role to the starting lineup. Spend training points between games. **Rivalry** sets up a nearby opponent and tracks your exhibition series.
+- **League Central** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. Pick a franchise save for season and career statistics.
 
 - **Practice → Guided tutorial** runs four live drills. Practice batting and pitching separately with unlimited pitches.
 - **Controls → Graphics, sound & controls** changes graphics quality, camera distance, commentary, adaptive difficulty, controller input and key assignments. In a game, use **Esc → Game settings**.
-- **Settings → Rosters** edits players. Open **Franchise** for a season, lineup and front office.
-- **Resume** reopens an unfinished game. Exhibition and the three franchise slots have separate checkpoints. The game saves between pitches, when the page closes if possible, and on **Esc → Save & leave**. A manual save can capture a live throw. Browser storage must be available. Finish or abandon a game to clear its checkpoint. Replays and uniform stains last only for the open session.
+- **Rosters** edits players. Open **Franchise** for a season, lineup and front office.
+- **Continue** reopens an unfinished game. Exhibition and the three franchise slots have separate checkpoints. The game saves between pitches, when the page closes if possible, and on **Esc → Save & leave**. A manual save can capture a live throw. Browser storage must be available. Finish or abandon a game to clear its checkpoint. Replays and uniform stains last only for the open session.
 
 ## First game
 

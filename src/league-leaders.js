@@ -79,7 +79,7 @@ export function openLeaders(ui,{onExit,slot}){
   let rows=players(saves[source],career)
   const $=q=>root.querySelector(q)
   root.innerHTML=`<div class="ll-wrap">
-    <div class="ll-top">${brand}<button type="button" data-ll="exit">${icon('prev')} ${slot===undefined?'Team select':'Franchise'}</button></div>
+    <div class="ll-top">${brand}<button type="button" data-ll="exit">${icon('prev')} ${slot===undefined?'Back':'Franchise'}</button></div>
     <div class="ll-title"><h1 tabindex="-1">League leaders</h1><div class="ll-sources">
       <label>Roster<select name="source">${options([[-1,'Exhibition · 50 clubs'],...saves.flatMap((s,i)=>s?[[i,'Save '+(i+1)+' · '+teams[s.club].id+' · Season '+s.year]]:[])],source)}</select></label>
       <label class="ll-period" hidden>Period<select name="period"><option value="0">Season</option><option value="1">Career</option></select></label></div>

@@ -38,7 +38,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   ui.replaceChildren(root)
   let club=initial,angle=0
   root.innerHTML=`<div class="tour-top">
-    <button type="button" data-tour="exit">${icon('prev')}Team select</button>
+    <button type="button" data-tour="exit">${icon('prev')}Back</button>
     <select aria-label="Choose ballpark" name="park">${teams.map(t=>`<option value="${t.index}">${t.state} · ${t.stadium}</option>`).join('')}</select>
     <select name="light" aria-label="Lighting">${times.map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select>
   </div>

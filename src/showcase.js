@@ -60,7 +60,7 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
     const form=`<label>${club.state} · Choose a hitter<select id="entrant">${roster.slice(0,9).map((p,i)=>`<option value="${i}">#${p.number} ${p.name} · ${p.power} PWR</option>`).join('')}</select></label>
       ${mode==='career'?'<label>Player name<input id="pro-name" maxlength="24" placeholder="Your name" autocomplete="off"></label>':''}
       <p role="status"></p>${button(mode==='career'?'pro-new':'derby-new',c?'Replace career and start':mode==='career'?'Start career':'Start Derby','primary')}`
-    show('showcase',head(mode==='career'?'Batter career':'Home Run Derby')+stats+
+    show('showcase',head(mode==='career'?'Road to Glory':'Home Run Derby')+stats+
       '<p>'+(mode==='career'?'Start with one pinch-hit appearance per game. Earn a starting job at 35 XP, All-Star honors at 140 and legend status at 350. Choose a roster player as your model. Progress stays on this browser.':'Hit as many home runs as you can before ten outs. Any swing that stays in the park or goes foul costs an out. Takes are free.')+'</p>'+
       (c?'<details><summary>Replace saved career</summary>'+form+'</details>':form))
   }
@@ -77,7 +77,7 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
       c.points+=Math.floor((c.xp+xp)/15)-Math.floor(c.xp/15)
       c.games++;c.xp+=xp;c.h+=s.h;c.ab+=s.ab;c.hr+=s.hr
       const saved=store(c)
-      show('round',head(rank(c))+'<h3>'+c.name+' · +'+xp+' XP</h3><p>'+s.h+' for '+s.ab+' · '+s.hr+' HR · '+c.xp+' career XP</p>'+ (saved?button('career','Career hub','primary'):'Unable to save progress.')+button('menu','Team select'))
+      show('round',head(rank(c))+'<h3>'+c.name+' · +'+xp+' XP</h3><p>'+s.h+' for '+s.ab+' · '+s.hr+' HR · '+c.xp+' career XP</p>'+ (saved?button('career','Career hub','primary'):'Unable to save progress.')+button('menu','Main menu'))
     }else{
       const {hr,best,outs}=g.challenge
       let record=hr
@@ -86,7 +86,7 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
         record=Math.max(Number(localStorage.getItem(key))||0,hr)
         localStorage.setItem(key,record)
       }catch{}
-      show('round',head('Home Run Derby')+'<div class="pro-line">'+logo(g.offense)+'<strong>'+g.hitter.name+'</strong></div><h3>'+hr+' HR · '+outs+' outs</h3><p>Longest homer · '+best+' ft &nbsp; / &nbsp; Personal best · '+record+' HR</p>'+button('derby-play','Another round','primary')+button('menu','Team select'))
+      show('round',head('Home Run Derby')+'<div class="pro-line">'+logo(g.offense)+'<strong>'+g.hitter.name+'</strong></div><h3>'+hr+' HR · '+outs+' outs</h3><p>Longest homer · '+best+' ft &nbsp; / &nbsp; Personal best · '+record+' HR</p>'+button('derby-play','Another round','primary')+button('menu','Main menu'))
     }
   }
   function handle(a){

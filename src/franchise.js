@@ -335,7 +335,7 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
     const listTop=root.querySelector('.fr-list')?.scrollTop||0
     const scrollTop=root.querySelector('.fr-scroll')?.scrollLeft||0
     root.style.setProperty('--team',teams[selecting?draft.club:s.club].primary)
-    root.innerHTML=`<div class="fr-shell"><div class="fr-nav">${brand}<div class="fr-buttons">${button('saves',saving?'Back':'Saves · '+(currentSlot()+1))}${button('exit',icon('prev')+' Exhibition')}</div></div>
+    root.innerHTML=`<div class="fr-shell"><div class="fr-nav">${brand}<div class="fr-buttons">${button('saves',saving?'Back':'Saves · '+(currentSlot()+1))}${button('exit',icon('prev')+' Main menu')}</div></div>
       ${temporary()?'<p>Storage unavailable. Progress will be lost on refresh.</p>':''}
       ${saving?'<div role="status" class="fr-notice"></div>'+savesPanel(s,backup):selecting?selectClub(draft,s):hub()}</div>`
     if(saving)root.querySelector('.fr-notice').textContent=notice
