@@ -19,12 +19,17 @@
 @media(max-width:640px){.match-pair canvas{height:47px}.charts{grid-template-columns:1fr}.match-pair>div{padding:4px}.match-pair span{display:none}}
 @media(prefers-reduced-motion:reduce){.film-wipe{display:none}.match-pair,.match-pair canvas,.venue-intro canvas{animation:none}}
 .charts select{grid-column:1/-1;justify-self:center;width:min(100%,250px);border:1px solid #ffffff40;border-radius:6px;padding:5px 10px;background:#12253c;color:white}
-.walkup .lineup li canvas{display:inline-block;vertical-align:middle;height:1.32em;width:1.17em;margin-right:.44em;background:#182a44;border-radius:50%}
+.walkup .lineup li canvas{position:static;display:inline-block;vertical-align:middle;height:1.32em;width:1.17em;margin-right:.44em;background:#182a44;border-radius:50%}
 @media(prefers-reduced-motion:no-preference){
   .walkup:not(.flyover) .lineup li{animation:lineup-entry .32s ease-out calc(var(--row)*65ms) backwards}
 }
 @keyframes lineup-entry{from{opacity:0;transform:translateX(-18px)}}
-.reel-nav{position:absolute;top:15%;right:3%;display:flex;gap:4px;pointer-events:auto}
+.reel-nav{position:absolute;top:calc(4vh + 85px);right:3%;display:flex;gap:4px;pointer-events:auto}
 .reel-nav button{padding:6px 11px;border-radius:5px;background:#091932dd;border:1px solid #ffffff42;color:white;font:700 14px Barlow}
 .reel-nav button[aria-current=true],.reel-nav button:hover{background:var(--lime);color:#051426}
-@media(max-height:540px){.reel-nav{top:20%}.reel-nav button{padding:4px 7px}}
+@media(max-height:540px){.reel-nav{top:calc(4vh + 90px)}.reel-nav button{padding:4px 7px}}
+@media(min-height:475px) and (max-height:650px){
+ .walkup .lineup ol{display:block;font-size:clamp(11px,2.18vh,14px);padding-left:4px}
+ .walkup .lineup .mascot{height:8vh}
+ .walkup:not(.flyover)>h3,.walkup:not(.flyover)>span{display:none}
+}

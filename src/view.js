@@ -168,6 +168,7 @@ export class View {
     if(tour||age!=null&&age<9.5){
       this.zone.hidden=true
       this.flags.forEach(o=>o.hidden=true)
+      this.routeGuide()
       this.city??=downtown(this.host,this.light)
       const loop=tour&&!tour.reduced?(performance.now()*.001-tour.start)%16:0
       this.city.shot(this.camera,tour?(tour.reduced?6:loop<9?4+loop*.6:(loop-9)*.56):age)

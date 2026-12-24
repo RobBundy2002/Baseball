@@ -205,7 +205,7 @@ export function downtown(team,time){
       box(color,front-s*1.56,2.98,z,.14,.35,8.8)
       if(i===4||i===6||i===2)panel(front-s*.65,4.19,z,6.65,.95,i===4&&s===-1?team.city.toUpperCase():pick(['COFFEE','BOOKS','MARKET','CAFE']),metal,cream,-s*pi/2)
     }
-    if(!mall&&i===4&&s===1){
+    if(!mall&&feature!=='market'&&i===4&&s===1){
       const blade=['neon','theater','deco'].includes(feature),text=label.toUpperCase()
       box(metal,front-3,7,z,6,.26,.25)
       if(blade){
@@ -217,7 +217,7 @@ export function downtown(team,time){
       }
     }
     const path=s*(avenue-4.2)
-    if(!(i===4&&s===1)&&!(mall&&i===3&&s===1)){
+    if(!(i===4&&s===1)&&!(mall&&i===3&&s===1)&&!(feature==='market'&&i>=3&&i<=6)){
       const a=z+2
       shadow(path,a,4.5,3.2)
       cylinder('#694733',path,2.9,a,.34,5.8)
@@ -291,7 +291,7 @@ export function downtown(team,time){
   for(let i=0;i<36;i++){
     const side=i%2?1:-1,x=side*(plaza?1.3+rng()*1.75:7.52+rng()*.92)
     const z=-49+rng()*60
-    if(mall&&side<0&&Math.abs(z)<5)continue
+    if(mall&&side<0&&Math.abs(z)<13)continue
     const skin=pick(['#ebbc8b','#b87957','#794837','#e2a576'])
     const coat=pick([team.primary,team.secondary,'#e7dcc7','#2b525e','#883d37'])
     const pants=pick(['#415273','#63483c',metal])
