@@ -101,3 +101,8 @@ dialog.boxscore{width:min(96vw,1100px)}
 .derby-pair b{margin-left:auto;color:var(--lime)}
 .derby-pair+.derby-pair:nth-of-type(odd){border-bottom:1px solid var(--line);padding-bottom:9px}
 #coach{color:var(--lime);padding-left:8px}
+.cage-board{position:absolute;top:2.5vh;left:2vw;padding:14px 20px;background:#061523ec;border-radius:6px;display:grid;gap:5px;text-transform:uppercase;border-bottom:4px solid var(--lime);font:700 14px Barlow}
+.cage-board strong{font:italic 900 32px "Barlow Condensed";color:var(--lime)}
+.entrance{background:linear-gradient(transparent 60%,#041221ad);pointer-events:auto}
+.entrance .skip{position:absolute;right:4vw;bottom:4vh}
+.entrance .venue-intro{opacity:1;transform:none}

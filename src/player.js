@@ -161,7 +161,7 @@ export const catcherRelease=[-.30,1.47,.52]
 export function player(team,home,role,person,detail=true){
   const root=new T.Group(),body=new T.Group()
   root.add(body)
-  const hit=role==='bat',pitch=role==='pitch',catcher=role==='catch',run=role==='run'
+  const hit=role==='bat',pitch=role==='pitch',catcher=role==='catch',run=role==='run'||role==='relief'
   // Use the persistent roster slot for appearance. Renaming a player or
   // changing their jersey number shouldn't change their face or build.
   const woman=person.model==='woman'
@@ -322,7 +322,7 @@ export function player(team,home,role,person,detail=true){
     }
   }
   if(detail&&kit.eyeWear==='Shades')faceParts.push([ink,0,-.002,.151,.026,.006,.005])
-  const helmet=hit||run||catcher
+  const helmet=hit||role==='run'||catcher
   let tail=null,tip=null
   if(haircut==='Braid'||haircut==='Ponytail'){
     const braided=haircut==='Braid'
@@ -402,7 +402,7 @@ export function player(team,home,role,person,detail=true){
   const glove=group(body),bat=group(body)
   glove.name='mitt'
   let web,thumb,pocket
-  if(!hit&&!run){
+  if(!hit&&(!run||role==='relief')){
     const leather=gloveLeather,seam=gloveLaces
     const shade=(color,f)=>'#'+new T.Color(color).multiplyScalar(f).getHexString()
     const tan=shade(leather,1.38)
@@ -550,7 +550,7 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
@@ -950,6 +950,9 @@ export function player(team,home,role,person,detail=true){
       hip.y-=celebrate*.013*(1+beat)
     }
     for(const palm of palms)palm.scale.set(1,1,1)
+    if(cup!=null){
+      for(const [i,s] of [-1,1].entries())fists[i].set(s*.117,1.18+.684*cup,.326)
+    }
     if(greeting){
       const {hand,high,weight,target}=greeting
       fists[hand].lerp(target,weight)

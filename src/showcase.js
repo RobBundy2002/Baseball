@@ -11,7 +11,7 @@ function store(value){
 export function career(){
   try{
     const c=JSON.parse(localStorage.getItem(key))
-    if(!teams[c.club]||![c.xp,c.games,c.slot,c.h,c.hr,c.ab,c.points,c.power,c.speed,c.contact].every(Number.isSafeInteger))return null
+    if(!teams[c.club]||c.slot<0||c.slot>8||!c.name||![c.xp,c.games,c.slot,c.h,c.hr,c.ab,c.points,c.power,c.speed,c.contact].every(Number.isSafeInteger))return null
     c.name=validatePlayer({firstName:c.name}).firstName
     return c
   }catch{return null}
@@ -23,53 +23,23 @@ export function rookie(club,slot,name){
   return c
 }
 export const rank=c=>c.xp>=350?'League legend':c.xp>=140?'All-Star':c.xp>=35?'Starter':'Pinch hitter'
-const roundName=['Quarterfinal','Semifinal','Final']
-export function bracket(team,slot){
-  const rivals=teams.filter(t=>t!==team)
-  const field=[{club:team.index,slot}]
-  while(field.length<8){
-    const t=rivals.splice(Math.floor(Math.random()*rivals.length),1)[0]
-    const roster=rosterFor(t)
-    let slot=0
-    for(let i=1;i<9;i++)if(roster[i].power>roster[slot].power)slot=i
-    field.push({club:t.index,slot})
-  }
-  return {field,round:0}
-}
 const person=e=>rosterFor(teams[e.club])[e.slot]
-export function resolveRound(draw,hr,best,rng=Math.random){
-  const field=draw.field.map((entry,i)=>{
-    if(!i)return {...entry,hr,best}
-    let count=0,long=0
-    for(let k=0;k<6;k++){
-      const feet=Math.round(146+person(entry).power*1.62+rng()*161)
-      if(feet>=394)count++
-      long=Math.max(long,feet)
-    }
-    return {...entry,hr:count,best:long}
-  })
-  const winners=[]
-  for(let i=0;i<field.length;i+=2){
-    const a=field[i],b=field[i+1]
-    winners.push(a.hr>b.hr||a.hr===b.hr&&a.best>=b.best?a:b)
-  }
-  return {field,won:winners[0]===field[0],next:{field:winners,round:draw.round+1}}
-}
 export function enterShowcase(g){
   const {pro,derby}=g.opts
   if(!pro&&!derby)return
-  const who=pro||derby.field[0],line=g.offense.roster
+  const who=pro||derby,line=g.offense.roster
   ;[line[0],line[who.slot]]=[line[who.slot],line[0]]
   if(pro){
     Object.assign(line[0],{name:pro.name,lastName:pro.name.split(' ').at(-1)})
     for(const skill of ['contact','speed','power'])line[0][skill]=Math.min(98,line[0][skill]+pro[skill])
   }
-  g.challenge={limit:pro?(pro.xp<35?1:4):6,n:0,hr:0,best:0}
+  g.challenge={limit:pro?(pro.xp<35?1:4):10,outs:0,n:0,hr:0,best:0}
 }
 export function countAppearance(g){
   const s=g.challenge
   if(!s)return false
-  if(g.opts.derby||g.done){
+  if(g.opts.derby)return s.outs>=s.limit
+  if(g.done){
     s.n++
     if(g.play?.homer)s.hr++
     if(g.play&&!g.play.foul)s.best=Math.max(s.best,g.play.rangeFeet||0)
@@ -77,7 +47,7 @@ export function countAppearance(g){
   return s.n>=s.limit
 }
 export function showcaseUI({show,btn,close,start,exhibition,menu}){
-  let draw
+  let entrant
   const button=(a,t,primary='')=>btn(a,t,t,primary)
   const head=t=>`<div class="sheethead"><h2>${t}</h2>${close()}</div>`
   function open(mode){
@@ -89,18 +59,17 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
       ${button('pro-play','Play next game','primary')}`:''
     const form=`<label>${club.state} · Choose a hitter<select id="entrant">${roster.slice(0,9).map((p,i)=>`<option value="${i}">#${p.number} ${p.name} · ${p.power} PWR</option>`).join('')}</select></label>
       ${mode==='career'?'<label>Player name<input id="pro-name" maxlength="24" placeholder="Your name" autocomplete="off"></label>':''}
-      <p role="status"></p>${button(mode==='career'?'pro-new':'derby-new',c?'Replace career and start':mode==='career'?'Start career':'Draw bracket','primary')}`
+      <p role="status"></p>${button(mode==='career'?'pro-new':'derby-new',c?'Replace career and start':mode==='career'?'Start career':'Start Derby','primary')}`
     show('showcase',head(mode==='career'?'Batter career':'Home Run Derby')+stats+
-      '<p>'+(mode==='career'?'Start with one pinch-hit appearance per game. Earn a starting job at 35 XP, All-Star honors at 140 and legend status at 350. Choose a roster player as your model. Progress stays on this browser.':'Eight hitters. Six pitches per round against simulated opponents. Most homers wins, then longest fair ball. You win exact ties.')+'</p>'+
+      '<p>'+(mode==='career'?'Start with one pinch-hit appearance per game. Earn a starting job at 35 XP, All-Star honors at 140 and legend status at 350. Choose a roster player as your model. Progress stays on this browser.':'Hit as many home runs as you can before ten outs. Any swing that stays in the park or goes foul costs an out. Takes are free.')+'</p>'+
       (c?'<details><summary>Replace saved career</summary>'+form+'</details>':form))
   }
-  const lines=field=>field.map((e,i)=>`<div class="derby-pair">${logo(teams[e.club])} ${person(e).name} ${e.hr!=null?'<b>'+e.hr+' HR · '+e.best+' ft</b>':''}</div>`).join('')
   function play(pro){
-    const team=teams[pro?pro.club:draw.field[0].club]
-    const other=teams[(team.index+1+(pro?pro.games%49:draw.round))%50]
+    const team=teams[pro?pro.club:entrant.club]
+    const other=teams[(team.index+1+(pro?pro.games%49:0))%50]
     const home=pro?pro.games%2===0:exhibition.home===team
     start({...exhibition,user:home?1:0,home:home?team:pro?other:exhibition.home,away:home?other:team,
-      practice:'bat',pro,derby:pro?null:draw,innings:1})
+      practice:'bat',pro,derby:pro?null:entrant,innings:1})
   }
   function summary(g){
     if(g.opts.pro){
@@ -110,10 +79,14 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
       const saved=store(c)
       show('round',head(rank(c))+'<h3>'+c.name+' · +'+xp+' XP</h3><p>'+s.h+' for '+s.ab+' · '+s.hr+' HR · '+c.xp+' career XP</p>'+ (saved?button('career','Career hub','primary'):'Unable to save progress.')+button('menu','Team select'))
     }else{
-      const r=resolveRound(draw,g.challenge.hr,g.challenge.best)
-      const label=r.won?draw.round===2?'Derby champion!':'You advance':'Eliminated'
-      draw=r.next
-      show('round',head(label)+lines(r.field)+(r.won&&draw.round<3?button('derby-play','Play '+roundName[draw.round],'primary'):'')+button('menu','Team select'))
+      const {hr,best,outs}=g.challenge
+      let record=hr
+      try{
+        const key='slb:derby:best'
+        record=Math.max(Number(localStorage.getItem(key))||0,hr)
+        localStorage.setItem(key,record)
+      }catch{}
+      show('round',head('Home Run Derby')+'<div class="pro-line">'+logo(g.offense)+'<strong>'+g.hitter.name+'</strong></div><h3>'+hr+' HR · '+outs+' outs</h3><p>Longest homer · '+best+' ft &nbsp; / &nbsp; Personal best · '+record+' HR</p>'+button('derby-play','Another round','primary')+button('menu','Team select'))
     }
   }
   function handle(a){
@@ -124,8 +97,8 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
         try{play(rookie(club.index,slot,document.querySelector('#pro-name').value))}
         catch(e){document.querySelector('dialog [role=status]').textContent=e.message}
       }else{
-        draw=bracket(club,slot)
-        show('showcase',head(roundName[0])+lines(draw.field)+button('derby-play','Start round','primary'))
+        entrant={club:club.index,slot}
+        play(null)
       }
     }else if(a==='pro-play')play(career())
     else if(a==='derby-play')play(null)

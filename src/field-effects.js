@@ -27,7 +27,68 @@ function cleatMap(mound){
   })
 }
 
+function fieldDetail(park){
+  function batch(geometry,material,count){
+    const m=new T.InstancedMesh(geometry,material,count)
+    m.frustumCulled=false;m.count=0;park.add(m);return m
+  }
+  const wood=batch(new T.CylinderGeometry(.058,.027,1,8),new T.MeshLambertMaterial({color:'#d0a070'}),14)
+  const grass=batch(new T.CircleGeometry(1,8),new T.MeshBasicMaterial({color:'#34401d',transparent:true,opacity:.32}),56)
+  const pools=batch(new T.CircleGeometry(1,19),new T.MeshPhongMaterial({color:'#87969a',specular:'#ffffff',shininess:55,transparent:true,depthWrite:false}),14)
+  const obj=new T.Object3D()
+  function patch(mesh,index,x,y,z,w,h,angle){
+    obj.rotation.set(-Math.PI/2,0,angle)
+    obj.position.set(x,y,z);obj.scale.set(w,h,1);obj.updateMatrix()
+    mesh.setMatrixAt(index,obj.matrix)
+    mesh.count=Math.max(mesh.count,index+1)
+    mesh.instanceMatrix.needsUpdate=true
+  }
+  const rng=random(934)
+  for(let i=0;i<14;i++){
+    const d=6+rng()*28
+    patch(pools,i,(i%2?1:-1)*(d+5+rng()*4),.012,-d,.34+rng()*.93,.143+rng()*.23,rng()*2)
+  }
+  let track=0,frame=-1,match,feet
+  return (g,wet)=>{
+    pools.visible=wet>.06
+    pools.material.opacity=wet*(.31+.048*Math.sin((g?.time||0)*4))
+    wood.count=0
+    if(!g){grass.count=0;return}
+    const p=g.play,t=g.active?g.age:(p?.elapsed||0)+g.age
+    if(!g.replay){
+      if(match!==g.cameraId){grass.count=0;match=g.cameraId;frame=-1;feet=null}
+      if(!g.active)feet=null
+      else if(g.time-frame>.161){
+        frame=g.time
+        g.fielders.forEach(([x,z],i)=>{
+          if(!feet||i<6||Math.hypot(x-feet[i][0],z-feet[i][1])<.62)return
+          const angle=Math.atan2(z-feet[i][1],x-feet[i][0])
+          patch(grass,track++%56,x,.012,z,.189+(p.dive?.index===i?.45:0),.054,-angle)
+        })
+        feet=g.fielders.map(a=>a.slice())
+      }
+    }
+    grass.visible=!g.replay
+    if(!p||p.dash||g.cage||t>2.2)return
+    const flip=!p.broken&&p.rangeFeet>399&&p.launch>21&&g.swing?.power
+    if(!p.broken&&!flip)return
+    const side=g.hitter.bats==='L'?1:-1
+    for(let i=0;i<(flip?1:14);i++){
+      const speed=i?2.6+i*.38:4.63
+      const dir=i?i*2.35:side*.85
+      const f=Math.min(t,flip?1.13:.87)
+      const h=p.initial+(flip?4.53:i?1.72*Math.sin(i):2.03)*f-4.905*f*f
+      obj.position.set(p.sourceX+Math.sin(dir)*speed*f,Math.max(.066,h),(flip?1:-1)*Math.cos(dir)*speed*f)
+      obj.scale.set(i?.123:.76,i?.075:flip?.87:.49,i?.124:.79)
+      obj.rotation.set(h<.11?Math.PI/2:1.114+f*9,dir,0)
+      obj.updateMatrix();wood.setMatrixAt(wood.count++,obj.matrix)
+    }
+    wood.instanceMatrix.needsUpdate=true
+  }
+}
+
 export function fieldEffects(park){
+  const detail=fieldDetail(park)
   const plane=park.getObjectByName('turf')
   const marks=[false,true].map(mound=>{
     const mat=new T.MeshBasicMaterial({map:cleatMap(mound),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1})
@@ -53,6 +114,7 @@ export function fieldEffects(park){
   const colors=['#8d462a','#d18755','#ac5b32','#e0a46c'].map(c=>new T.Color(c))
   return g=>{
     const wet=park.userData.wet||0
+    detail(g,wet)
     plane.userData.moisture.value=wet
     const pitches=g?g.score[0].pitches+g.score[1].pitches:0
     for(const m of marks){

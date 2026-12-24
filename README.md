@@ -7,6 +7,8 @@ Choose from 50 fictional state clubs and play an exhibition or manage a franchis
 ## Where to start
 
 - **Tour park** on either team opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). All venues and sponsor brands are fictional.
+- **Derby** gives one hitter ten outs against a pitcher. A home run keeps the round going. A miss, foul or ball in the park costs an out. Takes are free. The round tracks your longest homer and saves your best total.
+- **Career** follows a single hitter from a pinch-hitting role to the starting lineup. Spend training points between games. **Rivalry** sets up a nearby opponent and tracks your exhibition series.
 - **Leaders** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. Pick a franchise save for season and career statistics.
 
 - **Practice → Guided tutorial** runs four live drills. Practice batting and pitching separately with unlimited pitches.
@@ -21,13 +23,14 @@ Try one inning on Rookie as the away team. Space skips the lineup and flyover. T
 | Situation | Controls |
 | --- | --- |
 | Bat | Mouse or WASD to aim. Space swings, X swings for power and B bunts. Let it pass to take a pitch. |
-| Steal | Z shortens your lead. C extends it. E before release toggles a steal of an open second or third base. Watch for a pickoff and press A to get back. |
+| Check swing | Press C early in the swing to pull the bat back. |
+| Steal | Z shortens your lead. C extends it. D sets a double steal with runners on first and second and third open. E before release toggles a steal of an open second or third base. Watch for a pickoff and press A to get back. |
 | Hold runners | K throws to the lead runner's bag when a steal is possible. The catcher throws automatically on a steal. Press the target base key early to speed up the transfer. |
 | Pitch | 1–4 select the four pitches shown for this pitcher. Aim with mouse or WASD. An inside pitch that hits a batter who takes it awards first base. Space starts the meter. Press Space again in the green band. |
 | Set the defense | F cycles through standard, infield in, guard lines and deep positioning before starting the meter. |
-| Field | WASD moves the marked fielder. Space chases the intercept point. Rookie chases automatically until you steer. Q switches fielders. Shift dives. |
+| Field | WASD moves the marked fielder. Space chases the intercept point. Rookie chases automatically until you steer. Q switches fielders. Shift dives and J jumps for a catch at the wall. |
 | Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. Fielders run to the bag when that is faster. Outfielders have to get the ball back in. If you leave it in their hands, they make a backup throw after a short delay. |
-| Run | Runners start automatically. Tap W at a bag to advance one base. Hold W to keep rounding and release it to stop at the next bag. S holds at the next bag, A returns when allowed and Q cycles through runners. F switches between the runner camera and overhead view. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. |
+| Run | Runners start automatically. Tap W at a bag to advance one base. Hold W to keep rounding and release it to stop at the next bag. S holds at the next bag, A returns when allowed and Q cycles through runners. F switches between the runner camera and overhead view. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. X selects a headfirst slide, B a hook slide and D a feet-first slide. |
 | Substitute | Press T between pitches to bring in a pinch hitter or relief pitcher. Pitchers lose velocity and accuracy as energy drops. |
 | Replay | R replays the last pitch and ensuing play. Pick a camera, adjust speed, drag the timeline or step through the play. Press R or Space to return. Grip & break shows an illustrated grip and the simulated pitch path in slow motion. Freeze tag switches to the close play and Opposite angle reverses the view. Flight arc shows a projected home-run path. The postgame screen also has a highlight reel. |
 | Pause | Esc opens the line score, last five completed plate appearances and walk-up volume. |
@@ -60,11 +63,15 @@ Sam Ellis,WA,Man,"Seattle, WA",10
 
 Slots 1–9 bat in this order (C, 1B, 2B, 3B, SS, LF, CF, RF, DH), 10 is the starter, 11–13 are bench players and 14–16 are relievers. Export one roster or all edited players to get a full column template. An import replaces the fields shown in the preview for those slots. Keep backup files private if they contain real names.
 
+The skippable pregame tour shows the matchup, batting cage and starting pitcher. A pitching change brings the reliever in from the bullpen with an original rock entrance. Assign a different track in the roster editor. Press Space to skip the run-in.
+
 Every player has an entrance track. Select a built-in track or use a local audio file you have permission to play, up to 25 MB. A preview plays the first 4.2 seconds. Walk-ups fade when the pitch starts. Track and volume changes save immediately.
 
-The game does not send personal roster edits or uploaded audio to a server. Profiles and franchise saves use localStorage. Custom audio uses IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
+Spoken player names use an installed English voice. When the browser has none on a Mac, the loopback development server can render the line with macOS speech and discard the temporary clip. Player names and audio stay on your device. Turn off commentary in game settings to silence the announcer and the PA. Profiles and franchise saves use localStorage. Custom audio uses IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
 
 ## Franchise
+
+The trophy room tracks championship seasons, awards and records. Retire a number to reserve it across seasons or restore it later. Winning a played championship triggers a skippable team celebration.
 
 Each regular season has 49 games per club, one against every opponent. The best eight qualify for single-elimination playoffs, with the higher seed hosting. Play games or simulate them. Played and simulated games both update the standings and batting, pitching and fielding totals. Check season and career leaders, records and awards. Trades, training, batting order, injuries and rehab affect upcoming games. The front office handles contracts, annual budgets, free agency and a rookie draft. Payroll and roster rules are simplified for the game.
 
@@ -100,7 +107,7 @@ Reload the page after editing the file. Player defaults support `bats` and `thro
 
 ## Scope and artwork
 
-Three.js draws the field, articulated players, uniforms, baseball, crowd and stadium scenery in real time. Each state has a seeded roster and ballpark configuration with its own name, dimensions, colors, seating and regional scenery. Parks share construction pieces. Club marks use original SVG illustrations with related mascot designs, a club palette and state initials. Barlow and Barlow Condensed are bundled through Fontsource. OpenAI Sound generated the effects, crowd ambience, 16 instrumental entrance cues and 20 spoken calls. The game selects calls from the edited local voice recording based on plays. Sound levels and fades were adjusted for playback.
+Three.js draws the field, articulated players, uniforms, baseball, crowd and stadium scenery in real time. Each state has a seeded roster and ballpark configuration with its own name, dimensions, colors, seating and regional scenery. Parks share construction pieces. Club marks use original SVG illustrations with related mascot designs, a club palette and state initials. Barlow and Barlow Condensed are bundled through Fontsource. OpenAI Sound generated the effects, crowd ambience, 16 instrumental walk-ups, an additional relief entrance, park and team introductions and play-by-play clips. The game chooses recorded lines for the weather, matchup and live play. Sound levels and fades were adjusted for playback.
 
 This is a stylized 3D game. Steal outcomes, catches, tagging up, hit scoring, substitutions and CPU decisions are simplified. Ties start each extra half with a runner on second. Pitcher decisions favor the pitcher who recorded the most outs. Commentary is event-based and uses a limited set of prerecorded lines. There is no online multiplayer or cloud sync.
 

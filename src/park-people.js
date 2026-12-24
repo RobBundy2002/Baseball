@@ -196,7 +196,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         }
       }
     }
-    if(g&&!(hasFinish(g)&&g.age>=cutAt(g))){
+    if(g&&!g.cage&&!g.warming&&!(hasFinish(g)&&g.age>=cutAt(g))){
       const calls=signals(g)
       for(const s of [-1,1]){
         const runner=coachAt(g,s===1?1:3)

@@ -69,7 +69,7 @@ function validate(file){
 }
 export function createWalkups(){
   const clip=new Audio()
-  let source,token=0,volume=.70,timer,muted=false,fade=1
+  let source,token=0,volume=.70,timer,muted=false,fade=1,duck=1
   try{
     const saved=localStorage.getItem('slb:music-volume')
     if(saved!==null&&Number.isFinite(+saved))volume=Math.min(1,Math.max(0,+saved))
@@ -88,8 +88,8 @@ export function createWalkups(){
     }catch{}
   }
   const level=()=>{
-    clip.volume=volume*fade;clip.muted=muted
-    if(gain)gain.gain.value=muted?0:volume*fade
+    clip.volume=volume*fade*duck;clip.muted=muted
+    if(gain)gain.gain.value=muted?0:volume*fade*duck
   }
   function stop(){
     token++
@@ -108,7 +108,7 @@ export function createWalkups(){
       if(fade===0)stop()
     },25)
   }
-  async function play(person,preview=false){
+  async function play(person,preview=false,relief=false){
     stop()
     if(!preview&&(muted||!volume))return
     const request=token,id=trackFor(person)
@@ -120,7 +120,7 @@ export function createWalkups(){
       if(request!==token)return
       if(!file)throw new Error('Choose an audio file for this player.')
       src=source=URL.createObjectURL(file)
-    }else src=import.meta.env.BASE_URL+'walkups/'+id+'.wav'
+    }else src=import.meta.env.BASE_URL+(relief&&!person.track?'sounds/relief.wav':'walkups/'+id+'.wav')
     fade=1;level()
     if(ctx&&id!=='custom'){
       try{
@@ -149,6 +149,12 @@ export function createWalkups(){
   }
   return {
     tracks,trackFor,stop,fadeOut,unlock,
+    duck(talking,dt){
+      const target=talking?.44:1
+      if(Math.abs(duck-target)<.002)return
+      duck+=(target-duck)*(1-Math.exp(-dt*(talking?19:4)))
+      level()
+    },
     get active(){return !muted&&volume>0&&(!!node||!clip.paused)},
     get failed(){return failed},
     get volume(){return volume},
@@ -164,6 +170,7 @@ export function createWalkups(){
       }
       failed=true
     }),
+    entrance:person=>play(person,false,true).catch(()=>play({...person,track:''},false,true).catch(()=>{failed=true})),
     preview:person=>play(person,true),
     async upload(person,file){
       await validate(file)

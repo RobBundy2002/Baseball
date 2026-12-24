@@ -12,7 +12,7 @@ function capture(g,clip){
   return Object.assign(Object.create(Game.prototype),{
     replay:true,featured:clip.featured,cameraId:clip.token,opts:g.opts,teams:clip.teams,
     score:g.score.map(s=>({...s})),half:g.half,inning:g.inning,outs:g.outs,
-    checkedSwing:g.checkedSwing,appeal:g.appeal,doubleSteal:g.doubleSteal,impact:g.impact,phase:g.phase,age:g.age,time:g.time,aim:g.aim,wind:g.wind,pitch:g.pitch,
+    drill:g.drill,challenge:g.challenge,checkedSwing:g.checkedSwing,appeal:g.appeal,doubleSteal:g.doubleSteal,impact:g.impact,phase:g.phase,age:g.age,time:g.time,aim:g.aim,wind:g.wind,pitch:g.pitch,
     balls:g.balls,strikes:g.strikes,msg:g.msg,lead:g.lead,stealAt:g.stealAt,steal:g.steal,swing:g.swing,fielders:g.fielders.slice(),play,ball:g.ball,on:clip.on
   })
 }

@@ -28,6 +28,24 @@ export function populate(root,fans,tint,hue,id='SLB'){
   const target={value:new T.Vector3()},contact={value:0}
   const crowd=[],impact={value:new T.Vector3(0,0,-1)}
   const showSigns=supporters(root,fans,hue,id)
+  let last,landing
+  // Choose a real seat once for each souvenir, then aim the incoming ball
+  // at that fan's raised hand. A board strike takes precedence over seats.
+  root.userData.souvenir=g=>{
+    const p=g.play
+    if(p.landmark||!p.homer)return null
+    if(last!==(p.token||p)){
+      last=p.token||p
+      const {x,z}=homeRunWave(g)
+      let distance=12
+      landing=null
+      for(const [[a,b,c],,size] of fans){
+        const d=Math.hypot(x-a,z-c)
+        if(d<distance){landing=[a+.22,b+1.43*size,c];distance=d}
+      }
+    }
+    return landing
+  }
   root.userData.animate=(t,cheer=0,g,economy=false)=>{
     for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
@@ -105,6 +123,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float lift=smoothstep(.15,.74,position.y);
         transformed.y+=(wave*.017+energy*(.19+.16*impulse))*lift;
         transformed.x+=wave*(.033+energy*.034)*lift;
+        float gapX=homerImpact.x-instanceMatrix[3].x;
+        transformed.x+=sign(gapX)*.32*surge*lift*(1.-smoothstep(.4,4.,distance(instanceMatrix[3].xz,homerImpact.xy)));
         transformed.z+=.043*lift*sin(phase+stadiumTime*1.27);
         transformed.z+=reach*.27*lift;
         transformed.x+=reach*clamp(dot(toward,instanceMatrix[0].xyz)*.08,-.23,.23)*lift;

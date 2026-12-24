@@ -95,7 +95,7 @@ export function liveCall(g){
 export function situation(g){
   const p=g.play,number=g.score[1-g.half].pitches
   if(g.phase==='result'){
-    if(g.walkoff&&!p?.homer)return number%2?play(27):line(28)
+    if(g.walkoff)return p?.homer?[16,play(27)]:number%2?play(27):line(28)
     if(p?.robbed)return play(26)
     if(g.msg==='Hit by pitch')return play(23)
     if(g.msg==='Sacrifice fly')return number%2?play(29):line(25)
@@ -106,6 +106,7 @@ export function situation(g){
   }
   if(g.phase==='change'&&!g.half&&g.inning>g.opts.innings)return play(36)
   if(g.phase==='ready'&&!g.balls&&!g.strikes){
+    if(g.inning>=g.opts.innings&&g.half&&g.runs[0]===g.runs[1]&&g.on[1]&&!g.on[2])return line(24)
     if(g.on.every(Boolean))return play(18)
     if(g.outs===2&&g.inning>=g.opts.innings&&g.half)return line(23)
     if(g.outs===2&&(g.on[1]||g.on[2]))return play(20)

@@ -169,7 +169,13 @@ export function scoreboard(team) {
       c.restore()
     }
     rect(0,456,1440,120,'#10243b')
-    if(away){
+    if(state?.cage){
+      const {hitter,half,teams,drill,challenge}=state
+      drawHitter(c,teams[half],hitter,half===1)
+      text(hitter.name.toUpperCase(),750,185,71,800,white,true)
+      text(drill.success+' HR',745,331,164,619,gold,true)
+      text(challenge?challenge.outs+' / 10 OUTS   ·   '+challenge.best+' FT BEST':drill.pitches+' PITCHES',720,514,64,1170,white)
+    }else if(away){
       const {teams,runs,half,inning,balls,strikes,outs,message,hitter,line,pitches}=state
       if(hitter){
         drawHitter(c,teams[half],hitter,half===1)
@@ -218,7 +224,7 @@ export function scoreboard(team) {
   }
   function update(game,message){
     const hitter=game?.replay?null:game?.hitter
-    state=game&&{teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
+    state=game&&{cage:game.cage,drill:game.drill,challenge:game.challenge,teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
       town:game.opts?.outOfTown,start:3*Math.floor(((game.score?.[0]?.pitches||0)+(game.score?.[1]?.pitches||0))/2),
       hitter,line:game.stats?.get(hitter?.id)??{ab:0,h:0,hr:0,bb:0},
       pitches:game.score?.[1-game.half]?.pitches??0,

@@ -63,7 +63,8 @@ export class Game {
   set confidence(value){this.score[1-this.half].confidence=value}
   get arsenal(){return repertoire(this.pitcher)}
   get stealBase(){return this.on[1]&&!this.on[2]?2:this.on[0]&&!this.on[1]?1:0}
-  get canSub(){return this.phase==='ready'}
+  get cage(){return this.opts.practice==='bat'&&!this.opts.pro&&!this.opts.tutorial}
+  get canSub(){return this.phase==='ready'&&!this.cage&&!this.opts.pro}
   stat(player){
     if(!this.stats.has(player.id))this.stats.set(player.id,newStatLine())
     return this.stats.get(player.id)
@@ -105,7 +106,7 @@ export class Game {
     this.pitch=null;this.ball=null;this.play=null;this.aim=[0,0]
     this.swing=null;this.wind=0;this.msg='';this.detail=''
     this.steal=0;this.stealResult='';this.feedback=null
-    this.autoDelay=this.balls+this.strikes===0?2.9:2.1
+    this.autoDelay=this.cage&&this.drill.pitches?.98:this.balls+this.strikes===0?2.9:2.1
     this.checkedSwing=null;this.impact=null;this.appeal='';this.doubleSteal=false
     this.walkoff=false;this.winningRunner=null;this.escape='';this.pickoffOut=false;this.walkRun=false;this.stealAt=null
     this.lead=this.hitting?2.7:2.2+Math.random()*3.4
@@ -119,6 +120,7 @@ export class Game {
   }
   input(k){
     if(this.active){
+      if(this.cage)return
       if(this.play.dash){
         const p=this.play
         if(p.dash.pickoff&&this.hitting&&k==='a')p.dash.reaction=0
@@ -295,6 +297,7 @@ export class Game {
       }
     }
     this.sound('mitt')
+    if(this.cage)return this.result(this.swing?'Swing & miss':'Taken',info,false)
     let verdict
     if(this.swing||edge<=1){
       this.strikes++
@@ -329,6 +332,19 @@ export class Game {
     offense.runs++;offense.byInning[this.inning-1]++
   }
   result(msg,detail,done){
+    if(this.cage){
+      const s=this.challenge
+      if(s&&this.swing){
+        s.n++
+        if(this.play?.homer){s.hr++;s.best=Math.max(s.best,this.play.rangeFeet)}
+        else s.outs++
+      }
+      this.msg=msg;this.detail=detail;this.done=false
+      this.drill.pitches++
+      if(this.play?.homer)this.drill.success++
+      if(this.opts.derby&&this.swing&&!this.play?.homer)this.detail='Out '+s.outs+' of 10'
+      return this.set('result')
+    }
     recordResult(this,msg,done)
     updateConfidence(this,msg)
     if(this.appeal)detail+=' · Appeal · '+this.appeal
@@ -360,7 +376,7 @@ export class Game {
       if(countAppearance(this))return this.set('showcase')
       if(this.done&&!this.challenge)this.score[this.half].order++
       this.on=[null,null,null];this.outs=0;this.score[1-this.half].stint=0
-      if(this.done||this.opts.derby)this.balls=this.strikes=0
+      if(this.done||this.cage)this.balls=this.strikes=0
       return this.prepare()
     }
     adjustChallenge(this)
@@ -401,7 +417,7 @@ export class Game {
     else if(this.active)this.liveStep(dt,keys,move)
     else if(this.phase==='result'){
       if(this.play?.homer&&!this.opts.practice&&this.age>=plateTime(this)&&this.age-dt<plateTime(this))this.sound('cheer')
-      if(this.age>resultTime(this))this.advance()
+      if(this.age>(this.cage?(this.play?.homer?2.12:.95):resultTime(this)))this.advance()
     }
   }
   trajectory(speed,degrees,initial,wall){
@@ -437,6 +453,10 @@ export class Game {
     this.set('live')
     p.launch=degrees;p.sourceX=this.ball[0];p.rangeFeet=Math.round(distance/.3048)
     this.ball=[p.sourceX,p.initial,0]
+    if(this.cage){
+      p.runners=[];p.selected=0;p.focus=-1
+      return
+    }
     this.rankFielders()
     p.selected=p.rank[0]
     p.target=this.intercept(p.selected)
@@ -536,6 +556,22 @@ export class Game {
 
   liveStep(dt,keys,move){
     const p=this.play,t=this.age
+    if(this.cage){
+      p.elapsed=t
+      const distance=p.flight(t)
+      p.pos=direction(p.angle,distance)
+      this.ball=[p.pos[0],p.elev(t),p.pos[1]]
+      if(distance>=p.wall||t>=p.air){
+        if(t<p.air&&this.ball[1]>this.opts.home.wall&&!p.foul){
+          p.homer=p.hit=true;p.landmark=landmark(this)
+          this.sound('cheer')
+          return this.result('Home run!',p.rangeFeet+' ft · '+Math.round(p.speed*2.237)+' MPH',false)
+        }
+        p.ground=true
+        return this.result('In the park',p.rangeFeet+' ft',false)
+      }
+      return
+    }
     if(p.dash)return dashStep(this,dt)
     p.elapsed=t
     p.clock=(p.clock||0)+dt

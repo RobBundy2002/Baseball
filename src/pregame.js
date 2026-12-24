@@ -38,7 +38,7 @@ export function warmup(view,g,progress,dt){
   const pitch=view.fielders[0],catcher=view.fielders[1]
   for(let i=0;i<9;i++){
     const actor=view.fielders[i],[x,z]=g.fielders[i]
-    actor.root.visible=true
+    actor.root.visible=!bp
     actor.root.position.set(x,i===0?moundHeight:.012,z)
     actor.root.rotation.y=i===1?Math.PI:Math.atan2(-x,-z)
     actor.root.scale.setScalar(1)
@@ -67,7 +67,7 @@ export function warmup(view,g,progress,dt){
     actor.root.rotation.y=side*Math.PI/2
     actor.bat.visible=true
     actor.pose(age,{swing:batPhase({at:1.58-.176,duration:.176},pitchTime),load:Math.max(0,1-Math.abs(flight-.59)*2)})
-    view.shot(v(side*(4.8-.24*t),1.53,chapter===7?-2.55:3.43),v(-.4*side,1.04,0),Math.max(30,44/aspect))
+    view.shot(v(side*(chapter===7?3.6-.24*t:-1.92),chapter===7?1.4:1.86,chapter===7?-5.66:-4.98),v(-.4*side,1.04,0),Math.max(30,44/aspect))
   }else if(mound){
     const side=g.pitcher.throws==='L'?1:-1
     view.shot(chapter===9?v(side*(4.48-t*.39),1.76,-14.36):v(-side*2.14,2.13,-23.9+t*.26),

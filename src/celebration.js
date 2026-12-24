@@ -123,7 +123,7 @@ export function finishScene(view,g,t,dt){
       const target=actor.body.worldToLocal(contact.point.clone())
       // Stop at the surface of the other palm or knuckles.
       target.z-=contact.high?.036:.05
-      greeting={...contact,target,hand:target.x>0?1:0}
+      greeting={...contact,target,hand:person===hero?Number(contact.side>0):Number(contact.side<0)}
     }
     actor.pose(t,{speed:dt*pace,celebrate,gesture,carrySide,lift,duck,greeting})
   }

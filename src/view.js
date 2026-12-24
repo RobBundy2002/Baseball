@@ -2,6 +2,7 @@ import {intersectBatter,deflection} from './ball-contact.js'
 import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
 import {cutAt,retiredBatter,hasFinish,visibleRuns} from './finish.js'
+import {battingCage,bullpenScene,ceremony} from './cutscenes.js'
 import {warmup} from './pregame.js'
 import {finishScene} from './celebration.js'
 import {fieldScale,ballRadius,diveExtension,smooth} from './fielding.js'
@@ -42,6 +43,7 @@ export class View {
     this.renderer.shadowMap.type=T.PCFShadowMap
     this.scene=new T.Scene()
     this.camera=new T.PerspectiveCamera(44,1,.048,800)
+    this.cage=battingCage();this.scene.add(this.cage)
     this.crew=new T.Group();this.scene.add(this.crew)
     this.baseball=ballModel();this.cursor=ring('#d1ff34',1.35);this.drop=ring('#fff9d0',1.32);this.shade=ring('#151622',.34)
     this.scene.add(this.baseball,this.cursor,this.drop,this.shade)
@@ -154,7 +156,10 @@ export class View {
       this.slowFrames=dt>.034?(this.slowFrames||0)+1:0
       if(this.slowFrames>=9){this.economy=true;this.resize()}
     }
-    this.park.userData.animate?.(t,g?.active||g?.phase==='result'&&!!g.play?1:0,g,this.economy)
+    const preview=!!intro&&intro*45>=28.65&&intro*45<34.55
+    this.cage.visible=preview||!!g?.cage&&!g.opts.derby
+    const parkState=preview?Object.assign(Object.create(g),{warming:true}):g
+    this.park.userData.animate?.(t,g?.active||g?.phase==='result'&&!!g.play?1:0,parkState,this.economy)
     this.effects(g)
     this.routeGuide()
     this.flightLine.visible=false
@@ -177,8 +182,10 @@ export class View {
         this.park.userData.board(scorebug,message)
         this.lastBoard=boardKey;this.boardGame=g.cameraId
       }
-      if(intro||hasFinish(g)&&g.age>=cutAt(g)){
-        if(intro)warmup(this,g,intro,dt)
+      if(intro||g.reliefEntry!=null||g.ceremony||hasFinish(g)&&g.age>=cutAt(g)){
+        if(g.reliefEntry!=null)bullpenScene(this,g,g.reliefEntry,dt)
+        else if(g.ceremony)ceremony(this,g,g.ceremony,dt)
+        else if(intro)warmup(this,g,intro,dt)
         else finishScene(this,g,t,dt)
         this.park.userData.floodShadows?.(this.crew)
         this.renderer.render(this.scene,this.camera)
@@ -190,6 +197,22 @@ export class View {
       const followThrough=p&&!p.dash&&g.active&&g.age<.185&&g.pitch
       const live=!!p&&!followThrough
       const following=live&&runnerToWatch(g)
+      let tracked=g.ball
+      if(after&&p?.homer){
+        const landing=this.park.userData.souvenir(g)
+        const point=p.landmark?.point||landing
+        if(point){
+          const elapsed=Math.min(g.age,.67)
+          const f=elapsed/.67
+          tracked=g.ball.map((x,i)=>mix(x,point[i],f))
+          tracked[1]+=4.9*elapsed*(.67-elapsed)
+          if(p.landmark&&g.age>.67){
+            const bounce=g.age-.67
+            tracked[2]+=6*bounce
+            tracked[1]=Math.max(.06,tracked[1]-4*bounce-4.9*bounce*bounce)
+          }
+        }
+      }
       if(!following)this.shoulder=null
       const pitchTime=g.pitch?(delivery?g.age:g.pitch.wind+g.pitch.travel+g.age):0
       const batSide=g.hitter.bats==='L'?-1:1
@@ -206,7 +229,7 @@ export class View {
       const walkDist=atRail?dir.length()-g.age*1.85:Math.max(0,(1.77-g.age)*1.9)
       const feet=end.clone().addScaledVector(dir.normalize(),walk?walkDist:0)
       const struck=g.msg==='Hit by pitch'&&after
-      const returning=after&&!struck&&!g.walkoff&&!g.replay&&!p&&g.pitch&&!g.escape&&!g.msg.startsWith('Foul')&&g.outs<3
+      const returning=after&&!g.cage&&!struck&&!g.walkoff&&!g.replay&&!p&&g.pitch&&!g.escape&&!g.msg.startsWith('Foul')&&g.outs<3
       const toss=returning?clamp((g.age-.18)/.94):0
       const returnFlight=returning?clamp((g.age-.697)/.79):0
       const showReturn=returning&&g.age>=.105
@@ -226,7 +249,7 @@ export class View {
         this.shot(vec(2.55*batSide,1.64,-3.65),vec(-batSide*.55,1.03,0),Math.max(34,46/aspect))
       }else if(after&&!g.replay&&!g.walkoff&&g.msg==='Strikeout'&&g.age>.31){
         this.shot(vec(2.22*batSide,1.62,-2.7),vec(-.59*batSide,1.35,0),30)
-      }else if(after&&!g.replay&&!g.walkoff&&p&&!p.homer&&g.age>1.42){
+      }else if(after&&!g.cage&&!g.replay&&!g.walkoff&&p&&!p.homer&&g.age>1.42){
         const [x,,z]=this.park.userData.entries?.[p.hit?g.half:1-g.half]||entry
         this.shot(vec(.46*x,2.11,z-4.1),vec(x,1.24,z),33)
       }else if(showReturn){
@@ -249,7 +272,7 @@ export class View {
         this.routeGuide(g,following,this.project(...g.ball))
         this.lastPlay=null
       }else if(live){
-        const bp=g.ball
+        const bp=tracked
         const aim=p.throw||p.ground||p.holder>=0?bp:[mix(bp[0],p.dest[0],.27),0,mix(bp[2],p.dest[1],.27)]
         const x=aim[0],z=aim[2]
         const h=32+Math.max(0,-z-22)*.245
@@ -297,6 +320,10 @@ export class View {
             nextCam.set(-4,24,19)
             nextLook.set(bp[0]*.93,Math.max(2,bp[1]),Math.min(-6,bp[2]))
           }
+        }else if(after&&p.homer&&tracked!==g.ball){
+          cut='seats'
+          nextCam.set(bp[0]*.8+5,bp[1]+4.5,bp[2]+13)
+          nextLook.set(...bp)
         }else if(p.homer||(!p.ground&&bp[1]>7&&p.rangeFeet>325)){
           const advance=after?Math.min(1,g.age*.52):0
           nextCam.set(bp[0]*.61+9,Math.max(10,bp[1]+6+advance*7),bp[2]*.63+8)
@@ -308,7 +335,7 @@ export class View {
         }
         this.follow.lerp(nextCam,1-Math.exp(-dt*(g.replay?10:4.9)));this.look.lerp(nextLook,1-Math.exp(-dt*(g.replay?17:5.6)))
         this.shot(this.follow,this.look,cut==='arc'?Math.max(44,72/aspect):g.replay?44:Math.min(89,Math.max(53,76/aspect)))
-        if(g.active&&!g.replay&&!p.dash){
+        if(g.active&&!g.cage&&!g.replay&&!p.dash){
           this.cursor.visible=!g.hitting
           this.cursor.position.copy(flat(g.fielders[p.selected],.075))
           this.drop.visible=p.holder<0&&!p.throw
@@ -348,8 +375,9 @@ export class View {
           obj.position.x-=Math.cos(this.shoulder.yaw)*.66*overlap
           obj.position.z-=Math.sin(this.shoulder.yaw)*.66*overlap
         }
-        obj.visible=i!==1||!g.hitting||live||!!g.replay||showReturn
-        obj.scale.setScalar(live&&!following?fieldScale:1)
+        obj.visible=g.cage?i===0:i!==1||!g.hitting||live||!!g.replay||showReturn
+        if(!obj.visible&&g.cage)continue
+        obj.scale.setScalar(live&&!following&&!g.cage?fieldScale:1)
         // Shorten the set with runners on. Follow-through and recovery use
         // real seconds so they have the same pace after either delivery.
         const wind=i===0&&!live&&g.pitch
@@ -422,7 +450,7 @@ export class View {
         o.pose(t,{unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive})
       }
       const bat=this.batter
-      bat.root.visible=!live
+      bat.root.visible=!live||g.cage
       bat.root.position.copy(feet);bat.root.rotation.y=mix(batSide*PI/2,Math.atan2(-dir.x,-dir.z),walk)
       if(struck){
         const recoil=smooth(g.age/.16)*(1-smooth((g.age-.39)/.65))
@@ -440,6 +468,7 @@ export class View {
       for(let i=0;i<4;i++){
         const runner=this.runners[i]
         if(!runner)continue
+        if(g.cage){runner.root.visible=false;continue}
         const run=p?.runners.find(r=>r.start===i)
         const stealing=i>0&&(i===g.steal||g.doubleSteal&&i===1)&&delivery
         const lead=i===g.stealBase&&i>0?(g.lead||0)/27.432:0
@@ -478,7 +507,7 @@ export class View {
       }
       if(g.ball&&(struck||live||followThrough||delivery||after&&g.age<(g.hitting&&!g.replay?.048:.105)||showReturn&&returnFlight<1)){
         const o=this.baseball
-        o.visible=true;o.position.set(...(struck?deflection(g.impact||g.ball,g.age):g.ball))
+        o.visible=true;o.position.set(...(struck?deflection(g.impact||g.ball,g.age):tracked))
         const carrier=live?(p.holder>=0?p.holder:p.throw&&(p.throw.carry||p.throw.elapsed<p.throw.setup)?p.throw.from:-1):-1
         if(carrier>=0)o.position.copy(this.fielders[carrier].ballPosition())
         else if(after&&!struck&&!p&&g.msg!=='Foul ball'){
@@ -491,7 +520,7 @@ export class View {
           }
         }
         const dist=o.position.distanceTo(this.camera.position)
-        const scale=showReturn?Math.max(.042,dist*.0031):Math.max(.042,dist*Math.tan(this.camera.fov*PI/360)*(following?.007:live?.014:.013))
+        const scale=after&&p?.homer&&g.age>.6?.12:showReturn?Math.max(.042,dist*.0031):Math.max(.042,dist*Math.tan(this.camera.fov*PI/360)*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)
         const rolling=live&&p.ground&&!p.dash&&!p.throw&&carrier<0
         if(rolling){
