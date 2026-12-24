@@ -4,7 +4,7 @@ import {random} from './ground.js'
 // The two landmarks frame the side gaps between the stands, lamps and board.
 // Each park has an individually composed horizon and a pair of sky colors.
 const scenes={
-  AL:['Foundry District','furnace','truss','steel'],
+  AL:['Foundry District','furnace','tank','steel'],
   AK:['Northern Lights','lift','peak','ice'],
   AZ:['Sonoran Sunset','mesa','balloons','sand'],
   AR:['Delta Crossing','truss','mill','cedar'],
@@ -123,8 +123,30 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,city,site}){
     for(let k=0;k<42;k++)beam(c,pt(begin+(end-begin)*k/42),pt(begin+(end-begin)*(k+1)/42),w)
   }
   function landmark(type,s){
-    const x=s*(team.id==='NV'?27:36+team.seed%5),z=-176-(team.index%3)*3
+    const x=s*(team.id==='NV'?27:team.id==='AR'?29:team.id==='AL'?12:36+team.seed%5),z=-176-(team.index%3)*3
     const led=(dx,y,w,h)=>light(x+dx,y,z+5.03,w,h)
+    if(type==='tank'){
+      const rust='#943921'
+      for(const k of [-1,1]){
+        beam(iron,[x+k*8,1,z],[x+k*5,33,z],.7)
+        for(let j=0;j<4;j++){
+          const u=8-.75*j,y=1+j*8
+          beam(iron,[x+k*u,y,z],[x-k*(u-.75),y+8,z],.31)
+          box(iron,x,y,z,u*2,.4,1.2)
+        }
+      }
+      cylinder(rust,x,37,z,14,9)
+      dome(rust,x,33,z,6.9,2.5)
+      cylinder(iron,x,33,z,15.3,.73)
+      cylinder(iron,x,41.4,z,14.65,.59)
+      put('spire',rust,x,43,z,15.2,3.2,15.2)
+      for(let j=0;j<22;j++){
+        const a=j*Math.PI/11
+        cylinder(iron,x+7.35*Math.cos(a),33.88,z+7.35*Math.sin(a),.13,1.6)
+      }
+      cylinder(iron,x,44.8,z,1.6,1)
+      return
+    }
     if(type==='rotunda')return rotunda({box,beam,put,night})
     if(type==='grove'){
       for(let i=0;i<69;i++){

@@ -1,7 +1,7 @@
 // Landmark studies sized for the outfield sightline, not geographic scale.
 // name, high point, framing width, companion across the scoreboard.
 const places={
-  AL:['Sloss Furnaces',41,47,'truss'],
+  AL:['Sloss Furnaces',41,47,'tank'],
   AK:['Chugach Mountains',44,65],
   AZ:['Camelback Mountain',38,68,'balloons'],
   AR:['Junction Bridge',41,58,'mill'],
