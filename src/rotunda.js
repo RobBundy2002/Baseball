@@ -1,13 +1,13 @@
 // Virginia's left-center landmark, facing home plate across the terraces.
 // The portico, clock and dome reference UVA's Historic Structure Report,
 // figures 172–173. All geometry is original and shares the park batches.
-export const rotundaCenter=[-47,25,-166]
+export const rotundaCenter=[-43,26.6,-166]
 export function rotunda({box,beam,put,night}){
-  const [cx,,cz]=rotundaCenter
+  const [cx,cy,cz]=rotundaCenter
   const ivory='#fffdf3',stone='#d4c9b8',brick='#963927',shade='#69271c'
   const glass=night?'#ffcf80':'#2e4050'
   const yaw=.27,s=Math.sin(yaw),c=Math.cos(yaw)
-  const local=(x,y,z)=>[cx+c*x+s*z,y,cz-s*x+c*z]
+  const local=(x,y,z)=>[cx+c*x+s*z,y+cy-25,cz-s*x+c*z]
   const block=(color,x,y,z,w,h,d,rot=0)=>box(color,...local(x,y,z),w,h,d,yaw+rot)
   const rod=(color,a,b,r)=>beam(color,local(...a),local(...b),r)
   const disc=(color,y,d,h)=>put('drum',color,...local(0,y,0),d,h,d)

@@ -1,4 +1,5 @@
 import {boardLayout,signLocations,rearRail,towerX} from './video-wall.js'
+import {rotundaCenter} from './rotunda.js'
 import {bases,backstopRadius} from './ground.js'
 import {clamp} from './game.js'
 export function foulLimit(angle,pole){
@@ -72,7 +73,7 @@ export function landmark(g){
   face((d-.9)*Math.sin(a),-(d-.9)*Math.cos(a),-a,w+1.6,y-h/2-.8,y+h/2+.8,'Scoreboard')
   face(0,-cf-1.1,0,16,0,rearRail(team,12)[1],'Batter’s eye')
   for(const x of [-light,light])face(x,-122,Math.atan2(-x,110),11,30.55+team.seed%6,35.45+team.seed%6,'Light tower')
-  if(team.id==='VA')face(-43,-155,0,32,5,35,'Rotunda')
+  if(team.id==='VA')face(rotundaCenter[0]+4,rotundaCenter[2]+11,0,32,7,37,'Rotunda')
   for(const {point,y,a,w,h} of signLocations(team)){
     const [x,,z]=point(0,y,.393)
     face(x,z,-a,w,y-h/2,y+h/2,'Roof sign')

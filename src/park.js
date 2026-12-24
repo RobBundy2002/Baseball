@@ -1,4 +1,3 @@
-import {garden} from './garden.js'
 import {volcano,newYork} from './state-skylines.js'
 import {cap,deck,design} from './data/parks.js'
 import {seating,videoWall,rearRail,towerX} from './video-wall.js'
@@ -555,7 +554,17 @@ export function ballpark(team,time){
     }else put('leaf',['#316648','#497b37','#285740'][i%3],x,h*.51,z,h*.66,h*.86,h*.7)
   }
   // Landmarks framed just outside the batter's eye.
-  if(id==='VA')garden(cf,{box,beam,put,cylinder,night})
+  if(id==='VA'){
+    // Low, layered tree lines leave the middle open to the Blue Ridge.
+    const grove=random(1919)
+    for(let row=0;row<3;row++)for(let j=0;j<23;j++){
+      const x=-12+j*1.72+grove(),z=-cf-23-row*9-grove()*3
+      const h=14.1+row*1.95+Math.sin(x*.16+row*1.78)*1.8+grove()*1.12
+      const shade=['#295334','#375f3c','#32594b'][row]
+      put('leaf',shade,x,h-4.6,z,6+grove()*4,9.2,8,grove()*3)
+      if(!row)put('leaf',j%2?'#426a37':'#315431',x,12.86+grove(),z+4,4,3.8,4,grove()*3)
+    }
+  }
   pavilion(team,id==='VA'?cf:cf+17,{box,cylinder,beam,put,night})
   function ridge(profile,palette,snow){
     const points=[],tints=[],triangles=[],rng=random(team.seed+873)
