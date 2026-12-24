@@ -1,5 +1,5 @@
 import {stances} from './batting.js'
-import {skinTones,hairColors,athleteChoices,measurements} from './appearance.js'
+import {skinTones,hairColors,athleteChoices,measurements,gearFields} from './appearance.js'
 import {clubRoster,teams} from './data/teams.js'
 
 export const skills=['contact','power','speed','field','arm']
@@ -34,6 +34,12 @@ function originOf(id){
 export function validatePlayer(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Enter a player profile.')
   const out={}
+  for(const field of gearFields){
+    const color=input[field]
+    if(color===undefined)continue
+    if(typeof color!=='string'||(color!==''&&!/^#[0-9a-f]{6}$/i.test(color)))throw Error('Choose a gear color in #RRGGBB format or leave it blank for the default.')
+    out[field]=color.toLowerCase()
+  }
   for(const [field,palette] of [['skinTone',skinTones],['hairColor',hairColors]]){
     const v=input[field]
     if(v===undefined)continue

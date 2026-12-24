@@ -116,12 +116,18 @@ if (typeof window !== 'undefined' && import.meta.env.DEV && ['localhost','127.0.
   }
 }
 
+export function isLocalStarter(team,index){
+  if(index<0||index>=10)return false
+  const entry=localClubs[team.id]?.players?.[positionCodes[index]]
+  return !!(validLabel(entry?.name)&&entry.name.trim().includes(' '))
+}
+
 export function clubRoster(team,count=10) {
   const roster = makeRoster(team.rosterSeed, count)
   const players = localClubs[team.id]?.players
   if (players) roster.slice(0,10).forEach((person,i)=>{
     const entry = players[positionCodes[i]]
-    if (!validLabel(entry?.name) || !entry.name.trim().includes(' ')) return
+    if (!isLocalStarter(team,i)) return
     person.name = entry.name.trim()
     if (['man','woman'].includes(entry.model)) person.model = entry.model
     if (Number.isInteger(entry.skinTone) && entry.skinTone>=0 && entry.skinTone<skinTones.length) person.skinTone = entry.skinTone

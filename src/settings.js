@@ -1,6 +1,7 @@
 import {stances} from './batting.js'
 import './settings.css'
-import {skinTones,hairColors,measurements,athleteChoices,athleteFields} from './appearance.js'
+import {skinTones,hairColors,measurements,athleteChoices,athleteFields,gearFields} from './appearance.js'
+import {gearColors} from './kits.js'
 import {createPortrait} from './portrait.js'
 import {brand,icon,logo} from './art.js'
 import {teams,positionCodes} from './data/teams.js'
@@ -21,9 +22,15 @@ const choose=(key,label,person)=>'<label>'+label+'<select name="'+key+'">'+athle
   .map(v=>trackOption(v,v,person[key]===v)).join('')+'</select></label>'
 const sections=[
   ['Face & build',[['faceShape','Face shape'],['eyeColor','Eyes'],['hairStyle','Hair style'],['facialHair','Facial hair']]],
-  ['Equipment',[['eyeWear','Eyewear'],['gloveColor','Glove leather'],['batColor','Bat finish'],['guards','Batting guards'],['sleeves','Sleeves'],['cleats','Cleats']]],
-  ['Motion',[['battingStyle','Swing'],['pitchingStyle','Delivery'],['runningStyle','Running']]]
+  ['Equipment',[['eyeWear','Eyewear'],['gloveColor','Glove preset'],['batColor','Bat finish'],['guards','Batting guards'],['sleeves','Sleeves'],['cleats','Cleats']]],
+  ['Motion',[['battingStyle','Swing'],['pitchingStyle','Delivery'],['runningStyle','Running']]],
+  ['Gear colors',[]]
 ]
+const gearLabels={gloveLeather:'Glove leather',gloveLaces:'Glove laces',battingGloves:'Batting gloves',armSleeve:'Arm sleeve'}
+const gearPicker=()=>gearFields.map(k=>`<div class="ed-gear">
+  <label>${gearLabels[k]}<input type="color" name="${k}"></label>
+  ${button('auto-'+k,'Auto','','Restore default '+gearLabels[k].toLowerCase())}
+  </div>`).join('')+'<p class="ed-gear-hint">Choose a color to override the equipment preset. An arm color adds a sleeve. Auto restores the preset.</p>'
 const measure=(field,label,person)=>{
   const [min,max]=measurements[field]
   return '<label>'+label+'<input type="number" name="'+field+'" min="'+min+'" max="'+max+'" step="1" required value="'+person[field]+'"></label>'
@@ -43,13 +50,23 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     const prefs=JSON.parse(localStorage.getItem('slb:options'))
     team=teams[prefs.user?prefs.home:prefs.away]||team
   }catch{}
-  let portrait,side=false,camera='Face',section=0
+  let portrait,side=false,camera='Face',section=0,overrides={}
+  function syncGear(){
+    const fields=$('form').elements
+    const colors=gearColors({gloveColor:fields.gloveColor.value,sleeves:fields.sleeves.value,...overrides},team,true)
+    for(const key of gearFields){
+      fields[key].value=colors[key]??team.primary
+      const auto=$('[data-edit="auto-'+key+'"]')
+      auto.disabled=!overrides[key]
+      auto.textContent=overrides[key]?'Reset':'Auto'
+    }
+  }
   function preview(){
     const fields=$('form').elements
     const container=$('.ed-portrait')
     try{
       portrait??=createPortrait()
-      const look={...person,model:fields.model.value}
+      const look={...person,...overrides,model:fields.model.value}
       for(const k of ['skinTone','hairColor','number','height','weight']){
         if(fields[k].value!==''&&fields[k].validity?.valid!==false)look[k]=Number(fields[k].value)
       }
@@ -71,7 +88,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     section=index
     root.querySelectorAll('.ed-custom').forEach((el,i)=>el.hidden=i!==section)
     root.querySelectorAll('[data-edit^="section-"]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
-    setCamera(['Face','Field','Bat'][index])
+    setCamera(['Face','Field','Bat','Field'][index])
   }
   const announce=(message,error=false)=>{
     const el=$('.ed-message')
@@ -101,6 +118,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     const round=++revision
     const players=rosterFor(team)
     person=players[slot]
+    overrides=Object.fromEntries(gearFields.map(k=>[k,person[k]||'']))
     uploaded=false
     dirty=false
     const [city,state='']=person.hometown.split(', ')
@@ -151,6 +169,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
               </div>
               ${sections.map(([title,rows],i)=>`<div class="ed-custom" aria-label="${title}" ${section===i?'':'hidden'}>
                 ${i===0?measure('height','Height (in)',person)+measure('weight','Weight (lb)',person):''}
+                ${i===3?gearPicker():''}
                 ${rows.map(([k,label])=>choose(k,label,person)).join('')}
               </div>`).join('')}
             </div>
@@ -185,6 +204,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
       </div>
     </div>`
     root.querySelectorAll('[data-edit^="section-"]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===section)))
+    syncGear()
     preview()
     $('.ed-list').scrollTop=top
     $('[data-edit="cancel"]').disabled=true
@@ -280,6 +300,16 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     e.stopPropagation()
     const input=e.target
     if(input.name==='angle')return setCamera(input.value)
+    if(gearFields.includes(input.name)){
+      overrides[input.name]=input.value
+      edited()
+      syncGear()
+      return setCamera(input.name==='battingGloves'?'Bat':'Field')
+    }
+    if(input.name==='gloveColor'||input.name==='sleeves'){
+      overrides[input.name==='gloveColor'?'gloveLeather':'armSleeve']=''
+      syncGear()
+    }
     if(['model','number','skinTone','hairColor','stance','bats','throws',...athleteFields].includes(input.name)){
       edited()
       const views={battingStyle:'Bat',pitchingStyle:'Pitch',runningStyle:'Run',stance:'Bat',bats:'Bat',throws:'Pitch',
@@ -310,7 +340,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     data.hairColor=Number(fields.hairColor.value)
     for(const key of skills)data[key]=fields[key].valueAsNumber
     try{
-      const saved=savePlayer(team,slot,data)
+      const saved=savePlayer(team,slot,{...data,...overrides})
       render(saved.name+' saved.')
     }catch(err){announce(err.message,true)}
   }
@@ -327,6 +357,13 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     if(action==='prev'||action==='next')return navigate('team-'+((team.index+(action==='prev'?-1:1)+teams.length)%teams.length))
     if(action.startsWith('slot-'))return Number(action.slice(5))!==slot&&navigate(action)
     if(action.startsWith('section-'))return showSection(Number(action.slice(8)))
+    if(action.startsWith('auto-')){
+      const key=action.slice(5)
+      overrides[key]=''
+      syncGear()
+      edited()
+      return setCamera(key==='battingGloves'?'Bat':'Field')
+    }
     if(action==='rotate'){
       side=!side
       $('.ed-portrait').setAttribute('aria-pressed',String(side))
@@ -341,6 +378,8 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
       }
       inputs.city.value=team.city
       inputs.state.value=team.id
+      overrides=Object.fromEntries(gearFields.map(k=>[k,'']))
+      syncGear()
       preview()
       edited()
       announce('Default profile and ratings loaded. Save player to apply.')

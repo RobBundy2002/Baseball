@@ -152,9 +152,9 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
       key.position.set(-34+clock*58,time===0?35-clock*21:74-clock*30,25-clock*17)
       key.color.copy(startKey).lerp(warm,dusk)
     }
-    key.intensity=(time===2?1.6:2.05)*(1-cloud*.48-dusk*.22)
-    fill.intensity=(time===2?1.63:1.95)*(1-dusk*.2)
-    rim.intensity=1.3-cloud*.42
+    key.intensity=time===2?1.44:2.05*(1-cloud*.48-dusk*.22)
+    fill.intensity=(time===2?1.04:1.95)*(1-dusk*.2)
+    rim.intensity=time===2?1.39:1.3-cloud*.42
     fog.density=(time===2?.0037:.00335)+cloud*.0009
     fog.color.copy(haze).lerp(clouds,time===2?cloud*.05:cloud*.39).lerp(twilight,dusk*.49)
     return cloud
@@ -215,7 +215,7 @@ export function celebration(root,team,cf){
 // Thin, wind-driven showers appear as a front crosses a humid park.
 // Each segment wraps in the shader, keeping the buffer static.
 export function showers(root,team){
-  if(!['arctic','island','coast','tropical','forest','lake','bayou','bay'].includes(team.biome))return ()=>{}
+  if(!['arctic','island','coast','tropical','forest','lake','bayou','bay'].includes(team.biome))return ()=>0
   const rnd=random(team.seed+61),points=[]
   for(let i=0;i<9500;i++){
     const x=rnd()*182-91,z=rnd()*167-139,y=rnd()*43
@@ -244,5 +244,6 @@ export function showers(root,team){
     rain.visible=cloud>.69&&!economy
     time.value=t
     strength.value=Math.min(.36,Math.max(0,cloud-.69)*1.5)
+    return strength.value/.36
   }
 }

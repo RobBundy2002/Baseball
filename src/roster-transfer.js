@@ -1,20 +1,20 @@
-import {teams} from './data/teams.js'
+import {teams,isLocalStarter} from './data/teams.js'
 import {rosterFor,saveRoster,validatePlayer,skills,hasEdits} from './rosters.js'
 import {tracks} from './walkups.js'
-import {athleteFields,athleteChoices,measurements} from './appearance.js'
+import {athleteFields,athleteChoices,measurements,gearFields} from './appearance.js'
 
-const keys=['team','slot','firstName','lastName','model','hometown','number',...skills,'track','skinTone','hairColor','bats','throws','stance',...athleteFields]
+const keys=['team','slot','firstName','lastName','model','hometown','number',...skills,'track','skinTone','hairColor','bats','throws','stance',...athleteFields,...gearFields]
 const escapeCell=v=>'"'+String(v??'').replaceAll('"','""')+'"'
 const keyMap=new Map(keys.map(k=>[k.toLowerCase(),k]))
 const column=k=>keyMap.get(k.toLowerCase().replaceAll(' ',''))||
   ({name:'name',state:'team',club:'team',city:'hometown',gender:'model',jersey:'number'})[k.toLowerCase()]
 const models={woman:'woman',man:'man',girl:'woman',boy:'man',female:'woman',male:'man',f:'woman',m:'man',w:'woman'}
 
-export function rosterCsv(selected=null){
+export function rosterCsv(selected=null,localOnly=false){
   const rows=[keys.join(',')]
   for(const team of selected?[selected]:teams){
     rosterFor(team).forEach((p,i)=>{
-      if(!selected&&!hasEdits(p))return
+      if(localOnly?!isLocalStarter(team,i):!selected&&!hasEdits(p))return
       const values={...p,team:team.id,slot:i+1,track:p.track==='custom'?'':p.track}
       rows.push(keys.map(k=>escapeCell(values[k])).join(','))
     })
@@ -74,6 +74,7 @@ export function prepareImport(text,defaultTeam){
       }
       for(const k of [...skills,'number','skinTone','hairColor',...Object.keys(measurements)])if(input[k])patch[k]=Number(input[k])
       for(const k of ['bats','throws','stance',...Object.keys(athleteChoices)])if(input[k])patch[k]=input[k]
+      for(const k of gearFields)if(k in input)patch[k]=input[k]
       if(input.hometown)patch.hometown=input.hometown
       if('track' in input){
         if(input.track&&!tracks.some(t=>t.id===input.track))throw Error('Unknown walk-up track.')
@@ -111,6 +112,7 @@ export function transferRoster(team,onSaved){
   const modal=document.createElement('dialog')
   modal.className='transfer'
   document.body.append(modal)
+  const localCount=teams.reduce((total,club)=>total+club.roster.filter((_,i)=>isLocalStarter(club,i)).length,0)
   modal.innerHTML=`<div class="sheet">
     <div class="sheethead"><h2>Roster files</h2><button class="close" aria-label="Close">×</button></div>
     <p>Paste one full name per line for ${team.state}. For multiple teams, use name, state, model, hometown and jersey number in that order. Only the name is required.</p>
@@ -122,6 +124,7 @@ export function transferRoster(team,onSaved){
     <div class="actions"><button data-cmd="apply" class="primary" hidden>Save roster</button></div>
     <h3>Export CSV</h3><p>Keep your roster private or move it between browsers. Personal audio files stay on this device. Reattach them after importing.</p>
     <div class="actions"><button data-cmd="team">Download ${team.id} roster</button><button data-cmd="all">Download all edited players</button></div>
+    ${localCount?`<p>Private roster · ${localCount} local starters with their names, appearance and ratings. Only send this file to people you trust.</p><div class="actions"><button data-cmd="private">Download ${localCount} private players</button></div>`:''}
   </div>`
   const find=q=>modal.querySelector(q),area=find('textarea'),file=find('input')
   const status=find('[role=status]'),changes=find('.changes'),save=find('[data-cmd=apply]')
@@ -142,12 +145,12 @@ export function transferRoster(team,onSaved){
     const cmd=e.target.dataset.cmd
     try{
       if(cmd==='load')file.click()
-      if(cmd==='team'||cmd==='all'){
-        const csv=rosterCsv(cmd==='team'?team:null)
+      if(cmd==='team'||cmd==='all'||cmd==='private'){
+        const csv=rosterCsv(cmd==='team'?team:null,cmd==='private')
         if(!csv.includes('\n')){status.textContent='There are no edited players to export.';return}
         const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
         const link=document.createElement('a')
-        link.href=url;link.download='SLB-'+(cmd==='team'?team.id:'custom')+'-roster.csv';link.click()
+        link.href=url;link.download='SLB-'+(cmd==='team'?team.id:cmd==='private'?'private':'custom')+'-roster.csv';link.click()
         setTimeout(()=>URL.revokeObjectURL(url),30000)
       }
       if(cmd==='preview'){

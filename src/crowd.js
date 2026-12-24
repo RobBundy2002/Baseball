@@ -1,19 +1,42 @@
 import * as T from 'three'
+import {canvasTex} from './ground.js'
+
+// Use the scoring frame, so replay seeking cannot restart a second wave.
+export function homeRunWave(g){
+  const p=g?.play
+  if(!p?.homer||g.phase!=='result')return null
+  const [x,z]=p.pos||[g.ball?.[0]||0,g.ball?.[2]??-120]
+  const r=Math.max(1,Math.hypot(x,z))
+  const projected=p.flight&&p.air?p.flight(p.air):r+6
+  const scale=Math.min(r+17,Math.max(r+3,projected))/r
+  return {x:x*scale,z:z*scale,age:g.age}
+}
+export function responseAt(wave,x,z){
+  if(!wave)return 0
+  const elapsed=wave.age-Math.hypot(x-wave.x,z-wave.z)/66
+  const smooth=x=>x*x*(3-2*x)
+  const clamp=x=>Math.min(1,Math.max(0,x))
+  return smooth(clamp(elapsed/.32))*(1-smooth(clamp((elapsed-1.09)/.86)))
+}
 const easeFoul=t=>Math.max(0,Math.sin(Math.min(1,t/1.45)*Math.PI))
 
 // The lower terrace behind home gets seated figures with jointed arms.
 // Grouping the rest by section keeps the cost to nine instanced draws.
-export function populate(root,fans,tint,hue){
+export function populate(root,fans,tint,hue,id='SLB'){
   const clock={value:0},cheers={value:0}
   const target={value:new T.Vector3()},contact={value:0}
-  const crowd=[]
+  const crowd=[],impact={value:new T.Vector3(0,0,-1)}
+  const showSigns=supporters(root,fans,hue,id)
   root.userData.animate=(t,cheer=0,g,economy=false)=>{
     for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
     clock.value=t
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
     // The nearest sections stand and track the ball over the railing.
-    const play=g?.play,ball=g?.ball
+    const play=g?.play,ball=g?.ball,hit=homeRunWave(g)
+    if(hit)impact.value.set(hit.x,hit.z,hit.age)
+    else impact.value.z=-1
+    showSigns(t,cheers.value,hit)
     if(play&&ball&&!play.throw&&play.holder<0&&ball[1]>1.7){
       target.value.set(...ball)
       contact.value=1
@@ -35,16 +58,19 @@ export function populate(root,fans,tint,hue){
     shader.uniforms.cheers=cheers
     shader.uniforms.hitPoint=target
     shader.uniforms.contactStrength=contact
+    shader.uniforms.homerImpact=impact
     shader.vertexShader=`
       attribute vec3 skinTone;
       attribute vec4 headwear;
       attribute vec2 part;
       uniform float stadiumTime, cheers, contactStrength;
-      uniform vec3 hitPoint;
+      uniform vec3 hitPoint,homerImpact;
     `+shader.vertexShader
       .replace('#include <color_vertex>',`
         vec3 accent=part.y>0.5 ? headwear.rgb : vec3(.019,.033,.065);
         vColor=vec4(instanceColor*color.r + skinTone*color.g + accent*color.b,1.);
+        if(part.y>2.5)vColor.rgb=color;
+        if(part.y>3.5)vColor.rgb=mix(vec3(.94,.88,.66),vec3(.015,.025,.047),step(.39,instanceColor.g));
       `)
       .replace('#include <begin_vertex>',`
         vec3 transformed=position;
@@ -53,8 +79,16 @@ export function populate(root,fans,tint,hue){
         float impulse=max(0.,sin(phase+stadiumTime*6.3));
         vec3 toward=hitPoint-instanceMatrix[3].xyz;
         float reach=contactStrength*(1.-smoothstep(3.,12.,length(toward)));
-        float energy=max(reach,cheers*smoothstep(.1,.78,fract(phase*.47)));
-        if(part.y>1.5 && headwear.a<.5) transformed=vec3(0.,.951,.036);
+        float surge=0.;
+        if(homerImpact.z>=0.){
+          float delay=distance(instanceMatrix[3].xz,homerImpact.xy)/66.;
+          float lag=homerImpact.z-delay;
+          surge=smoothstep(0.,.32,lag)*(1.-smoothstep(1.09,1.95,lag));
+        }
+        float ordinary=cheers*smoothstep(.1,.78,fract(phase*.47));
+        float energy=max(reach,max(surge,ordinary*(homerImpact.z>=0.?.34:1.)));
+        if(part.y>1.5&&part.y<2.5&&headwear.a<.5)transformed=vec3(0.,.951,.036);
+        if(part.y>2.5&&part.y<3.5&&fract(phase*.66)<.64)transformed=vec3(.132,.418,.22);
         if(part.x!=0.){
           // Pivot around the shoulder. Some fans clap, others reach overhead.
           vec3 shoulder=vec3(part.x*.198,.73,.01);
@@ -73,7 +107,7 @@ export function populate(root,fans,tint,hue){
         transformed.z+=.043*lift*sin(phase+stadiumTime*1.27);
         transformed.z+=reach*.27*lift;
         transformed.x+=reach*clamp(dot(toward,instanceMatrix[0].xyz)*.08,-.23,.23)*lift;
-        transformed.y+=reach*.22*lift;
+        transformed.y+=(reach*.22+surge*(.25+.12*impulse))*lift;
       `)
   }
   const caps=[hue,'#0c1d32','#f0e8d2','#183359',hue]
@@ -138,8 +172,16 @@ function spectator(close){
     form(navy,[[.954,.12,.125,.025],[1.016,.119,.129,.025],[1.067,.094,.107,.026],[1.092,.03,.033,.02],[1.093,.001,.001,.02]],10,0,0,1)
     form(navy,[[.959,.126,.084,.147],[.972,.132,.086,.144],[.98,.008,.011,.146]],9,0,0,2)
     form(navy,[[.839,.079,.066,-.028],[.98,.116,.09,-.019]],9,0,0,1)
+    // Contrasting placket, team chest stripe and sewn sleeve cuffs.
+    form(navy,[[.417,.007,.006,.147],[.696,.008,.005,.145]],4,0,0,4)
+    form(navy,[[.613,.206,.138,.011],[.643,.215,.139,.011]],10,0,0,4)
+    form(navy,[[.651,.037,.007,.139],[.696,.032,.007,.128]],5,.085,0,4)
+    form([.245,.074,.02],[[.369,.037,.021,.246],[.425,.08,.063,.254],[.513,.073,.046,.265]],6,.126,1,3)
+    for(let i=0;i<4;i++)form([.36,.119,.035],[[.464,.023,.026,.269],[.534,.023,.029,.266],[.56,.012,.018,.262]],5,.071+i*.038,1,3)
     for(const s of [-1,1]){
       form(navy,[[.903,.003,.004,.14],[.911,.012,.01,.14],[.924,.004,.003,.14]],5,s*.045)
+      form(navy,[[.931,.022,.01,.135],[.94,.027,.008,.134]],5,s*.046)
+      form([.18,.36,.14],[[.857,.009,.007,.137],[.87,.043,.007,.133]],5,s*.053)
       form(face,[[.857,.009,.01,.023],[.893,.024,.022,.015],[.922,.008,.007,.02]],5,s*.105)
       form(shirt,[[.537,.073,.077,.036],[.683,.085,.086,.016],[.728,.069,.066],[.757,.016,.02]],7,s*.206,s)
       form(trim,[[.533,.076,.081,.04],[.56,.079,.083,.033]],7,s*.206,s)
@@ -187,4 +229,45 @@ function terrace(){
   geo.setAttribute('part',new T.Float32BufferAttribute(parts,2))
   geo.setIndex(indices);geo.computeVertexNormals()
   return geo
+}
+
+// Signs are kept outside the center pitch sightline. The holders' cards
+// bob above the rail on the same delayed reaction as their neighbors.
+function supporters(root,fans,hue,id){
+  const rows=fans.filter(([[x,y,z],,,,,close])=>{
+    const index=Math.sin(x*89.31+y*67.43+z*33.25)*4289
+    return close&&Math.abs(x)>4.6&&index-Math.floor(index)<.032&&y>3.1
+  })
+  if(!rows.length)return ()=>{}
+  const map=canvasTex(768,128,c=>{
+    for(let i=0;i<3;i++){
+      c.fillStyle='#fff3c5';c.fillRect(0,0,256,128)
+      c.fillStyle=hue;c.fillRect(5,5,246,118)
+      c.fillStyle=['#122039','#ffed9b','#f2f3fe'][i];c.fillRect(14,16,228,96)
+      c.fillStyle=['#fff4df','#803148','#22314e'][i];c.textAlign='center'
+      c.font='italic 900 81px sans-serif'
+      c.fillText(['GO '+id,'K !','LET’S GO'][i],126,93,212)
+      c.translate(256,0)
+    }
+  })
+  const material=new T.MeshBasicMaterial({map})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',
+      '#include <uv_vertex>\n vMapUv.x=(vMapUv.x+float(gl_InstanceID%3))/3.;')
+  }
+  const mesh=new T.InstancedMesh(new T.PlaneGeometry(.716,.351),material,rows.length)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  const temp=new T.Object3D()
+  root.add(mesh)
+  return (t,cheer,wave)=>{
+    rows.forEach(([[x,y,z],rot,size],j)=>{
+      const phase=t*2.63+j*.74
+      const lift=wave?responseAt(wave,x,z):cheer*(.68+.32*Math.cos(phase))
+      temp.rotation.set(-.053,rot,Math.sin(phase)*.121,'YXZ')
+      temp.position.set(x+.38*Math.sin(rot),y+size*(.614+lift*.71+.022*Math.sin(phase)),z+.38*Math.cos(rot))
+      temp.updateMatrix()
+      mesh.setMatrixAt(j,temp.matrix)
+    })
+    mesh.instanceMatrix.needsUpdate=true
+  }
 }

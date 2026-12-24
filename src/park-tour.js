@@ -7,9 +7,9 @@ import {turfCut} from './turf.js'
 import {times} from './park.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot']
 const vector=a=>new Vector3(...a)
-export function parkCamera({dugouts,pens,cf},angle,t,aspect){
+export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
   const slide=Math.sin(t*.16)
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
   if(angle===1)return frame([slide*6,12,-4],[0,17,-126],31,42)
@@ -22,6 +22,10 @@ export function parkCamera({dugouts,pens,cf},angle,t,aspect){
     return frame(P(2.4+slide*.65,3.16,3.94),P(-8.53,1.14,2.02),27)
   }
   if(angle===6)return frame([-24+slide*2,28,-79],rotundaCenter,28,35)
+  if(angle===7||angle===8){
+    const [pos,focus,fov]=angle===7?arrival(.5-.5*Math.cos(t*.33)):stretch(t)
+    return [pos,focus,Math.min(82,Math.max(fov,(angle===7?61:34)/aspect))]
+  }
   if(angle===5)return frame([slide*6,128,-28],[0,0,-61],62,82)
   if(angle===4)return frame([8*slide,6,-cf+4],[0,5,-15],27,32)
   return frame([-15+slide*12,23,24],[1,6,-49],53,70)
@@ -61,7 +65,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   }
   function cut(index){
     angle=index
-    root.classList.toggle('tour-landmark',angle===6)
+    root.classList.toggle('tour-landmark',angle>=6)
     for(const b of root.querySelectorAll('.tour-nav div button'))b.setAttribute('aria-pressed',+b.dataset.tour===angle)
   }
   function act(action){
@@ -77,8 +81,9 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     if(e.target.tagName==='SELECT'&&e.key!=='Escape')return
     if(e.key==='Escape')act('exit')
     else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-      const n=club.id==='VA'?angles.length:angles.length-1
-      cut((angle+(e.key==='ArrowRight'?1:-1)+n)%n)
+      const actions=angles.map((_,i)=>i).filter(i=>i!==6||club.id==='VA')
+      const next=actions.indexOf(angle)+(e.key==='ArrowRight'?1:-1)
+      cut(actions[(next+actions.length)%actions.length])
     }
   }
   root.onclick=e=>act(e.target.closest('button')?.dataset.tour)

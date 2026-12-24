@@ -105,13 +105,24 @@ export function myGames(s){
   return [...s.days,...s.bracket].map(day=>day.find(g=>belongs(s,g))).filter(Boolean)
 }
 
+// Games in a round are resolved together. During a live game we can report
+// the last completed round, or the scheduled pairings on opening day.
+export function outOfTown(s,day=Math.max(0,s.days.length+s.bracket.length-1)){
+  const regular=day<rounds
+  const finals=regular?s.days[day]:s.bracket[day-rounds]
+  const games=finals??(regular?schedule(day,s.year):day===s.days.length+s.bracket.length?fixtures(s):[])
+  const name=regular?'Day '+(day+1):stages[day-rounds]
+  return {day,label:name+(finals?' · Final':' · Scheduled'),games:games.filter(g=>!belongs(s,g))
+    .map(([a,h,ar,hr])=>({away:teams[a].id,home:teams[h].id,...(finals?{awayRuns:ar,homeRuns:hr}:{})}))}
+}
+
 export function nextMatch(s){
   const fixture=fixtures(s).find(g=>belongs(s,g))
   if(!fixture)return null
   const [a,h]=fixture
   const fixtureId=[s.id,s.year,s.days.length,s.bracket.length,a,h].join('-')
   return {away:teamFor(s,a,true),home:teamFor(s,h,true),user:s.club===a?0:1,level:s.level,innings:s.innings,time:s.time,
-    franchise:true,fixtureId}
+    franchise:true,fixtureId,outOfTown:outOfTown(s)}
 }
 
 

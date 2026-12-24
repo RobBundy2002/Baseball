@@ -117,11 +117,27 @@ export function field(team){
     ctx.putImageData(im,0,0)
   })
   noise.wrapS=noise.wrapT=T.RepeatWrapping
+  const moisture={value:0}
   mat.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:noise}
-    shader.fragmentShader='uniform sampler2D grain;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.rgb *= mix(vec3(1.),texture2D(grain,vMapUv*vec2(74.,56.)).rgb,0.46);')
+    shader.uniforms.moisture=moisture
+    shader.fragmentShader='uniform sampler2D grain; uniform float moisture;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        float grainValue=texture2D(grain,vMapUv*vec2(74.,56.)).r;
+        float clay=smoothstep(.03,.105,diffuseColor.r-diffuseColor.g);
+        float damp=moisture*clay;
+        diffuseColor.rgb *= mix(1.,grainValue,.46)*(1.-damp*.39);`)
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.13+.18*grainValue,damp);`)
+      .replace('#include <opaque_fragment>',`
+        vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
+        float sheen=pow(1.-abs(ray.y),3.)*(.38+.62*grainValue);
+        vec3 reflection=mix(vec3(.26,.34,.43),vec3(.82,.89,1.),smoothstep(.04,.7,ray.y));
+        outgoingLight=mix(outgoingLight,reflection,.36*damp*sheen);
+        #include <opaque_fragment>`)
   }
   const field=new T.Mesh(new T.PlaneGeometry(256,192),mat)
+  field.name='turf';field.userData.moisture=moisture
   field.userData.noise=noise
   field.rotation.x=-Math.PI/2
   field.position.z=-57

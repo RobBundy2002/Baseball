@@ -1,15 +1,16 @@
 import {canvasTex} from './ground.js'
 import {logo} from './art.js'
+import {kitColors} from './kits.js'
 import {appearanceSeed,skinTones,hairColors} from './appearance.js'
 
 // A small illustrated headshot shares the selected face, hair, skin tone,
 // cap and accessories. Draw directly into the scoreboard texture instead
 // of running a second renderer while a pitch is in progress.
-function drawHitter(c,club,player){
+function drawHitter(c,club,player,home){
   const seed=appearanceSeed(player.id)
   const skin=skinTones[player.skinTone]??skinTones[(seed>>>2)%6]
   const hair=hairColors[player.hairColor]??hairColors[(seed>>>12)%6]
-  const dark='#0b182a',accent=club.primary
+  const dark='#0b182a',{cap,cloth,trim:accent}=kitColors(club,home)
   const shape=(d,color)=>{c.fillStyle=color;c.fill(new Path2D(d))}
   const oval=(x,y,w,h,color)=>{
     c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill()
@@ -17,7 +18,7 @@ function drawHitter(c,club,player){
   c.save();c.translate(146,272)
   const longHair=['Ponytail','Braid','Bun'].includes(player.hairStyle)||player.hairStyle==='Auto'&&player.model==='woman'
   if(longHair)oval(0,4,88,110,hair)
-  shape('M-134 170L-125 115Q-111 91 -40 79H40Q111 91 125 115L134 170Z',dark)
+  shape('M-134 170L-125 115Q-111 91 -40 79H40Q111 91 125 115L134 170Z',cloth)
   shape('M-37 50H37V83L0 126L-37 83Z',skin)
   shape('M-115 124L-44 82L0 129L44 82L115 124L55 102L0 152L-55 102Z',accent)
   c.scale(player.faceShape==='Rounded'?1.09:player.faceShape==='Long'?.9:1,1)
@@ -39,9 +40,9 @@ function drawHitter(c,club,player){
     c.globalAlpha=1
   }
   if(['Beard','Goatee','Mustache'].includes(player.facialHair))shape('M-33 42L-14 27H14L33 42L0 36Z',hair)
-  shape('M-78 -47Q-75 -134 0 -135Q75 -134 78 -47Z',dark)
+  shape('M-78 -47Q-75 -134 0 -135Q75 -134 78 -47Z',cap)
   shape('M-83 -41Q0 -83 83 -41L70 -29Q0 -50 -70 -29Z',accent)
-  c.font='italic 900 65px "Barlow Condensed",sans-serif';c.fillStyle=accent;c.fillText(club.id,0,-90,92)
+  c.font='italic 900 65px "Barlow Condensed",sans-serif';c.fillStyle=cap===accent?'#fffbee':accent;c.fillText(club.id,0,-90,92)
   c.restore()
 }
 
@@ -138,7 +139,22 @@ export function scoreboard(team) {
       rect(x,39,256,10,team.primary)
       rect(x,57,256,5,team.primary)
     }
-    text(team.stadium.toUpperCase(),720,48,74,830,white,true)
+    const town=state?.town
+    if(town?.games?.length){
+      rect(0,0,1440,96,'#112239')
+      rect(0,0,308,96,'#1d3347')
+      text('OUT OF TOWN',154,25,43,282,gold,true)
+      text(town.label.toUpperCase(),154,68,35,278,white)
+      const count=Math.min(3,town.games.length)
+      const width=1132/count
+      for(let i=0;i<count;i++){
+        const game=town.games[(state.start+i)%town.games.length]
+        const {away,home,awayRuns:a,homeRuns:h}=game
+        if(i)rect(308+width*i,20,3,56,'#405470')
+        const matchup=a==null?away+'  @  '+home:away+'  '+a+'  –  '+h+'  '+home
+        text(matchup,308+width*(i+.5),49,64,width-36)
+      }
+    }else text(team.stadium.toUpperCase(),720,48,74,830,white,true)
     const away=state?.teams[0]
     for(const side of [0,1]){
       const club=side||!away?team:away
@@ -156,7 +172,7 @@ export function scoreboard(team) {
     if(away){
       const {teams,runs,half,inning,balls,strikes,outs,message,hitter,line,pitches}=state
       if(hitter){
-        drawHitter(c,teams[half],hitter)
+        drawHitter(c,teams[half],hitter,half===1)
         rect(14,367,261,78,teams[half].primary)
         text('#'+hitter.number+'   '+hitter.bats+'HB',144,402,67,242,'#071528',true)
         rect(1168,114,258,326,'#0c1a2c')
@@ -199,6 +215,7 @@ export function scoreboard(team) {
   function update(game,message){
     const hitter=game?.replay?null:game?.hitter
     state=game&&{teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
+      town:game.opts?.outOfTown,start:3*Math.floor(((game.score?.[0]?.pitches||0)+(game.score?.[1]?.pitches||0))/2),
       hitter,line:game.stats?.get(hitter?.id)??{ab:0,h:0,hr:0,bb:0},
       pitches:game.score?.[1-game.half]?.pitches??0,
       balls:game.balls,strikes:game.strikes,outs:game.outs,message}

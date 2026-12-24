@@ -36,6 +36,14 @@
 .fr-choose{grid-template-columns:minmax(320px,2fr) minmax(0,3fr)}
 .fr-panel{border:1px solid var(--edge);border-radius:14px;padding:clamp(14px,2vw,24px);background:var(--panel);box-shadow:0 12px 28px #01091342;min-width:0}
 .fr-panel>p,.fr-panel>.fr-row+.fr-fixture{margin-top:12px}
+.fr-town .fr-controls{max-width:100%}
+.fr-town select{max-width:100%}
+.fr-scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px;margin-top:14px}
+.fr-scores>div{background:#061325;border:1px solid var(--edge);border-radius:6px;padding:8px}
+.fr-scores span{display:flex;justify-content:space-between;align-items:center;padding-left:6px;border-left:4px solid var(--club);font:700 1.13rem/1.1 var(--display);color:var(--mist)}
+.fr-scores span+span{margin-top:5px}
+.fr-scores .fr-winner{color:var(--lime)}
+@media(max-width:575px){.fr-scores{grid-template-columns:repeat(4,minmax(0,1fr))}.fr-scores>div{padding:6px 4px}.fr-scores span{font-size:1rem;padding-left:4px}}
 .fr-pick,.fr-bill{
   background:radial-gradient(ellipse 88% 100% at 50% 0%,color-mix(in srgb,var(--team) 29%,transparent),transparent),
     repeating-linear-gradient(114deg,#e5eff805 0 3px,transparent 3px 29px),#0a192bf7;

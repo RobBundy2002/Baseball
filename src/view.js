@@ -2,6 +2,7 @@ import {appearanceKey} from './appearance.js'
 import {fieldScale,diveExtension,smooth} from './fielding.js'
 import {impactTime,batPhase,boxOffset,boxDepth} from './batting.js'
 import * as T from 'three'
+import {fieldEffects} from './field-effects.js'
 import {ballpark,dispose} from './park.js'
 import {moundHeight} from './pitching.js'
 import {player,catcherRelease} from './player.js'
@@ -73,6 +74,7 @@ export class View {
     this.currentPark=key
     if(this.park)dispose(this.park)
     this.park=ballpark(team,time)
+    this.effects=fieldEffects(this.park)
     this.scene.fog=this.park.userData.fog;this.scene.add(this.park)
   }
   shot(pos,focus,fov){
@@ -141,6 +143,7 @@ export class View {
       if(this.slowFrames>=9){this.economy=true;this.resize()}
     }
     this.park.userData.animate?.(t,g?.active||g?.phase==='result'&&!!g.play?1:0,g,this.economy)
+    this.effects(g)
     this.cursor.visible=this.drop.visible=this.baseball.visible=this.shade.visible=false
     this.ghosts.forEach(o=>o.visible=false)
     this.flags.forEach(o=>o.hidden=true)
@@ -184,7 +187,13 @@ export class View {
       if(g.replaySeek){this.trace=[];this.lastPlay=null}
       const replaySnap=g.replay&&(g.replaySeek||this.lastReplayAngle!==g.replayAngle)
       this.lastReplayAngle=g.replayAngle
-      if(intro>.64&&intro<.89){
+      const readyTime=g.phase==='ready'&&!intro?g.age:-1
+      const sequence=g.score[1-g.half].pitches
+      if(intro&&intro<.265&&this.park.userData.arrival){
+        this.shot(...this.park.userData.arrival(intro/.265))
+      }else if(g.phase==='change'&&g.inning===7&&g.half===1&&this.park.userData.stretch){
+        this.shot(...this.park.userData.stretch(g.age))
+      }else if(intro>.64&&intro<.89){
         const slide=(intro-.64)*4
         this.shot(vec(3.9-2*slide,1.22,-14.3),vec(0,1.04,-18.44),26)
       }else if(atRail){
@@ -329,7 +338,13 @@ export class View {
               clamp(1.027+.432*g.pitch.y,.24,1.63),.542-.11*frame)
           }
         }
-        o.pose(t,{speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive})
+        const distance=p?.delivery?.index===i?Math.hypot(p.delivery.destination[0]-loc[0],p.delivery.destination[1]-loc[1]):0
+        const catchAge=live&&p.holder===i?playTime-p.pickup.at:
+          returning&&i===1?g.age:returning&&i===0?g.age-1.487:-1
+        const firstStretch=live&&Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])<.45?
+          p.throw?.receiver===i&&p.throw.base===1?reach:
+          p.holder===i&&p.pickup?.base===1?1-smooth(catchAge/.26):0:0
+        o.pose(t,{distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive})
       }
       const bat=this.batter
       bat.root.visible=!live
@@ -338,7 +353,7 @@ export class View {
       const load=g.pitch?smooth((pitchTime/g.pitch.wind-.49)/.62)*(1-smooth((pitchTime-g.pitch.wind-g.pitch.travel+.16)/.36)):0
       const target=[g.pitch?.x||0,g.pitch?.y||0]
       const handEye=(g.swing?.onPlane?target:g.swing?.aim||[0,0]).map((v,i)=>clamp(v,-1.68,1.68)*(i===0?batSide:1))
-      bat.pose(t,{walk,speed:walk*dt*1.87,swing,load,bunt:g.swing?.bunt,power:g.swing?.power,aim:handEye,recover:after?smooth((g.age-.51)/.77):0})
+      bat.pose(t,{readyTime:walk?-1:readyTime,sequence,walk,speed:walk*dt*1.87,swing,load,bunt:g.swing?.bunt,power:g.swing?.power,aim:handEye,recover:after?smooth((g.age-.51)/.77):0})
       for(let i=0;i<4;i++){
         const runner=this.runners[i]
         if(!runner)continue
@@ -391,6 +406,7 @@ export class View {
         else this.trace=[]
       }else this.trace=[]
     }
+    this.park.userData.floodShadows?.(this.crew)
     this.renderer.render(this.scene,this.camera)
   }
 }

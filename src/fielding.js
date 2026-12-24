@@ -17,11 +17,11 @@ export function throwSetup(distance,arm){
   return (.185+.097*smooth(distance/25))*(1+(70-arm)*.002)
 }
 
-export function throwPath(start,target,side){
+export function throwPath(start,target,side,first=false){
   const dx=target[0]-start[0],dz=target[1]-start[1]
   const length=Math.max(.001,Math.hypot(dx,dz))
   const [x,y,z]=throwRelease.map(n=>n*fieldScale)
-  const reach=Math.min(.69,length*.24)
+  const reach=Math.min(first?1.24:.69,length*.24)
   return {
     release:[start[0]+(dz*x*side+dx*z)/length,y+.01,start[1]+(dz*z-dx*x*side)/length],
     pocket:[target[0]-dx*reach/length,1.36,target[1]-dz*reach/length]

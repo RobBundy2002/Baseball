@@ -56,3 +56,11 @@ dialog.boxscore{width:min(96vw,1100px)}
  .menu .headline h1{font-size:7.2vh}
  .menu .ratings{margin:1.5vh 6%}
 }
+
+.change.seventh{justify-content:end;padding:2vh 3vw;background:linear-gradient(transparent 45%,#061525df)}
+.change.seventh .scroll,.change.seventh .mascot{display:none}
+.change.seventh h2{font-size:clamp(24px,4vh,44px);margin:0}
+@media(max-width:540px){
+ .mode-picker{flex-wrap:wrap;justify-content:center;max-width:95vw;font-size:.7rem}
+ .mode-picker button,.mode-picker span{padding:6px 4px}
+}

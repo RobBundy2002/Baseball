@@ -141,6 +141,18 @@
 .settings .ed-card .ed-areas button[aria-pressed=true]:not(.primary){background:#243449;color:var(--lime);box-shadow:inset 0 -2px var(--lime)}
 .ed-custom:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .ed-custom select{font-size:.95rem}
+.ed-custom:has(.ed-gear):not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+.ed-gear{display:flex;align-items:end;gap:6px}
+.ed-gear label{flex:1}
+.settings .ed-gear input[type=color]:not([type=range],[type=radio]){padding:3px;cursor:pointer}
+.settings .ed-gear input::-webkit-color-swatch{border:0;border-radius:4px}
+.settings .ed-card .ed-gear button:not(.primary){font-size:.86rem;padding:7px;min-width:52px}
+.ed-gear-hint{grid-column:1/-1;font-size:.86rem;line-height:1.35;color:var(--mist)}
+@media(max-width:480px){
+  .ed-areas{flex-wrap:wrap}
+  .settings .ed-card .ed-areas button:not(.primary){flex:1 1 46%}
+  .ed-gear label{white-space:nowrap}
+}
 @media(max-width:940px){
   .ed-custom:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
 }

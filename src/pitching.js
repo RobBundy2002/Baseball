@@ -90,9 +90,18 @@ const elbow=track([
   [1.8,-.89,-.7,-.58],[2.38,-.94,-1,-.54]
 ])
 
-export function pitchingPose(t,stretch=false){
-  const [x,y,z,hipYaw,turn,lean,tilt]=body(t)
+const cycle=(t,start,end)=>{
+  const u=Math.max(0,Math.min(1,(t-start)/(end-start)))
+  return u*u*(3-2*u)
+}
+
+// The style channels fade to zero before foot strike. The follow-through
+// starts only once the ball has left the hand. Keep the clock, lead foot
+// plant, arm slot and ball release independent of the pitcher's style.
+export function pitchingPose(t,stretch=false,style='Classic',signature=.5){
+  let [x,y,z,hipYaw,turn,lean,tilt]=body(t)
   const lead=stride(t),rear=push(t)
+  const throwing=hand(t),pocket=glove(t)
   const lift=Math.max(0,(lead[1]-.069)/.56)
   // With runners aboard, shorten the knee lift without changing the plant.
   if(stretch && t<.86){
@@ -101,6 +110,42 @@ export function pitchingPose(t,stretch=false){
     lead[3]+=.452*lift
     lead[4]-=.29*lift
   }
+  const high=style==='High kick',quick=style==='Slide step',rock=style==='Rock back'
+  const gather=cycle(t,.105,.37)*(1-cycle(t,.41,.795))
+  const weight=stretch?.55:1
+  if(high){
+    lead[1]+=.147*gather*weight
+    lead[0]-=.078*gather*weight
+    x-=.035*gather
+    turn-=.16*gather
+  }else if(quick){
+    lead[1]-=.67*lift*(stretch?.315:.56)
+    lead[0]+=.124*gather
+    lead[4]-=.25*lift
+    turn+=.365*gather
+  }else if(rock){
+    z-=.154*gather*weight
+    lean-=.18*gather
+    turn-=.19*gather
+  }
+  // A high hand break, a chest-high pause or a quick belt-level set.
+  const hitch=cycle(t,0,.15)*(1-cycle(t,.15,.42))
+  for(const fist of [throwing,pocket]){
+    fist[1]+=(rock?.27:quick?-.164:high?.105:0)*gather+
+      (.26*signature-.105)*hitch*weight
+    fist[2]+=(rock?-.172:quick?.05:0)*gather+.072*hitch
+  }
+  const follow=cycle(t,1.015,1.255)*(1-cycle(t,1.255,1.65))
+  const sweep=follow*(high?1:quick?-.7:rock?.62:signature-.35)
+  rear[0]-=.152*sweep
+  rear[1]+=.16*sweep
+  rear[3]+=.28*sweep
+  turn+=.152*sweep
+  lean+=.08*sweep
+  tilt+=.073*sweep
+  throwing[0]+=.072*sweep
+  throwing[1]-=.087*sweep
+  throwing[2]+=(.146-.21*signature)*follow
   return {hip:[x,y,z],hipYaw,turn,lean,tilt,lead,rear,lift,
-    hand:hand(t),glove:glove(t),elbow:elbow(t)}
+    hand:throwing,glove:pocket,elbow:elbow(t)}
 }

@@ -35,7 +35,7 @@ function matchTeam(t,franchise){
 export class Game {
   constructor(opts,sound){
     this.opts=opts
-    this.teams=[opts.away,opts.home].map(t=>matchTeam(t,opts.franchise));this.sound=sound
+    this.teams=[opts.away,opts.home].map((t,i)=>matchTeam({...t,kit:i?opts.homeKit:opts.awayKit},opts.franchise));this.sound=sound
     this.stats=new Map()
     this.players=this.teams.map(t=>[...t.roster,...t.bench,...t.pen])
     this.drill={pitches:0,success:0}
@@ -429,7 +429,7 @@ export class Game {
         this.spaceRunners()
       }
     }else if(k==='shift'&&p.holder<0&&!p.throw&&!p.dive){
-      p.dive={start:this.age,index:p.selected}
+      p.dive={start:this.age,index:p.selected,origin:this.fielders[p.selected].slice()}
       this.sound('slide')
     }else if(/^[1234]$/.test(k)){
       p.queue=Number(k);p.manualThrow=p.queue
@@ -575,6 +575,7 @@ export class Game {
       const topSpeed=r.rate*dir
       r.velocity=(r.velocity||0)+clamp(topSpeed-(r.velocity||0),-dt*1.36,dt*1.36)
       if(r.velocity*dir>0)r.pos+=dir*Math.min(Math.abs(r.velocity)*dt,Math.abs(goal-old))
+      if(Math.floor(old)<Math.floor(r.pos)&&r.pos<goal)r.turn={at:t,base:Math.floor(r.pos)}
       if(r.pos===goal)r.velocity=0
       if(r.retouch&&r.pos===r.start)r.retouch=false
       if(!standby&&!r.retouch&&r.goal>1&&r.goal>r.pos&&r.goal-r.pos<.145&&!r.slide&&(p.holder>=0||p.throw?.base===r.goal)){
@@ -625,7 +626,7 @@ export class Game {
     p.holder=p.selected=i;p.holdTime=0
     const recovery=p.dive?.index===i?p.dive.start+.86-this.age:0
     p.gather=Math.max(gatherTime,recovery)
-    p.pickup={index:i,at:this.age,ball:this.ball.slice(),from:th?.start}
+    p.pickup={index:i,at:this.age,ball:this.ball.slice(),from:th?.start,base:th&&!th.relay?th.base:null}
     this.revision++
     if(!th?.carry)this.sound('mitt')
   }
@@ -656,7 +657,7 @@ export class Game {
     const runTime=distance/this.reachSpeed(i)
     const carry=runTime<duration
     return {base,start,elapsed:0,from:i,destination:target,carry,setup,duration:carry?runTime:duration,
-      receiver:carry?i:receiver.k,...throwPath(start,target,player.throws==='L'?-1:1)}
+      receiver:carry?i:receiver.k,...throwPath(start,target,player.throws==='L'?-1:1,base===1&&!carry)}
   }
   throwTime(base){
     const th=this.routeTo(base)

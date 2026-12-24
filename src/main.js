@@ -9,6 +9,8 @@ import {teams,positionCodes} from './data/teams.js'
 import {icon,logo,brand} from './art.js'
 import {openLeaders} from './league-leaders.js'
 import {openTour} from './park-tour.js'
+import {openKits,savedKits} from './kits.js'
+import './kits.css'
 import {View} from './view.js'
 import {Game,atBase,names,clamp} from './game.js'
 import {times} from './park.js'
@@ -38,7 +40,7 @@ const announce=(index,force=false)=>{if(!muted&&config.announcer)booth.call(inde
 const btn=(a,title,html,cl='')=>'<button type="button" class="'+cl+'" data-action="'+a+'" aria-label="'+title+'" title="'+title+'">'+html+'</button>'
 const tools=()=>btn('help','How to play',icon('controls')+'<span>Controls</span>','help')+btn('sound',muted?'Enable sound':'Mute sound',icon(muted?'mute':'sound'))+btn('full','Toggle fullscreen',icon('expand'))
 const levels=['Rookie','Pro','All-Star']
-const exhibition={away:teams[1],home:teams[46],user:0,level:0,innings:9,time:0}
+const exhibition={...savedKits(),away:teams[1],home:teams[46],user:0,level:0,innings:9,time:0}
 let opts=exhibition,replay=new Replay(),seasonResult
 try{
   const prefs=JSON.parse(localStorage.getItem('slb:options')||'null')
@@ -96,7 +98,7 @@ function setup(){
   ui.innerHTML=`<div class="menu">
   <header>${brand}<div class="toolbar">${btn('season','Franchise',icon('trophy')+'Franchise','season-link')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
   <div class="stage">
-    <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('training','Open practice and tutorial','Practice')}${btn('leaders','League leaders','Leaders')}${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
+    <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('training','Open practice and tutorial','Practice')}${btn('kits','Choose uniforms','Uniforms')}${btn('leaders','League leaders','Leaders')}${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
     <div class="matchup">
       ${teamPanel(0)}
       <div class="center"><strong>VS</strong>
@@ -260,7 +262,7 @@ function start(match=exhibition,resume=null){
   reel=[];lastReplay=null
   if(!loaded)return
   entryKey='';music.stop();music.muted=muted
-  opts={...match,adaptive:config.adaptive};replay=new Replay();seasonResult=undefined;steps=0
+  opts={...(!resume?savedKits():{}),...match,adaptive:config.adaptive};replay=new Replay();seasonResult=undefined;steps=0
   hide();clearTimeout(parkTimer);keys.clear()
   if(!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
   game=resume||new Game(opts,sound)
@@ -398,7 +400,7 @@ function hud(){
       <span>${g.balls} - ${g.strikes}</span><div class="outs">${[1,2,3].map(i=>'<i class="'+(i<=g.outs?'occupied':'')+'"></i>').join('')}</div></div>`
   let action='',sub='',guide='',control='',center=''
   if(g.phase==='change'){
-    center=`<div class="change" style="${teamStyle(g.offense)}">${logo(g.offense)}<span>${g.label} · ${g.offense.state} at bat</span><h2>${g.hitting?'Your turn to bat':'Take the mound'}</h2>
+    center=`<div class="change ${g.inning===7&&g.half===1?'seventh':''}" style="${teamStyle(g.offense)}">${logo(g.offense)}<span>${g.label} · ${g.offense.state} at bat</span><h2>${g.hitting?'Your turn to bat':'Take the mound'}</h2>
       ${lineScore()}${btn('action','Continue','Continue '+keycap('Space'),'primary')}</div>`
   }else if(g.phase==='result'){
     const ms=Math.round(Math.abs(g.feedback?.timing||0)*1000)
@@ -504,6 +506,10 @@ document.addEventListener('click',e=>{
   el.blur()
   if(handleFeature(a))return
   if(a==='season')return clubhouse()
+  if(a==='kits'){
+    clearTimeout(parkTimer);overlay='kits'
+    return openKits(ui,opts,setup)
+  }
   if(a==='leaders'){
     clearTimeout(parkTimer);overlay='leaders'
     return openLeaders(ui,{onExit:setup})
@@ -655,7 +661,7 @@ function frame(now){
   }
   if(loading){
     loading=clamp(loading+dt/5.5)
-    $('.walkup').classList.toggle('flyover',loading>.64)
+    $('.walkup').classList.toggle('flyover',loading>.64||loading<.265)
     if(loading>.64&&called!=='intro'){
       called='intro';announce(1)
       const arm=game.pitcher

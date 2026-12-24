@@ -34,3 +34,12 @@ button.groundname:hover{background:#152941}
 
 .tour-landmark .tour-caption{display:none}
 .tour-landmark{background:linear-gradient(#020b19b5,transparent 17%,transparent 82%,#030d1aba)}
+.tour-nav>div{justify-content:center;flex-wrap:wrap}
+.tour-nav button[data-tour="7"]{border-color:var(--lime)}
+@media(max-width:1280px){
+  .tour-nav button{padding:8px 11px}
+  .tour-nav>div{gap:5px}
+}
+@media(max-height:460px){
+  .tour-nav button{min-height:29px;padding:5px 7px}
+}

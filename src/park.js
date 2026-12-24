@@ -1,5 +1,8 @@
 import {horizon as buildSkyline,panorama,landscape} from './park-horizon.js'
 import {sidelines} from './park-sidelines.js'
+import {nightLights,breeze,foliage} from './park-lights.js'
+import {entrance} from './park-arrival.js'
+import {roofMascot} from './park-mascot.js'
 import * as T from 'three'
 import {populate} from './crowd.js'
 import {parkPeople} from './park-people.js'
@@ -70,10 +73,13 @@ export function ballpark(team,time){
   root.add(key)
   const rim=new T.DirectionalLight(sunset?0xffb267:0xc5deff,1.3)
   rim.position.set(10,20,-60);root.add(rim)
+  if(night)root.userData.floodShadows=nightLights(root,key,rim)
+  const wind={value:new T.Vector2()}
   // Static details are grouped by primitive so the crowd and railings cost a few draws.
   const batches=new Map(), temp=new T.Object3D()
   const shapes={box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,12),
     globe:new T.SphereGeometry(.5,24,14),spire:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5),
+    leaf:new T.DodecahedronGeometry(.5),needle:new T.ConeGeometry(.5,1,9),
     mesa:new T.CylinderGeometry(.31,.5,1,9),lit:new T.BoxGeometry()}
   if(id==='VA'){
     const front=new T.Shape()
@@ -218,7 +224,7 @@ export function ballpark(team,time){
         strip(seats,y-rise,r,y,r)
         strip('#415362',y,r,y,r+rowPitch)
         const L=seat(a,y,r+.45),R=seat(b,y,r+.45)
-        const close=!upper&&(plate||z>5&&Math.abs(x)<16)
+        const close=!upper&&(plate||z>5&&Math.abs(x)<16||dugout&&!pen&&x>0&&lineIndex===4&&j<6)
         const w=distance(L,R),dir=facing(L,R)
         const aisle=i%2===0||w>10
         if(aisle){
@@ -287,7 +293,10 @@ export function ballpark(team,time){
     }
   }
   sidelines({team,dugouts,pens,root,box,beam,cylinder,sign,banners})
-  root.userData.tour={dugouts,pens,cf}
+  const streamers=entrance(team,{root,box,beam,cylinder,put,sign,night})
+  root.userData.wet=0
+  const mascot=roofMascot(root,team,dugouts)
+  root.userData.tour={dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
   const concrete=new T.BufferGeometry()
   concrete.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   concrete.setAttribute('color',new T.Float32BufferAttribute(tints,3))
@@ -300,7 +309,7 @@ export function ballpark(team,time){
     for(let r=0;r<32;r++)box('#fecb22',px-s*.45,5+r*.5,pz-.4,1.2,.062,.08,-s*PI/4)
     cylinder('#ffce18',px-s*.9,12.75,pz-.8,.09,15.6)
   }
-  populate(root,fans,tint,hue)
+  populate(root,fans,tint,hue,team.id)
   const staff=parkPeople(root,team,dugouts,pens)
   root.userData.entries=[0,1].map(side=>dugouts.filter(d=>d.side===side)
     .map(d=>d.P(0,0,-1.1)).sort((a,b)=>Math.abs(a[0])-Math.abs(b[0]))[0])
@@ -362,11 +371,16 @@ export function ballpark(team,time){
   const crowdMotion=root.userData.animate
   root.userData.animate=(t,cheer,game,economy)=>{
     crowdMotion(t,cheer,game,economy)
-    weather(t,daylight(t,game),economy);staff(t,game,economy);fireworks(game)
+    const cloud=daylight(t,game)
+    root.userData.wet=weather(t,cloud,economy)
+    staff(t,game,economy);fireworks(game);mascot(t,game)
+    const gust=breeze(t,team.seed,cloud)
+    wind.value.set(gust.phase,gust.strength)
+    streamers(gust)
     pennants.forEach((pos,j)=>{
       for(let k=0;k<pos.count;k++){
-        const u=(k%11)/10,phase=u*6.8-4.6*t+j*.95
-        pos.setZ(k,.46*Math.sin(phase)*u)
+        const u=(k%11)/10,phase=gust.phase-u*6.8+j*.38
+        pos.setZ(k,.54*Math.sin(phase)*u*gust.strength)
         pos.setY(k,(1-Math.floor(k/11))*.925+u*(Math.cos(phase*.8)*.2-.13))
       }
       pos.needsUpdate=true
@@ -455,16 +469,17 @@ export function ballpark(team,time){
     if(['tropical','island'].includes(b)||id==='CA'||id==='SC'){
       for(let j=0;j<7;j++){
         const rot=j*2*PI/7
-        put('rock','#217345',x+Math.sin(rot)*2,h*.85,z+Math.cos(rot)*2,1.6,.9,6,rot,.29)
+        put('leaf','#217345',x+Math.sin(rot)*2,h*.85,z+Math.cos(rot)*2,1.6,.9,6,rot,.29)
       }
     }else if(alpine||['ME','VT','OR','WA','NH'].includes(id)){
-      for(let j=0;j<3;j++)put('spire',j%2?'#215440':'#1d4b3f',x,h*(.38+j*.19),z,h*(.62-j*.09),h*.61,h*.58)
-    }else put('rock',['#316648','#497b37','#285740'][i%3],x,h*.51,z,h*.66,h*.86,h*.7)
+      for(let j=0;j<3;j++)put('needle',j%2?'#215440':'#1d4b3f',x,h*(.38+j*.19),z,h*(.62-j*.09),h*.61,h*.58)
+    }else put('leaf',['#316648','#497b37','#285740'][i%3],x,h*.51,z,h*.66,h*.86,h*.7)
   }
   // Landmarks framed just outside the batter's eye.
   pavilion(team,cf,{box,cylinder,beam,put,night})
   for(const [shape,batch] of batches){
-    const mesh=new T.InstancedMesh(shapes[shape],shape==='lit'?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
+    const leaves=shape==='leaf'||shape==='needle'
+    const mesh=new T.InstancedMesh(shapes[shape],leaves?foliage(wind):shape==='lit'?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
     for(let i=0;i<batch.length;i++){
       mesh.setMatrixAt(i,batch[i][0]);mesh.setColorAt(i,new T.Color(batch[i][1]))
     }

@@ -3,7 +3,7 @@ import {openLeaders} from './league-leaders.js'
 import {teams,positionCodes} from './data/teams.js'
 import {brand,icon,logo} from './art.js'
 import {
-  newSeason, teamFor, schedule, nextMatch, standings, myGames,
+  newSeason, teamFor, schedule, nextMatch, standings, myGames, outOfTown,
   champion, fixtures, rounds, stages, advance, moveBatter, train, traits, playerName,
   overall, trade, canTrade, tradeAllowed, nextSeason
 } from './franchise-engine.js'
@@ -87,6 +87,22 @@ function slate(s){
     if(next)games.push(next)
   }
   return games
+}
+function townPanel(s,day){
+  const board=outOfTown(s,day)
+  const length=rounds+s.bracket.length+(s.days.length===rounds&&s.bracket.length<stages.length?1:0)
+  const days=Array.from({length},(_,i)=>[i,(i<rounds?'Day '+(i+1):stages[i-rounds])+
+    (i<s.days.length+s.bracket.length?' · Final':' · Scheduled')])
+  const club=id=>teams.find(t=>t.id===id)
+  const line=(id,runs,other)=>`<span class="${runs>other?'fr-winner':''}" style="--club:${club(id).primary}" title="${clubName(club(id))}">${id}<b>${runs??'–'}</b></span>`
+  return `<section class="fr-panel fr-town">
+    <div class="fr-row"><div><h3>Out-of-town scoreboard</h3><p>Road club above home club · Season ${s.year}</p></div>
+      <div class="fr-controls">${option(days,'scoreDay',board.day,'League schedule')}</div>
+    </div>
+    <div class="fr-scores">${board.games.map(({away,home,awayRuns:a,homeRuns:h})=>
+      `<div>${line(away,a,h)}${line(home,h,a)}</div>`).join('')}</div>
+    ${board.games.length?'':'<p>Your game is the only one on the schedule.</p>'}
+  </section>`
 }
 function dashboard(s,rows){
   const m=nextMatch(s), champ=champion(s), games=slate(s)
@@ -275,7 +291,7 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
   const draft = {club:(defaults.user?defaults.home:defaults.away).index,innings:defaults.innings,level:defaults.level,time:defaults.time}
   const tabs=['Clubhouse','Schedule','Standings','Lineup','Trades','Playoffs','Front office','Stats','Honors']
   const view={span:0,group:0,filter:-1,sort:0},management={mode:0,replace:0,years:2}
-  let saving=false,backup=null,merge=false
+  let saving=false,backup=null,merge=false,scoreDay
   let offer={other:((s?.club??0)+1)%teams.length,slot:0,end:0}
   function filter(){
     const search=root.querySelector('input')
@@ -293,7 +309,7 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
     const completed=myGames(s).length
     const content=[
       ()=>dashboard(s,rows),
-      ()=>`<section class="fr-panel"><h3>Season ${s.year} schedule</h3>${slate(s).map((g,i)=>`<div class="${i===completed?'fr-me':''}">${gameRow(g,s.club,i)}</div>`).join('')}</section>`,
+      ()=>townPanel(s,scoreDay)+`<section class="fr-panel"><h3>Season ${s.year} schedule</h3>${slate(s).map((g,i)=>`<div class="${i===completed?'fr-me':''}">${gameRow(g,s.club,i)}</div>`).join('')}</section>`,
       ()=>`<section class="fr-panel"><h3>Regular season</h3><p>The top eight advance. Ties are broken by run differential, then runs scored, then alphabetical state order.</p>${leagueTable(s,rows)}</section>`,
       ()=>lineup(s),()=>market(s,offer),()=>postseason(s,rows),
       ()=>treasury(s,management),()=>numbers(s,view),()=>honors(s)
@@ -351,6 +367,12 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
     }
     if(!e.target.matches('select[data-fr]'))return
     const key=e.target.dataset.fr,val=+e.target.value
+    if(key==='scoreDay'){
+      scoreDay=val
+      root.querySelector('.fr-town').outerHTML=townPanel(s,scoreDay)
+      root.querySelector('[data-fr=scoreDay]').focus({preventScroll:true})
+      return
+    }
     if(Object.hasOwn(view,key)){
       view[key]=val
       if(key==='group')view.sort=0
@@ -416,7 +438,7 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
       offer={other:(s.club+1)%teams.length,slot:0,end:0}
       panel=0;selecting=false
     }
-    if(cmd==='tab'){panel=i;if(i===6)management.mode=0;return draw(true)}
+    if(cmd==='tab'){panel=i;scoreDay=undefined;if(i===6)management.mode=0;return draw(true)}
     if(cmd==='mode'){management.mode=i;panel=6;return draw()}
     if(cmd==='sign'&&sign(s,management.replace,i,management.years))notice=playerName(i)+' signed.'
     if(cmd==='draft'&&draftPlayer(s,management.replace,i,standings(s)))notice='Draft complete · '+playerName(i)+' joins your club.'

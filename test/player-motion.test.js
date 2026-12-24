@@ -1,0 +1,139 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Vector3,Color} from 'three'
+import {player} from '../src/player.js'
+import {teams} from '../src/data/teams.js'
+import {defaultAppearance,athleteChoices} from '../src/appearance.js'
+import {throwRelease} from '../src/fielding.js'
+import {batterySigns} from '../src/player-motion.js'
+import {pitchingPose,release,ballOffset} from '../src/pitching.js'
+
+function actor(role,hand='R',options={}){
+  return player(teams[0],true,role,{...defaultAppearance('motion'),id:'motion',number:4,
+    bats:hand,throws:hand,...options},false)
+}
+const vec=(...args)=>new Vector3(...args)
+const joint=(a,name)=>a.body.getObjectByName(name)
+const toe=(a,name='rearCleat')=>joint(a,name).localToWorld(vec(0,-.069,.135))
+const check=(a,b)=>assert.ok(a.distanceTo(b)<1e-6,a.toArray()+' vs '+b.toArray())
+
+test('rear cleats pivot over the studs, front cleats hold through the swing',()=>{
+  for(const hand of ['L','R']){
+    const hitter=actor('bat',hand,{stance:'Open',battingStyle:'Leg kick'})
+    hitter.pose(0)
+    const rear=toe(hitter)
+    let front
+    for(const swing of [.08,.2,.39,.45,.64,.81,1]){
+      hitter.pose(swing,{swing,load:1})
+      check(toe(hitter),rear)
+      if(swing>=.39){
+        front??=toe(hitter,'leadCleat')
+        check(toe(hitter,'leadCleat'),front)
+      }
+    }
+    const pitcher=actor('pitch',hand)
+    pitcher.pose(0)
+    const anchor=toe(pitcher)
+    for(const wind of [.09,.44,.75,.86,.97]){
+      pitcher.pose(wind,{wind})
+      check(toe(pitcher),anchor)
+    }
+  }
+})
+
+test('delivery signatures vary during set and finish but share the plant, release and reset',()=>{
+  const finishes=new Set()
+  for(const style of athleteChoices.pitchingStyle){
+    const pose=t=>pitchingPose(t,false,style,.6)
+    assert.deepEqual(pose(0),pose(2.5))
+    assert.deepEqual(pose(.87).lead,pose(1.85).lead)
+    check(vec(...pose(1).hand).add(vec(...ballOffset)),vec(...release))
+    finishes.add(pose(1.26).rear[1])
+  }
+  assert.equal(finishes.size,4)
+})
+
+test('turning a double play keeps the pivot foot in world space',()=>{
+  for(const handedness of ['L','R']){
+    const fielder=actor('glove',handedness)
+    fielder.pose(0,{live:true})
+    const anchor=toe(fielder)
+    for(const t of [.1,.25,.47,.68,.83]){
+      fielder.root.rotation.y=t*1.71
+      fielder.pose(t,{live:true,throwing:t,distance:27})
+      check(toe(fielder),anchor)
+    }
+  }
+})
+
+test('short flips, sidearms and crow hops all leave from the physics origin',()=>{
+  for(const hand of ['L','R']){
+    const [flip,side,long]=[9,25,59].map(distance=>{
+      const f=actor('glove',hand)
+      const pose=throwing=>f.pose(throwing,{live:true,throwing,distance})
+      pose(.27)
+      const height=toe(f).y
+      pose(.59)
+      const wrist=f.ballPosition()
+      pose(1)
+      const expected=vec(...throwRelease)
+      if(hand==='L')expected.x*=-1
+      check(f.ballPosition(),expected)
+      return {height,wrist}
+    })
+    assert.ok(flip.wrist.y<side.wrist.y&&side.wrist.y<long.wrist.y)
+    assert.ok(flip.height<.001&&side.height<.001&&long.height>.1)
+  }
+})
+
+test('first baseman stays anchored, closes the glove and transfers the ball',()=>{
+  const f=actor('glove')
+  const receive=vec(0,.97,.905)
+  const pose=(firstStretch,catchAge,transfer)=>f.pose(1+catchAge,{live:true,
+    firstStretch,receive,catchAge,transfer,reach:1-transfer})
+  pose(.66,-.02,0)
+  const bag=toe(f)
+  assert.ok(Math.hypot(bag.x,bag.z)<.2)
+  pose(1,0,0)
+  check(toe(f),bag)
+  check(f.ballPosition(),receive)
+  const width=joint(f,'mitt').scale.x
+  pose(.9,.06,.25)
+  assert.ok(joint(f,'mitt').scale.x<width*.85)
+  assert.ok(f.ballPosition().z<receive.z-.045)
+  check(toe(f),bag)
+  pose(0,.15,1)
+  check(f.ballPosition(),joint(f,'rearHand').position)
+  const pickup=f.ballPosition()
+  f.pose(1.16,{live:true,throwing:.0001})
+  assert.ok(pickup.distanceTo(f.ballPosition())<.001)
+})
+
+test('the battery can shake off a sign, reset and nod while the hitter taps the plate',()=>{
+  assert.notEqual(batterySigns(.43,2).count,batterySigns(1.2,2).count)
+  assert.ok(Math.abs(batterySigns(.89,2).shake)>.1)
+  assert.ok(batterySigns(1.49,2).nod>.1)
+  const catcher=actor('catch')
+  catcher.pose(0,{readyTime:.43,sequence:2})
+  assert.ok(joint(catcher,'rearHand').position.y<.4)
+  const hitter=actor('bat')
+  hitter.pose(0,{walk:.8})
+  hitter.pose(0,{readyTime:2.34,sequence:1})
+  const barrel=hitter.bat.localToWorld(vec(0,.858,0))
+  assert.ok(barrel.y>0&&barrel.y<.04)
+  assert.ok(barrel.z>.7&&barrel.z<.98)
+})
+
+test('equipment swatches reach the field and batting meshes',()=>{
+  const gear={armSleeve:'#aa00ff',gloveLeather:'#440011',gloveLaces:'#00dd77',battingGloves:'#1177ff'}
+  for(const role of ['bat','glove']){
+    const rig=actor(role,'R',gear)
+    const mesh=rig.body.children.find(child=>child.isSkinnedMesh)
+    const colors=mesh.geometry.attributes.color
+    const seen=new Set(),color=new Color()
+    for(let i=0;i<colors.count;i++)seen.add('#'+color.fromBufferAttribute(colors,i).getHexString())
+    assert.ok(seen.has(gear.armSleeve))
+    if(role==='bat')assert.ok(seen.has(gear.battingGloves))
+    else assert.ok(seen.has(gear.gloveLeather)&&seen.has(gear.gloveLaces))
+  }
+})
