@@ -199,7 +199,7 @@ export class View {
       const live=!!p&&!followThrough
       const following=live&&runnerToWatch(g)
       let tracked=g.ball
-      if(after&&p?.homer){
+      if(after&&(p?.homer||p?.foul)){
         const landing=this.park.userData.souvenir(g)
         const point=p.landmark?.point||landing
         if(point){
@@ -321,6 +321,10 @@ export class View {
             nextCam.set(-4,24,19)
             nextLook.set(bp[0]*.93,Math.max(2,bp[1]),Math.min(-6,bp[2]))
           }
+        }else if(after&&p.foul&&tracked!==g.ball){
+          cut='foulCatch'
+          nextCam.set(bp[0]-Math.sign(bp[0])*5,bp[1]+1.5,bp[2]-4)
+          nextLook.set(...bp)
         }else if(after&&p.homer&&tracked!==g.ball){
           cut='seats'
           nextCam.set(bp[0]*.8+5,bp[1]+4.5,bp[2]+13)

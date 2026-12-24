@@ -33,10 +33,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
   // at that fan's raised hand. A board strike takes precedence over seats.
   root.userData.souvenir=g=>{
     const p=g.play
-    if(p.landmark||!p.homer)return null
+    const foul=p.foul&&g.msg==='Foul ball'&&g.ball?.[1]>1.8&&p.elapsed<p.air
+    if(p.landmark||!p.homer&&!foul)return null
     if(last!==(p.token||p)){
       last=p.token||p
-      const {x,z}=homeRunWave(g)
+      const {x,z}=foul?{x:g.ball[0]+Math.sign(g.ball[0])*5,z:g.ball[2]+3}:homeRunWave(g)
       let distance=12
       landing=null
       for(const [[a,b,c],,size] of fans){
@@ -53,6 +54,12 @@ export function populate(root,fans,tint,hue,id='SLB'){
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
     // The nearest sections stand and track the ball over the railing.
     const play=g?.play,ball=g?.ball,hit=homeRunWave(g)
+    if(play?.foul&&g.phase==='result'&&root.userData.souvenir(g)){
+      target.value.set(...landing)
+      contact.value=1
+      impact.value.set(landing[0],landing[2],g.age)
+      return
+    }
     if(hit)impact.value.set(hit.x,hit.z,hit.age)
     else impact.value.z=-1
     showSigns(t,cheers.value,hit)
