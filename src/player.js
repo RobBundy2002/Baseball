@@ -604,6 +604,7 @@ export function player(team,home,role,person,detail=true){
       finger.rotation.x=1.67*(1-(j<signals?.count?sign:0))
     const recoil=catchAge<0?0:ease(catchAge,0,.06)*(1-ease(catchAge,.062,.192))
     let close=0
+    const exchange=transfer
     glove.rotation.set(0,0,0)
     if(ball)ball.visible=false
     if(hit){
@@ -1112,6 +1113,39 @@ export function player(team,home,role,person,detail=true){
     lastFacing=root.rotation.y
     previousThrow=throwing
     if(web){
+      // The pocket faces +Z in its own frame. Let it hang thumb-up at
+      // rest, square to the incoming ball and turn in toward the ribs as
+      // the throwing hand takes over. Body mirroring handles lefties.
+      if(pitch&&!live){
+        const pointOut=ease(wind,.52,.78)*(1-ease(wind,.79,1.04))
+        const pull=ease(wind,.81,1.05)*(1-ease(wind,1.65,2.29))
+        const offer=catchAge<-.56?0:ease(catchAge,-.56,-.08)*(1-ease(catchAge,.09,.38))
+        glove.rotation.set(mix(-.24,.22,pull),mix(-1.88,-.64,pointOut)*(1-offer)-.49*pull,
+          .36-.93*pointOut+.32*pull,'YXZ')
+        close=Math.max(close,.42*pull)
+      }else if(catcher&&!live){
+        const tuck=ease(returnThrow,.02,.24)*(1-ease(returnThrow,.68,.99))
+        glove.rotation.y=-.49*(1-reach)-1.46*tuck-.57*sign
+        glove.rotation.x=-.21*(1-reach)+.42*tuck
+        glove.rotation.z+=.32*tuck
+      }else if(!tag){
+        const gather=ease(exchange,.07,.83)
+        const present=clamp(reach*(1-gather)+firstStretch*(1-gather))
+        const tucked=Math.max(gather,throwing>0?1-ease(throwing,1.45,2.49):0)
+        const resting=(1-present)*(1-tucked)
+        const dip=receive?1-ease(receive.y,.3,1):0
+        const sway=.046*Math.sin(t*2.1+variant*3)
+        glove.rotation.set(mix(-.31+sway,-.14-.19*dip,present)+.33*tucked,
+          mix(-1.13+sway,-.1,present)-.94*tucked,
+          glove.rotation.z*present+(.7+sway)*(1-present)-.41*tucked,'YXZ')
+        close=Math.max(close,.24*resting+.48*tucked)
+        const cradle=resting*(1-jog)*(1-ease(dive))*(1-ease(slide,0,.33))
+        fists[1].lerp(point(.196+sway,.992+breathe,.217),cradle)
+        if(throwing>0){
+          const fold=ease(throwing,.54,.961)*(1-ease(throwing,1.45,2.49))
+          fists[1].lerp(point(.21,1.106,.189),fold)
+        }
+      }
       // Shut on impact and yield at the wrist and shoulder. The ball follows
       // the glove through this recoil and stays hidden inside the pocket.
       const trap=catchAge<0?0:ease(catchAge,0,.044)*

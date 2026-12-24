@@ -177,3 +177,18 @@ test('throwing hand travels continuously through release and slows into recovery
     assert.ok(hand(1.75).distanceTo(hand(1.8))<.001)
   }
 })
+
+test('glove turns toward the incoming ball and folds into the transfer on both sides',()=>{
+  for(const hand of ['L','R']){
+    const f=actor('glove',hand)
+    const face=()=>vec(0,0,1).applyQuaternion(joint(f,'mitt').quaternion).z
+    f.pose(0,{live:true})
+    assert.ok(face()<.6)
+    f.pose(.4,{live:true,reach:1,receive:vec(.1,1.15,.48)})
+    assert.ok(face()>.94)
+    f.pose(.6,{live:true,transfer:1})
+    assert.ok(face()<0)
+    f.pose(.9,{live:true,throwing:1})
+    assert.ok(face()<0)
+  }
+})
