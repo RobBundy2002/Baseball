@@ -11,8 +11,20 @@ export function opening(opts,cloud,rivalry,variation=0,game){
   const local=away.id==='AK'&&home.id==='VA'&&home.nickname==='Cardinals'
   const call=local?[intro(5)]:['venues-'+home.index,teamClip(away),intro(6),teamClip(home)]
   const park=rivalry?9:home.dims[1]>=406?7:8
+  const openers=[intro(weather),'leagueOpen-0','leagueOpen-1','leagueOpen-2']
+  if(rivalry)openers.push('leagueOpen-3')
+  if(opts.innings===1)openers.push('leagueOpen-6')
+  if(opts.franchise)openers.push(opts.championship?'leagueOpen-5':'leagueOpen-4')
+  const topics=[intro(park),'leagueRead-5']
+  if(opts.innings===3||opts.innings===9)topics.push(opts.innings===3?'leagueRead-3':'leagueRead-4')
+  const [a,h]=opts.records||[]
+  if(a&&h&&a.w+a.l>0){
+    const lead='leagueRead-'+(h.w>a.w?0:h.w<a.w?1:2)
+    topics.unshift(lead,lead)
+  }
+  const opener=opts.championship?'leagueOpen-5':openers[variation%openers.length]
   // Start the throw to the cage and mound just ahead of each camera cut.
-  return [[0,[intro(weather)]],[6.92,call],[18.84,[intro(park)]],
+  return [[0,[opener]],[6.92,call],[18.84,[topics[Math.floor(variation/7)%topics.length]]],
     [27.25,playerCall(game?.offense.roster[0],'cage')],
     [31.25,[intro(variation%2?18:11)]],
     [34.26,playerCall(game?.pitcher,'starter')],[38.55,[intro(13)]],

@@ -79,6 +79,7 @@ function sound(key){
 }
 let view,game,overlay='',loading=0,dirty=-1,loaded=false,hs=0
 let scene=null,pitchers=[]
+let introTake=Math.floor(Math.random()*140)
 let rundown=[],chapter=-1,deliveryCalled,lastAtBat,openTime
 let last=performance.now(),lastPaint=0,steps=0
 const keys=new Set()
@@ -329,7 +330,8 @@ function start(match=exhibition,resume=null){
   openTime=performance.now()
   if(!opts.practice){
     view.park.userData.animate(0,0,game,view.economy)
-    rundown=opening(opts,view.park.userData.cover,isRivalry(opts),Math.floor(Math.random()*4),game)
+    introTake+=7
+    rundown=opening(opts,view.park.userData.cover,isRivalry(opts),introTake,game)
     if(!muted&&config.announcer){
       booth.call(rundown.shift()[1],true)
       booth.preload([0,...rundown.flatMap(row=>row[1])])

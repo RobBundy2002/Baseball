@@ -15,6 +15,8 @@ export function introCard(g,index){
   if(index===4)return [home,'Before the game',g.teams[1].roster[2].name,'Signing autographs']
   if(index===5)return [home,'Home dugout',home.state+' '+home.nickname,home.stadium]
   if(index===6)return [home,'Bullpen',home.nickname,home.city+', '+home.state]
+  if(index===2&&g.opts.records)return [home,'State League standings',away.id+' at '+home.id,
+    g.opts.records.map((r,i)=>(i?home.id:away.id)+'  '+r.w+'–'+r.l).join('   ·   ')]
   if(index===2||index===11)return [home,'State League Baseball',away.id+' at '+home.id,away.nickname+' · '+home.nickname]
   return [home,home.city+', '+home.state,home.stadium,home.dims.map((d,j)=>['LF','CF','RF'][j]+' '+d+'′').join(' · ')]
 }
