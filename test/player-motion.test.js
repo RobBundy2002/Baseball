@@ -5,7 +5,7 @@ import {player} from '../src/player.js'
 import {teams} from '../src/data/teams.js'
 import {defaultAppearance,athleteChoices} from '../src/appearance.js'
 import {throwRelease} from '../src/fielding.js'
-import {batterySigns} from '../src/player-motion.js'
+import {batterySigns,fieldThrow} from '../src/player-motion.js'
 import {pitchingPose,release,ballOffset} from '../src/pitching.js'
 
 function actor(role,hand='R',options={}){
@@ -163,5 +163,17 @@ test('fielders running onto the field take real steps without a per-frame speed 
     assert.ok(toe(a).y>.18)
     a.pose(.5,{live:true})
     assert.ok(toe(a).y<.01)
+  }
+})
+
+test('throwing hand travels continuously through release and slows into recovery',()=>{
+  for(const distance of [8,24,55]){
+    const hand=t=>fieldThrow(t,distance).wrist
+    const h=.0001
+    const incoming=hand(1).sub(hand(1-h)).divideScalar(h)
+    const outgoing=hand(1+h).sub(hand(1)).divideScalar(h)
+    assert.ok(incoming.z>.3)
+    assert.ok(outgoing.distanceTo(incoming)<.01)
+    assert.ok(hand(1.75).distanceTo(hand(1.8))<.001)
   }
 })

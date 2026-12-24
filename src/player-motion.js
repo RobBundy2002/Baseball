@@ -45,6 +45,28 @@ export function batterRoutine(time,sequence,variant,walkedIn=false){
     tap:(sequence+variant)%2===0?0:touch}
 }
 
+// Time and position at each landmark. Nonuniform cubic interpolation shares
+// the tangent on either side of each key, especially the instant of release.
+const gather=[0,.043,1.112,.371],release=[1,...throwRelease]
+const feeds=[
+  [gather,[.39,-.299,.751,.162],[.72,-.359,.968,.424],release,[1.24,-.18,1.618,.643],[1.68,.021,1.34,.465]],
+  [gather,[.42,-.382,1.134,-.193],[.68,-.695,1.264,.093],release,[1.28,.179,1.341,.618],[1.72,.377,1.023,.352]],
+  [gather,[.4,-.428,1.312,-.253],[.68,-.532,1.681,.016],[.84,-.457,1.742,.291],release,[1.25,.103,1.064,.636],[1.72,.327,.84,.271]]
+]
+function handPath(keys,t){
+  let i=0
+  while(i<keys.length-2&&keys[i+1][0]<t)i++
+  const a=keys[i],b=keys[i+1],before=keys[i-1],after=keys[i+2]
+  const span=b[0]-a[0],u=Math.max(0,Math.min(1,(t-a[0])/span))
+  const w=u*u*(3-2*u)
+  function axis(j){
+    const vin=before?(b[j]-before[j])/(b[0]-before[0]):0
+    const out=after?(after[j]-a[j])/(after[0]-a[0]):0
+    return a[j]+w*(b[j]-a[j])+span*u*(1-u)*((1-u)*vin-u*out)
+  }
+  return point(axis(1),axis(2),axis(3))
+}
+
 // Three motions share the same outgoing ball origin. A short feed scoops
 // underneath; a turn at second sweeps the hand wide; an outfield throw
 // coils over the back leg and hops into the stride.
@@ -59,26 +81,14 @@ export function fieldThrow(t,distance){
   const step=arc(stride)+arc(1-effort)
   const cross=long?beat(t,.035,.498,.83,1.46):0
   const rearLift=arc(ease(t,1.045,1.82))
-  const wrist=point(.043,1.112,.371)
-  if(flip){
-    wrist.lerp(point(-.302,.727,.122),ease(t,0,.405))
-    wrist.lerp(point(-.326,.974,.548),ease(t,.405,.735))
-  }else if(side){
-    wrist.lerp(point(-.435,1.19,-.264),coil)
-    wrist.lerp(point(-.766,1.302,.168),ease(t,.473,.79))
-  }else{
-    wrist.lerp(point(-.46,1.34,-.364),coil)
-    wrist.lerp(point(-.495,1.691,.008),ease(t,.48,.831))
-  }
-  // Preserve speed through release instead of pausing at the release point.
-  const phase=Math.max(0,Math.min(1,(t-.64)/.36))
-  wrist.lerp(point(...throwRelease),phase*phase*(2-phase))
-  wrist.lerp(flip?point(-.14,1.628,.484):side?point(.427,1.176,.59):point(.35,.851,.709),1-(1-Math.max(0,Math.min(1,(t-1)/.74)))**2)
+  const wrist=handPath(feeds[flip?0:side?1:2],t)
   const pocket=point(.124,1.116,.356).lerp(point(.04,1.225,.606),coil*scale)
-    .lerp(point(.38,.979,.258),drive)
-  return {wrist,pocket,flip,side,effort,hop,scale,cross,step,stride,drive,rearLift,
+    .lerp(point(.294,1.065,.18),drive)
+  // Settle over the lead foot as the arm crosses the chest.
+  const weight=scale*effort*(.094*ease(t,.37,1.25)-.045*coil)
+  return {wrist,pocket,weight,flip,side,effort,hop,scale,cross,step,stride,drive,rearLift,
     hipYaw:(-.68*coil+1.16*ease(t,.34,.94))*scale*effort,
     turn:(-.85*coil+1.14*drive+.53*follow)*scale*effort,
-    lean:((flip?.29:-.19)*coil+(flip?-.27:.21)*drive+.49*scale*follow)*effort,
+    lean:((flip?.29:-.19)*coil+(flip?-.27:.21)*drive+.384*scale*follow)*effort,
     tilt:(side?.183:-.221)*drive*effort*scale}
 }

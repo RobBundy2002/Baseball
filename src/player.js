@@ -888,6 +888,7 @@ export function player(team,home,role,person,detail=true){
       if(throwing>0){
         const motion=fieldThrow(throwing,distance)
         const {hop,drive,stride,effort,scale,step,cross,rearLift}=motion
+        hip.x+=motion.weight
         hip.z+=(.155*drive+.104*cross)*scale*effort
         hip.y+=.134*hop-.085*effort*ease(throwing,0,.52)
         hipYaw+=motion.hipYaw
@@ -916,7 +917,10 @@ export function player(team,home,role,person,detail=true){
         knees[0].x+=.63*drive*effort
         fists[0].lerp(motion.wrist,effort)
         fists[1].lerp(motion.pocket,effort)
-        poles[0].set(-1,motion.flip?-1:motion.side?.48:-.3,motion.flip?-.52:.52)
+        // Lead with the elbow and let it fold down as the hand decelerates.
+        const lift=ease(throwing,.1,.63)*(1-ease(throwing,.86,1.42))
+        poles[0].lerp(point(-1,motion.flip?-.93:-.66+lift*(motion.side?.96:.69),
+          -.54+(motion.flip?.19:1.08)*drive),effort)
         close=.79*(1-ease(throwing,0,.46))
       }
       if(tag){
