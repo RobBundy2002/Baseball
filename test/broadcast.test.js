@@ -114,7 +114,7 @@ test('booth and crowd react to a walk-off and the music ducks the stadium',()=>{
   assert.ok(liveCall(g))
   for(let i=0;i<1100&&g.active;i++)g.tick(dt,keys)
   assert.ok(g.walkoff)
-  assert.deepEqual(situation(g),[16,'calls-27'])
+  assert.equal(situation(g),'diamondLive-4')
   assert.ok(crowdLevel(g,0)>base)
 })
 test('retiring a number persists in the club and validates saves',()=>{

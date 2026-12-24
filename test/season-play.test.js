@@ -153,7 +153,7 @@ test('highlights support rewinding and pausing without scoring twice',()=>{
   g.deliver();r.record(g)
   g.ball=[0,1,0];g.startPlay(-.72,51,34,1)
   while(g.active){tick(g);r.record(g)}
-  assert.equal(cue(g),16)
+  assert.equal(cue(g),'diamondLive-7')
   assert.equal(starOfGame(g).player.id,g.hitter.id)
   r.start(r.highlights[0]);r.paused=true;r.seek(1.1)
   const a=r.advance(1);r.seek(.5);const b=r.advance(2)

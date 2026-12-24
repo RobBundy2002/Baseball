@@ -87,11 +87,23 @@ export function createBooth(){
       const offset=old?key*1.8:club?clubStart[Number(key.slice(8))]/100:0
       const duration=old?1.795:buffer.duration-offset
       const accent=home&&i===keys.length-1
-      const rate=accent?(club||!i?1:.94):home&&!i?1.04:1
+      const name=accent&&!club&&i>0
+      const rate=name?.96:home&&!accent&&i===0?1.04:1
+      if(name)start+=.093
       const source=context.createBufferSource(),volume=context.createGain()
       source.buffer=buffer;playing.add(source)
       source.playbackRate.value=rate
       volume.gain.value=accent?.94:old?.86:.76
+      if(name){
+        // Let the PA lean into the last syllable. For a single local recording,
+        // keep the first half of the name at its original pace.
+        const lift=start+duration*(typeof key==='object'?.54:.16)
+        source.playbackRate.setValueAtTime(rate,start)
+        source.playbackRate.setValueAtTime(rate,lift)
+        source.playbackRate.linearRampToValueAtTime(.855,start+duration)
+        volume.gain.setValueAtTime(.86,start)
+        volume.gain.linearRampToValueAtTime(1.04,lift+.1)
+      }
       if(home){
         const reflection=context.createDelay(),level=context.createGain()
         reflection.delayTime.value=.102;level.gain.value=.115
@@ -100,7 +112,7 @@ export function createBooth(){
       source.connect(volume).connect(context.destination)
       source.onended=()=>playing.delete(source)
       source.start(start,offset,duration)
-      start+=duration/rate+(typeof key==='string'&&key.startsWith('venues-')?.23:.008)
+      start+=duration/(name?.9:rate)+(typeof key==='string'&&key.startsWith('venues-')?.23:.008)
     }
     until=start-.04
   }
@@ -129,10 +141,30 @@ export function liveCall(g){
   if(p.rangeFeet>330&&Math.abs(p.angle)>.18&&Math.abs(p.angle)<.47)return line(20)
   return play(p.angle<-.22?10:p.angle>.22?12:11)
 }
+const live=n=>'diamondLive-'+n
+export function homerCall(g){
+  const p=g.play,count=p.runners.length
+  const direction=p.angle<-.24?0:p.angle>.24?2:1
+  if(g.walkoff)return live(4)
+  if(count===4)return live(3)
+  if(g.cage)return live(p.rangeFeet>=450?7:direction)
+  const margin=g.runs[g.half]-g.runs[1-g.half]
+  if(g.stat(g.hitter).hr===2)return live(19)
+  if(margin===0)return live(5)
+  if(margin>0&&margin<count)return live(6)
+  if(p.rangeFeet>=450)return live(7)
+  return live((g.score[1-g.half].pitches+g.inning)%2?direction:7+count)
+}
 export function situation(g){
   const p=g.play,number=g.score[1-g.half].pitches
   if(g.phase==='result'){
-    if(g.walkoff)return p?.homer?[16,play(27)]:number%2?play(27):line(28)
+    if(p?.homer)return homerCall(g)
+    if(g.walkoff)return number%2?play(27):line(28)
+    if(p?.outs===2)return live(16)
+    if(g.msg==='Strikeout'&&g.swing&&number%2)return live(14)
+    if(g.msg==='Strikeout'&&!g.swing&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.8)return live(15)
+    if(p?.hit&&p.runs===1&&!p.caught)return live(17)
+    if(g.energy<32&&p?.hit&&!g.outs)return live(12)
     if(p?.robbed)return play(26)
     if(g.msg==='Hit by pitch')return play(23)
     if(g.msg==='Sacrifice fly')return number%2?play(29):line(25)
@@ -142,7 +174,10 @@ export function situation(g){
     if(p?.runs&&!p.homer)return play(28)
   }
   if(g.phase==='change'&&!g.half&&g.inning>g.opts.innings)return play(36)
+  if(g.phase==='ready'&&g.outs===2&&g.balls===3&&g.strikes===2&&g.on[0])return live(13)
   if(g.phase==='ready'&&!g.balls&&!g.strikes){
+    if(g.outs===2&&g.on[1]&&g.runs[1-g.half]-g.runs[g.half]===1)return live(11)
+    if(g.outs===2&&g.inning>=g.opts.innings&&g.half&&g.runs[0]>g.runs[1])return live(18)
     if(g.inning>=g.opts.innings&&g.half&&g.runs[0]===g.runs[1]&&g.on[1]&&!g.on[2])return line(24)
     if(g.on.every(Boolean))return play(18)
     if(g.outs===2&&g.inning>=g.opts.innings&&g.half)return line(23)
@@ -156,7 +191,7 @@ export function cue(g){
   if(g.phase==='live'&&g.play?.dash&&!g.play.dash.pickoff)return 12
   if(g.phase!=='result')return
   if(g.play?.dash)return g.play.outs?14:13
-  if(g.play?.homer)return g.play.runners.length===4?17:16
+  if(g.play?.homer)return homerCall(g)
   if(g.play?.outs===2)return 11
   if(g.outs===3)return 15
   if(g.play?.hit)return g.play.runners.at(-1).pos>=2?9:8

@@ -579,7 +579,7 @@ function hud(){
   const callId=[g.phase,g.label,g.score[1-g.half].pitches,g.msg].join('|')
   if(callId!==called&&!replay.playing){
     called=callId
-    if(g.cage&&g.phase==='result'&&p?.homer)announce(16,true)
+    if(g.cage&&g.phase==='result'&&p?.homer)announce(cue(g),true)
     if(!opts.practice)announce(situation(g)??cue(g),g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
   }
   if(!g.opts.practice&&['ready','change','result'].includes(g.phase)){
@@ -958,8 +958,10 @@ function frame(now){
     return
   }
   if(game&&!clips.crowd.paused){
-    const volume=view.pregame?.part==='anthem'?.035:crowdLevel(game,now/1000,music.active)*(booth.active?.55:1)
-    const delta=volume-clips.crowd.volume
+    const pre=view.pregame
+    const swell=pre?.side===1?(pre.part==='team'?.55:pre.featured?.64*Math.exp(-((pre.age-3.58)**2)/.42):0):0
+    const volume=pre?.part==='anthem'?.035:swell+crowdLevel(game,now/1000,music.active)*(booth.active?.55:1)
+    const delta=clamp(volume)-clips.crowd.volume
     clips.crowd.volume+=delta*(1-Math.exp(-dt*(delta>0?4.5:1.3)))
   }
   if(!game&&now-lastPaint<42)return
