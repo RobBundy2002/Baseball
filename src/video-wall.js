@@ -31,11 +31,21 @@ export function boardLayout(team){
   return mount(team,angle,width,width*.4)
 }
 
+// Each sponsor occupies a pair of adjacent bays with level rail caps.
+// Align to the chord of that rail instead of building a separate pedestal.
 export function signLocations(team){
-  const {angle:a}=design(team.id),dir=Math.sign(a)||-1
-  const angles=team.id==='VA'?[.548]:[-dir*.266]
-  if(team.index%3===0&&team.id!=='VA')angles.push(Math.abs(a)<.16?dir*.46:-dir*.49)
-  return angles.map(t=>mount(team,t,21.52,5.58))
+  const right=design(team.id).angle<0
+  const starts=team.id==='VA'?[18]:team.index%3===0?(right?[16,18]:[6,4]):[right?17:5]
+  return starts.map(i=>{
+    const [x,y,z]=rearRail(team,i),[X,,Z]=rearRail(team,i+2)
+    const a=Math.atan2(Z-z,X-x),sin=Math.sin(a),cos=Math.cos(a)
+    const w=Math.hypot(X-x,Z-z)-.55,h=w/4.2
+    const offset=([u,,v])=>u*sin-v*cos
+    const d=Math.max(offset([x,y,z]),offset(rearRail(team,i+1)))+.41
+    const shift=((x+X)*cos+(z+Z)*sin)/2
+    const point=(u,height,v=0)=>[(d-v)*sin+(u+shift)*cos,height,-(d-v)*cos+(u+shift)*sin]
+    return {a,w,h,d,y:y+h/2,point,bays:[i,i+1]}
+  })
 }
 export function towerX(team){
   const {angle}=design(team.id)

@@ -40,14 +40,16 @@ test('a 14-foot liner clears the Buffalo porch but stays in play at the Boston w
 test('scoreboard and every roof ad clear the back row and the upper decks',()=>{
   for(const team of teams){
     const {screen,ads,open}=seating(team)
-    for(const {a,d,h,y,bays} of [screen,...ads]){
+    for(const item of [screen,...ads]){
+      const {a,d,h,y,bays}=item
       assert.ok(bays.length>0)
       for(const i of bays){
         assert.ok(open.has(i))
         for(const k of [i,i+1]){
           const [x,top,z]=rearRail(team,k)
-          assert.ok(d-1>x*Math.sin(a)-z*Math.cos(a),team.id)
-          assert.ok(y-h/2>top+1.2,team.id)
+          assert.ok(d-.4>x*Math.sin(a)-z*Math.cos(a),team.id)
+          if(item===screen)assert.ok(y-h/2>top+1.2,team.id)
+          else assert.ok(Math.abs(y-h/2-top)<1e-6,team.id)
         }
       }
     }

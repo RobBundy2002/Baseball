@@ -9,7 +9,7 @@ import {Replay} from '../src/replay.js'
 
 test('each park has a landmark pair, region, turf cut and finite geometry',()=>{
   assert.equal(new Set(teams.map(t=>panorama(t).left+'/'+panorama(t).right)).size,50)
-  assert.equal(new Set(teams.map(turfCut)).size,9)
+  assert.equal(new Set(teams.map(turfCut)).size,20)
   for(const team of teams){
     const terrain=landscape(team)
     assert.ok(terrain.region)

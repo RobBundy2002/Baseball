@@ -114,7 +114,7 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,city,site}){
       const x=j*14+row*6+rnd()*2,z=-198+row*26+rnd()*5
       const tallest=['IL','PA','GA','NC','NJ','MI'].includes(team.id)
       const h=9+(tallest?37:22)*(.24+rnd()*.76)*(row?.68:1)
-      const backdrop=site?.companion&&Math.abs(x-site.x*1.24)<site.width*.77
+      const backdrop=site?.companion&&Math.abs(x-site.x*1.24)<site.width*.77||team.id==='NV'&&x<10&&x> -61
       highrise(x,z,6+rnd()*7,backdrop?Math.min(16,h):h,Math.floor(rnd()*4))
     }
   }
@@ -123,7 +123,7 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,city,site}){
     for(let k=0;k<42;k++)beam(c,pt(begin+(end-begin)*k/42),pt(begin+(end-begin)*(k+1)/42),w)
   }
   function landmark(type,s){
-    const x=s*(36+team.seed%5),z=-176-(team.index%3)*3
+    const x=s*(team.id==='NV'?27:36+team.seed%5),z=-176-(team.index%3)*3
     const led=(dx,y,w,h)=>light(x+dx,y,z+5.03,w,h)
     if(type==='rotunda')return rotunda({box,beam,put,night})
     if(type==='grove'){

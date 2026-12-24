@@ -403,12 +403,10 @@ export function ballpark(team,time){
   // Paired roof signs sit above the lower bowl, outside the batter's eye.
   const sponsors=parkSponsors(team)
   for(const [index,texture] of sponsors.entries()){
-    const {point:at,y,a}=ads[index],angle=-a
-    const [x,,z]=at(0,y)
-    box('#172e3d',...at(0,(y-2.7)/2,-.4),21.52,y-2.7,.7,angle)
-    box('#0c1e2a',x,y,z,21.52,5.58,.76,angle)
-    box('#9caeb5',x,y+2.81,z,21.82,.21,.95,angle)
-    sign(...at(0,y,.43),21,5,angle,texture,true)
+    const {point:at,y,a,w,h}=ads[index]
+    box('#0c1e2a',...at(0,y),w,h,.74,-a)
+    box('#9caeb5',...at(0,y+h/2),w,.13,.81,-a)
+    sign(...at(0,y,.393),w-.34,h-.22,-a,texture,true)
   }
   const board=scoreboard(team)
   root.userData.board=board.update
@@ -536,7 +534,10 @@ export function ballpark(team,time){
     const h=5+rng()*13
     if(id==='VA'&&x<-23&&x>-74&&z<-113)continue
     if(site.width&&Math.abs(x-site.x)<site.width*.44&&z< -109)continue
-    if([screen,...ads].some(({a,d,w})=>Math.abs(x*Math.cos(a)+z*Math.sin(a))<w/2+5&&x*Math.sin(a)-z*Math.cos(a)<d+5))continue
+    if([screen,...ads].some(({point,w,y})=>{
+      const [cx,,cz]=point(0,y)
+      return Math.hypot(x-cx,z-cz)<w/2+6
+    }))continue
     if(dry){
       put('rock','#955b45',x,1,z,h,.63*h,h,2*rng());continue
     }

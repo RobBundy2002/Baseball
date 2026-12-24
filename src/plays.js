@@ -74,7 +74,7 @@ export function landmark(g){
   for(const x of [-light,light])face(x,-122,Math.atan2(-x,110),11,30.55+team.seed%6,35.45+team.seed%6,'Light tower')
   if(team.id==='VA')face(-43,-155,0,32,5,35,'Rotunda')
   for(const {point,y,a,w,h} of signLocations(team)){
-    const [x,,z]=point(0,y,.43)
+    const [x,,z]=point(0,y,.393)
     face(x,z,-a,w,y-h/2,y+h/2,'Roof sign')
   }
   return hits.sort((a,b)=>a.time-b.time)[0]??null
