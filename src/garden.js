@@ -2,7 +2,12 @@ import {random} from './ground.js'
 
 // A shallow serpentine garden wall on the upper terrace. Keep the central
 // opening and the dark eye clear of bright foliage, signage and lamps.
-export function garden(cf,{box,beam,put,cylinder,night}){
+export function garden(cf,{box:solid,beam:bar,put:detail,cylinder:post,night}){
+  const world=([x,y,z])=>[x*.86+5.3,12+(y-12)*.91,z]
+  const box=(c,x,y,z,w,h,d,a)=>solid(c,...world([x,y,z]),w*.88,h*.91,d,a)
+  const beam=(c,a,b,w)=>bar(c,world(a),world(b),w*.91)
+  const put=(type,c,x,y,z,w,h,d,a)=>detail(type,c,...world([x,y,z]),w*.86,h*.91,d,a)
+  const cylinder=(c,x,y,z,w,h)=>post(c,...world([x,y,z]),w*.86,h*.91)
   const rand=random(1876),z=-cf-26,limestone='#dac9a6',brick='#984738',coping='#ad5c46'
   const line=x=>z+1.32*Math.sin((Math.abs(x)-4)*.49)
   const leaf=(c,x,y,z,w,h,d)=>put('leaf',c,x,y,z,w,h,d,rand()*3)

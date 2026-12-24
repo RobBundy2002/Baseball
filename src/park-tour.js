@@ -14,7 +14,7 @@ const vector=a=>new Vector3(...a)
 export function parkCamera({site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
   const slide=Math.sin(t*.16)
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
-  if(angle===13)return frame([slide*6,20,-cf+19],[0,16,-cf-26],33,62)
+  if(angle===13)return frame([slide*6,20,-cf+19],[3.5,16,-cf-26],33,62)
   if(angle===12){
     const {w,y,point}=screen
     return frame(point(slide*10,y-3,63),point(0,y),45,62)
@@ -38,7 +38,7 @@ export function parkCamera({site,dugouts,pens,cf,arrival,stretch,screen},angle,t
     return frame([site.x*1.06+slide*8,y+11,site.z+range],[site.x,y,site.z],fov,fov)
   }
   if(angle===10)return flagShot(screen,t,aspect)
-  if(angle===9)return frame([34+slide*3,27,-cf+34],[45,26,-cf-14],38,46)
+  if(angle===9)return frame([34+slide*3,27,-cf+34],[48,26,-cf-14],38,46)
   if(angle===6)return frame([-24+slide*2,28,-79],rotundaCenter,28,35)
   if(angle===7||angle===8){
     const [pos,focus,fov]=angle===7?arrival(.5-.5*Math.cos(t*.33)):stretch(t)

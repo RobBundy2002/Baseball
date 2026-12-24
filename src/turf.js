@@ -1,7 +1,7 @@
 // A cut is specified in field meters. Blend alternating passes with the
 // grass before the clay and chalk are painted, so lines stay easy to read.
 const patterns={
-  Chevron:'ID WV', Sunburst:'AZ SD', Waves:'CA ME WI', Diamonds:'GA MA', 'Double V':'VA',
+  Chevron:'ID WV', Sunburst:'AZ SD', Waves:'CA ME WI', Diamonds:'GA MA', 'Blue Ridge':'VA',
   Checkers:'MI NY PA', Rings:'AL MO', Stripes:'MD IL KY', Star:'TX TN',
   Herringbone:'NC NH', Ridgeline:'AK CO MT UT WY', Fronds:'HI FL SC',
   Facets:'NV NM', Pinwheel:'KS OK ND', Riverbend:'AR MS LA',
@@ -28,13 +28,13 @@ export function mowOutfield(c,team){
     for(const [x,z] of points)c.lineTo(x,z)
     c.strokeStyle=color;c.lineWidth=weight;c.stroke()
   }
-  if(style==='Double V'){
-    passes(Math.PI*.25,6.7,.32);passes(-Math.PI*.25,6.7,.32)
-    c.lineJoin='miter';c.lineCap='butt'
-    for(const z of [-114,-96]){
-      const cut=[[-51,z],[0,z+32],[51,z]]
-      line(cut,12,'#124727ac')
-      line(cut,7.4,'#b4df68a6')
+  if(style==='Blue Ridge'){
+    passes(Math.PI/4,7.3,.18)
+    for(let z=-155;z<45;z+=13.8){
+      c.beginPath();c.moveTo(-110,z)
+      c.bezierCurveTo(-48,z+32,-28,z-19,12,z-7)
+      c.bezierCurveTo(47,z+4,62,z+6,110,z-20)
+      c.lineWidth=6.9;c.strokeStyle='#afd76266';c.stroke()
     }
   }else if(style==='Ridgeline'){
     c.lineJoin='round'

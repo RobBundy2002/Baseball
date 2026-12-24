@@ -4,7 +4,7 @@ import {random} from './ground.js'
 // All distances are scaled to the right-field plaza.
 export function chapel(cf,{box,beam,put,night}){
   const yaw=-.25,c=Math.cos(yaw),s=Math.sin(yaw),rng=random(1889)
-  const P=(x,y,z)=>[43+c*x+s*z,y+3.5,-cf-30-s*x+c*z]
+  const P=(x,y,z)=>[46+c*x+s*z,y+3.5,-cf-30-s*x+c*z]
   const B=(color,x,y,z,w,h,d,roll=0)=>box(color,...P(x,y,z),w,h,d,yaw,0,roll)
   const trim='#c8b595',wall='#79695c',iron='#262833',slate='#404856'
   const bar=(a,b,w=.16,col=trim)=>beam(col,P(...a),P(...b),w)
