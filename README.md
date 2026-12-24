@@ -4,6 +4,13 @@
 
 Choose from 50 fictional state clubs and play an exhibition or manage a franchise against the CPU. The away club bats first and the home club hosts. Select a logo to browse teams, then choose your side, difficulty, 1–9 innings and a day, sunset or night game.
 
+## Where to start
+
+- **Practice → Guided tutorial** runs four live drills. Practice batting and pitching separately with unlimited pitches.
+- **Controls → Graphics, sound & controls** changes graphics quality, camera distance, commentary, adaptive difficulty, controller input and key assignments. In a game, use **Esc → Game settings**.
+- **Settings → Rosters** edits players. Open **Franchise** for a season, lineup and front office.
+- **Resume** reopens an unfinished game. Exhibition and the three franchise slots have separate checkpoints. The game saves between pitches, when the page closes if possible, and on **Esc → Save & leave**. A manual save can capture a live throw. Browser storage must be available. Finish or abandon a game to clear its checkpoint. Replays and uniform stains last only for the open session.
+
 ## First game
 
 Try one inning on Rookie as the away team. Space skips the lineup and flyover. The CPU automatically starts its windup after 2.9 seconds for each new batter and 2.1 seconds between pitches. Follow the shrinking white ring, aim over the plate and swing when the ring turns green. Earlier swings tend to pull the ball. A late swing favors the opposite field. You can also square up early and hold a bunt through the pitch.
@@ -11,17 +18,22 @@ Try one inning on Rookie as the away team. Space skips the lineup and flyover. T
 | Situation | Controls |
 | --- | --- |
 | Bat | Mouse or WASD to aim. Space swings, X swings for power and B bunts. Let it pass to take a pitch. |
-| Steal | E before release toggles a steal of an open second or third base. |
-| Pitch | 1 fastball, 2 slider, 3 curve, 4 changeup. Aim with mouse or WASD. Space starts the meter. Press Space again in the green band. |
+| Steal | Z shortens your lead. C extends it. E before release toggles a steal of an open second or third base. Watch for a pickoff and press A to get back. |
+| Hold runners | K throws to the lead runner's bag when a steal is possible. The catcher throws automatically on a steal. Press the target base key early to speed up the transfer. |
+| Pitch | 1–4 select the four pitches shown for this pitcher. Aim with mouse or WASD. Space starts the meter. Press Space again in the green band. |
 | Set the defense | F cycles through standard, infield in, guard lines and deep positioning before starting the meter. |
 | Field | WASD moves the marked fielder. Space chases the intercept point. Rookie chases automatically until you steer. Q switches fielders. Shift dives. |
 | Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. Fielders run to the bag when that is faster. |
 | Run | Runners start automatically. W advances another base, S holds at the next bag, A returns when allowed and Q cycles through runners. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. |
 | Substitute | Press T between pitches to bring in a pinch hitter or relief pitcher. Pitchers lose velocity and accuracy as energy drops. |
-| Replay | R replays the last pitch and ensuing play. Press R or Space to return. |
+| Replay | R replays the last pitch and ensuing play. Pick a camera, adjust speed, drag the timeline or step through the play. Press R or Space to return. The postgame screen also has a highlight reel. |
 | Pause | Esc opens the line score, recent plays and walk-up volume. |
 
 Arrow keys also move and clicking the field works like Space. Use a desktop keyboard and mouse with hardware-accelerated WebGL 2.
+
+Standard Xbox and PlayStation gamepads use the left stick for movement, aim and baserunning. The D-pad maps right, up, left and down to first, second, third and home or pitch slots 1–4. A / Cross swings, pitches and chases. B / Circle swings for power. X / Square bunts. Y / Triangle switches players. LB dives and RB steals. The triggers adjust leads. Press the left stick for a pickoff, the right stick for a shift, View / Create to replay and Start / Options to pause or resume. Use the keyboard or mouse for menus and substitutions.
+
+Each pitcher has four offerings drawn from eight pitch types. The CPU considers the game situation when bringing in relief or sending a pinch hitter. Adaptive difficulty is optional and updates between plate appearances. The game tracks scores, steals, passed balls, wild pitches, errors, tagging and force plays. Open **Box score** from pause or the final screen.
 
 ## Personal rosters
 
@@ -29,7 +41,7 @@ Choose **Settings → Rosters**, pick any club, then select a player. Edit the n
 
 **Bats** and **Throws** control handedness independently. Left-handed hitters use the opposite batter's box. Left-handed pitchers use a mirrored camera, release point and pitch break. Pick Balanced, Open, Compact or Upright under **Stance**. These choices follow the player in exhibitions, franchise games and replays. CSV files use `L` or `R` in the `bats` and `throws` columns, plus the stance name in `stance`.
 
-Choose a skin tone and hair color, then click the 3D portrait to see a side view. **Race or ethnicity** is optional and stays in the profile. Appearance and identity are independent of ratings. CSV files include the two color choices and omit the identity field. Exporting a club includes all its names, so keep those files private.
+Choose a skin tone and hair color, then click the 3D portrait to see a side view. **Face & build**, **Equipment** and **Motion** let you adjust height, weight, face, hair, eyes, accessories and movement styles. **Race or ethnicity** is optional and stays in the profile. Appearance and identity are independent of ratings. CSV files include the two color choices and omit the identity field. Exporting a club includes all its names, so keep those files private.
 
 **Import / export** accepts a CSV, spreadsheet rows or pasted names. Review all changes before saving. A name alone fills the next slot on the selected club. For multiple teams, enter one player per line, for example
 
@@ -47,9 +59,9 @@ The game does not send personal roster edits or uploaded audio to a server. Prof
 
 ## Franchise
 
-Each regular season has 49 games per club, one against every opponent. The best eight qualify for single-elimination playoffs, with the higher seed hosting. Play games or simulate them. Simulations update standings. Played games also record batting statistics for the permanent roster. Up to three trades per season, training, batting order changes and offseason development affect future games.
+Each regular season has 49 games per club, one against every opponent. The best eight qualify for single-elimination playoffs, with the higher seed hosting. Play games or simulate them. Played and simulated games both update the standings and batting, pitching and fielding totals. Check season and career leaders, records and awards. Trades, training, batting order, injuries and rehab affect upcoming games. The front office handles contracts, annual budgets, free agency and a rookie draft. Payroll and roster rules are simplified for the game.
 
-The browser saves one franchise between games. Reloading ends an unfinished game. Profile edits follow player identities through trades. A new franchise takes its starting ratings from Settings. Existing seasons retain their trained ratings.
+Pick from three browser-local franchise slots. Profile edits follow player identities through trades. A new franchise takes its starting ratings from Settings. Existing seasons retain trained ratings. A season backup includes ratings, player IDs, schedules, history and office data. You can opt in to include saved player edits. Keep exports private. Identity fields, developer roster defaults, uploaded tracks, unfinished games and replays are excluded.
 
 ## Local development
 
@@ -60,7 +72,7 @@ npm ci
 npm run dev
 ```
 
-Open [the local game](http://127.0.0.1:5173/Baseball/) or use the address Vite prints if that port is taken. Run `npm test` for rules and simulated game checks. Run `npm run build` and `npm run preview` to try the production bundle. A push to main runs the same tests and builds the GitHub Pages site. The base path is set in `vite.config.js`.
+Open [the local game](http://127.0.0.1:5173/Baseball/) or use the address Vite prints if that port is taken. See [visual tests and performance benchmarks](scripts/README.md) for optional Playwright checks. Run `npm test` for rules and simulated game checks. Run `npm run build` and `npm run preview` to try the production bundle. A push to main runs the same tests and builds the GitHub Pages site. The base path is set in `vite.config.js`.
 
 ### Private local defaults
 
@@ -81,8 +93,8 @@ Reload the page after editing the file. You can also override a club's `nickname
 
 ## Scope and artwork
 
-Three.js draws the field, articulated players, uniforms, baseball, crowd and stadium scenery in real time. Each state has a seeded roster and ballpark configuration with its own name, dimensions, colors, seating and regional scenery. Parks share construction pieces. Club marks use original SVG illustrations with related mascot designs, a club palette and state initials. Barlow and Barlow Condensed are bundled through Fontsource. OpenAI Sound generated the effects, crowd ambience and 16 original instrumental entrance cues. Sound levels and fades were adjusted for playback.
+Three.js draws the field, articulated players, uniforms, baseball, crowd and stadium scenery in real time. Each state has a seeded roster and ballpark configuration with its own name, dimensions, colors, seating and regional scenery. Parks share construction pieces. Club marks use original SVG illustrations with related mascot designs, a club palette and state initials. Barlow and Barlow Condensed are bundled through Fontsource. OpenAI Sound generated the effects, crowd ambience, 16 instrumental entrance cues and 20 spoken calls. The game selects calls from the edited local voice recording based on plays. Sound levels and fades were adjusted for playback.
 
-This is a stylized 3D game. Steal outcomes, catches, tagging up, hit scoring, substitutions and CPU decisions are simplified. Ties start each extra half with a runner on second. There is no online multiplayer, cloud sync or live commentary.
+This is a stylized 3D game. Steal outcomes, catches, tagging up, hit scoring, substitutions and CPU decisions are simplified. Ties start each extra half with a runner on second. Pitcher decisions favor the pitcher who recorded the most outs. Commentary is event-based and uses a limited set of prerecorded lines. There is no online multiplayer or cloud sync.
 
 [See the visual feature checklist](VISUAL_IDEAS.md).

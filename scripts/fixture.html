@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8"/>
+    <title>State League Baseball visual fixtures</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="stadium"></canvas>
+      <main id="interface"></main>
+    </div>
+    <script type="module">
+      import * as fixture from './baseball-fixture.js'
+      window.fixture=fixture
+    </script>
+  </body>
+</html>

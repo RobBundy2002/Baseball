@@ -1,11 +1,13 @@
 import {teams} from './data/teams.js'
 import {customize} from './rosters.js'
+import {simulateGame} from './franchise-stats.js'
+import {traits,athlete,overall,initOffice,validOffice,activeLineup,recordBox,medicalDay,
+  closeSeason,draftDay,rollover,underCap} from './franchise-office.js'
+export {traits,playerName,overall} from './franchise-office.js'
 
 export const rounds = teams.length - 1
 export const stages = ['Quarterfinals','Semifinals','League championship']
-export const traits = ['contact','power','speed','field','arm']
 const pool = teams.flatMap(t => t.roster)
-const battingKeys = ['ab','h','hr','bb','k']
 const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x))
 const belongs = (s,fixture) => fixture[0]===s.club || fixture[1]===s.club
 const winner = ([away,home,a,h]) => a>h ? away : home
@@ -21,13 +23,15 @@ export function schedule(day,year=1){
   })
 }
 
-export function newSeason(club,settings={},id=Date.now().toString(36)){
-  return {
+export function newSeason(club,settings={},id=globalThis.crypto?.randomUUID?.()??Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)){
+  const s={
     id,club,year:1,days:[],bracket:[],history:[],points:3,trades:[],batting:{},
     level:settings.level??0, innings:settings.innings??3, time:settings.time??0,
     players:teams.map(t=>t.roster.map((_,i)=>t.index*10+i)),
     ratings:pool.map(p=>{const player=customize(p);return traits.map(k=>player[k])})
   }
+  initOffice(s)
+  return s
 }
 
 // Persist player indices and skill values. Names and artwork always come from the original club data.
@@ -36,9 +40,9 @@ export function parseSeason(raw){
     const s=JSON.parse(raw)
     const ids=s.players.flat()
     s.batting??={}
-    const ok=s.players.length===teams.length && s.players.every(list=>list.length===10&&list.every((id,i)=>(id%10===9)===(i===9))) &&
-      new Set(ids).size===pool.length && ids.every(id=>Number.isInteger(id)&&pool[id]) &&
-      s.ratings.length===pool.length && s.ratings.every(r=>r.length===5&&r.every(v=>Number.isInteger(v)&&v>0&&v<=99)) &&
+    const ok=s.players.length===teams.length && new Set(ids).size===pool.length &&
+      typeof s.id==='string'&&/^[\w-]{1,100}$/.test(s.id)&&s.year>0&&s.points>=0&&
+      s.ratings.every(r=>r.length===5&&r.every(v=>Number.isInteger(v)&&v>0&&v<=99)) &&
       Number.isInteger(s.club)&&teams[s.club] && Number.isInteger(s.year) && Number.isInteger(s.points) &&
       [0,1,2].includes(s.time)&&[0,1,2].includes(s.level)&&[1,3,5,7,9].includes(s.innings) &&
       [s.days,s.trades,s.history,s.bracket].every(Array.isArray)&&s.days.length<=rounds&&s.bracket.length<=3 &&
@@ -47,24 +51,29 @@ export function parseSeason(raw){
         day.length===(i<rounds?teams.length/2:4>>(i-rounds))&&
         new Set(day.flatMap(g=>g.slice(0,2))).size===day.length*2&&
         day.every(g=>g.length===4&&teams[g[0]]&&teams[g[1]]&&g[2]!==g[3]&&g.every(n=>Number.isInteger(n)&&n>=0))) &&
-      s.trades.every(t=>t.length===3&&t.every(Number.isInteger)&&pool[t[0]]&&pool[t[1]]&&teams[t[2]])&&
+      s.trades.length<=3&&s.trades.every(t=>t.length===3&&t.every(Number.isInteger)&&s.ratings[t[0]]&&s.ratings[t[1]]&&teams[t[2]])&&
       s.history.every(h=>h.length===4&&h.every(Number.isInteger)&&teams[h[1]])&&
       Object.values(s.batting).every(line=>Array.isArray(line)&&line.length===5&&line.every(v=>Number.isInteger(v)&&v>=0))
-    return ok ? s : null
+    if(!ok||!validOffice(s))return null
+    if(champion(s)!==null&&!s.draft.length)draftDay(s,standings(s))
+    return s
   }catch{return null}
 }
 
-export function teamFor(s,club){
+export function teamFor(s,club,active=false){
   const used=new Set()
-  const roster=s.players[club].map(id=>{
-    const p=customize(pool[id])
+  const lineup=activeLineup(s,club)
+  const build=id=>{
+    const p=athlete(id)
     traits.forEach((k,j)=>p[k]=s.ratings[id][j])
-    while(used.has(p.number))p.number=p.number%99+1
+    while(used.has(p.number))p.number=(p.number+1)%100
     used.add(p.number)
     return p
-  })
+  }
+  const roster=(active?lineup.roster:s.players[club]).map(build)
+  const reserves=lineup.reserves.map(id=>({...build(id),relief:(id-500)%6>=3}))
   const avg=k=>Math.round(roster.slice(0,9).reduce((v,p)=>v+p[k],0)/9)
-  return {...teams[club],roster,ratings:[avg('contact'),avg('power'),roster[9].arm,avg('speed')]}
+  return {...teams[club],roster,reserves,ratings:[avg('contact'),avg('power'),roster[9].arm,avg('speed')]}
 }
 
 export function standings(s){
@@ -101,26 +110,11 @@ export function nextMatch(s){
   if(!fixture)return null
   const [a,h]=fixture
   const fixtureId=[s.id,s.year,s.days.length,s.bracket.length,a,h].join('-')
-  return {away:teamFor(s,a),home:teamFor(s,h),user:s.club===a?0:1,level:s.level,innings:s.innings,time:s.time,
+  return {away:teamFor(s,a,true),home:teamFor(s,h,true),user:s.club===a?0:1,level:s.level,innings:s.innings,time:s.time,
     franchise:true,fixtureId}
 }
 
-// Simulated games use a run distribution weighted by both lineups, pitching and defense.
-function simulate(s,a,h,rng){
-  const away=teamFor(s,a),home=teamFor(s,h)
-  function runs(offense,defense){
-    const [contact,power,,speed]=offense.ratings
-    const field=defense.roster.reduce((sum,p)=>sum+p.field,0)/10
-    const rate=.5+(contact-70)*.009+(power-68)*.008+(speed-70)*.004-(defense.ratings[2]-70)*.004-(field-70)*.003
-    const threshold=Math.exp(-clamp(rate,.17,1)*s.innings*(offense===home?1.07:1))
-    let n=0,draw=rng()
-    while(draw>threshold && n<40){draw*=rng();n++}
-    return n
-  }
-  let ar=runs(away,home),hr=runs(home,away)
-  if(ar===hr){if(rng()<.475)ar++;else hr++}
-  return [ar,hr]
-}
+
 
 // One day is atomic. A completed live game replaces only its own simulated score.
 export function advance(s,live=null,rng=Math.random){
@@ -130,25 +124,20 @@ export function advance(s,live=null,rng=Math.random){
     !Array.isArray(live.runs)||live.runs.length!==2||live.runs[0]===live.runs[1]||
     !live.runs.every(v=>Number.isInteger(v)&&v>=0)))return false
   const results=slate.map(pair=>{
-    const score=live&&belongs(s,pair)?live.runs:simulate(s,...pair,rng)
-    return [...pair,...score]
+    const box=live&&belongs(s,pair)?live:simulateGame(teamFor(s,pair[0],true),teamFor(s,pair[1],true),s.innings,rng)
+    recordBox(s,...pair,box)
+    return [...pair,...box.runs]
   })
-  // Keep real box scores separate from score-only simulations.
-  if(live?.stats instanceof Map){
-    const pair=slate.find(g=>belongs(s,g))
-    for(const id of pair.flatMap(t=>s.players[t])){
-      const line=live.stats.get(pool[id].id)
-      if(!line)continue
-      const totals=s.batting[id]??=[0,0,0,0,0]
-      battingKeys.forEach((key,i)=>totals[i]+=line[key]??0)
-    }
-  }
+  medicalDay(s,results,rng)
   if(s.days.length<rounds)s.days.push(results)
   else s.bracket.push(results)
   if(results.some(g=>belongs(s,g)))s.points+=live?2:1
   if(champion(s)!==null){
     const own=standings(s).find(r=>r.club===s.club)
     s.history.push([s.year,champion(s),own.w,own.l])
+    closeSeason(s)
+    draftDay(s,standings(s))
+    s.injuries={}
   }
   return true
 }
@@ -170,11 +159,7 @@ export function moveBatter(s,slot,step){
   return true
 }
 
-export const playerName=id=>customize(pool[id]).name
-export function overall(s,id){
-  const weights=id%10===9?[0,0,0,.15,.85]:[.3,.3,.18,.14,.08]
-  return Math.round(s.ratings[id].reduce((sum,v,i)=>sum+v*weights[i],0))
-}
+
 
 export function canTrade(s){
   return (s.days.length<rounds||champion(s)!==null)&&s.trades.length<3
@@ -183,7 +168,8 @@ export function canTrade(s){
 export function tradeAllowed(s,slot,other,end){
   if(!canTrade(s)||other===s.club||!s.players[other]||!Number.isInteger(slot)||!Number.isInteger(end)||(slot===9)!==(end===9))return false
   const give=s.players[s.club][slot],get=s.players[other][end]
-  return give!==undefined&&get!==undefined&&overall(s,give)+2>=overall(s,get)
+  return give!==undefined&&get!==undefined&&overall(s,give)+2>=overall(s,get)&&
+    underCap(s,s.club,give,s.contracts[get][0])&&underCap(s,other,get,s.contracts[give][0])
 }
 
 export function trade(s,slot,other,end){
@@ -192,11 +178,13 @@ export function trade(s,slot,other,end){
   s.trades.push([give,get,other])
   s.players[s.club][slot]=get
   s.players[other][end]=give
+  s.clubs[get]=s.club;s.clubs[give]=other
   return true
 }
 
 export function nextSeason(s,rng=Math.random){
   if(champion(s)===null)return false
+  rollover(s,standings(s))
   // Training and trades carry over. All clubs have a small offseason skill adjustment.
   for(const skills of s.ratings)for(let i=0;i<skills.length;i++){
     skills[i]=clamp(skills[i]+Math.floor(rng()*5)-2,35,99)

@@ -99,6 +99,35 @@
 .fr-duel>div+div{border-top:1px solid var(--edge)}
 .fr-duel .fr-team{flex:1}
 .fr-confirm{width:min(95vw,470px)}
+.franchise nav button:not(.primary){padding-inline:15px}
+.franchise .fr-key,.fr-cash b,.fr-notice{color:var(--lime)}
+.fr-cash{font-variant-numeric:tabular-nums}
+.fr-notice:empty{display:none}
+.fr-bar{overflow:hidden;border-radius:6px;background:#30455e;height:8px;margin:15px 0}
+.fr-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--team),var(--lime))}
+.fr-proposals{margin-block:18px}
+.fr-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.fr-save{border:1px solid var(--edge);background:#061329;border-radius:13px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.fr-save.current{border-color:var(--lime)}
+.fr-save button{margin-top:auto}
+.fr-save .mascot{width:54px}
+.franchise .fr-check{display:flex;align-items:center;gap:10px}
+.fr-check input{width:18px;height:18px;accent-color:var(--lime)}
+.fr-proposals input[type=file]{max-width:100%;min-width:0}
+.fr-proposals input::file-selector-button{margin-right:8px;padding:10px;border:1px solid var(--edge);border-radius:6px;color:white;background:#0d2138;cursor:pointer}
+.fr-bill{position:relative;overflow:hidden}
+.fr-celebrate{position:absolute;inset:0;pointer-events:none}
+.fr-cup{position:absolute;top:7%;left:7%;width:20%;filter:drop-shadow(0 4px 9px #ffe05533);animation:fr-lift 1.6s ease-out}
+.fr-celebrate i{position:absolute;top:-24px;left:calc(var(--particle) * 3.14%);width:7px;height:16px;background:var(--team);animation:fr-confetti 3.4s ease-in both;animation-delay:calc(var(--particle) * 34ms)}
+.fr-celebrate i:nth-child(3n){background:var(--lime);animation-duration:2.6s}
+.fr-celebrate i:nth-child(2n){background:#ffbe41;animation-duration:2.9s}
+@keyframes fr-confetti{to{transform:rotateZ(850deg) rotateX(260deg);top:104%}}
+@keyframes fr-lift{from{transform:translateY(50px) scale(.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  .fr-cup{animation:none}
+  .fr-celebrate i{display:none}
+}
+@media(max-width:760px){.fr-slots{grid-template-columns:1fr}}
 @media(max-width:940px){
   .fr-list{grid-template-columns:1fr}
   .franchise nav button:not(.primary){padding:10px 12px}

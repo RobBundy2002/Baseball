@@ -1,13 +1,27 @@
 import * as T from 'three'
+const easeFoul=t=>Math.max(0,Math.sin(Math.min(1,t/1.45)*Math.PI))
 
 // The lower terrace behind home gets seated figures with jointed arms.
 // Grouping the rest by section keeps the cost to nine instanced draws.
 export function populate(root,fans,tint,hue){
   const clock={value:0},cheers={value:0}
-  root.userData.animate=(t,cheer=0)=>{
+  const target={value:new T.Vector3()},contact={value:0}
+  const crowd=[]
+  root.userData.animate=(t,cheer=0,g,economy=false)=>{
+    for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
     clock.value=t
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
+    // The nearest sections stand and track the ball over the railing.
+    const play=g?.play,ball=g?.ball
+    if(play&&ball&&!play.throw&&play.holder<0&&ball[1]>1.7){
+      target.value.set(...ball)
+      contact.value=1
+    }else if(g?.msg?.includes('Foul')&&g.phase==='result'){
+      const side=(g.pitch?.x||0)<0?-1:1
+      target.value.set(20*side,4,-2)
+      contact.value=easeFoul(g.age)
+    }else contact.value=Math.max(0,contact.value-3.2*dt)
   }
   const groups=Array.from({length:9},()=>[])
   for(const fan of fans){
@@ -19,11 +33,14 @@ export function populate(root,fans,tint,hue){
   material.onBeforeCompile=shader=>{
     shader.uniforms.stadiumTime=clock
     shader.uniforms.cheers=cheers
+    shader.uniforms.hitPoint=target
+    shader.uniforms.contactStrength=contact
     shader.vertexShader=`
       attribute vec3 skinTone;
       attribute vec4 headwear;
       attribute vec2 part;
-      uniform float stadiumTime, cheers;
+      uniform float stadiumTime, cheers, contactStrength;
+      uniform vec3 hitPoint;
     `+shader.vertexShader
       .replace('#include <color_vertex>',`
         vec3 accent=part.y>0.5 ? headwear.rgb : vec3(.019,.033,.065);
@@ -34,14 +51,16 @@ export function populate(root,fans,tint,hue){
         float phase=dot(instanceMatrix[3].xz,vec2(8.21,17.91));
         float wave=sin(phase+stadiumTime*(1.6+fract(phase)));
         float impulse=max(0.,sin(phase+stadiumTime*6.3));
-        float energy=cheers*smoothstep(.1,.78,fract(phase*.47));
+        vec3 toward=hitPoint-instanceMatrix[3].xyz;
+        float reach=contactStrength*(1.-smoothstep(3.,12.,length(toward)));
+        float energy=max(reach,cheers*smoothstep(.1,.78,fract(phase*.47)));
         if(part.y>1.5 && headwear.a<.5) transformed=vec3(0.,.951,.036);
         if(part.x!=0.){
           // Pivot around the shoulder. Some fans clap, others reach overhead.
           vec3 shoulder=vec3(part.x*.198,.73,.01);
           vec3 arm=transformed-shoulder;
           float clap=sin(phase+stadiumTime*8.)*.5+.5;
-          float rise=energy*(2.08+impulse*.45);
+          float rise=mix(energy*(2.08+impulse*.45),1.13+clamp(toward.y*.16,-.45,1.12),reach);
           float bend=.15+clap*.22+rise;
           arm.yz=mat2(cos(bend),-sin(bend),sin(bend),cos(bend))*arm.yz;
           arm.x-=part.x*max(0.,arm.z)*(.28+.31*clap)*(1.-energy);
@@ -52,6 +71,9 @@ export function populate(root,fans,tint,hue){
         transformed.y+=(wave*.017+energy*(.19+.16*impulse))*lift;
         transformed.x+=wave*(.033+energy*.034)*lift;
         transformed.z+=.043*lift*sin(phase+stadiumTime*1.27);
+        transformed.z+=reach*.27*lift;
+        transformed.x+=reach*clamp(dot(toward,instanceMatrix[0].xyz)*.08,-.23,.23)*lift;
+        transformed.y+=reach*.22*lift;
       `)
   }
   const caps=[hue,'#0c1d32','#f0e8d2','#183359',hue]
@@ -79,6 +101,12 @@ export function populate(root,fans,tint,hue){
       mesh.setColorAt(i,tint(shirt))
       const {r,g,b}=tint(skin);faces.setXYZ(i,r,g,b)
     })
+    // Small projected crowds share the same instance positions and colors.
+    const simple=j===8?spectator(false):terrace()
+    simple.setAttribute('skinTone',faces)
+    simple.setAttribute('headwear',hats)
+    crowd.push({mesh,detail:geometry,simple})
+    mesh.addEventListener('dispose',()=>{(mesh.geometry===simple?geometry:simple).dispose()})
     root.add(mesh)
   }
 }
@@ -131,6 +159,30 @@ function spectator(close){
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setAttribute('part',new T.Float32BufferAttribute(parts,2))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  return geo
+}
+
+// Low-detail, forward-facing shirts, faces, ball caps and arms. Retains
+// the same color and motion channels as the full spectator mesh.
+function terrace(){
+  const vertices=[],colors=[],parts=[],indices=[]
+  function panel(x,y,z,w,h,color,arm=0,hat=0){
+    const n=vertices.length/3
+    for(const [u,v] of [[-1,0],[1,0],[1,1],[-1,1]]){
+      vertices.push(x+u*w,y+v*h,z+.012*v)
+      colors.push(...color);parts.push(arm,hat)
+    }
+    indices.push(n,n+1,n+2,n,n+2,n+3)
+  }
+  panel(0,.05,0,.206,.71,[1,0,0])
+  panel(0,.75,.044,.102,.225,[0,1,0])
+  panel(0,.95,.06,.13,.112,[0,0,1],0,1)
+  for(const side of [-1,1])panel(side*.209,.398,.08,.047,.33,[0,1,0],side)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setAttribute('part',new T.Float32BufferAttribute(parts,2))
   geo.setIndex(indices);geo.computeVertexNormals()

@@ -2,22 +2,22 @@
 
 ## Player motion and detail
 
-1. Show the batter walking from the on-deck circle during the entrance track.
+1. **Implemented** — A short walk from the dugout cuts to the final steps into the box.
 2. **Implemented** — Choose Balanced, Open, Compact or Upright in Settings.
 3. **Implemented** — Left-handed hitters and pitchers use mirrored mechanics, camera angles and pitch movement.
-4. The catcher now tracks and frames pitches. Add a return throw to the pitcher.
+4. **Implemented** — The catcher tracks and frames pitches, then throws back to the mound.
 5. **Implemented** — Glove reach follows incoming height and direction. Fielders gather, transfer and throw.
-6. Show dirt and grass stains after slides and dives.
+6. **Implemented** — Slides and dives leave uniform stains.
 
 ## Ballpark atmosphere
 
-7. Add unique main gates and exterior establishing shots for all 50 parks.
-8. Put live bullpen warmups behind the foul-line fences.
-9. Show coaches signaling at first and third.
-10. Show fans reaching for home runs and foul balls.
-11. Add state-specific celebrations beyond the outfield wall.
-12. Move the sun and stadium shadows as innings progress.
-13. Add light rain, moving cloud shadows and wet infield reflections.
+7. All 50 parks have regional pavilion and roof designs. Exterior gates and arrival shots remain open.
+8. **Implemented** — Relievers warm up in the bullpens.
+9. **Implemented** — Coaches signal at first and third.
+10. **Implemented** — Nearby fans reach for home runs and foul balls.
+11. **Implemented** — Park-specific home run celebrations.
+12. **Implemented** — Time, clouds, lighting and shadows change during the game.
+13. Humid parks have passing showers. Wet infield reflections remain open.
 14. Track footprints and rake marks in the batter's box and mound.
 
 ## Broadcast and replay
@@ -25,6 +25,6 @@
 15. Show pitch movement and release points on a replay overlay.
 16. Draw a home run flight arc with apex and landing distance.
 17. Replays now move closer to the receiving base. Add a dedicated slow-motion angle along the baseline.
-18. Put current player portraits and season stats on the stadium video board.
-19. Offer a replay camera selector and a frame-by-frame scrubber.
-20. End each game with a short highlight reel and player of the game.
+18. The video board shows the current portrait and game statistics. Season splits remain open.
+19. **Implemented** — Camera selection, speed control, seeking and frame stepping.
+20. **Implemented** — Postgame highlights and a player of the game.

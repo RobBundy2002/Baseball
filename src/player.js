@@ -1,6 +1,7 @@
 import {contactGrip,impactPhase} from './batting.js'
 import {throwRelease} from './fielding.js'
-import {appearanceSeed,skinTones,hairColors} from './appearance.js'
+import {appearanceSeed,skinTones,hairColors,defaultAppearance} from './appearance.js'
+import {uniformWear} from './player-uniform.js'
 import * as T from 'three'
 import {pitchingPose,ballOffset} from './pitching.js'
 import { canvasTex } from './ground.js'
@@ -117,6 +118,10 @@ function bindDistantPlayer(body,parts,material){
   const joints=new Uint16Array(total*4),weights=new Float32Array(total*4)
   let start=0
   for(const {joint,geo} of parts){
+    if(geo.userData.panel){
+      geo.userData.panel.offset=start
+      geo.userData.panel.buffer=geometry.attributes.color
+    }
     for(const attr of ['position','normal','color']){
       geometry.attributes[attr].array.set(geo.attributes[attr].array,start*3)
     }
@@ -130,6 +135,7 @@ function bindDistantPlayer(body,parts,material){
     bones.push(joint)
     geo.dispose()
   }
+  for(const bone of bones)delete bone.geometry
   parts.length=0
   geometry.setIndex(indices)
   geometry.setAttribute('skinIndex',new T.BufferAttribute(joints,4))
@@ -154,6 +160,13 @@ export function player(team,home,role,person,detail=true){
   const mirrored=!run&&(hit?person.bats:person.throws)==='L'
   if(mirrored)body.scale.x=-1
   const seed=appearanceSeed(person.id??person.number)
+  const kit={...defaultAppearance(person.id??person.number),...person}
+  const wear=uniformWear(person,seed)
+  // Size the legs and trunk separately so the hand, glove and bat can
+  // continue to target the same points in the strike zone.
+  const height=(kit.height-72)*.0254
+  const frame=Math.max(-.12,Math.min(.19,(kit.weight-185-(kit.height-72)*3)*.00186))
+  const legScale=1+height*.61,torsoScale=1+height*.51
   const skin=skinTones[person.skinTone]??skinTones[(seed>>>2)%6]
   const hair=hairColors[person.hairColor]??hairColors[(seed>>>12)%6]
   const ink='#0c192c',white='#faf7ec',trim=team.primary
@@ -171,6 +184,7 @@ export function player(team,home,role,person,detail=true){
   function mesh(parent,geo,mat=fabric){
     if(!detail&&parent!==root){
       const joint=new T.Bone()
+      joint.geometry=geo
       parent.add(joint)
       parts.push({joint,geo})
       return joint
@@ -208,7 +222,7 @@ export function player(team,home,role,person,detail=true){
     return mesh(parent,geo)
   }
   const pelvis=group(body),trunk=group(body),head=group(trunk,0,.676,0)
-  const shirt=detail?new T.MeshStandardMaterial({map:jerseyMap(team,person,home,cloth,trim,ink),roughness:.96}):fabric
+  const shirt=detail?new T.MeshStandardMaterial({map:jerseyMap(team,person,home,cloth,trim,ink),roughness:.96,vertexColors:true}):fabric
   if(mirrored&&detail){
     // Keep each half of the jersey atlas readable from its original side.
     shirt.map.wrapS=T.RepeatWrapping
@@ -219,8 +233,11 @@ export function player(team,home,role,person,detail=true){
   // Both uniforms use the same UVs and skeleton. Fit the pattern to the
   // athlete without moving the pitching hand, strike zone or grip.
   const build=.017*(variant-.5)
-  const shoulderWidth=(woman?.184:.205)+build
-  shell(trunk,woman?[
+  const shoulderWidth=((woman?.184:.205)+build)*(1+frame)
+  trunk.scale.set(1+frame,torsoScale,1+frame*1.12)
+  head.scale.set(1/(1+frame),1/torsoScale,1/(1+frame*1.12))
+  pelvis.scale.set(1+frame*.8,1,1+frame)
+  const uniform=shell(trunk,woman?[
     [-.01,.159,.12,color],[.035,.164,.123,color],[.058,.178,.135,color],
     [.074,.175,.13,color],[.093,.179,.133,color],[.126,.163,.125,color],
     [.18,.16,.123,color],[.259,.177,.136,color],[.335,.193+build,.149,color,.008],
@@ -233,37 +250,76 @@ export function player(team,home,role,person,detail=true){
     [.409,.233+build,.133,color],[.447,.229,.119,color],[.474,.206,.109,color],
     [.494,.149,.094,color],[.514,.095,.081,color]
   ],detail?32:10,shirt)
-  shell(pelvis,[[-.139,.055,.051,pants],[-.113,.155,.105,pants],[-.038,woman?.191:.186,.139,pants],
+  wear.add(uniform.geometry,'chest',1,detail?cloth:null)
+  const belt=shell(pelvis,[[-.139,.055,.051,pants],[-.113,.155,.105,pants],[-.038,woman?.191:.186,.139,pants],
     [.014,woman?.174:.179,.135,pants],[.022,woman?.172:.178,.134,ink],[.058,woman?.167:.176,.134,ink],[.061,.164,.127,pants]])
+  wear.add(belt.geometry,'hip')
   if(detail)shapes(pelvis,[['#b6b7bb',0,.037,.137,.034,.019,.007],[ink,0,.037,.141,.025,.013,.005]])
   const neck=woman?.068:.078
   shell(trunk,[[.482,.091,.093,trim],[.516,.104,.099,trim],[.529,.086,.084,ink],[.53,neck,neck,skin],[.63,neck*.96,neck*.96,skin]])
-  const beard=!woman&&seed%3===1
-  const jaw=(woman?.082:.093)+.005*(variant-.5)
-  shell(head,woman?[
-    [-.147,.026,.052,skin,.034],[-.136,.056,.079,skin,.028],[-.111,jaw,.105,skin,.017],
+  const facial=kit.facialHair==='Auto'?(!woman&&seed%3===1?'Beard':'Clean shave'):kit.facialHair
+  const haircut=kit.hairStyle==='Auto'?(woman?((seed>>>18)%2?'Ponytail':'Braid'):['Fade','Cropped','Curls'][seed%3]):kit.hairStyle
+  const beard=facial==='Beard'||facial==='Stubble'
+  const beardColor=facial==='Stubble'?'#'+new T.Color(skin).lerp(new T.Color(hair),.55).getHexString():hair
+  const boxy=kit.faceShape==='Angular',round=kit.faceShape==='Rounded'
+  const eyes={Brown:'#583524',Hazel:'#89703b',Green:'#557356',Blue:'#3e6993',Gray:'#646f71'}[kit.eyeColor]
+  const lip='#'+new T.Color(skin).lerp(new T.Color('#82382f'),.38).getHexString()
+  const width=round?1.05:kit.faceShape==='Long'?.945:1
+  const length=kit.faceShape==='Long'?1.075:round?.975:1
+  const face=group(head)
+  face.scale.set(width,length,1)
+  const chin=beard?beardColor:skin
+  const jaw=(woman?.082:.093)+.005*(variant-.5)+(boxy?.009:round?.005:0)
+  shell(face,woman?[
+    [-.147,.026,.052,chin,.034],[-.136,.056,.079,chin,.028],[-.111,jaw,.105,chin,.017],
     [-.085,.091,.116,skin,.011],[-.05,.102,.126,skin,.008],[-.024,.109,.13,skin,.004],
     [.004,.105,.125,skin,.001],[.04,.108,.129,skin],[.111,.096,.113,skin],[.137,.065,.078,skin]
-  ]:[[-.157,.036,.058,beard?hair:skin,.027],[-.141,.069,.087,beard?hair:skin,.025],
-    [-.112,jaw,.111,beard?hair:skin,.013],[-.089,.097,.122,skin,.009],[-.047,.105,.128,skin,.006],
+  ]:[[-.157,.036,.058,chin,.027],[-.141,.069,.087,chin,.025],
+    [-.112,jaw,.111,chin,.013],[-.089,.097,.122,skin,.009],[-.047,.105,.128,skin,.006],
     [-.019,.11,.133,skin,.003],[.012,.108,.126,skin],[.048,.108,.131,skin],[.11,.095,.11,skin],[.137,.067,.076,skin]],detail?24:8)
-  const faceParts=[[hair,0,.002,-.045,.116,.134,.111]]
-  if(detail){
-    faceParts.push([skin,0,-.037,.134,woman?.015:.019,.035,.021,-.35],[skin,0,-.055,.147,woman?.017:.021,.012,.016],
-      ['#66362a',0,-.089,woman?.127:.132,.031,.0038,.004])
-    for(const s of [-1,1]){
-      faceParts.push([skin,s*.109,-.024,-.005,.021,.037,.025],
-        [hair,s*.108,.012,.018,.008,woman?.031:.043,.026],
-        ['#e6dbca',s*.046,-.009,.119,.018,.006,.008,0,s*.4],
-        [ink,s*.045,-.009,.125,.008,.007,.005],
-        [hair,s*.046,woman?.013:.007,.12,.029,woman?.004:.0055,.009,0,s*.43,s*.15],
-        ['#fff6df',s*.044,-.007,.13,.0018,.0018,.0018])
+  const faceParts=[[haircut==='Shaved'?skin:hair,0,.002,-.045,.116,haircut==='Fade'?.091:.134,.111]]
+  if(haircut==='Curls'){
+    for(let j=-5;j<=5;j++){
+      const a=j*.31
+      faceParts.push([hair,.113*Math.sin(a),-.039+.013*Math.cos(j*2),-.123*Math.cos(a),.041,.067,.041])
     }
   }
+  if(haircut==='Bun')faceParts.push([hair,0,-.005,-.144,.075,.061,.076],
+    [trim,0,.001,-.176,.071,.062,.025],[hair,0,.015,-.205,.088,.075,.067])
+  if(facial==='Goatee'||facial==='Beard'){
+    faceParts.push([hair,0,-.132,.101,facial==='Goatee'?.042:.079,.041,.027])
+  }
+  if(detail){
+    faceParts.push([skin,0,-.037,.134,woman?.015:.019,.035,.021,-.35],[skin,0,-.055,.147,woman?.017:.021,.012,.016],
+      [lip,0,-.094,woman?.123:.129,.031,.007,.007],
+      ['#512e25',0,-.089,woman?.129:.134,.029,.0023,.004])
+    for(const s of [-1,1]){
+      faceParts.push([skin,s*.109,-.024,-.005,.021,.037,.025],
+        [haircut==='Shaved'||haircut==='Fade'?skin:hair,s*.108,.012,.018,.008,woman?.031:.043,.026],
+        [lip,s*.013,-.059,.149,.006,.004,.005],
+        ['#e6dbca',s*.046,-.009,.119,.018,.006,.008,0,s*.4],
+        [eyes,s*.045,-.009,.125,.008,.007,.005],
+        [ink,s*.045,-.009,.129,.004,.004,.002],
+        [hair,s*.046,-.003,.119,.018,.0014,.006,0,s*.4],
+        [hair,s*.046,woman?.013:.007,.12,.029,woman?.004:.0055,.009,0,s*.43,s*.15],
+        ['#fff6df',s*.044,-.007,.131,.0018,.0018,.0018])
+      if(facial==='Mustache'||facial==='Goatee'||facial==='Beard'){
+        faceParts.push([hair,.021*s,-.078,.133,.025,.007,.007,0,s*.23,-s*.21])
+      }
+      if(facial==='Beard')faceParts.push([hair,.083*s,-.087,.029,.021,.072,.076,.66])
+      if(kit.eyeWear==='Eye black')faceParts.push([ink,.057*s,-.039,.114,.032,.008,.009,0,s*.52])
+      if(kit.eyeWear==='Shades'){
+        faceParts.push([ink,.056*s,-.009,.132,.057,.031,.014,0,s*.38],
+          ['#316183',.055*s,-.01,.14,.052,.025,.011,0,s*.38],
+          [ink,.11*s,.003,.064,.005,.008,.07,0,-s*.17])
+      }
+    }
+  }
+  if(detail&&kit.eyeWear==='Shades')faceParts.push([ink,0,-.002,.151,.026,.006,.005])
   const helmet=hit||run||catcher
   let tail=null,tip=null
-  if(woman){
-    const braided=(seed>>>18)%2===0
+  if(haircut==='Braid'||haircut==='Ponytail'){
+    const braided=haircut==='Braid'
     const length=.88+variant*.22
     const sheen='#'+new T.Color(hair).multiplyScalar(1.56).getHexString()
     // The tie exits under the rear rim of the helmet or through the cap.
@@ -293,7 +349,7 @@ export function player(team,home,role,person,detail=true){
         [.014,.043,.038,hair],[.047,.026,.022,hair]])
     }
   }
-  shapes(head,faceParts)
+  shapes(face,faceParts)
   const capMat=detail?new T.MeshStandardMaterial({vertexColors:true,roughness:helmet?.33:.8}):fabric
   const capEdge=helmet?.137:.127
   shell(head,[[.036,capEdge,.157,ink],[.047,capEdge,.158,cap],[.108,capEdge*.976,.154,cap],
@@ -324,7 +380,8 @@ export function player(team,home,role,person,detail=true){
   }
   const glove=group(body),bat=group(body)
   if(!hit&&!run){
-    const leather='#8a4325',tan='#c48143',seam='#edb468'
+    const leather={Saddle:'#8a4325',Blonde:'#dbac71',Black:'#251e1d','Team color':trim}[kit.gloveColor]
+    const tan='#'+new T.Color(leather).lerp(new T.Color('#cc9769'),.25).getHexString(),seam='#edb468'
     const items=[['#53291a',0,0,0,.132,.131,.083],[leather,0,.031,.036,.132,.128,.068],[tan,0,.025,.093,.095,.095,.014]]
     if(detail){
       items.push([leather,-.106,.02,.031,.043,.114,.069,0,0,.54])
@@ -338,15 +395,17 @@ export function player(team,home,role,person,detail=true){
     shapes(glove,items);glove.scale.setScalar(catcher?1.15:.89)
   }
   if(hit){
-    const wood=person.number%2?'#d09a58':'#673b26'
+    const wood={Maple:'#d09a58',Walnut:'#673b26',Ash:'#e4c797',Black:'#231f26','Two tone':'#211c22'}[kit.batColor]
+    const barrel=kit.batColor==='Two tone'?'#c99c6b':wood
     const tape=[[0,0,0,wood],[.003,.027,.027,wood],[.021,.026,.026,wood],[.024,.016,.016,ink]]
     for(let j=0;j<15;j++)tape.push([.028+j*.012,.017,.017,j%2?ink:'#354055'])
     shell(bat,[...tape,[.209,.016,.016,trim],[.225,.016,.016,trim],[.229,.016,.016,wood],
-      [.33,.017,.017,wood],[.52,.027,.027,wood],[.603,.032,.032,wood],[.61,.032,.032,ink],
-      [.62,.032,.032,ink],[.623,.032,.032,wood],[.846,.034,.034,wood],[.856,.031,.031,wood],[.858,0,0,wood]])
+      [.33,.017,.017,wood],[.34,.018,.018,barrel],[.52,.027,.027,barrel],[.603,.032,.032,barrel],[.61,.032,.032,ink],
+      [.62,.032,.032,ink],[.623,.032,.032,barrel],[.846,.034,.034,barrel],[.856,.031,.031,barrel],[.858,0,0,barrel]])
   }
-  function bone(rings,width=1){
+  function bone(rings,width=1,area,side){
     const m=shell(body,rings,detail?14:7),axis=point()
+    if(area)wear.add(m.geometry,area,side)
     m.scale.x=m.scale.z=width
     return (a,b)=>{
       m.position.copy(a)
@@ -357,23 +416,25 @@ export function player(team,home,role,person,detail=true){
   }
   const limbs=[-1,1].map(s=>{
     const thigh=bone([[-.15,.029,.03,pants],[-.061,.096,.1,pants],[.19,.102,.109,pants],
-      [.59,.093,.094,pants],[.88,.076,.081,pants],[1,.074,.078,pants],[1.116,.055,.058,pants],[1.17,0,0,pants]])
+      [.59,.093,.094,pants],[.88,.076,.081,pants],[1,.074,.078,pants],[1.116,.055,.058,pants],[1.17,0,0,pants]],1+frame*.68,'thigh',s)
     const shin=bone([[-.1,.04,.04,pants],[-.03,.074,.076,pants],[.17,.082,.084,pants],[.21,.079,.08,pants],
       [.24,.084,.084,pants],[.31,.08,.081,pants],[.35,.073,.072,ink],[.4,.07,.071,ink],
       [.419,.07,.07,trim],[.48,.065,.069,trim],[.496,.065,.068,ink],[.547,.061,.063,ink],
-      [.555,.061,.062,trim],[.582,.058,.061,trim],[.59,.058,.06,ink],[1.03,.046,.047,ink]])
-    const sleeveWidth=(woman?.91:1)+build*2
+      [.555,.061,.062,trim],[.582,.058,.061,trim],[.59,.058,.06,ink],[1.03,.046,.047,ink]],1+frame*.5,'shin',s)
+    const sleeveWidth=((woman?.91:1)+build*2)*(1+frame*.77)
+    const sleeve=kit.sleeves==='Team color'?trim:kit.sleeves==='Short'?skin:ink
     const upper=bone([[-.26,0,0,cloth],[-.22,.056,.06,cloth],[-.11,.083,.086,cloth],[.12,.089,.092,cloth],
       [.39,.083,.086,cloth],[.56,.077,.078,cloth],[.571,.077,.078,trim],[.62,.077,.078,trim],
-      [.63,.077,.078,cloth],[.665,.075,.076,cloth],[.685,.067,.067,ink],[.98,.052,.054,ink],
-      [1.1,.044,.043,ink],[1.155,0,0,ink]],sleeveWidth)
-    const brace=hit&&s>0
-    const fore=bone([[-.09,.032,.032,ink],[0,.053,.054,ink],[.21,.062,.061,ink],
-      [.31,.058,.057,ink],[.324,.058,.057,brace?trim:skin],[.54,.049,.05,brace?ink:skin],
+      [.63,.077,.078,cloth],[.665,.075,.076,cloth],[.685,.067,.067,sleeve],[.98,.052,.054,sleeve],
+      [1.1,.044,.043,sleeve],[1.155,0,0,sleeve]],sleeveWidth,'arm',s)
+    const brace=hit&&s>0&&kit.guards.includes('Elbow')
+    const fore=bone([[-.09,.032,.032,sleeve],[0,.053,.054,sleeve],[.21,.062,.061,sleeve],
+      [.31,.058,.057,sleeve],[.324,.058,.057,brace?trim:skin],[.54,.049,.05,brace?ink:skin],
       [.73,.038,.039,brace?ink:skin],[.748,.043,.046,hit?trim:ink],[.84,.043,.045,hit?trim:ink],
       [.85,.038,.038,hit?white:skin],[1,.037,.037,hit?white:skin]],sleeveWidth)
     const shoe=group(body)
-    const boot=[[ink,0,.003,.035,.066,.061,.133],[ink,0,-.014,.11,.066,.044,.097],
+    const upperColor=kit.cleats==='White'?white:kit.cleats==='Team color'?trim:ink
+    const boot=[[upperColor,0,.003,.035,.066,.061,.133],[upperColor,0,-.014,.11,.066,.044,.097],
       [trim,0,-.048,.051,.069,.014,.155]]
     if(detail)for(const side of [-1,1]){
       boot.push([home?trim:white,side*.056,.004,.056,.011,.013,.064,.3])
@@ -387,16 +448,23 @@ export function player(team,home,role,person,detail=true){
       for(let i=-1;i<=1;i++)fingers.push([leather,.027*s,.022*i,.023,.019,.014,.026])
     }
     shapes(hand,fingers)
+    const pad=hit&&s>0&&kit.guards.toLowerCase().includes('shin')
+      ?shapes(body,[[ink,0,0,0,.025,.142,.086],[trim,.021,0,0,.012,.031,.08]]):null
     const guards=catcher?shapes(body,[[ink,0,0,0,.104,.093,.093],[trim,0,0,.078,.071,.046,.02]]):null
     return (foot,fist,pole,kneePole,yaw=0,roll=0)=>{
-      const hip=point(.092*s,-.032,0).applyQuaternion(pelvis.quaternion).add(pelvis.position)
-      const knee=joint(hip,foot,.451,.443,kneePole)
+      const hip=point(.092*s*(1+frame*.8),-.032,0).applyQuaternion(pelvis.quaternion).add(pelvis.position)
+      const knee=joint(hip,foot,.451*legScale,.443*legScale,kneePole)
       thigh(hip,knee);shin(knee,foot)
+      if(pad){
+        pad.position.copy(knee).lerp(foot,.51)
+        pad.position.x+=.068
+        pad.quaternion.setFromUnitVectors(up,knee.clone().sub(foot).normalize())
+      }
       if(guards)guards.position.copy(knee)
       shoe.position.copy(foot)
       shoe.rotation.set(roll,yaw,0,'YXZ')
-      const shoulder=point(s*shoulderWidth,.401,0).applyQuaternion(trunk.quaternion).add(trunk.position)
-      const elbow=joint(shoulder,fist,.32,.321,pole)
+      const shoulder=point(s*shoulderWidth,.401*torsoScale,0).applyQuaternion(trunk.quaternion).add(trunk.position)
+      const elbow=joint(shoulder,fist,.32*torsoScale,.321*torsoScale,pole)
       upper(shoulder,elbow);fore(elbow,fist)
       hand.position.copy(fist)
       hand.quaternion.setFromUnitVectors(up,fist.clone().sub(elbow).normalize())
@@ -409,14 +477,19 @@ export function player(team,home,role,person,detail=true){
   const shadow=mesh(root,new T.CircleGeometry(1,22),new T.MeshBasicMaterial({color:0x130f13,transparent:true,opacity:.25,depthWrite:false}))
   shadow.rotation.x=-pi/2;shadow.scale.set(.39,.25,1);shadow.position.y=.024;shadow.castShadow=false
 
+  wear.sync()
   const held=point()
   const ballPosition=()=>body.localToWorld(held.clone())
   let stride=0,prevTime,jog=0
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    load=0,slide=0,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    walk=0,returnThrow=0,load=0,slide=0,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    if(slide>.62)wear.stain('slide')
+    if(dive>.72)wear.stain('dive')
+    wear.sync()
     const dt=prevTime==null?1/60:Math.min(.12,Math.max(0,t-prevTime))
     prevTime=t
-    stride+=speed*3.15
+    const pace=kit.runningStyle==='Long stride'?.83:kit.runningStyle==='Quick feet'?1.18:1
+    stride+=speed*(walk?4.48:3.15*pace)
     jog+=((speed>0?clamp(speed/(Math.max(dt,.001)*4.2)):0)-jog)*(1-Math.exp(-19*dt))
     const wave=Math.sin(stride),motion=wave*jog
     const breathe=Math.sin(2.96*t+person.number)*.006
@@ -452,6 +525,18 @@ export function player(team,home,role,person,detail=true){
       feet[0].set(-.31-.02*variant,.069+.052*weight,-.048)
       feet[1].set(.295+.026*variant-.062*coil+.114*weight,.069+.124*coil,.032)
       feet[1].z-=.171*open;footYaw[1]+=.44*open
+      if(kit.battingStyle==='Leg kick'){
+        feet[1].y+=.169*coil
+        feet[1].x-=.099*coil
+        hip.x-=.037*coil
+        knees[1].x-=.57*coil
+      }else if(kit.battingStyle==='Toe tap'){
+        feet[1].y+=.054*Math.sin(2*pi*cock)*(1-step)
+        roll[1]=.31*coil
+      }else if(kit.battingStyle==='Quiet hands'){
+        feet[1].y-=.092*coil
+        turn+=.16*stance
+      }
       footYaw[0]+=.94*weight;footYaw[1]+=.59*weight
       roll[0]=.47*weight
       knees[0].x+=.87*weight;knees[1].x+=.53*weight
@@ -464,13 +549,26 @@ export function player(team,home,role,person,detail=true){
       const arc=2.13+.15*Number(power)*ease(s,0,.27)
       const sweep=arc*(2*ease(s,.087,impactPhase*2-.087)-1)
       const angle=mix(sweep,2*pi-2.13,recover)+(1.24+.38*Number(power))*finish
-      const rest=.965+.123*variant-.31*finish+.083*upright+.054*Math.sin(4.3*t)*(1-cock)
+      const rest=.965+.123*variant-.31*finish+.083*upright+(kit.battingStyle==='Quiet hands'?.004:.054)*Math.sin(4.3*t)*(1-cock)
       const raise=mix(rest,plane.angle+.28*(s-impactPhase),strike)+.49*Math.sin(pi*recover)
       const dir=point(Math.sin(angle)*Math.cos(raise),Math.sin(raise),Math.cos(angle)*Math.cos(raise))
       if(square)dir.lerp(point(0,Math.sin(plane.angle),Math.cos(plane.angle)),square).normalize()
+      if(walk){
+        const weight=clamp(walk)
+        hip.lerp(point(0,.966+.021*Math.abs(wave),0),weight)
+        hipYaw=mix(hipYaw,.15*wave,weight)
+        turn=mix(turn,-.21*wave,weight);gaze=mix(gaze,0,weight)
+        for(const i of [0,1]){
+          const side=i?1:-1
+          feet[i].lerp(point(side*.114,.069+.12*clamp(side*Math.cos(stride)),side*wave*.332),weight)
+        }
+        grip.lerp(point(-.295,1.16,.285-.143*wave),weight)
+        dir.lerp(point(-.105,.77,-.628),weight).normalize()
+      }
       bat.position.copy(grip);bat.quaternion.setFromUnitVectors(up,dir)
       fists[0].copy(grip).addScaledVector(dir,.155+square*.257)
       fists[1].copy(grip).addScaledVector(dir,.059)
+      if(walk)fists[1].lerp(point(.29,.871,.119+.31*wave),clamp(walk))
       poles[0].set(-1,-.37-strike,-.55)
       poles[1].set(.13,-1,-.46)
     }else if(pitch&&!live){
@@ -482,11 +580,32 @@ export function player(team,home,role,person,detail=true){
         feet[i].fromArray(step)
         footYaw[i]=step[3];roll[i]=step[4]
       }
+      // Delivery styles affect the preparatory movement only. Every arm
+      // returns to the tracked path before foot strike and release.
+      const gather=ease(wind,0,.37)*(1-ease(wind,.41,.795))
+      if(kit.pitchingStyle==='High kick'){
+        feet[1].y+=.147*gather
+        feet[1].x-=.078*gather
+        hip.x-=.035*gather
+      }else if(kit.pitchingStyle==='Slide step'){
+        feet[1].y-=.67*p.lift*(stretch?.315:.56)
+        feet[1].x+=.124*gather
+        turn+=.365*gather
+      }else if(kit.pitchingStyle==='Rock back'){
+        hip.z-=.154*gather
+        lean-=.18*gather
+        turn-=.19*gather
+      }
       const drive=ease(wind,.71,1.14)*(1-ease(wind,1.4,1.83))
       knees[0].set(-.83+.94*drive,-.83*drive,1)
       knees[1].set(.18-.99*p.lift,.54*p.lift,1)
       fists[0].fromArray(p.hand);fists[1].fromArray(p.glove)
-      for(const fist of fists)fist.y+=idle
+      for(const fist of fists){
+        fist.y+=idle
+        if(kit.pitchingStyle==='Rock back'){
+          fist.y+=.27*gather;fist.z-=.172*gather
+        }else if(kit.pitchingStyle==='Slide step')fist.y-=.164*gather
+      }
       poles[0].fromArray(p.elbow)
       poles[1].set(1,-.8+.44*drive,-.73)
       const split=ease(wind,.49,.796)*(1-ease(wind,1.83,2.38))
@@ -510,6 +629,24 @@ export function player(team,home,role,person,detail=true){
         glove.rotation.z=-2.39*(1-ease(receive.y,.43,.91))*reach
         nod=(.98-receive.y)*.34*reach
       }
+      if(returnThrow>0){
+        // Pop up, transfer at the chest and toss back to the mound.
+        const phase=clamp(returnThrow)
+        const rise=ease(phase,0,.37)*(1-ease(phase,.67,1))
+        const meet=ease(phase,0,.18),cock=ease(phase,.18,.39)
+        const toss=ease(phase,.39,.55),finish=ease(phase,.55,.73)
+        const settle=ease(phase,.73,1)
+        hip.y+=.384*rise;hip.z+=.128*rise
+        turn=(-.69*cock+.94*toss+.36*finish)*(1-settle)
+        lean+=(-.19*cock+.27*toss+.14*finish)*(1-settle)
+        const chest=point(0,.781+.38*rise,.375)
+        fists[1].lerp(chest,meet*(1-settle))
+        fists[0].lerp(chest,meet*(1-settle))
+        const arm=point(-.46,1.316,-.105).lerp(point(-.30,1.47,.52),toss)
+          .lerp(point(.225,.84,.617),finish)
+        fists[0].lerp(arm,cock*(1-settle))
+        transfer=meet
+      }
     }else{
       const slideT=ease(slide,0,.9),sprawl=ease(dive)
       const low=receive?1-ease(receive.y,.16,1.04):0
@@ -518,6 +655,7 @@ export function player(team,home,role,person,detail=true){
       hip.set(0,.925-.39*down+.05*Math.abs(motion)+breathe,0)
       hip.lerp(point(0,.145,-.891),slideT).lerp(point(0,.17,.19),sprawl)
       lean=(run?.087:.242)+.174*running+.714*down-.798*slideT
+      if(kit.runningStyle==='Forward lean')lean+=.198*running
       lean=mix(lean,1.462,sprawl);nod=-.61*sprawl
       turn=-.313*motion+.107*slideT
       hipYaw=.231*motion
@@ -525,11 +663,11 @@ export function player(team,home,role,person,detail=true){
         const side=i?1:-1
         const phase=side*wave*running
         const lift=running*clamp(side*Math.cos(stride))
-        feet[i].set(side*(.202-.086*running+.078*down),.069+.347*lift,.375*phase-.12*lift-.11*down)
+        feet[i].set(side*(.202-.086*running+.078*down),.069+(.347/pace)*lift,.375*phase/pace-.12*lift-.11*down)
         feet[i].lerp(point(i?.067:-.186,.079,i?0:-.421),slideT)
         feet[i].lerp(point(side*.225,.125+.163*i,-.639),sprawl)
         roll[i]=.96*lift-.89*slideT+1.16*sprawl
-        fists[i].set(side*.262,.974+.238*running-.169*phase,.294-.33*phase)
+        fists[i].set(side*.262,.974+.238*running-.169*phase/pace,.294-.33*phase/pace)
         fists[i].lerp(point(.112*side,.181,.694),down)
         fists[i].lerp(point(side*.472,.242,-1),slideT)
         fists[i].lerp(point(side*.174,.194,i?1.377:1.11),sprawl)
@@ -582,6 +720,7 @@ export function player(team,home,role,person,detail=true){
         glove.rotation.z=-2.44*tag
       }
     }
+    hip.y+=height*.606*ease(hip.y,.22,.92)
     pelvis.position.copy(hip);pelvis.rotation.y=hipYaw
     trunk.position.copy(hip);trunk.rotation.set(lean,turn,tilt,'YXZ')
     head.rotation.set(-lean*.81+nod,Math.max(-1.42,Math.min(1.61,gaze-turn)),-tilt*.77,'YXZ')
@@ -603,12 +742,12 @@ export function player(team,home,role,person,detail=true){
     }
     // Keep the glove within the arm span, including high catches and dives.
     if(!run&&!hit&&live){
-      const shoulder=point(shoulderWidth,.401,0).applyQuaternion(trunk.quaternion).add(hip)
+      const shoulder=point(shoulderWidth,.401*torsoScale,0).applyQuaternion(trunk.quaternion).add(hip)
       fists[1].sub(shoulder).clampLength(0,.635).add(shoulder)
     }
     held.copy(fists[1]).lerp(fists[0],throwing>0?1:transfer)
     shadow.position.z=hip.z
     for(let i=0;i<2;i++)limbs[i](feet[i],fists[i],poles[i],knees[i],footYaw[i],roll[i])
   }
-  return {root,pose,body,ballPosition,bat}
+  return {root,pose,body,ballPosition,bat,stain:wear.stain,clean:wear.clean}
 }

@@ -4,8 +4,38 @@ import {stances} from './batting.js'
 export const skinTones=['#b47048','#dd9d74','#925338','#793c2d','#c38155','#60382c','#f0c3a3','#40271f','#edac80','#d09b78']
 export const hairColors=['#281a18','#493023','#241e21','#6c4330','#382624','#8d6037','#caa56c','#ae502a','#b0aca7','#101015']
 export const appearanceSeed=id=>Array.from(String(id)).reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)
+
+// Keep the editor, save validation and CSV round trip on one set of choices.
+export const measurements={height:[60,82],weight:[105,300]}
+export const athleteChoices={
+  faceShape:['Oval','Angular','Rounded','Long'],
+  eyeColor:['Brown','Hazel','Green','Blue','Gray'],
+  hairStyle:['Auto','Shaved','Fade','Cropped','Curls','Bun','Ponytail','Braid'],
+  facialHair:['Auto','Clean shave','Stubble','Mustache','Goatee','Beard'],
+  eyeWear:['None','Eye black','Shades'],
+  sleeves:['Short','Compression','Team color'],
+  cleats:['Black','White','Team color'],
+  gloveColor:['Saddle','Blonde','Black','Team color'],
+  batColor:['Maple','Walnut','Ash','Black','Two tone'],
+  guards:['None','Elbow','Shin','Elbow + shin'],
+  runningStyle:['Balanced','Long stride','Quick feet','Forward lean'],
+  battingStyle:['Classic','Leg kick','Toe tap','Quiet hands'],
+  pitchingStyle:['Classic','High kick','Rock back','Slide step']
+}
+export const athleteFields=[...Object.keys(measurements),...Object.keys(athleteChoices)]
+const visualFields=['id','number','model','skinTone','hairColor','bats','throws','stance','lastName',...athleteFields]
+export const appearanceKey=person=>visualFields.map(key=>person[key]).join('|')
+
 export function defaultAppearance(id){
   const seed=appearanceSeed(id)
+  const h=66+(seed>>>18)%12
+  const select=(key,shift,count=athleteChoices[key].length)=>athleteChoices[key][(seed>>>shift)%count]
   return {skinTone:(seed>>>2)%6,hairColor:(seed>>>12)%6,
+    height:h,weight:Math.round(h*h*.035)+(seed>>>4)%31-12,
+    faceShape:select('faceShape',14),eyeColor:select('eyeColor',9),
+    hairStyle:'Auto',facialHair:'Auto',eyeWear:select('eyeWear',27,2),
+    sleeves:select('sleeves',12),cleats:select('cleats',22),gloveColor:select('gloveColor',5),
+    batColor:select('batColor',11),guards:select('guards',20),runningStyle:select('runningStyle',6),
+    battingStyle:select('battingStyle',23),pitchingStyle:select('pitchingStyle',25),
     bats:seed%10<3?'L':'R',throws:(seed>>>8)%5===0?'L':'R',stance:stances[(seed>>>15)%stances.length]}
 }

@@ -8,6 +8,8 @@
     "dev:lan": "vite --host 0.0.0.0",
     "build": "vite build",
     "test": "node --test",
+    "test:visual": "node scripts/browser-check.mjs visual",
+    "benchmark": "node scripts/browser-check.mjs benchmark",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
@@ -16,6 +18,8 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "playwright": "1.64.1",
+    "pngjs": "7.0.0",
     "vite": "^8.3.5"
   }
 }

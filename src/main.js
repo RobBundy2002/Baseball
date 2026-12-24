@@ -8,18 +8,31 @@ import './style.css'
 import {teams,positionCodes} from './data/teams.js'
 import {icon,logo,brand} from './art.js'
 import {View} from './view.js'
-import {Game,pitches,atBase,names,clamp} from './game.js'
+import {Game,atBase,names,clamp} from './game.js'
 import {times} from './park.js'
 import {Replay} from './replay.js'
 import {openSettings} from './settings.js'
 import {transferRoster} from './roster-transfer.js'
 import {createWalkups,trackName} from './walkups.js'
 import {rosterFor} from './rosters.js'
-import {openFranchise,completeFranchiseGame} from './franchise.js'
+import {availableGames,discardGame,saveGame} from './checkpoint.js'
+import {createBooth,cue,starOfGame} from './broadcast.js'
+import {lessons,feedLesson} from './lessons.js'
+import {command,padState,controlsMarkup,binding,keyName,remap,persist,preferences} from './controls.js'
+import './broadcast.css'
+import {openFranchise,completeFranchiseGame,canResumeFranchise} from './franchise.js'
 
 const $=q=>document.querySelector(q)
 const canvas=$('#stadium'), ui=$('#interface')
-const keycap=k=>'<kbd>'+k+'</kbd>'
+const config=preferences(),booth=createBooth()
+let listening='',priorPad=new Set(),saves=[],lastSave='',reel=[],lastReplay,called='',tutorialPause=false
+const keyLabel=k=>keyName(binding(config,k))
+const keycap=k=>{
+  const id=String(k).toLowerCase().replace('space',' ')
+  const label=id.length===1||id==='shift'?keyLabel(id):String(k).replace('WASD',['w','a','s','d'].map(keyLabel).join(''))
+  return '<kbd>'+label+'</kbd>'
+}
+const announce=(index,force=false)=>{if(!muted&&config.announcer)booth.call(index,force)}
 const btn=(a,title,html,cl='')=>'<button type="button" class="'+cl+'" data-action="'+a+'" aria-label="'+title+'" title="'+title+'">'+html+'</button>'
 const tools=()=>btn('help','How to play',icon('controls')+'<span>Controls</span>','help')+btn('sound',muted?'Enable sound':'Mute sound',icon(muted?'mute':'sound'))+btn('full','Toggle fullscreen',icon('expand'))
 const levels=['Rookie','Pro','All-Star']
@@ -74,13 +87,14 @@ function setting(label,field,values){
 let parkTimer
 function setup(){
   opts=exhibition
+  booth.stop();saves=availableGames(canResumeFranchise,sound);tutorialPause=false
   music.stop();music.muted=muted
   game=null;keys.clear();overlay='';loading=0;dirty=-1
   clips.crowd.pause()
   ui.innerHTML=`<div class="menu">
   <header>${brand}<div class="toolbar">${btn('season','Franchise',icon('trophy')+'Franchise','season-link')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
   <div class="stage">
-    <div class="headline"><span class="overline">Exhibition</span><h1>Team select</h1></div>
+    <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('training','Open practice and tutorial','Practice') }${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
     <div class="matchup">
       ${teamPanel(0)}
       <div class="center"><strong>VS</strong>
@@ -101,7 +115,7 @@ function setup(){
   parkTimer=setTimeout(()=>view?.setPark(opts.home,opts.time),110)
 }
 function showOverlay(name,markup){
-  overlay=name;keys.clear()
+  overlay=name;keys.clear();booth.stop();listening=''
   let d=$('dialog')
   if(!d){d=document.createElement('dialog');document.body.append(d)}
   d.className=name
@@ -118,7 +132,8 @@ function hide(){
   if(game&&game.phase!=='final')sound('crowd')
 }
 function closeOverlay(){
-  if((overlay==='help'||overlay==='dugout')&&game){pause();return}
+  if(overlay==='lesson'){setup();hide();return}
+  if(['helpSheet','playSettings','dugout','boxscore'].includes(overlay)&&game&&game.phase!=='final'){pause();return}
   hide()
 }
 const closeButton=()=>btn('close','Close',icon('close'),'close')
@@ -138,33 +153,121 @@ function picker(i){
 }
 function help(){
   showOverlay('helpSheet',`<div class="sheethead"><h2>How to play</h2>${closeButton()}</div>
+  <div class="actions">${btn('options','Gameplay settings','Graphics, sound & controls','primary')}${!game?btn('training','Practice','Practice & tutorial'):''}</div>
   <div class="guide">
   <section><h3>Batting</h3><p>The pitcher starts automatically. Press ${keycap('Space')} to swing as the ball approaches the plate. Use ${keycap('X')} for power or ${keycap('B')} to bunt. A foul bunt with two strikes is an out.</p>
   <p>Move the mouse over the strike zone or use ${keycap('WASD')} to aim. On Rookie, the white ring shows where the ball will cross. Swing when it turns green. Take a pitch by letting it pass.</p></section>
   <section><h3>Pitching</h3><p>${keycap('1–4')} Choose a pitch. The camera follows your throwing arm. Place the target with the mouse or ${keycap('WASD')}. Press ${keycap('Space')} to start the meter. Press again in the green band for an accurate pitch.</p>
-  <p>Before the meter, ${keycap('F')} cycles defensive alignments. Pitchers lose velocity and control as energy drops. Open ${keycap('T')} between pitches to make a substitution.</p></section>
+  <p>With a runner leading off, press ${keycap('K')} to attempt a pickoff. Before the meter, ${keycap('F')} cycles defensive alignments. Pitchers lose velocity and control as energy drops. Open ${keycap('T')} between pitches to make a substitution.</p></section>
   <section><h3>Fielding</h3><p>Rookie chases automatically. Move the marked fielder with ${keycap('WASD')} or hold ${keycap('Space')} to chase the white circle. ${keycap('Shift')} dives and ${keycap('Q')} switches defenders.</p>
   <p>Queue a throw at any time with ${keycap('1')} first, ${keycap('2')} second, ${keycap('3')} third, or ${keycap('4')} home. Long throws can use a cutoff. Queue another throw to redirect the relay or turn two.</p></section>
   <section><h3>Running</h3><p>Runners start toward the next base on contact. ${keycap('W')} sends them one base farther, ${keycap('S')} stops at the next bag, and ${keycap('A')} sends them back when allowed.</p>
-  <p>${keycap('Q')} cycles runners. Click a runner card to select one player. Click it again to control everyone. After a catch, runners touch their base before advancing. Before release, ${keycap('E')} toggles a steal of second or third when open.</p></section>
+  <p>${keycap('Q')} cycles runners. Click a runner card to select one player. Click it again to control everyone. After a catch, runners touch their base before advancing. Adjust the lead with ${keycap('Z')} and ${keycap('C')}. Before release, ${keycap('E')} toggles a steal of second or third when open.</p></section>
   </div>
   <p class="foot">Arrow keys also move. Click the field to use Space. ${keycap('R')} replays the last pitch between plays. ${keycap('Esc')} pauses for the line score and substitutions.</p>
   ${btn('close','Got it','Got it','primary')}`)
+}
+function options(){
+  showOverlay('playSettings',`<div class="sheethead"><h2>Game settings</h2>${closeButton()}</div>
+    ${controlsMarkup(config)}<div class="actions">${btn('close','Done','Done','primary')}</div>`)
+}
+function training(){
+  showOverlay('training',`<div class="sheethead"><h2>Practice field</h2>${closeButton()}</div>
+    <p>${opts[slot(opts.user)].state} · ${opts.home.stadium} · Unlimited pitches</p>
+    <div class="reserves">
+      ${btn('learn-0','Start guided tutorial','<strong>Guided tutorial</strong><span>Bat, run, pitch and field in four drills</span>','reserve')}
+      ${btn('practice-bat','Batting practice','<strong>Batting practice</strong><span>Track timing and hits against the CPU</span>','reserve')}
+      ${btn('practice-pitch','Pitching practice','<strong>Pitching practice</strong><span>Try the full repertoire with fresh arms</span>','reserve')}
+    </div><p>Practice uses your selected clubs and leaves saved games intact.</p>`)
+}
+function lessonPrompt(completed){
+  const i=opts.lesson,lesson=lessons[i],ok=completed&&lesson.success(game)
+  tutorialPause=completed
+  const step=ok?i+1:i
+  const instruction=lesson.tip.replace(' W ',' '+keyLabel('w')+' ').replace(' 1.', ' '+keyLabel('1')+'.')
+  showOverlay('lesson',`<div class="sheethead"><h2>${i+1} / 4 · ${lesson.name}</h2>${closeButton()}</div>
+    <p>${completed?(ok?'Nicely done! ':'Try again. ')+game.msg+' · '+game.detail:instruction}</p>
+    <div class="actions">${completed?step===4?btn('menu','Finish tutorial','Finish tutorial','primary'):
+      btn('learn-'+step,ok?'Next lesson':'Repeat drill',ok?'Next drill':'Try again','primary'):
+      btn('go-drill','Start drill','Start drill','primary')}
+    ${btn('menu','Leave practice','Leave practice')}</div>`)
+}
+function chooseSave(){
+  saves=availableGames(canResumeFranchise,sound)
+  showOverlay('confirm',`<div class="sheethead"><h2>Resume game</h2>${closeButton()}</div>
+    <div class="reserves">${saves.map((g,i)=>btn('load-'+i,'Resume '+g.label,
+    '<strong>'+g.teams[0].id+' '+g.runs[0]+' – '+g.runs[1]+' '+g.teams[1].id+'</strong><span>'+
+    (g.opts.franchise?'Slot '+(g.opts.franchiseSlot+1):'Exhibition')+' · '+g.label+' · '+g.outs+' out</span>','reserve')).join('')||'<p>No pending games</p>'}</div>`)
+}
+function boxScore(){
+  const headers=['AB','H','R','HR','RBI','BB','K','SB','IP','SO','ER','P','PO','A','E']
+  const body=game.players.map((list,i)=>'<h3>'+game.teams[i].state+' '+game.teams[i].nickname+'</h3><div class="scroll"><table><tr><th>Player</th>'+
+    headers.map(head=>'<th>'+head+'</th>').join('')+'</tr>'+list.map(p=>{
+      const s=game.stat(p)
+      return '<tr><th>'+p.name+'</th>'+[s.ab,s.h,s.r,s.hr,s.rbi,s.bb,s.k,s.sb,Math.floor(s.outs/3)+'.'+s.outs%3,s.so,s.er,s.pitches,s.po,s.assists,s.errors]
+        .map(v=>'<td>'+v+'</td>').join('')+'</tr>'
+    }).join('')+'</table></div>').join('')
+  showOverlay('boxscore','<div class="sheethead"><h2>Box score</h2>'+closeButton()+'</div>'+lineScore()+body)
+}
+function handleFeature(a){
+  if(a==='training')training()
+  else if(a==='options')options()
+  else if(a==='reset-keys'){config.bindings={};persist(config);options()}
+  else if(a==='continue')chooseSave()
+  else if(a.startsWith('load-')){const g=saves[+a.slice(5)];if(g)start(g.opts,g)}
+  else if(a==='save-game'){
+    if(saveGame(game)){setup();hide()}
+    else showOverlay('confirm','<h2>Couldn’t save this game</h2><p>Browser storage may be full. Your game is still open.</p>'+btn('pause','Back to game','Back to game','primary'))
+  }
+  else if(a==='abandon'){discardGame(game);if(opts.franchise)clubhouse();else{hide();setup()}}
+  else if(a.startsWith('practice-'))start({...exhibition,practice:a.slice(9)})
+  else if(a.startsWith('learn-')){
+    const lesson=+a.slice(6)
+    start({...exhibition,tutorial:true,lesson,practice:lessons[lesson].side?'pitch':'bat',level:0})
+  }
+  else if(a==='go-drill'){hide();last=performance.now();dirty=-1;refresh()}
+  else if(a==='box')boxScore()
+  else if(a==='reel')startReplay(true)
+  else if(a==='toggle-replay'){
+    replay.paused=!replay.paused
+    $('[data-action="toggle-replay"]').textContent=replay.paused?'Play':'Pause'
+  }else if(a==='next-frame'||a==='prev-frame'){
+    replay.paused=true
+    replay.seek(replay.time+(a==='next-frame'?1:-1)/60)
+    $('[data-action="toggle-replay"]').textContent='Play'
+  }else return false
+  return true
 }
 function clubhouse(){
   music.stop()
   clearTimeout(parkTimer)
   game=null;hide();keys.clear();loading=0;clips.crowd.pause()
   opts=exhibition
-  openFranchise(ui,{settings:opts,onExit:setup,onPlay:match=>start(match)})
+  openFranchise(ui,{settings:opts,onExit:setup,onPlay:match=>{
+    const pending=availableGames(canResumeFranchise,sound).find(g=>g.opts.franchise&&g.opts.fixtureId===match.fixtureId&&g.opts.franchiseSlot===match.franchiseSlot)
+    if(pending)start(pending.opts,pending)
+    else start(match)
+  }})
 }
-function start(match=exhibition){
+function beginExhibition(){
+  if(!saves.some(g=>!g.opts.franchise))return start()
+  showOverlay('confirm','<h2>Replace saved exhibition?</h2><p>Playing a new matchup will replace your unfinished exhibition when the first pitch is ready.</p><div class="actions">'+btn('continue','Resume game','Resume')+btn('replace-game','Start new game','New game','primary')+'</div>')
+}
+function start(match=exhibition,resume=null){
+  booth.stop();called='';lastSave='';tutorialPause=false
+  reel=[];lastReplay=null
   if(!loaded)return
   entryKey='';music.stop();music.muted=muted
-  opts=match;replay=new Replay();seasonResult=undefined;steps=0
+  opts={...match,adaptive:config.adaptive};replay=new Replay();seasonResult=undefined;steps=0
   hide();clearTimeout(parkTimer);keys.clear()
-  if(!opts.franchise)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
-  game=new Game({...opts},sound)
+  if(!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
+  game=resume||new Game(opts,sound)
+  opts=game.opts
+  if(resume){
+    dirty=-1;loading=0;view.setPark(opts.home,opts.time)
+    refresh();view.render(game,game.time,0);pause();return
+  }
+  if(!opts.practice)announce(0,true)
   dirty=-1;loading=.001;sound('crowd')
   const lineup=t=>`<div class="lineup" style="${teamStyle(t)}">${logo(t)}<h2>${t.state} ${t.nickname}</h2>
     <span>Starting pitcher</span><strong>${t.roster[9].name}</strong>
@@ -176,11 +279,15 @@ function start(match=exhibition){
      <div class="venue-intro">${logo(opts.home)}<div><small>${opts.home.city} · ${opts.home.state}</small><h2>${opts.home.stadium}</h2><strong>${opts.away.id} at ${opts.home.id} · ${opts.home.dims.join(' / ')} ft</strong></div></div>
     </div>`
   view.setPark(opts.home,opts.time)
+  if(opts.practice){
+    resumeFromIntro()
+    if(opts.tutorial){feedLesson(game);lessonPrompt(false)}
+  }
 }
 function lineScore(){
   const cols=Math.max(game.inning,opts.innings)
-  const row=(s,i)=>'<tr><th>'+game.teams[i].id+'</th>'+Array.from({length:cols},(_,n)=>'<td>'+(s.byInning[n]??'–')+'</td>').join('')+'<th>'+s.runs+'</th><td>'+s.hits+'</td></tr>'
-  return '<div class="scroll"><table><thead><tr><th>Club</th>'+Array.from({length:cols},(_,n)=>'<td>'+(n+1)+'</td>').join('')+'<th>R</th><th>H</th></tr></thead><tbody>'+game.score.map(row).join('')+'</tbody></table></div>'
+  const row=(s,i)=>'<tr><th>'+game.teams[i].id+'</th>'+Array.from({length:cols},(_,n)=>'<td>'+(s.byInning[n]??'–')+'</td>').join('')+'<th>'+s.runs+'</th><td>'+s.hits+'</td><td>'+s.errors+'</td></tr>'
+  return '<div class="scroll"><table><thead><tr><th>Club</th>'+Array.from({length:cols},(_,n)=>'<td>'+(n+1)+'</td>').join('')+'<th>R</th><th>H</th><th>E</th></tr></thead><tbody>'+game.score.map(row).join('')+'</tbody></table></div>'
 }
 function pause(){
   if(!game||loading||game.phase==='final')return
@@ -188,18 +295,21 @@ function pause(){
     <p>${game.label} · ${opts.home.stadium}</p>${lineScore()}
     <label class="music-volume">Walk-up music <input type="range" min="0" max="100" value="${Math.round(music.volume*100)}"><output>${Math.round(music.volume*100)}%</output></label>
     <div class="plays">${game.events.slice(0,5).map(e=>'<p>'+e.inning+' · '+e.name+'<b>'+e.what+'</b></p>').join('')}</div>
+    <div class="actions">${!opts.practice?btn('save-game','Save and leave','Save & leave'):''}${btn('options','Gameplay options','Game settings')}${btn('box','View box score','Box score')}</div>
     <div class="actions">${btn('close','Resume game','Resume','primary')}${game.canSub?btn('dugout','Substitutions','Substitutions'):''}${replayButton()}${btn('help','How to play','Controls')}${btn('end','End game','End game')}</div>`)
 }
 function finish(){
   if(seasonResult===undefined){
-    clips.crowd.pause();sound('cheer')
+    discardGame(game);clips.crowd.pause();sound('cheer');announce(18,true)
     seasonResult=opts.franchise?completeFranchiseGame(game):''
   }
   const who=game.runs[1]>game.runs[0]?1:0,team=game.teams[who]
+  const star=starOfGame(game)
   ui.innerHTML=`<div class="pregame final" style="${teamStyle(team)}">${brand}${logo(team)}
     <span>${who===opts.user?'Victory':'Defeat'} · Final / ${game.inning}</span><h1>${team.nickname} win!</h1>
+    <div class="star"><small>Player of the game</small><strong>${star.player.name}</strong><span>${star.summary}</span></div>
     ${lineScore()}${seasonResult?'<strong>'+seasonResult+'</strong>':''}
-    <div class="actions">${opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}${replayButton()}${btn('menu','Team select','Team select')}</div></div>`
+    <div class="actions">${opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}${replay.highlights.length?btn('reel','Play highlight reel',icon('replay')+' Highlights'):''}${btn('box','Box score','Box score')}${btn('menu','Team select','Team select')}</div></div>`
 }
 
 function dugout(){
@@ -216,17 +326,33 @@ function dugout(){
 }
 const canReplay=()=>replay.saved&&['result','ready','change','final'].includes(game?.phase)
 const replayButton=()=>canReplay()?btn('replay','Instant replay',icon('replay')+'Replay '+keycap('R'),'replay-button'):''
-function startReplay(){
+function startReplay(highlights=false){
   if(!canReplay()||loading||replay.playing)return
-  music.stop()
-  hide();keys.clear();replay.start()
-  ui.innerHTML=`<div class="broadcast"><div class="replay-title">${icon('replay')} Instant replay</div>
-    <div class="replay-strip"><strong>${replay.saved.verdict}</strong><span>${replay.saved.pitch.name} · ${replay.saved.pitch.mph} MPH</span>
-    ${btn('skip-replay','Return to game','Back to game '+keycap('R'),'skip')}</div><progress max="1" value="0"></progress></div>`
+  music.stop();booth.stop()
+  lastReplay=replay.saved
+  reel=highlights?[...replay.highlights]:[]
+  hide();keys.clear();playClip(reel.shift()||lastReplay)
+}
+function playClip(clip){
+  replay.start(clip)
+  const list=(values,current)=>values.map(v=>'<option '+(current===v?'selected':'')+'>'+v+'</option>').join('')
+  const pitch=clip.pitch
+  ui.innerHTML=`<div class="broadcast">
+    <div class="replay-title">${icon('replay')} ${clip.label}</div>
+    <div class="replay-strip"><strong>${clip.verdict}</strong>
+      <span>${pitch.name}${pitch.mph?' · '+pitch.mph+' MPH':''}${clip.stats?' · '+clip.stats:''}</span>
+      ${btn('skip-replay','Return to game','Return '+keycap('R'),'skip')}</div>
+    <div class="replay-controls">
+      ${btn('prev-frame','Previous frame','− 1f')}${btn('toggle-replay','Play or pause replay','Pause')}${btn('next-frame','Next frame','+ 1f')}
+      <input aria-label="Seek replay" id="scrub" type="range" min="0" max="1" step=".001" value="0">
+      <label>Speed <select id="speed">${list([.25,.5,1,1.5,2],replay.speed)}</select></label>
+      <label>Camera <select id="camera">${list(['Director','Baseline','Outfield'],replay.angle)}</select></label>
+    </div></div>`
 }
 function endReplay(){
+  replay.saved=lastReplay||replay.saved;reel=[]
   replay.playing=false;dirty=-1;keys.clear();last=performance.now()
-  if(game.phase==='ready')game.age=0
+  if(game.phase==='ready'&&game.hitting)game.age=0
   refresh()
 }
 const instruction=(k,txt)=>'<span>'+keycap(k)+' '+txt+'</span>'
@@ -257,6 +383,12 @@ function hud(){
   const g=game,p=g.play
   dirty=g.revision
   if(g.phase==='final')return finish()
+  const callId=[g.phase,g.label,g.score[1-g.half].pitches,g.msg].join('|')
+  if(callId!==called&&!replay.playing){called=callId;announce(cue(g),g.play?.homer)}
+  if(!g.opts.practice&&['ready','change','result'].includes(g.phase)){
+    const marker=callId+'|'+g.revision
+    if(marker!==lastSave){saveGame(g);lastSave=marker}
+  }
   const hitter=g.hitter,pitcher=g.pitcher
   const score=g.teams.map((t,i)=>`<div class="scoreline" style="${teamStyle(t)}">${logo(t)}<b>${t.id}</b>${opts.user===i?'<small>YOU</small>':'<small>CPU</small>'}<strong>${g.runs[i]+(g.active&&i===g.half?p.runs:0)}</strong></div>`).join('')
   const bases=g.on.map((r,i)=>'<i class="'+(r?'occupied':'')+'"></i>').join('')
@@ -269,10 +401,16 @@ function hud(){
   }else if(g.phase==='result'){
     const ms=Math.round(Math.abs(g.feedback?.timing||0)*1000)
     const timing=ms>12?ms+' ms '+(g.feedback.timing>0?'early':'late'):g.feedback?.label
-    const extra=[timing,p&&Math.round(p.launch)+'° launch',p?.homer&&p.rangeFeet+' ft projected'].filter(Boolean).join(' · ')
+    const extra=[timing,p&&!p.dash&&Math.round(p.launch)+'° launch',p?.homer&&p.rangeFeet+' ft projected'].filter(Boolean).join(' · ')
     center='<div class="verdict"><strong>'+g.msg+'</strong><span>'+g.detail+'</span>'+(extra?'<small>'+extra+'</small>':'')+'</div>'
-    action=g.outs>=3?'Side retired':g.done?'Next batter':'Next pitch';sub='Space to skip'
+    action=g.outs>=3?'Side retired':g.done?'Next batter':'Next pitch';sub=keyLabel(' ')+' to skip'
+    if(g.inning>=opts.innings&&g.half===1&&g.runs[1]>g.runs[0])action='Walk-off win'
     control=replayButton()
+  }else if(g.active&&p.dash){
+    action=p.dash.pickoff?'Pickoff attempt':'Throw to '+atBase[p.dash.to]
+    sub=p.dash.pickoff?'Runner off the bag':p.expedited?'Quick transfer':'Stolen base attempt'
+    if(!g.hitting&&!p.dash.pickoff)guide=instruction(p.dash.to,'Quick throw')
+    if(p.dash.pickoff&&g.hitting)guide=instruction('A','Get back')
   }else if(g.active){
     const receiver=p.throw?.base||p.queue
     if(g.hitting){
@@ -299,6 +437,7 @@ function hud(){
     sub='Pitching · '+pitcher.name
     guide=instruction('Mouse / WASD','Aim')+instruction('Space','Swing')+instruction('X','Power')+instruction('B','Bunt')
     if(g.stealBase)guide+=instruction('E',g.steal?'Cancel steal':'Steal '+atBase[g.stealBase+1])
+    if(g.stealBase&&ready)sub='Lead '+Math.round(g.lead/.3048)+' ft · '+keyLabel('z')+' / '+keyLabel('c')+' adjust'
     control=ready?'<div class="pitch-clock"><span>Automatic pitch</span><progress max="1"></progress></div>':btn('action','Swing','Swing','primary compact')
     if(g.steal)center='<div class="steal-sign">Stealing '+atBase[g.steal+1]+'</div>'
   }else{
@@ -306,14 +445,17 @@ function hud(){
     action=meter?'Hit the green':ready?'Aim your pitch':g.pitch.name
     sub='At bat · '+hitter.name+' #'+hitter.number
     guide=meter?instruction('Space','Release'):ready?instruction('WASD','Aim')+instruction('Space','Meter')+instruction('F',g.shift):''
+    if(ready&&g.stealBase)guide+=instruction('K','Pickoff')
     if(g.steal)center='<div class="steal-sign">Runner going · '+atBase[g.steal+1]+'</div>'
     if(meter)control='<div class="meter"><i></i><b></b></div>'
-    else if(ready)control='<div class="pitchlist">'+pitches.map((v,i)=>btn('key'+(i+1),v.name,instruction(i+1,v.name),g.pitchId===i?'chosen':'')).join('')+'</div>'
+    else if(ready)control='<div class="pitchlist">'+g.arsenal.map((v,i)=>btn('key'+(i+1),v.name,instruction(i+1,v.name),g.pitchId===i?'chosen':'')).join('')+'</div>'
     else control='<strong class="speed">'+g.pitch.mph+' MPH</strong>'
   }
   ui.innerHTML=`<div class="hud">
     <div class="scoreboard"><div>${score}</div>${counts}</div>
     ${profile(g)}${walkup(g)}
+    ${opts.practice?'<aside class="session-tag">'+(opts.tutorial?(opts.lesson+1)+' / 4 · '+lessons[opts.lesson].name:opts.practice==='bat'?'Batting':'Pitching')+' <b>'+g.drill.success+' / '+g.drill.pitches+'</b>'+(!opts.tutorial?(g.hitting?' hits':' strikes'):'')+'</aside>':''}
+    ${opts.adaptive&&!opts.practice?'<span class="adaptive-level">Adaptive · '+levels[opts.level]+'</span>':''}
     <div class="toolbar">${g.canSub?btn('dugout','Substitutions','Subs '+keycap('T'),'subs'):''}${tools()}${btn('pause','Pause game',icon('pause'))}</div>
     ${center}
     ${action?`<div class="bottom"><div class="left"><small>${sub}</small><h2>${action}</h2></div><div class="guidebar">${guide}</div>${control}</div>`:''}
@@ -323,7 +465,7 @@ function refresh(){
   if(dirty!==game.revision)hud()
   if(game.hitting&&game.phase==='ready')$('.pitch-clock progress').value=clamp(game.age/game.autoDelay)
   if(game.phase==='meter')$('.meter b').style.left=(game.meter*100)+'%'
-  if(game.active&&game.hitting&&game.age>=hs){
+  if(game.active&&game.hitting&&!game.play.dash&&game.age>=hs){
     hs=game.age+.08
     game.play.runners.forEach((r,i)=>{
       const card=$('[data-action="runner-'+i+'"]')
@@ -334,6 +476,7 @@ function refresh(){
     })
   }
   if(!game.active)hs=0
+  if(opts.tutorial&&game.phase==='result'&&!tutorialPause&&game.age>.55)lessonPrompt(true)
 }
 function resumeFromIntro(){loading=0;dirty=-1;last=performance.now()}
 function press(k){
@@ -348,9 +491,16 @@ function press(k){
 document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el)return
+  if(el.dataset.bind){
+    if(listening)options()
+    listening=el.dataset.bind
+    document.querySelector('[data-bind="'+listening+'"] kbd').textContent='Press key'
+    return
+  }
   const a=el.dataset.action
   if(!a)return
   el.blur()
+  if(handleFeature(a))return
   if(a==='season')return clubhouse()
   if(a==='settings'){
     clearTimeout(parkTimer);music.muted=false;overlay='settings'
@@ -367,6 +517,7 @@ document.addEventListener('click',e=>{
   if(a==='skip')return resumeFromIntro()
   if(a==='sound'){
     muted=!muted;Object.values(clips).forEach(c=>c.muted=muted)
+    if(muted)booth.stop()
     music.muted=muted
     el.innerHTML=icon(muted?'mute':'sound')
     el.title=muted?'Enable sound':'Mute sound'
@@ -386,8 +537,9 @@ document.addEventListener('click',e=>{
   }
   if(a==='action')return press(' ')
   if(a?.startsWith('key'))return press(a.slice(-1))
-  if(a==='start')return start()
-  if(a==='end')return showOverlay('confirm','<h2>End this game?</h2><p>Current progress will be lost.</p><div class="actions">'+btn('pause','Keep playing','Keep playing','primary')+btn(opts.franchise?'season':'menu','End game','End game')+'</div>')
+  if(a==='start')return game?.phase==='final'?start():beginExhibition()
+  if(a==='replace-game')return start()
+  if(a==='end')return showOverlay('confirm','<h2>End this game?</h2><p>Current progress will be lost.</p><div class="actions">'+btn('pause','Keep playing','Keep playing','primary')+btn('abandon','End game','End game')+'</div>')
   if(a==='menu'){hide();setup();return}
   if(game||!a)return
   const i=+a.slice(-1)
@@ -409,20 +561,41 @@ document.addEventListener('click',e=>{
   setup()
 })
 document.addEventListener('input',e=>{
+  if(e.target.id==='scrub'){
+    replay.seek(+e.target.value*replay.saved.duration)
+    replay.paused=true
+    $('[data-action="toggle-replay"]').textContent='Play'
+  }
   if(e.target.closest('.music-volume')){
     music.volume=+e.target.value/100
     $('.music-volume output').textContent=e.target.value+'%'
   }
 })
 document.addEventListener('change',e=>{
+  const {setting}=e.target.dataset
+  if(setting){
+    config[setting]=e.target.type==='checkbox'?e.target.checked:e.target.value
+    persist(config);view.configure(config)
+    if(game)game.opts.adaptive=config.adaptive
+    if(!config.announcer)booth.stop()
+    if(game)dirty=-1
+    return
+  }
+  if(e.target.id==='speed'){replay.speed=Number(e.target.value);e.target.blur()}
+  if(e.target.id==='camera'){replay.angle=e.target.value;view.lastPlay=null;e.target.blur()}
   if(e.target.tagName==='SELECT'&&e.target.closest('.menu')){opts[e.target.id]=Number(e.target.value);setup()}
 })
-const code=e=>({arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'})[e.key.toLowerCase()]||e.key.toLowerCase()
+const code=e=>command(config,e.key)
 window.addEventListener('keydown',e=>{
+  if(overlay==='playSettings'&&listening){
+    e.preventDefault()
+    if(e.key==='Escape'||remap(config,listening,e.key.toLowerCase())){persist(config);options()}
+    return
+  }
   if(overlay||e.metaKey||e.ctrlKey||e.altKey||['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return
   const k=code(e)
-  if(!game){if(k==='enter'&&!e.repeat&&$('.menu'))start();return}
-  if([' ','w','a','s','d','q','x','p','escape','1','2','3','4','b','e','t','r','f','shift'].includes(k)){
+  if(!game){if(e.key==='Enter'&&!e.repeat&&$('.menu'))beginExhibition();return}
+  if([' ','w','a','s','d','q','x','p','escape','1','2','3','4','b','e','t','r','f','shift','k','z','c'].includes(k)){
     e.preventDefault()
     if(!e.repeat){keys.add(k);press(k)}
   }
@@ -439,30 +612,53 @@ canvas.addEventListener('pointerdown',e=>{
   pointer(e);keys.add(' ');press(' ')
 })
 window.addEventListener('pointerup',()=>keys.delete(' '))
+function pollController(){
+  const pad=config.pad&&navigator.getGamepads?.().find?.(p=>p?.connected&&p.mapping==='standard')
+  const next=padState(pad)
+  for(const key of next){
+    if(priorPad.has(key))continue
+    if(overlay==='paused'&&(key==='p'||key===' '))hide()
+    else if(!overlay&&game)press(key)
+    else if(!overlay&&key===' '&&$('.menu'))beginExhibition()
+  }
+  priorPad=next
+}
+window.addEventListener('pagehide',()=>{if(game&&!loading)saveGame(game)})
 function frame(now){
   requestAnimationFrame(frame)
   const dt=Math.min(.085,Math.max(0,(now-last)/1000))
   last=now
-  if(overlay||document.hidden)return
+  if(document.hidden)return
+  pollController()
+  if(overlay)return
   if(!game&&now-lastPaint<42)return
   lastPaint=now
   if(replay.playing){
     const sample=replay.advance(dt)
-    if(!sample){endReplay();return}
-    $('.broadcast progress').value=clamp(replay.time/replay.saved.duration)
+    if(!sample){if(reel.length)playClip(reel.shift());else endReplay();return}
+    sample.replayAngle=replay.angle
+    $('#scrub').value=clamp(replay.time/replay.saved.duration)
     view.render(sample,sample.time,dt)
     return
   }
   if(loading){
     loading=clamp(loading+dt/5.5)
     $('.walkup').classList.toggle('flyover',loading>.64)
+    if(loading>.64&&called!=='intro'){
+      called='intro';announce(1)
+      const arm=game.pitcher
+      $('.venue-intro small').textContent='Starting pitcher · '+arm.throws+'HP'
+      $('.venue-intro h2').textContent=arm.name
+      $('.venue-intro strong').textContent=game.arsenal.map(p=>p.name).join(' · ')
+    }
     $('.progress b').style.width=loading*100+'%'
     if(loading>=1)resumeFromIntro()
   }
   if(game&&!loading){
+    const held=priorPad.size?new Set([...keys,...priorPad]):keys
     steps+=dt
     while(steps>=1/120){
-      game.tick(1/120,keys)
+      game.tick(1/120,held)
       if(game.phase==='delivery'&&game.age<1/120+.0001&&game.age>0)music.fadeOut(420)
       replay.record(game)
       steps-=1/120
@@ -475,7 +671,7 @@ ui.innerHTML='<div class="pregame splash">'+brand+'<div class="progress"><b></b>
 async function boot(){
   try{
     await Promise.all([document.fonts.load('italic 900 48px "Barlow Condensed"'),document.fonts.load('700 20px Barlow')])
-    view=new View(canvas)
+    view=new View(canvas);view.configure(config)
     view.setPark(opts.home,opts.time)
     view.render(null,0,0)
     loaded=true;setup();requestAnimationFrame(frame)

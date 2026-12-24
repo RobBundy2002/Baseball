@@ -57,8 +57,12 @@ test('stealing can end the half without using up a plate appearance',t=>{
   g.input('e')
   g.deliver()
   Object.assign(g.pitch,{x:0,y:0})
-  t.mock.method(Math,'random',()=>.99)
+  g.lead=.45
+  g.stealAt=g.pitch.wind-.1
   g.contact()
+  assert.ok(g.active&&g.play.dash)
+  assert.equal(g.outs,2)
+  for(let i=0;i<360&&g.active;i++)tick(g)
   assert.equal(g.outs,3)
   g.advance()
   assert.equal(g.half,1)

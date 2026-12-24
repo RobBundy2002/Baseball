@@ -1,5 +1,49 @@
 import {canvasTex} from './ground.js'
 import {logo} from './art.js'
+import {appearanceSeed,skinTones,hairColors} from './appearance.js'
+
+// A small illustrated headshot shares the selected face, hair, skin tone,
+// cap and accessories. Draw directly into the scoreboard texture instead
+// of running a second renderer while a pitch is in progress.
+function drawHitter(c,club,player){
+  const seed=appearanceSeed(player.id)
+  const skin=skinTones[player.skinTone]??skinTones[(seed>>>2)%6]
+  const hair=hairColors[player.hairColor]??hairColors[(seed>>>12)%6]
+  const dark='#0b182a',accent=club.primary
+  const shape=(d,color)=>{c.fillStyle=color;c.fill(new Path2D(d))}
+  const oval=(x,y,w,h,color)=>{
+    c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill()
+  }
+  c.save();c.translate(146,272)
+  const longHair=['Ponytail','Braid','Bun'].includes(player.hairStyle)||player.hairStyle==='Auto'&&player.model==='woman'
+  if(longHair)oval(0,4,88,110,hair)
+  shape('M-134 170L-125 115Q-111 91 -40 79H40Q111 91 125 115L134 170Z',dark)
+  shape('M-37 50H37V83L0 126L-37 83Z',skin)
+  shape('M-115 124L-44 82L0 129L44 82L115 124L55 102L0 152L-55 102Z',accent)
+  c.scale(player.faceShape==='Rounded'?1.09:player.faceShape==='Long'?.9:1,1)
+  for(const s of [-1,1])oval(s*69,-3,13,24,skin)
+  shape('M-72 -65L-64 26L-46 55L-15 77H15L46 55L64 26L72 -65Z',skin)
+  shape('M-64 -26L-61 23L-26 63L-9 66L-24 51L-41 33L-45 -20L16 -29L68 -25L67 -60H-70Z','#310d144a')
+  if(player.hairStyle!=='Shaved')for(const s of [-1,1])oval(s*65,-31,10,28,hair)
+  for(const s of [-1,1]){
+    oval(s*30,-13,16,4,hair)
+    oval(s*30,-3,7,6,dark)
+    if(player.eyeWear==='Eye black')oval(s*34,9,17,4,dark)
+  }
+  if(player.eyeWear==='Shades')shape('M-65 -15H65L60 5L45 17H21L0 -6L-21 17H-45L-60 5Z',dark)
+  shape('M-4 1L-14 20L0 25L13 21L0 19Z','#4713127d')
+  shape('M-24 40L24 40L11 46L-13 46Z','#431922')
+  if(['Beard','Goatee','Stubble'].includes(player.facialHair)){
+    c.globalAlpha=player.facialHair==='Stubble'?.38:1
+    shape(player.facialHair==='Goatee'?'M-30 42L-14 54H14L30 42L21 75H-21Z':'M-64 11L-35 41L-14 54H14L35 41L64 11L49 54L18 79H-18L-49 54Z',hair)
+    c.globalAlpha=1
+  }
+  if(['Beard','Goatee','Mustache'].includes(player.facialHair))shape('M-33 42L-14 27H14L33 42L0 36Z',hair)
+  shape('M-78 -47Q-75 -134 0 -135Q75 -134 78 -47Z',dark)
+  shape('M-83 -41Q0 -83 83 -41L70 -29Q0 -50 -70 -29Z',accent)
+  c.font='italic 900 65px "Barlow Condensed",sans-serif';c.fillStyle=accent;c.fillText(club.id,0,-90,92)
+  c.restore()
+}
 
 // Original marks use a 100-unit grid so signs stay sharp on the backstop
 // and can also be used as wider fascia panels over the suites.
@@ -79,10 +123,22 @@ export function scoreboard(team) {
     }
     rect(0,456,1440,120,'#10243b')
     if(away){
-      const {teams,runs,half,inning,balls,strikes,outs,message}=state
+      const {teams,runs,half,inning,balls,strikes,outs,message,hitter,line,pitches}=state
+      if(hitter){
+        drawHitter(c,teams[half],hitter)
+        rect(14,367,261,78,teams[half].primary)
+        text('#'+hitter.number+'   '+hitter.bats+'HB',144,402,67,242,'#071528',true)
+        rect(1168,114,258,326,'#0c1a2c')
+        text('AT BAT',1297,155,58,238,gold,true)
+        text(line.h+' FOR '+line.ab,1297,232,75,230,white,true)
+        text(line.hr+' HR   '+line.bb+' BB',1297,312,52,231)
+        rect(1184,345,226,4,teams[half].primary)
+        text(pitches+(pitches===1?' PITCH':' PITCHES'),1297,389,50,232,gold)
+      }else{
+        badge(teams[0],141,280,260);badge(teams[1],1299,280,260)
+      }
       for(let i=0;i<2;i++){
         const club=teams[i]
-        badge(club,i?1299:141,280,260)
         text(club.id,i?1074:366,277,138,150,white,true)
         text(runs[i],i?893:547,282,254,174)
       }
@@ -110,7 +166,10 @@ export function scoreboard(team) {
     texture.needsUpdate=true
   }
   function update(game,message){
+    const hitter=game?.replay?null:game?.hitter
     state=game&&{teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
+      hitter,line:game.stats?.get(hitter?.id)??{ab:0,h:0,hr:0,bb:0},
+      pitches:game.score?.[1-game.half]?.pitches??0,
       balls:game.balls,strikes:game.strikes,outs:game.outs,message}
     paint()
   }

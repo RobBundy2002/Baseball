@@ -35,3 +35,24 @@ export function thrownBall(th){
   out[1]+=4.905*flight*flight*t*(1-t)
   return out
 }
+
+// Sweep the ball relative to the moving glove so a hard line drive cannot
+// skip a catch at the edge of reach between two physics ticks.
+export function crossesGlove(previous,ball,from,to,dive=0){
+  const x=previous[0]-from[0],z=previous[2]-from[1]
+  const dx=ball[0]-to[0]-x,dz=ball[2]-to[1]-z
+  const t=clamp(-(x*dx+z*dz)/Math.max(1e-9,dx*dx+dz*dz))
+  const height=previous[1]+(ball[1]-previous[1])*t
+  return catchable(Math.hypot(x+t*dx,z+t*dz),height,dive)
+}
+
+export function carom(wall,time,impact){
+  // A padded fence absorbs most of the normal velocity. The remaining
+  // motion decays into the warning track instead of stopping under the wall.
+  const age=Math.max(0,time-impact.time)
+  const speed=impact.speed*.39
+  const range=wall-.12-speed*(1-Math.exp(-1.35*age))/1.35
+  const fall=Math.max(.108,impact.height-impact.down*age-4.905*age*age)
+  const bounce=age-impact.land
+  return {range,y:bounce>0?.108+Math.abs(Math.sin(bounce*7.4))*Math.exp(-bounce*2)*.74:fall}
+}

@@ -1,5 +1,5 @@
 import {stances} from './batting.js'
-import {skinTones,hairColors} from './appearance.js'
+import {skinTones,hairColors,athleteChoices,measurements} from './appearance.js'
 import {clubRoster,teams} from './data/teams.js'
 
 export const skills=['contact','power','speed','field','arm']
@@ -45,9 +45,15 @@ export function validatePlayer(input){
     if(typeof input.race!=='string'||race.length>64||/[<>\p{Cc}]/u.test(race))throw Error('Use up to 64 characters for race or ethnicity.')
     out.race=race
   }
-  for(const [field,allowed] of [['bats',['R','L']],['throws',['R','L']],['stance',stances]]){
+  for(const [field,[min,max]] of Object.entries(measurements)){
     if(input[field]===undefined)continue
-    if(!allowed.includes(input[field]))throw Error('Choose a valid '+field+' option.')
+    if(!Number.isInteger(input[field])||input[field]<min||input[field]>max)
+      throw Error('Choose a whole number between '+min+' and '+max+' for '+field+'.')
+    out[field]=input[field]
+  }
+  for(const [field,allowed] of [['bats',['R','L']],['throws',['R','L']],['stance',stances],...Object.entries(athleteChoices)]){
+    if(input[field]===undefined)continue
+    if(!allowed.includes(input[field]))throw Error('Choose a valid '+field.replace(/[A-Z]/g,c=>' '+c.toLowerCase())+' option.')
     out[field]=input[field]
   }
   if(input.model!==undefined){

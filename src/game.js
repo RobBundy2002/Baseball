@@ -1,4 +1,4 @@
-import {catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
+import {carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
 import {planSwing,impactTime} from './batting.js'
 import {bases,positions,names} from './ground.js'
 import {direction} from './ground.js'
@@ -6,12 +6,10 @@ import {fence} from './data/teams.js'
 import {release,moundHeight} from './pitching.js'
 import {rosterFor} from './rosters.js'
 
-export const pitches=[
-  {name:'Fastball',speed:96,dx:0,dy:.04},
-  {name:'Slider',speed:86,dx:.35,dy:.13},
-  {name:'Curveball',speed:78,dx:-.18,dy:.43},
-  {name:'Changeup',speed:82,dx:-.09,dy:.25}
-]
+import {newStatLine,recordResult} from './franchise-stats.js'
+import {repertoire,manageCPU,adjustChallenge,jump,handlingError,loosePitch} from './strategy.js'
+import {startDash,dashStep} from './running-game.js'
+export {pitches} from './strategy.js'
 export const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x))
 export const mix=(a,b,t)=>a+(b-a)*t
 const rand=(low,high)=>mix(low,high,Math.random())
@@ -20,18 +18,18 @@ const between=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t)]
 const toward=(p,q,step)=>between(p,q,Math.min(1,step/Math.max(.0001,gap(p,q))))
 const atBase=['','1B','2B','3B','Home']
 export const runnerPosition=p=>p>=4?[0,0]:between(bases[Math.floor(p)],bases[Math.ceil(p)],p%1)
-const clock=()=>({runs:0,hits:0,order:0,pitches:0,stint:0,byInning:[]})
+const clock=()=>({runs:0,hits:0,errors:0,order:0,pitches:0,stint:0,byInning:[]})
 const alignments=['Standard','Infield in','Guard lines','Deep']
 function matchTeam(t,franchise){
   const players=rosterFor(t)
   const roster=(franchise?t.roster:players.slice(0,10)).map(person=>({...person}))
-  const reserves=players.slice(10)
+  const reserves=(franchise&&t.reserves?t.reserves:players.slice(10)).map(p=>({...p}))
   const used=new Set()
   for(const person of [...roster,...reserves]){
     while(used.has(person.number))person.number=(person.number+1)%100
     used.add(person.number)
   }
-  return {...t,roster,bench:reserves.slice(0,3),pen:reserves.slice(3,6)}
+  return {...t,roster,bench:franchise?reserves.filter(p=>!p.relief):reserves.slice(0,3),pen:franchise?reserves.filter(p=>p.relief):reserves.slice(3,6)}
 }
 
 export class Game {
@@ -39,10 +37,12 @@ export class Game {
     this.opts=opts
     this.teams=[opts.away,opts.home].map(t=>matchTeam(t,opts.franchise));this.sound=sound
     this.stats=new Map()
+    this.players=this.teams.map(t=>[...t.roster,...t.bench,...t.pen])
+    this.drill={pitches:0,success:0}
     this.alignment=0;this.shift=alignments[0]
     this.cameraId={}
     this.score=[clock(),clock()]
-    this.half=0;this.inning=1;this.outs=0
+    this.half=opts.practice==='pitch'?1-opts.user:opts.practice==='bat'?opts.user:0;this.inning=1;this.outs=0
     this.balls=0;this.strikes=0;this.on=[null,null,null]
     this.aim=[0,0];this.pitchId=0
     this.time=0;this.events=[];this.revision=0
@@ -54,10 +54,11 @@ export class Game {
   get hitter(){return this.offense.roster[this.score[this.half].order%9]}
   get pitcher(){return this.defense.roster[9]}
   get energy(){return Math.max(0,100-this.score[1-this.half].stint*(this.pitcher.relief?3.25:1.12))}
+  get arsenal(){return repertoire(this.pitcher)}
   get stealBase(){return this.on[1]&&!this.on[2]?2:this.on[0]&&!this.on[1]?1:0}
   get canSub(){return this.phase==='ready'}
   stat(player){
-    if(!this.stats.has(player.id))this.stats.set(player.id,{ab:0,h:0,hr:0,bb:0,k:0})
+    if(!this.stats.has(player.id))this.stats.set(player.id,newStatLine())
     return this.stats.get(player.id)
   }
   substitute(index){
@@ -98,12 +99,9 @@ export class Game {
     this.swing=null;this.wind=0;this.msg='';this.detail=''
     this.steal=0;this.stealResult='';this.feedback=null
     this.autoDelay=this.balls+this.strikes===0?2.9:2.1
-    if(this.hitting&&this.energy<25&&this.defense.pen.length&&this.balls+this.strikes===0){
-      const arm=this.defense.pen.shift()
-      this.defense.roster[9]={...arm,relief:true}
-      this.score[1-this.half].stint=0
-      this.events.unshift({name:arm.name,inning:this.label,what:'New pitcher'})
-    }
+    this.escape='';this.pickoffOut=false;this.walkRun=false;this.stealAt=null
+    this.lead=this.hitting?2.7:2.2+Math.random()*3.4
+    manageCPU(this)
     this.positionDefense()
     this.set('ready')
   }
@@ -112,14 +110,32 @@ export class Game {
       this.aim=[clamp(x,-1.72,1.72),clamp(y,-1.6,1.6)]
   }
   input(k){
-    if(this.active)return this.liveInput(k)
+    if(this.active){
+      if(this.play.dash){
+        const p=this.play
+        if(p.dash.pickoff&&this.hitting&&k==='a')p.dash.reaction=0
+        // Reward an early manual call for the bag with a quicker transfer.
+        if(!this.hitting&&!p.dash.pickoff&&Number(k)===p.dash.to&&p.throw&&this.age<.29&&!p.expedited){
+          p.expedited=true;p.throw.setup-=.13;p.throw.duration-=.13;p.delivery.setup=p.throw.setup
+          this.revision++
+        }
+        return
+      }
+      return this.liveInput(k)
+    }
+    if(this.phase==='ready'&&this.stealBase){
+      if(this.hitting&&(k==='z'||k==='c')){
+        this.lead=clamp(this.lead+(k==='c'?.75:-.75),.45,5.7);this.revision++;return
+      }
+      if(!this.hitting&&k==='k')return startDash(this,this.stealBase,true)
+    }
     if(this.phase==='result'&&k===' '&&this.age>.27)return this.advance()
     if(this.phase==='change'&&k===' ')return this.prepare()
     if(!this.hitting&&this.phase==='ready'&&k==='f'){
       this.alignment=(this.alignment+1)%alignments.length;this.positionDefense();this.revision++;return
     }
     if(this.hitting&&k==='e'&&(this.phase==='ready'||this.phase==='delivery'&&this.age<this.pitch.wind)){
-      this.steal=this.steal?0:this.stealBase;this.revision++;return
+      this.steal=this.steal?0:this.stealBase;this.stealAt=this.phase==='delivery'?Math.max(.55,this.age+.18):.55;this.revision++;return
     }
     if(!this.hitting && this.phase==='ready' && /^[1234]$/.test(k)){
       this.pitchId=Number(k)-1;this.revision++
@@ -138,7 +154,7 @@ export class Game {
     const cpu=this.hitting,level=this.opts.level
     const attack=this.balls>this.strikes
     const fastball=attack?.64:this.strikes===2?.23:.43
-    const pitch=pitches[cpu?(Math.random()<fastball?0:1+Math.floor(rand(0,3))):this.pitchId]
+    const pitch=this.arsenal[cpu?(Math.random()<fastball?0:1+Math.floor(rand(0,3))):this.pitchId]
     const fatigue=clamp((55-this.energy)/55)
     const mph=Math.round(pitch.speed+rand(-2,1)+(this.pitcher.arm-70)*.095-fatigue*5)
     const err=cpu?0:(.055+miss*1.86+fatigue*.39)*(1.35-this.pitcher.arm/190)
@@ -154,9 +170,11 @@ export class Game {
       x=this.aim[0]+rand(-1,1)*err;y=this.aim[1]+rand(-1,1)*err
     }
     if(!cpu&&this.stealBase&&this.on[this.stealBase-1].speed>75&&Math.random()<(this.stealBase===1?.085:.035))this.steal=this.stealBase
-    const wind=this.on.some(Boolean)?.89:1.12
+    if(this.opts.tutorial&&this.opts.lesson===0){x=0;y=0}
+    const wind=(this.on.some(Boolean)?.89:1.12)+({'High kick':.11,'Slide step':-.14,'Rock back':.06}[this.pitcher.pitchingStyle]||0)
+    this.stat(this.pitcher).pitches++
     const side=this.pitcher.throws==='L'?-1:1
-    this.pitch={...pitch,side,dx:pitch.dx*side,x,y,mph,wind,travel:(cpu?[.88,.766,.647][level]:.64)*93/mph,miss}
+    this.pitch={...pitch,stretch:this.on.some(Boolean),side,dx:pitch.dx*side,x,y,mph,wind,travel:(cpu?[.88,.766,.647][level]:.64)*93/mph,miss}
     this.score[1-this.half].pitches++;this.score[1-this.half].stint++
     this.set('delivery')
   }
@@ -185,20 +203,10 @@ export class Game {
     }
     if(t>=1)this.contact()
   }
-  resolveSteal(){
-    if(!this.steal||this.outs>=3)return
-    const from=this.steal,r=this.on[from-1]
-    const edge=Math.max(Math.abs(this.pitch.x),Math.abs(this.pitch.y))
-    const chance=clamp(.63+(r.speed-this.defense.roster[0].arm)*.008+(90-this.pitch.mph)*.009+(edge-1)*.1-(from===2?.10:0),.18,.94)
-    this.on[from-1]=null
-    if(Math.random()<chance){
-      this.on[from]=r
-      this.stealResult='Stole '+atBase[from+1]
-    }else{
-      this.outs++
-      this.stealResult='Caught stealing at '+atBase[from+1]
-    }
-    this.sound('slide')
+  finishPitch(msg,info,done){
+    if(this.steal&&this.on[this.steal-1]&&this.outs<3)return startDash(this,this.steal,false,msg,info,done)
+    loosePitch(this,Math.max(Math.abs(this.pitch.x),Math.abs(this.pitch.y)))
+    this.result(msg,info,done)
   }
   contact(){
     const p=this.pitch,edge=Math.max(Math.abs(p.x),Math.abs(p.y))
@@ -249,8 +257,7 @@ export class Game {
       }
       if(this.strikes===3){
         this.outs++;this.sound('cheer')
-        this.resolveSteal()
-        return this.result('Strikeout',info+'  ·  '+(this.swing?'Swinging':'Looking'),true)
+        return this.finishPitch('Strikeout',info+'  ·  '+(this.swing?'Swinging':'Looking'),true)
       }
     }else{
       this.balls++;verdict='Ball'
@@ -259,34 +266,39 @@ export class Game {
         for(let i=0;runner&&i<3;i++){
           const old=this.on[i];this.on[i]=runner;runner=old
         }
-        if(runner)this.scoreRun()
+        this.walkRun=!!runner
+        if(runner){this.stat(runner).r++;this.scoreRun()}
         return this.result('Walk',info+(runner?'  ·  Run scores':''),true)
       }
     }
-    this.resolveSteal()
-    this.result(verdict,info,false)
+    this.finishPitch(verdict,info,false)
   }
   scoreRun(){
     const offense=this.score[this.half]
     offense.runs++;offense.byInning[this.inning-1]++
   }
   result(msg,detail,done){
-    if(done){
-      const stat=this.stat(this.hitter)
-      if(msg==='Walk')stat.bb++
-      else stat.ab++
-      if(msg==='Strikeout')stat.k++
-      if(this.play?.hit)stat.h++
-      if(this.play?.homer)stat.hr++
+    recordResult(this,msg,done)
+    if(this.escape)detail+=' · '+this.escape
+    if(this.opts.practice){
+      this.drill.pitches++
+      if(this.hitting?this.play?.hit:this.swing&&!this.play||msg.includes('strike')||msg==='Strikeout')this.drill.success++
     }
     if(this.stealResult)detail+=' · '+this.stealResult
     this.done=done
     this.msg=msg;this.detail=detail
-    this.events.unshift({inning:this.label,name:this.hitter.name,what:msg})
+    this.events.unshift({inning:this.label,name:this.hitter.name,what:this.stealResult||this.escape||msg})
     if(this.events.length>60)this.events.pop()
     this.set('result')
   }
   advance(){
+    if(this.opts.practice){
+      if(this.done)this.score[this.half].order++
+      this.on=[null,null,null];this.outs=0;this.score[1-this.half].stint=0
+      if(this.done)this.balls=this.strikes=0
+      return this.prepare()
+    }
+    adjustChallenge(this)
     const [away,home]=this.runs
     const late=this.inning>=this.opts.innings
     if(late&&home>away&&(this.half===1||this.outs>=3))return this.set('final')
@@ -313,36 +325,43 @@ export class Game {
       this.aimAt(this.aim[0]+dt*move[0]*2.65*(this.hitting?1:-1),this.aim[1]-dt*move[1]*2.65)
     }
     if(this.phase==='change'&&this.age>=3.4)this.prepare()
-    else if(this.phase==='ready'&&this.hitting&&this.age>=this.autoDelay)this.deliver()
+    else if(this.phase==='ready'&&this.hitting&&this.age>=this.autoDelay){
+      if(this.stealBase&&this.lead>3.2&&Math.random()<(this.lead-3.1)*.22)startDash(this,this.stealBase,true)
+      else this.deliver()
+    }
     else if(this.phase==='meter'){
       this.meter=1-Math.abs(1-this.age*(1.13+this.opts.level*.23))
       if(this.meter<=0)this.deliver(.68)
     }else if(this.phase==='delivery')this.pitchStep()
     else if(this.active)this.liveStep(dt,keys,move)
-    else if(this.phase==='result'&&this.age>(this.play?2.75:1.66))this.advance()
+    else if(this.phase==='result'&&this.age>(this.play?.homer?4.3:this.play?2.75:1.66))this.advance()
   }
-  startPlay(angle,speed,degrees,q){
+  trajectory(speed,degrees,initial,wall){
     const rad=degrees*Math.PI/180
     let vy=speed*Math.sin(rad),vx=speed*Math.cos(rad)
-    const gravity=10.6,air=(vy+Math.sqrt(vy*vy+2*gravity*this.ball[1]))/gravity
+    const gravity=10.6,air=(vy+Math.sqrt(vy*vy+2*gravity*initial))/gravity
     const drag=.162
     const travel=t=>vx*(1-Math.exp(-drag*t))/drag
     const distance=travel(air)
+    const roll=clamp(vx*Math.exp(-drag*air)*.72,5,26)
+    const flight=t=>t<=air?travel(t):distance+roll*(1-Math.exp(-.42*(t-air)))/.42
+    const range=t=>Math.min(wall-.55,flight(t))
+    const elev=t=>initial+vy*t-gravity*t*t/2
+    return {flight,elev,range,distance,air}
+  }
+  startPlay(angle,speed,degrees,q){
     const wall=fence(this.opts.home,angle)
+    const {flight,elev,range,distance,air}=this.trajectory(speed,degrees,this.ball[1],wall)
     const dest=direction(angle,Math.min(wall-1,distance))
     const runners=[]
     let forced=true
     for(let i=0;i<4;i++){
       const player=i?this.on[i-1]:this.hitter
       if(!player){forced=false;continue}
-      runners.push({start:i,pos:i+(i&&i===this.steal?.32:0),goal:i+1,min:forced?i+1:i,player,forced,rate:(6.78+player.speed*.025)/27.432})
+      runners.push({start:i,pos:i+(i&&this.stealBase===i?this.lead/27.432+jump(this,i):0),goal:i+1,min:forced?i+1:i,player,forced,rate:(6.78+player.speed*.025)/27.432})
     }
     runners.reverse()
     // Choose the first defender who could intercept the rolling ball or the fly.
-    const roll=clamp(vx*Math.exp(-drag*air)*.72,5,26)
-    const flight=t=>t<=air?travel(t):distance+roll*(1-Math.exp(-.42*(t-air)))/.42
-    const range=t=>Math.min(wall-.55,flight(t))
-    const elev=t=>this.play.initial+vy*t-gravity*t*t/2
     const p=this.play={runners,dest,angle,wall,flight,elev,air,range,initial:this.ball[1],speed,q,
       ground:false,outs:0,runs:0,throw:null,holder:-1,caught:false,focus:-1,queue:0,log:[],pos:[0,0],target:dest}
     this.set('live')
@@ -370,7 +389,7 @@ export class Game {
     let target=p.dest
     for(let t=start;t<start+6;t+=.075){
       if(!p.ground && t<p.air && p.elev(t)>2.6)continue
-      target=direction(p.angle,p.range(t))
+      target=direction(p.angle,p.impact?carom(p.wall,t,p.impact).range:p.range(t))
       if(gap(target,this.fielders[i])<=(t-this.age)*this.reachSpeed(i)+1)break
     }
     return target
@@ -405,7 +424,7 @@ export class Game {
       p.dive={start:this.age,index:p.selected}
       this.sound('slide')
     }else if(/^[1234]$/.test(k)){
-      p.queue=Number(k)
+      p.queue=Number(k);p.manualThrow=p.queue
       if(p.holder>=0&&p.holdTime>=p.gather)this.throwTo(p.queue)
     }else if(k==='q'&&p.holder<0&&!p.throw){
       this.rankFielders()
@@ -425,6 +444,7 @@ export class Game {
 
   liveStep(dt,keys,move){
     const p=this.play,t=this.age
+    if(p.dash)return dashStep(this,dt)
     p.elapsed=t
     p.clock=(p.clock||0)+dt
     const airborne=t<p.air&&!p.ground
@@ -458,10 +478,13 @@ export class Game {
         if(goal)this.throwTo(goal)
       }
     }else{
-      const travel=p.flight(t)
+      const previous=this.ball,travel=p.flight(t)
       const y=airborne?p.elev(t):Math.max(.108,Math.abs(Math.sin((t-p.air)*6.8))*Math.exp(-(t-p.air)*1.55)*1.68)
       if(travel>=p.wall&&!p.wallHit){
-        if(airborne&&y>this.opts.home.wall){
+        const delta=Math.max(.00001,travel-p.flight(t-dt))
+        const time=t-dt*clamp((travel-p.wall)/delta)
+        const height=airborne?p.elev(time):y
+        if(airborne&&height>this.opts.home.wall){
           const tally=p.runners.length
           for(let n=0;n<tally;n++)this.scoreRun()
           this.score[this.half].hits++
@@ -471,12 +494,15 @@ export class Game {
           this.ball=[p.pos[0],y,p.pos[1]]
           return this.result(tally===4?'Grand slam!':'Home run!',Math.round(travel/.3048)+' FT to wall  ·  '+tally+' R  ·  '+Math.round(p.speed*2.237)+' MPH',true)
         }
-        p.wallHit=true;p.ground=true
+        const down=airborne?Math.max(0,(p.elev(time-dt)-height)/dt)*.6:0
+        p.impact={time,height,down,speed:delta/dt,land:(Math.sqrt(down*down+19.62*height)-down)/9.81}
+        p.wallHit=true;p.ground=true;p.clock=1
       }
-      p.pos=direction(p.angle,p.range(t))
-      this.ball=[p.pos[0]+p.sourceX*clamp(1-t*2),p.wallHit?.16:y,p.pos[1]]
+      const rebound=p.impact&&carom(p.wall,t,p.impact)
+      p.pos=direction(p.angle,rebound?rebound.range:p.range(t))
+      this.ball=[p.pos[0]+p.sourceX*clamp(1-t*2),rebound?rebound.y:y,p.pos[1]]
       if(!airborne)p.ground=true
-      const i=p.selected
+      const i=p.selected,prior=this.fielders[i]
       if(p.clock>.13){p.target=this.intercept(i);p.clock=0}
       const manual=!this.hitting&&t<8&&(move[0]||move[1])
       const target=manual?[this.fielders[i][0]+move[0],this.fielders[i][1]+move[1]]:p.target
@@ -485,7 +511,10 @@ export class Game {
       // Rookie chases by default. Direction keys always give the user direct control.
       const assisted=this.hitting||this.opts.level===0||keys.has(' ')||t>8||diving
       if(t>(this.hitting?.35:.26)&&(manual||assisted)){
-        this.fielders[i]=toward(this.fielders[i],target,dt*this.reachSpeed(i)*(1-.57*dive))
+        const proposed=toward(prior,target,dt*this.reachSpeed(i)*(1-.57*dive))
+        const angle=Math.atan2(proposed[0],-proposed[1])
+        const limit=fence(this.opts.home,angle)-.42
+        this.fielders[i]=Math.hypot(...proposed)>limit?direction(angle,limit):proposed
       }
       if(!this.hitting&&t>8&&!p.rescue){
         p.rescue=true
@@ -506,7 +535,8 @@ export class Game {
         }else if(j>=6)this.fielders[j]=toward(this.fielders[j],p.target,dt*3.9)
       }
       const arrive=gap(this.fielders[i],[this.ball[0],this.ball[2]])
-      if(t>.25&&catchable(arrive,this.ball[1],dive)){
+      const reached=catchable(arrive,this.ball[1],dive)||crossesGlove(previous,this.ball,prior,this.fielders[i],dive)
+      if(t>.25&&!(p.looseUntil>t)&&reached&&!handlingError(this,i,dive,this.ball[1])){
         this.possess(i)
         if(!p.ground){
           p.caught=true;p.log.push('Fly out');this.outs++;p.outs++
@@ -552,6 +582,18 @@ export class Game {
       }else cap=Math.max(0,r.pos-.15)
     }
     if(p.holder>=0&&!p.throw){
+      // A runner reversing between bases is vulnerable to a physical tag.
+      const owner=this.fielders[p.holder]
+      const trapped=p.runners.find(r=>!r.out&&!r.scored&&!r.forced&&!r.retouch&&r.pos>1&&r.pos<3.96&&
+        Math.abs(Math.round(r.pos)-r.pos)>.045&&r.goal<r.pos&&Math.abs(r.goal-r.pos)<1)
+      if(trapped&&p.holdTime>p.gather&&gap(owner,runnerPosition(trapped.pos))<25){
+        const target=runnerPosition(trapped.pos)
+        this.fielders[p.holder]=toward(owner,target,this.reachSpeed(p.holder)*dt)
+        if(gap(this.fielders[p.holder],target)<1.33){
+          this.putout(Math.ceil(trapped.pos),trapped)
+          if(!this.active)return
+        }
+      }
       for(let base=1;base<=4;base++){
         if(gap(this.fielders[p.holder],bases[base])<.63){
           this.putout(base)
@@ -571,6 +613,7 @@ export class Game {
   }
   possess(i,th){
     const p=this.play
+    p.touches??=[];p.touches.push(i)
     p.holder=p.selected=i;p.holdTime=0
     const recovery=p.dive?.index===i?p.dive.start+.86-this.age:0
     p.gather=Math.max(gatherTime,recovery)
@@ -619,7 +662,8 @@ export class Game {
       const b=r.retouch?r.start:r.goal>r.pos?Math.floor(r.pos)+1:r.goal
       if(b<1||b>4||gap(this.fielders[p.holder],bases[b])<.65)continue
       const lead=Math.abs(b-r.pos)/r.rate-this.throwTime(b)
-      const score=lead+(lead>0?5:0)+b*.18+(r.forced?.22:0)
+      const pivot=b===2&&r.forced&&this.outs<2&&lead>0&&p.runners.some(other=>!other.start&&!other.out&&other.pos<.65)
+      const score=(pivot?4:0)+lead+(lead>0?5:0)+b*.18+(r.forced?.22:0)
       if(score>best){best=score;target=b}
     }
     return target
@@ -634,9 +678,9 @@ export class Game {
     p.holder=-1;p.selected=th.receiver
     this.revision++
   }
-  putout(base){
+  putout(base,tagged){
     const p=this.play
-    const r=p.runners.find(r=>{
+    const r=tagged||p.runners.find(r=>{
       if(r.out||r.scored||!r.retouch&&r.pos===r.goal)return false
       if(r.retouch)return r.start===base
       const force=r.forced&&base===r.min&&r.pos<base
@@ -670,7 +714,7 @@ export class Game {
     for(let n=0;n<p.runs;n++)this.scoreRun()
     const hitter=p.runners.at(-1)
     const safe=!hitter.out && (!p.outs||hitter.pos>=2)
-    if(safe){p.hit=true;this.score[this.half].hits++}
+    if(safe&&p.error==null){p.hit=true;this.score[this.half].hits++}
     const msg=p.outs>1?(p.outs===3?'Triple play!':'Double play!'):p.log[0]||['Safe','Single','Double','Triple','Inside the park!'][Math.round(hitter.pos)]
     this.result(msg,(p.runs?p.runs+' run'+(p.runs===1?'':'s')+' scored  ·  ':'')+Math.round(p.speed*2.237)+' MPH off the bat',true)
   }

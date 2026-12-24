@@ -1,0 +1,188 @@
+import * as T from 'three'
+import {bases} from './ground.js'
+import {skinTones} from './appearance.js'
+
+const pi=Math.PI,clamp=x=>Math.min(1,Math.max(0,x))
+const ease=x=>{const n=clamp(x);return n*n*(3-2*n)}
+const poseWindow=(age,length=1.2)=>ease(age/.17)*(1-ease((age-length+.32)/.32))
+
+// Resolve calls from the scorer rather than the animation clock. A replay can
+// seek directly to the tag frame without storing a second set of decisions.
+export function signals(game){
+  const calls=[null,null,null,null,null]
+  if(!game)return calls
+  const {phase,age,play,msg='',pitch,swing}=game
+  const result=phase==='result'
+  const t=result?(play?.elapsed||0)+age:age
+  const signal=(base,action,t)=>{calls[base]={action,weight:poseWindow(t,1.42)}}
+  if(result&&!play){
+    if(msg.includes('Foul'))signal(4,'foul',age)
+    else if(swing||/strike|too early|too late/i.test(msg)||pitch&&Math.max(Math.abs(pitch.x),Math.abs(pitch.y))<=1)signal(4,'out',age)
+    if(game.steal&&game.stealResult)signal(game.steal+1,game.stealResult.startsWith('Stole')?'safe':'out',age)
+  }
+  if(!play)return calls
+  // On a steal/pickoff the receiving glove begins its tag before the
+  // runner arrives. Wait for the scorer's settled decision in that case.
+  if(play.dash){
+    const r=play.runners.find(runner=>runner.start===play.dash.from)
+    if(result&&r)signal(play.dash.to,r.out?'out':'safe',age)
+    return calls
+  }
+  if(play.ruling)signal(play.ruling.base,'out',t-play.ruling.at)
+  if(play.caught&&play.pickup&&!play.ruling){
+    signal(play.pos[0]<-12?3:play.pos[0]>12?1:2,'out',t-play.pickup.at)
+  }
+  if(result&&play.homer)signal(4,'homer',age)
+  else if(result)for(const r of play.runners||[]){
+    if(!r.out&&r.pos>r.start&&r.pos===Math.round(r.pos)&&!calls[r.pos])signal(r.pos,'safe',age)
+  }
+  return calls
+}
+
+// One reusable geometry per shape. Every athlete off the active roster is
+// batched here, including the two warmup lanes on each side.
+export function parkPeople(root,home,dugouts,pens){
+  const mat=new T.MeshLambertMaterial()
+  const ball=new T.InstancedMesh(new T.SphereGeometry(1,8,5),mat,1400)
+  const rod=new T.InstancedMesh(new T.CylinderGeometry(.87,1,1,7),mat,1300)
+  for(const mesh of [ball,rod]){
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.frustumCulled=false
+    root.add(mesh)
+  }
+  const positions=new T.Object3D(),up=new T.Vector3(0,1,0),axis=new T.Vector3()
+  const palette=new Map()
+  const black='#101b2b',glove='#814324',white='#fff9ed'
+  const ump={jersey:'#192736',trim:'#f7f3db',cap:'#0a1321',pants:'#79818a'}
+  const uniforms=[{jersey:'#19314c',trim:'#ec6137',cap:'#ec6137',pants:'#bcc6d1'},
+                  {jersey:white,trim:home.primary,cap:'#132337',pants:white}]
+  let origin,cs,sn,scale
+  const local=(x,y,z)=>new T.Vector3(origin[0]+(cs*x+sn*z)*scale,origin[1]+y*scale,origin[2]+(cs*z-sn*x)*scale)
+  function stamp(mesh,color){
+    if(!palette.has(color))palette.set(color,new T.Color(color))
+    positions.updateMatrix()
+    mesh.setMatrixAt(mesh.count,positions.matrix)
+    mesh.setColorAt(mesh.count++,palette.get(color))
+  }
+  function dot(x,y,z,w,h,d,color){
+    positions.position.copy(local(x,y,z))
+    positions.rotation.y=Math.atan2(sn,cs)
+    positions.rotation.x=positions.rotation.z=0
+    positions.scale.set(w*scale,h*scale,d*scale)
+    stamp(ball,color)
+  }
+  function link(a,b,width,color){
+    axis.subVectors(b,a)
+    positions.position.copy(a).lerp(b,.5)
+    positions.scale.set(width*scale,axis.length()+.012,width*scale)
+    positions.quaternion.setFromUnitVectors(up,axis.normalize())
+    stamp(rod,color)
+  }
+  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,runner=false,coach=false,rest=0,clock=0,live=false,mask=false}={}){
+    origin=xyz;cs=Math.cos(yaw);sn=Math.sin(yaw);scale=live?1.26:1
+    const skin=skinTones[n%skinTones.length],action=signal?.action,amt=signal?.weight||0
+    const rock=Math.sin(clock*2.37+n)*.018
+    const h=.98-.42*crouch+rock,lean=.15*crouch+.36*wind
+    const {pants,jersey,trim,cap}=kit
+    link(local(0,h-.04,0),local(0,h+.42,lean),.214,jersey)
+    dot(0,h+.39,lean,.256,.112,.168,jersey)
+    dot(0,h-.044,0,.19,.13,.161,pants)
+    dot(0,h+.01,0,.195,.05,.18,black)
+    dot(0,h+.53,lean,.086,.114,.108,skin)
+    dot(0,h+.675,lean+.03,.131,.17,.131,skin)
+    dot(0,h+.766,lean,.143,.121,.155,cap)
+    dot(0,h+.719,lean+.131,.14,.019,.117,cap)
+    if(mask){
+      dot(0,h+.64,lean+.145,.131,.146,.04,black)
+      for(const dy of [.59,.65,.71])link(local(-.122,h+dy,lean+.185),local(.122,h+dy,lean+.185),.01,'#969da1')
+    }else{
+      dot(0,h+.66,lean+.154,.028,.04,.025,skin)
+      for(const s of [-1,1])dot(s*.055,h+.683,lean+.151,.014,.009,.01,black)
+    }
+    for(const s of [-1,1]){
+      const foot=local(s*(.18+crouch*.09),.08,crouch*.38+wind*s*.33)
+      const knee=local(s*(.137+crouch*.11),.49,crouch*.48+wind*s*.2)
+      link(local(s*.1,h-.05,0),knee,.098,pants)
+      link(knee,foot,.075,pants)
+      dot(s*(.18+crouch*.09),.072,.045+crouch*.38+wind*s*.33,.083,.065,.156,black)
+      const shoulder=local(s*.185,h+.395,lean)
+      let lift=-1.3+crouch*.64+rest*.43,reach=.17+crouch*.22+rest*.18
+      if(action==='safe'||action==='foul'||s<0&&action==='out')lift+=amt*(action==='safe'?1.32:2.39)
+      if(s<0&&action==='homer')lift+=amt*(2.54+.5*Math.sin(clock*10))
+      if(coach){
+        lift+=s<0&&runner?1.69+Math.sin(clock*6)*.94:.37*Math.sin(clock*2.3+s)
+        reach+=runner?.13:0
+      }
+      if(wind){lift+=s<0?2.2*wind:.9*wind;reach+=s<0?.58*wind:.16*wind}
+      const elbow=local(s*(.2+.285*Math.cos(lift)),h+.386+.31*Math.sin(lift),lean+.038)
+      const hand=local(s*(.188+.51*Math.cos(lift)),h+.405+.555*Math.sin(lift),lean+reach)
+      if(s<0&&action==='out'){hand.y+=.156*amt*scale;hand.x+=cs*.22*amt*scale;hand.z-=sn*.22*amt*scale}
+      if(s<0&&action==='homer'){hand.x+=cs*.25*Math.cos(clock*10)*amt;hand.z-=sn*.25*Math.cos(clock*10)*amt}
+      link(shoulder,elbow,.079,jersey)
+      link(elbow.clone().lerp(shoulder,.11),elbow,.081,trim)
+      link(elbow,hand,.054,skin)
+      positions.position.copy(hand);positions.scale.setScalar((mask&&kit!==ump&&s>0?.149:.067)*scale)
+      stamp(ball,mask&&kit!==ump&&s>0?glove:skin)
+    }
+  }
+  let previous=-1,priorPhase='',lastSide
+  return function update(t,g,economy){
+    const play=g?.play,live=!!play
+    const phase=(g?.phase||'menu')+g?.half+g?.replay+play?.ruling?.at
+    // Update distant decoration less often than the close-up calls.
+    if(priorPhase===phase&&lastSide===g?.cameraId&&t>=previous&&t-previous<1/(economy?16:30))return
+    previous=t;priorPhase=phase;lastSide=g?.cameraId
+    ball.count=rod.count=0
+    const time=g?.time??t
+    if(g?.teams?.[0]){
+      uniforms[0].trim=uniforms[0].cap=g.teams[0].primary
+    }
+    for(const {P,rot,len,side,panel} of dugouts){
+      const kit=uniforms[side]
+      const cheering=side===g?.half&&(play?.homer||g?.active)
+      for(let j=0;j<5;j++){
+        const n=panel*5+j
+        const lean=(j+panel)%3===0||cheering&&j%2
+        const f=Math.sin(time*1.45+n)
+        actor(P((j-2)*len*.181,.04,lean?.48:1.55),rot+.35*f,kit,n,{
+          clock:time,crouch:lean?.12:1,rest:1,signal:cheering?{action:'homer',weight:.78+.21*f}:null
+        })
+      }
+    }
+    for(const {P,rot,side} of pens){
+      for(let lane=0;lane<2;lane++){
+        const kit=uniforms[side],d=1.18+lane*1.7
+        const cycle=(time+lane*1.87+side*.91)%4.4
+        const wind=poseWindow(cycle-.39,1.06)
+        const toss=clamp((cycle-1.08)/.56),back=clamp((cycle-2.19)/1.1)
+        const travel=toss-back
+        const from=P(-9.15,.07,d),to=P(9.15,.07,d)
+        actor(from,rot+pi/2,kit,side*7+lane,{wind,clock:time})
+        actor(to,rot-pi/2,kit,side*5+lane+3,{crouch:1,mask:true,clock:time})
+        if(travel>0&&travel<1){
+          positions.position.set(...P(-8.62+17.12*travel,1.76-.83*travel+travel*(1-travel)*(back?6.2:1.4),d))
+          positions.scale.setScalar(.069);stamp(ball,white)
+        }
+      }
+    }
+    if(g){
+      const calls=signals(g)
+      for(const s of [-1,1]){
+        const runner=play?.runners?.some(r=>!r.out&&!r.scored&&Math.abs(r.pos-(s===1?1:3))<.88)
+        actor([s*23.16,.025,-15.32],-s*1.48,uniforms[g.half],s+5,{live,coach:true,clock:time,runner})
+      }
+      for(let base=1;base<=4;base++){
+        if(base===4&&!live&&g.hitting&&!g.replay)continue
+        const [x,z]=bases[base]
+        const point=base===4?[g.hitter?.bats==='L'?.055:-.055,.015,2.13]:
+          base===2?[2.91,.015,z-4.26]:[x+Math.sign(x)*3.5,.015,z-1.13]
+        const yaw=base===4?pi:Math.atan2(x-point[0],z-point[2])
+        actor(point,yaw,ump,base+4,{signal:calls[base],live,mask:base===4,
+          crouch:base===4&&!live?.58*(1-(calls[4]?.weight||0)):.12,clock:time})
+      }
+    }
+    for(const mesh of [ball,rod]){
+      mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
+    }
+  }
+}

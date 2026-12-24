@@ -13,13 +13,20 @@ function capture(g,clip){
     replay:true,featured:clip.featured,cameraId:clip.token,opts:g.opts,teams:clip.teams,
     score:g.score.map(s=>({...s})),half:g.half,inning:g.inning,outs:g.outs,
     phase:g.phase,age:g.age,time:g.time,aim:g.aim,wind:g.wind,pitch:g.pitch,
-    steal:g.steal,swing:g.swing,fielders:g.fielders.slice(),play,ball:g.ball,on:clip.on
+    balls:g.balls,strikes:g.strikes,msg:g.msg,lead:g.lead,stealAt:g.stealAt,steal:g.steal,swing:g.swing,fielders:g.fielders.slice(),play,ball:g.ball,on:clip.on
   })
 }
 const interpolate=(v,w,f)=>v.map((value,i)=>mix(value,w[i],f))
 
 export class Replay {
+  highlights=[]
+  speed=1
+  angle='Director'
   record(g){
+    if(g.phase==='live'&&g.play.dash?.pickoff&&!this.current){
+      this.current={token:{},featured:new Set(),pitch:{name:'Pickoff',wind:0,travel:0},start:g.time,on:g.on.slice(),frames:[],
+        teams:g.teams.map(team=>({...team,roster:team.roster.slice()}))}
+    }
     if(g.phase==='delivery'&&this.current?.pitch!==g.pitch){
       this.current={
         token:{},featured:new Set(),pitch:g.pitch,start:g.time,on:g.on.slice(),frames:[],
@@ -37,19 +44,32 @@ export class Replay {
     if(!last||last.phase!==g.phase||g.time-last.time>=(g.active?.032:.015))clip.frames.push(capture(g,clip))
     if(g.phase==='result'){
       clip.duration=g.time-clip.start
-      clip.verdict=g.msg
+      clip.verdict=g.stealResult||g.msg
+      const p=g.play
+      clip.stats=p&&!p.dash?[Math.round(p.speed*2.237)+' MPH',Math.round(p.launch)+'°',p.rangeFeet+' FT projected'].join(' · '):''
+      clip.rank=p?.homer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:p?.dive?5:g.msg==='Strikeout'?3:1
+      clip.label=g.label+' · '+g.hitter.lastName
+      if(clip.rank>1||!this.highlights.length){
+        this.highlights.push(clip)
+        if(this.highlights.length>5)this.highlights.splice(this.highlights.findIndex(c=>c.rank===Math.min(...this.highlights.map(h=>h.rank))),1)
+      }
       this.saved=clip
       this.current=null
     }
   }
-  start(){
+  start(clip=this.saved){
+    this.saved=clip
     if(!this.saved)return
-    this.index=0;this.time=0;this.playing=true
+    this.index=0;this.time=0;this.playing=true;this.paused=false
+  }
+  seek(value){
+    this.time=clamp(value,0,this.saved.duration)
+    this.index=0
   }
   advance(dt){
     const {frames,duration,pitch}=this.saved
     const speed=this.time<pitch.wind-.2?.91:this.time<pitch.wind+pitch.travel+.45?.48:duration>6?1:.79
-    this.time+=dt*speed
+    if(!this.paused)this.time+=dt*speed*this.speed
     if(this.time>duration+.65){this.playing=false;return}
     const t=frames[0].time+this.time
     while(this.index+1<frames.length&&frames[this.index+1].time<=t)this.index++

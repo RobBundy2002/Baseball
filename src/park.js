@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {populate} from './crowd.js'
+import {parkPeople} from './park-people.js'
+import {blueprint,pavilion,celebration,sunCycle,showers} from './park-venue.js'
 import {scoreboard,sponsorPanels} from './stadium-graphics.js'
 import { fence } from './data/teams.js'
 import { bases,canvasTex,field,direction,random,backstopRadius } from './ground.js'
@@ -12,6 +14,7 @@ export function ballpark(team,time){
   const V=T.Vector3, v=(...a)=>new V(...a)
   const {biome:b,seed,id}=team
   const sunset=time===0
+  const plan=blueprint(team)
   const water=['lake','bay','river','tropical','bayou','coast','island'].includes(b)
   const dry=['badlands','desert','red-earth'].includes(b)
   const mountains=['mountain','arctic','island','forest','badlands'].includes(b)||['WA','OR','NC'].includes(id)
@@ -20,27 +23,30 @@ export function ballpark(team,time){
   const horizon=['#ffb087','#c5efff','#31486e'][time]
   const sun=v(sunset?-.32:.5,sunset?.115:.65,-1).normalize()
   const sky=new T.Mesh(new T.SphereGeometry(520,48,24),new T.ShaderMaterial({
-    uniforms:{hi:{value:new T.Color(skyTop)},lo:{value:new T.Color(horizon)},sun:{value:sun},night:{value:night?1:0},offset:{value:seed%174}},
+    uniforms:{hi:{value:new T.Color(skyTop)},lo:{value:new T.Color(horizon)},sun:{value:sun},night:{value:night?1:0},offset:{value:seed%174},
+      drift:{value:new T.Vector2()},cover:{value:0}},
     side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;
       void main(){dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 dir;uniform vec3 lo,hi,sun;uniform float night,offset;
+    fragmentShader:`varying vec3 dir;uniform vec3 lo,hi,sun;uniform float night,offset,cover;uniform vec2 drift;
       float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
       return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
       void main(){
         vec3 d=normalize(dir);float y=max(d.y,0.); float s=max(0.,dot(d,sun));
         vec3 c=mix(lo,hi,smoothstep(.0,.44,y));
-        vec2 p=d.xz/(y+.085)*1.55+offset;
+        vec2 p=d.xz/(y+.085)*1.55+offset+drift;
         float cloud=noise(p)*.51+noise(p*2.1)*.26+noise(p*4.13)*.135+noise(p*8.)*.064+noise(p*16.)*.03;
-        c=mix(c,mix(vec3(1.,.89,.8),vec3(.13,.18,.34),night),smoothstep(.49,.72,cloud)*.5*smoothstep(.01,.08,y));
+        vec3 moisture=mix(vec3(1.,.89,.8),vec3(.55,.64,.72),cover);
+        c=mix(c,mix(moisture,vec3(.13,.18,.34),night),smoothstep(.45,.72,cloud+cover*.135)*.68*smoothstep(.01,.08,y));
         c+=vec3(1.,.71,.4)*(pow(s,18.)*.44+pow(s,290.)*.75+smoothstep(.99973,.99985,s)*3.)*(1.-night);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
   }))
   root.add(sky)
-  root.add(new T.HemisphereLight(night?0xd4e5ff:0xfff6e4,night?0x5e7296:0xba9784,night?1.63:1.95))
+  const fill=new T.HemisphereLight(night?0xd4e5ff:0xfff6e4,night?0x5e7296:0xba9784,night?1.63:1.95)
+  root.add(fill)
   const key=new T.DirectionalLight(night?0xe1f1ff:sunset?0xffdeb0:0xfff8e7,night?1.6:2.05)
   key.position.set(-34,night?65:sunset?35:74,25)
   key.castShadow=true
@@ -91,7 +97,7 @@ export function ballpark(team,time){
   const banners=sponsorPanels(team)
   // A single closed wall runs from the left pole to the right, around the
   // bullpens, along the dugouts and through the arc behind home plate.
-  const wall=[],fans=[]
+  const wall=[],fans=[],dugouts=[],pens=[]
   const cf=fence(team,0)
   const boardX=0,boardZ=-cf-3.5
   const boardY=18,boardW=45,boardH=18
@@ -186,14 +192,9 @@ export function ballpark(team,time){
       root.add(roofAd)
       for(let j=0;j<4;j++)local('#557377',(j/4-.5)*len,1.62,.04,.076,1.58,.076)
       local('#82aeb4',0,1.36,.02,len,.068,.068)
-      for(let k=-3;k<=3;k++){
-        const p=(k+.14)*len/8
-        if(rng()<.24)continue
-        put('rock',x>0?'#e6e4de':dark,...P(p,1.13,1.41),.56,.85,.43,rot)
-        put('rock',skin[(k+3)%4],...P(p,1.67,1.41),.26,.31,.28)
-        put('rock',x>0?dark:hue,...P(p,1.78,1.41),.3,.16,.3)
-      }
+      dugouts.push({P,rot,len,side:x>0?1:0,panel:lineIndex})
     }else if(pen){
+      if(lineIndex===2||lineIndex===5)pens.push({P,rot,side:x>0?1:0})
       local('#4b7744',0,.02,1.95,len,.06,3.66)
       for(const side of [-1,1])local('#ad6845',0,.056,2.03+side*.85,len,.04,.94)
       local('#e4e2da',0,.081,2.03,.12,.04,3)
@@ -246,7 +247,7 @@ export function ballpark(team,time){
     const [top,end]=tier(count,0,0,false)
     // Glass-fronted suites run above the continuous field level. The open
     // center-field sightline preserves each city's skyline behind the board.
-    const upper=!out||Math.abs(x)>47+(seed%3)*6
+    const upper=!out||Math.abs(x)>(Math.sign(x)===plan.side?58:42+plan.bays)
     if(upper){
       strip('#182c40',top+.9,end,top+2.75,end)
       strip('#88b2b7',top+2.75,end,top+2.95,end)
@@ -264,15 +265,17 @@ export function ballpark(team,time){
         const [sx,sy,sz]=along(L,R,.5)
         sign(sx,sy,sz,Math.min(9,distance(L,R)*.94),.64,facing(L,R),banners[(i/2+seed)%8],true)
       }
-      const [y,r]=tier(10,lip,top+4.28,true)
-      const roof=!(seed%3===0&&out)
-      if(roof){
-        const left=seat(a,y+3.35,r-7.3),right=seat(b,y+3.35,r-7.3)
-        strip(canopy,y+3.35,r-7.3,y+2.98,r+1)
-        strip('#213b4a',y+3.35,r-7.3,y+3.75,r-7.3)
-        beam('#9caeb3',seat(a,y,r),seat(a,y+3.12,r),.18)
-        beam('#90a3ac',seat(a,y+1.14,r),left,.14)
-        beam(night?'#ffffdc':hue,left,right,.15)
+      const [y,r]=tier(plan.roof==='step'?8+(i%5):8+plan.bays%4,lip,top+4.28,true)
+      const reach=plan.roof==='cantilever'?10:7.3
+      const crest=k=>plan.roof==='wave'?Math.sin(k*.98)*1.32:plan.roof==='peak'||plan.roof==='gable'?k%2*2.28:0
+      const left=seat(a,y+3.35+crest(i),r-reach),right=seat(b,y+3.35+crest(i+1),r-reach)
+      panel(canopy,left,right,seat(b,y+2.98,r+1),seat(a,y+2.98,r+1))
+      beam('#9caeb3',seat(a,y,r),seat(a,y+3.12,r),.18)
+      beam('#90a3ac',seat(a,y+1.14,r),left,.14)
+      beam(night?'#ffffdc':hue,left,right,.21)
+      if(plan.roof==='truss'){
+        beam(canopy,left,seat(b,y+2.51,r-reach),.13)
+        beam(canopy,right,seat(a,y+2.51,r-reach),.13)
       }
     }
   }
@@ -289,6 +292,13 @@ export function ballpark(team,time){
     cylinder('#ffce18',px-s*.9,12.75,pz-.8,.09,15.6)
   }
   populate(root,fans,tint,hue)
+  const staff=parkPeople(root,team,dugouts,pens)
+  root.userData.entries=[0,1].map(side=>dugouts.filter(d=>d.side===side)
+    .map(d=>d.P(0,0,-1.1)).sort((a,b)=>Math.abs(a[0])-Math.abs(b[0]))[0])
+  const fireworks=celebration(root,team,cf)
+  root.userData.fog=new T.FogExp2(night?'#152641':sunset?'#e2a891':'#acd9f5',night?.0037:.00335)
+  const weather=showers(root,team)
+  const daylight=sunCycle(sky,key,fill,rim,root.userData.fog,team,time)
   // Leave the batter's eye matte below the center-field video wall.
   box('#09232b',boardX,4.6,boardZ,boardW+1.8,9.2,1.1)
   box('#09121f',boardX,boardY,boardZ,boardW+1.8,boardH+1.7,1.55)
@@ -327,8 +337,9 @@ export function ballpark(team,time){
     root.add(cloth);pennants.push(cloth.geometry.attributes.position)
   }
   const crowdMotion=root.userData.animate
-  root.userData.animate=(t,cheer)=>{
-    crowdMotion(t,cheer)
+  root.userData.animate=(t,cheer,game,economy)=>{
+    crowdMotion(t,cheer,game,economy)
+    weather(t,daylight(t,game),economy);staff(t,game,economy);fireworks(game)
     pennants.forEach((pos,j)=>{
       for(let k=0;k<pos.count;k++){
         const u=(k%11)/10,phase=u*6.8-4.6*t+j*.95
@@ -416,7 +427,8 @@ export function ballpark(team,time){
     }else put('rock',['#316648','#497b37','#285740'][i%3],x,h*.51,z,h*.66,h*.86,h*.7)
   }
   // Landmarks framed just outside the batter's eye.
-  const x=(seed%2?1:-1)*(34+seed%11),z=-146
+  pavilion(team,cf,{box,cylinder,beam,put,night})
+  const x=-plan.side*(34+seed%11),z=-146
   if(['WA','NY','IL','NV','GA','TN','MN','NJ'].includes(id)){
     const h=33+seed%7
     put('mesa','#bac0c6',x,h/2,z,5,h,5)
@@ -464,7 +476,6 @@ export function ballpark(team,time){
     }
     root.add(mesh)
   }
-  root.userData.fog=new T.FogExp2(night?'#152641':sunset?'#e2a891':'#acd9f5',night?.0037:.00335)
   return root
 }
 export function dispose(group){

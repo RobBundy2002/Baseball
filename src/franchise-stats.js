@@ -1,0 +1,189 @@
+// The first five keys preserve the legacy batting log. Compact arrays keep three saves manageable.
+export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g']
+const empty=Object.fromEntries(statKeys.map(key=>[key,0]))
+export const newStatLine=()=>({...empty})
+const add=(line,key,n=1)=>{line[key]=(line[key]||0)+n}
+function creditOut(stat,players,double=false){
+  const last=players.at(-1)
+  if(!last)return
+  add(stat(last),'po')
+  const involved=new Set(players)
+  if(double)for(const p of involved)add(stat(p),'dp')
+  involved.delete(last)
+  for(const p of involved)add(stat(p),'assists')
+}
+
+export function recordResult(game,msg,done){
+  const stat=p=>game.stat(p), pitcher=stat(game.pitcher), hitter=stat(game.hitter)
+  const play=game.play, defender=i=>game.defender(i), catcher=defender(1)
+  const out=players=>{add(pitcher,'outs');creditOut(stat,players)}
+  if(game.escape==='Wild pitch')add(pitcher,'wp')
+  if(game.escape==='Passed ball')add(stat(catcher),'pb')
+  if(game.pickoffOut||game.stealResult?.startsWith('Caught stealing')){
+    const first=game.pickoffOut?game.pitcher:catcher
+    const base=game.pickoffOut?msg:game.stealResult
+    out([first,defender(base.includes('1B')?2:base.includes('3B')?4:5)])
+  }
+  if(!done)return
+  if(msg==='Walk'){
+    add(hitter,'bb');add(pitcher,'bba')
+    if(game.on[0]?.id===game.hitter.id&&game.walkRun){
+      add(hitter,'rbi');add(pitcher,'ra');add(pitcher,'er')
+    }
+    return
+  }
+  const runs=play?.homer?play.runners.length:play?.runs||0
+  const sac=play?.caught&&runs
+  add(hitter,sac?'sf':'ab')
+  if(msg==='Strikeout'){
+    add(hitter,'k');add(pitcher,'so');out([catcher])
+  }
+  if(!play||play.dash)return
+  const error=Number.isInteger(play.error)&&play.error>=0&&play.error<=8
+  if(error)add(stat(defender(play.error)),'errors')
+  const extra=play.homer?4:Math.round(play.runners.at(-1)?.pos||1)
+  if(play.hit&&!error){
+    add(hitter,'h');add(pitcher,'ha')
+    if(extra===2)add(hitter,'doubles')
+    if(extra===3)add(hitter,'triples')
+    if(extra===4){add(hitter,'hr');add(pitcher,'hra')}
+  }
+  if(runs){
+    if(!error&&play.outs<2)add(hitter,'rbi',runs)
+    add(pitcher,'ra',runs)
+    if(!error)add(pitcher,'er',runs)
+    for(const r of play.runners.filter(r=>play.homer||r.scored).slice(0,runs))add(stat(r.player),'r')
+  }
+  add(pitcher,'outs',play.outs??0)
+  const touches=(play.touches?.length?play.touches:[play.holder]).filter(i=>i>=0).map(defender)
+  for(let i=0;i<play.outs;i++){
+    const end=Math.max(0,touches.length-play.outs+i)
+    creditOut(stat,touches.slice(i?Math.max(0,end-1):0,end+1),play.outs>1)
+  }
+}
+
+export function unpack(values=[]){
+  return Object.fromEntries(statKeys.map((key,i)=>[key,values[i]||0]))
+}
+export function accumulate(s,id,line){
+  for(const log of [s.box,s.career]){
+    const totals=log[id]??=statKeys.map(()=>0)
+    statKeys.forEach((k,i)=>totals[i]+=line[k]||0)
+  }
+  if(line.ab||line.bb||line.sf)s.batting[id]=s.box[id].slice(0,5)
+}
+export const innings=outs=>Math.floor(outs/3)+'.'+outs%3
+export function rates(st){
+  const pa=st.ab+st.bb+st.sf
+  const avg=st.ab?st.h/st.ab:null
+  const obp=pa?(st.h+st.bb)/pa:null
+  const slg=st.ab?(st.h+st.doubles+2*st.triples+3*st.hr)/st.ab:null
+  const chances=st.po+st.assists+st.errors
+  return {...st,avg,obp,slg,ops:slg===null?null:slg+obp,pa,chances,
+    era:st.outs?st.er*27/st.outs:null,whip:st.outs?(st.bba+st.ha)*3/st.outs:null,
+    fld:chances?(st.po+st.assists)/chances:null}
+}
+
+// Simulate each trip to the plate, advancing real lineup slots and crediting the same lines as live games.
+export function simulateGame(away,home,innings,rng=Math.random){
+  const clubs=[away,home],score=[0,0],order=[0,0],stats=new Map()
+  const stat=p=>{
+    if(!stats.has(p.id))stats.set(p.id,newStatLine())
+    return stats.get(p.id)
+  }
+  const pick=n=>Math.min(n-1,Math.floor(rng()*n))
+  const pitchers=clubs.map(t=>t.roster[9])
+  let inning=0
+  while(++inning<=innings+10){
+    for(let side=0;side<2;side++){
+      if(side===1&&inning>=innings&&score[1]>score[0])break
+      const offense=clubs[side].roster,defense=clubs[1-side].roster
+      const mound=clubs[1-side]
+      if(inning>6&&mound.reserves?.length&&stat(pitchers[1-side]).pitches>90){
+        const arm=mound.reserves.find(p=>p.relief&&!stats.has(p.id))
+        if(arm)pitchers[1-side]=arm
+      }
+      const pitcher=pitchers[1-side],p=stat(pitcher)
+      const bases=[null,null,null]
+      const earned=new Set()
+      if(inning>innings)bases[1]=offense[(order[side]+8)%9]
+      let outs=0,batters=0
+      while(outs<3){
+        if(side===1&&inning>=innings&&score[1]>score[0])break
+        const batter=offense[order[side]++%9],b=stat(batter)
+        const draw=++batters>24?.082:rng()
+        const k=.235+(pitcher.arm-batter.contact)*.002
+        const reach=.337+(batter.contact-70)*.002+(batter.power-70)*.0013-(pitcher.arm-70)*.0016
+        p.pitches+=3+pick(3)
+        function run(player,rbi=true){
+          score[side]++;stat(player).r++;p.ra++
+          if(earned.has(player))p.er++
+          if(rbi)b.rbi++
+        }
+        if(draw<.081){
+          b.bb++;p.bba++;earned.add(batter)
+          let runner=batter
+          for(let i=0;runner&&i<3;i++)[runner,bases[i]]=[bases[i],runner]
+          if(runner)run(runner)
+          continue
+        }
+        b.ab++
+        if(draw<.081+k){
+          outs++;b.k++;p.so++;p.outs++;stat(defense[0]).po++
+          continue
+        }
+        const actor=defense[1+pick(7)]
+        const error=draw>=k+reach&&draw<k+reach+.011+(75-actor.field)*.0002
+        if(draw<k+reach||error){
+          let distance=1
+          if(error){
+            stat(actor).errors++
+            earned.delete(batter)
+          }else{
+            b.h++;p.ha++;earned.add(batter)
+            const power=rng()
+            if(power<.114+(batter.power-70)*.0028){distance=4;b.hr++;p.hra++}
+            else if(power<.141){distance=3;b.triples++}
+            else if(power<.36){distance=2;b.doubles++}
+          }
+          for(let i=2;i>=0;i--)if(bases[i]){
+            const runner=bases[i]
+            bases[i]=null
+            const extra=i>0&&distance===1&&!error&&rng()<runner.speed/145?1:0
+            const to=i+distance+extra
+            if(to>=3)run(runner,!error)
+            else bases[to]=runner
+          }
+          if(distance===4)run(batter)
+          else bases[distance-1]=batter
+          if(distance===1&&!bases[1]&&rng()<.08){
+            if(rng()<.72+(batter.speed-70)*.006){bases[1]=batter;b.sb++}
+            else{b.cs++;p.outs++;outs++;creditOut(stat,[defense[0],defense[4]])}
+            bases[0]=null
+          }
+          continue
+        }
+        const ground=actor===defense[1]||rng()<.47
+        if(ground&&bases[0]&&outs<2&&rng()<.27){
+          bases[0]=null;outs+=2;p.outs+=2
+          creditOut(stat,[actor,defense[2]])
+          creditOut(stat,[defense[2],defense[1]])
+          for(const player of new Set([actor,defense[2],defense[1]]))stat(player).dp++
+        }else{
+          if(!ground&&outs<2&&bases[2]&&rng()<.4){
+            b.ab--;b.sf++;run(bases[2]);bases[2]=null
+          }
+          outs++;p.outs++
+          creditOut(stat,ground?[actor,defense[1]]:[actor])
+        }
+      }
+    }
+    if(inning>=innings&&score[0]!==score[1])break
+  }
+  if(score[0]===score[1]){
+    // Bound pathological random sources as well as exceptionally long extra-inning ties.
+    const side=pick(2),b=stat(clubs[side].roster[order[side]%9]),p=stat(pitchers[1-side])
+    score[side]++;b.ab++;b.h++;b.hr++;b.r++;b.rbi++;p.ha++;p.hra++;p.ra++;p.er++;p.pitches++
+  }
+  return {runs:score,stats}
+}
