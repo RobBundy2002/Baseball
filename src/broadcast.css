@@ -30,6 +30,8 @@ dialog.boxscore{width:min(96vw,1100px)}
 .star strong{font:italic 800 26px/1.1 var(--display)}
 .replay-strip{flex-wrap:wrap;margin-bottom:1rem;text-shadow:0 2px 10px #000}
 .replay-controls{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#081625ee;border:1px solid var(--line);border-radius:9px;width:100%}
+.replay-controls #speed{min-width:5em}
+.replay-controls #camera{min-width:7em}
 .replay-controls label{display:flex;align-items:center;gap:7px}
 .replay-controls button{min-width:64px;padding:8px}
 .replay-controls input{flex:1;min-width:80px;accent-color:var(--lime)}

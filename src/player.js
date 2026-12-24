@@ -1,6 +1,7 @@
 import {contactGrip,impactPhase} from './batting.js'
 import {throwRelease} from './fielding.js'
 import {appearanceSeed,skinTones,hairColors,defaultAppearance} from './appearance.js'
+import {uniformArt} from './uniform-art.js'
 import {uniformWear} from './player-uniform.js'
 import * as T from 'three'
 import {pitchingPose,ballOffset} from './pitching.js'
@@ -64,6 +65,7 @@ function joint(a,b,lenA,lenB,pole){
 function jerseyMap(team,person,home,cloth,trim,ink){
   return canvasTex(1024,512,c=>{
     c.fillStyle=cloth;c.fillRect(0,0,1024,512)
+    const art=uniformArt(team)
     const edge=home?trim:'#f8f4e6',letters=home?ink:trim
     for(const x of [0,512,1024]){
       c.fillStyle=trim;c.fillRect(x-5,0,10,512)
@@ -89,8 +91,11 @@ function jerseyMap(team,person,home,cloth,trim,ink){
     stitch((person.lastName||person.name.split(' ').at(-1)).toUpperCase(),768,142,64,240,0)
     stitch(person.number,768,406,310,262,11)
     c.save();c.translate(256,235);c.transform(1,-.085,0,1,0,0)
-    stitch((home?team.nickname:team.state).toUpperCase(),0,0,96,293,6)
+    if(home)c.drawImage(art.lettering,-154,-94,308,102)
+    else stitch(team.state.toUpperCase(),0,0,94,292,7)
     c.restore()
+    c.drawImage(art.mascot,137,250,99,113)
+    c.drawImage(art.shield,745,6,46,53)
     stitch(person.number,324,355,125,108,5)
     c.strokeStyle=trim;c.lineWidth=9
     c.beginPath();c.moveTo(181,0);c.quadraticCurveTo(256,155,331,0);c.stroke()
@@ -150,6 +155,7 @@ function bindDistantPlayer(body,parts,material){
 
 // Athlete-local forward is +Z. Close players use a smooth articulated mesh,
 // with rigid pieces of each bone batched together to limit draw calls.
+export const catcherRelease=[-.30,1.47,.52]
 export function player(team,home,role,person,detail=true){
   const root=new T.Group(),body=new T.Group()
   root.add(body)
@@ -361,13 +367,10 @@ export function player(team,home,role,person,detail=true){
   if(detail)visor.push([ink,0,.036,.159,.126,.009,.094,.087])
   shapes(head,visor)
   if(detail){
-    const tex=canvasTex(192,128,c=>{
-      c.fillStyle=home?trim:ink;c.font='italic 900 116px "Barlow Condensed",sans-serif'
-      c.textAlign='center';c.fillText(team.id,96,99,148)
-    })
+    const tex=canvasTex(192,192,c=>c.drawImage(uniformArt(team).shield,0,0,192,192))
     if(mirrored){tex.repeat.x=-1;tex.offset.x=1}
-    const m=mesh(head,new T.PlaneGeometry(.112,.069),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}))
-    m.position.set(0,.104,.156);m.rotation.x=-.16;m.castShadow=false
+    const m=mesh(head,new T.PlaneGeometry(.09,.089),new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}))
+    m.position.set(0,.107,.156);m.rotation.x=-.245;m.castShadow=false
   }
   if(catcher){
     const pad=[[ink,0,.312,.13,.238,.219,.042]]
@@ -403,15 +406,37 @@ export function player(team,home,role,person,detail=true){
       [.33,.017,.017,wood],[.34,.018,.018,barrel],[.52,.027,.027,barrel],[.603,.032,.032,barrel],[.61,.032,.032,ink],
       [.62,.032,.032,ink],[.623,.032,.032,barrel],[.846,.034,.034,barrel],[.856,.031,.031,barrel],[.858,0,0,barrel]])
   }
+  const down=point(0,-1,0)
   function bone(rings,width=1,area,side){
-    const m=shell(body,rings,detail?14:7),axis=point()
+    const patch=detail&&area==='arm'
+    const m=shell(body,rings,patch?24:detail?14:7),axis=point()
+    if(patch){
+      // The shoulder is at the top of the cloth. The elbow is at the bottom.
+      // Center the mark on the outside of each sleeve, clear of the seam.
+      const map=canvasTex(512,512,c=>{
+        c.fillStyle=cloth;c.fillRect(0,0,512,512)
+        c.fillStyle='#fff';c.fillRect(0,0,512,210)
+        c.translate(256,345)
+        c.scale(mirrored?1:-1,-1)
+        c.drawImage(uniformArt(team).mascot,-57,-63,114,126)
+      })
+      map.wrapS=T.RepeatWrapping
+      if(side<0)map.offset.x=.5
+      m.material=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.91})
+      const {color,uv}=m.geometry.attributes
+      for(let i=0;i<color.count;i++)if(uv.getY(i)<.58)color.setXYZ(i,1,1,1)
+    }
     if(area)wear.add(m.geometry,area,side)
     m.scale.x=m.scale.z=width
     return (a,b)=>{
       m.position.copy(a)
       axis.subVectors(b,a)
       m.scale.y=axis.length()
-      m.quaternion.setFromUnitVectors(up,axis.normalize())
+      if(patch){
+        // A hanging arm sits near -Y. Resolve roll from that rest pose.
+        m.quaternion.setFromUnitVectors(down,axis.normalize())
+        m.rotateX(pi)
+      }else m.quaternion.setFromUnitVectors(up,axis.normalize())
     }
   }
   const limbs=[-1,1].map(s=>{
@@ -642,7 +667,7 @@ export function player(team,home,role,person,detail=true){
         const chest=point(0,.781+.38*rise,.375)
         fists[1].lerp(chest,meet*(1-settle))
         fists[0].lerp(chest,meet*(1-settle))
-        const arm=point(-.46,1.316,-.105).lerp(point(-.30,1.47,.52),toss)
+        const arm=point(-.46,1.316,-.105).lerp(point(...catcherRelease),toss)
           .lerp(point(.225,.84,.617),finish)
         fists[0].lerp(arm,cock*(1-settle))
         transfer=meet

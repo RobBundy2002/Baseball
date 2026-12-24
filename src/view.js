@@ -4,7 +4,7 @@ import {impactTime,batPhase,boxOffset,boxDepth} from './batting.js'
 import * as T from 'three'
 import {ballpark,dispose} from './park.js'
 import {moundHeight} from './pitching.js'
-import {player} from './player.js'
+import {player,catcherRelease} from './player.js'
 import {bases,canvasTex} from './ground.js'
 import {runnerPosition,clamp,mix} from './game.js'
 
@@ -149,7 +149,8 @@ export class View {
     if(!g){
       if(this.boardGame){this.park.userData.board();this.boardGame=null}
       const sway=Math.sin(t*.118)*7.4
-      this.shot(vec(sway,26,-0+32),vec(-sway*.8,12,-59),Math.max(49,61-this.camera.aspect*6))
+      if(this.tourShot)this.shot(...this.tourShot(t,this.camera.aspect))
+      else this.shot(vec(sway,26,32),vec(-sway*.8,12,-59),Math.max(49,61-this.camera.aspect*6))
     }else{
       if(this.actorGame!==g.cameraId||this.lastHalf!==g.half||this.rosterKey!==this.lineupKey(g)&&!['result','final'].includes(g.phase))this.rebuild(g)
       const message=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():''
@@ -176,10 +177,13 @@ export class View {
       const dir=vec(...entry).sub(end).setY(0)
       const walkDist=atRail?dir.length()-g.age*1.85:Math.max(0,(1.77-g.age)*1.9)
       const feet=end.clone().addScaledVector(dir.normalize(),walk?walkDist:0)
-      const returning=after&&!p&&g.pitch&&!g.escape&&!g.msg.startsWith('Foul')&&g.outs<3
+      const returning=after&&!g.replay&&!p&&g.pitch&&!g.escape&&!g.msg.startsWith('Foul')&&g.outs<3
       const toss=returning?clamp((g.age-.18)/.94):0
       const returnFlight=returning?clamp((g.age-.697)/.79):0
-      if(!returning)this.returnStart=null
+      const showReturn=returning&&g.age>=.105
+      if(g.replaySeek){this.trace=[];this.lastPlay=null}
+      const replaySnap=g.replay&&(g.replaySeek||this.lastReplayAngle!==g.replayAngle)
+      this.lastReplayAngle=g.replayAngle
       if(intro>.64&&intro<.89){
         const slide=(intro-.64)*4
         this.shot(vec(3.9-2*slide,1.22,-14.3),vec(0,1.04,-18.44),26)
@@ -188,12 +192,14 @@ export class View {
       }else if(intro||g.phase==='change'||g.phase==='final'){
         const sweep=intro?intro*intro*(3-2*intro):.6+Math.sin(t*.2)*.3
         this.shot(vec(-54+66*sweep,47-17*sweep,15+11*sweep),vec(0,6,-45),58-9*sweep)
+      }else if(showReturn){
+        // Behind and off the catcher's throwing shoulder. Both the throwing
+        // hand and the receiving glove stay in frame throughout the exchange.
+        this.shot(vec(batSide*3.96,1.92,5.65),vec(-.03*batSide,1.64,-3.7),Math.max(35,52/aspect))
       }else if(g.replay&&!live&&g.replayAngle==='Baseline'){
-        this.shot(vec(6.4,1.67,1.62),vec(0,1,-.1),23)
+        this.shot(vec(6.5*batSide,1.61,1.45),vec(0,.94,-.17),Math.max(25,33/aspect))
       }else if(g.replay&&!live&&g.replayAngle!=='Outfield'&&g.pitch){
-        const travel=clamp((pitchTime-g.pitch.wind)/g.pitch.travel)
-        const a=travel*travel*(3-2*travel)
-        this.shot(vec(batSide*(4.32-.66*a),1.78-.37*a,-3.45+.83*a),vec(-.38*batSide,1,-.68+.58*a),30)
+        this.shot(vec(-3.55*armSide,2.32,-31.5),vec(-.95*armSide,.915,-7.7),Math.max(14.3,20/aspect))
       }else if(live){
         const bp=g.ball
         const aim=p.throw?bp:p.holder>=0?bp:[mix(bp[0],p.dest[0],.27),0,mix(bp[2],p.dest[1],.27)]
@@ -201,25 +207,34 @@ export class View {
         const h=32+Math.max(0,-z-22)*.245
         const nextCam=vec(x*.45,h,26+z*.095)
         const nextLook=vec(x*.74,1,Math.min(-12,z*.64-10))
+        let cut='field'
         if(g.replay){
-          const atBag=p.throw?p.throw.duration-p.throw.elapsed<.16?p.throw.destination:null:p.ruling?bases[p.ruling.base]:null
-          const close=atBag||p.holder>=0
-          const focus=atBag||[bp[0],bp[2]]
-          nextCam.set(focus[0]-(close?7:13),close?4.2:10+Math.max(0,bp[1])*.64,focus[1]+(close?6:12))
-          nextLook.set(focus[0],close?1.2:bp[1],focus[1])
-        }
-        if(g.replay&&g.replayAngle==='Baseline'){
-          const point=p.throw?.destination||bases[p.ruling?.base||1]
-          nextCam.set(point[0]+8,2.05,point[1]+4)
-          nextLook.set(point[0],1,point[1])
-        }else if(g.replay&&g.replayAngle==='Outfield'){
-          nextCam.set(-7,32,-94)
-          nextLook.set(x*.72,1.4,z*.68)
+          // Track the flight from a fixed perch. Cut once to the receiving
+          // base instead of flying the camera alongside the ball.
+          const th=p.throw
+          const atBag=th&&!th.relay&&th.duration-th.elapsed<.44?th.destination:
+            !th&&p.ruling?bases[p.ruling.base]:p.dash?bases[p.dash.to]:null
+          if(g.replayAngle==='Outfield'){
+            nextCam.set(-6,43,-111)
+            nextLook.set(bp[0]*.9,Math.max(1,bp[1]),bp[2]*.94)
+          }else if(atBag){
+            cut='bag'+atBag.join('/')
+            const side=atBag[0]<0?-1:1
+            nextCam.set(atBag[0]+side*8.5,g.replayAngle==='Baseline'?2.75:4.8,atBag[1]+6.35)
+            nextLook.set(atBag[0],1.24,atBag[1])
+          }else if(g.replayAngle==='Baseline'){
+            nextCam.set(23,7.5,-12)
+            nextLook.set(bp[0],Math.max(1,bp[1]),bp[2])
+          }else{
+            nextCam.set(-4,24,19)
+            nextLook.set(bp[0]*.93,Math.max(2,bp[1]),Math.min(-6,bp[2]))
+          }
         }else if(p.homer||(!p.ground&&bp[1]>7&&p.rangeFeet>325)){
           const advance=after?Math.min(1,g.age*.52):0
           nextCam.set(bp[0]*.61+9,Math.max(10,bp[1]+6+advance*7),bp[2]*.63+8)
           nextLook.set(bp[0],Math.max(5,bp[1]),bp[2]-advance*3)
         }
+        if(replaySnap||this.lastCut!==cut){this.lastPlay=null;this.lastCut=cut}
         if(this.lastPlay!==(p.token||p)){
           this.follow=nextCam;this.look=nextLook;this.lastPlay=p.token||p;this.trace=[]
         }
@@ -251,9 +266,9 @@ export class View {
       for(let i=0;i<9;i++){
         const o=this.fielders[i],loc=g.fielders[i],obj=o.root
         const prior=[obj.position.x,obj.position.z]
-        const vel=live&&g.active?Math.min(.49,Math.hypot(prior[0]-loc[0],prior[1]-loc[1])):0
+        const vel=live&&g.active&&!replaySnap?Math.min(.49,Math.hypot(prior[0]-loc[0],prior[1]-loc[1])):0
         obj.position.copy(flat(loc,i===0&&!live?moundHeight:.01))
-        obj.visible=i!==1||!g.hitting||live||!!g.replay
+        obj.visible=i!==1||!g.hitting||live||!!g.replay||showReturn
         obj.scale.setScalar(live?fieldScale:1)
         // Shorten the set with runners on. Follow-through and recovery use
         // real seconds so they have the same pace after either delivery.
@@ -297,7 +312,7 @@ export class View {
           // Turn through the shortest arc while pursuing the ball. Complete
           // the pivot by release so the flight starts in the throwing hand.
           const delta=look-obj.rotation.y
-          const turn=Math.max(1-Math.exp(-dt*16),smooth(throwing/.78),reach*.38)
+          const turn=replaySnap?1:Math.max(1-Math.exp(-dt*16),smooth(throwing/.78),reach*.38)
           obj.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*turn
           if(receive){
             o.body.worldToLocal(receive)
@@ -336,37 +351,36 @@ export class View {
         runner.root.position.copy(flat(runnerPosition(pos)))
         const slideTime=run?.slide?playTime-run.slide.start:-1
         const slide=slideTime>0?smooth(slideTime/(run.slide.duration*.64))*(1-smooth((slideTime-run.slide.duration-.13)/.38)):0
-        const pace=stealing?5.2:g.active&&!run?.out?Math.abs(run?.velocity||0)*27.432:0
+        const pace=stealing&&g.age>(g.stealAt??.55)?8.3:g.active&&!run?.out?Math.abs(run?.velocity||0)*27.432:0
         const dir=slide?(p.dash?.pickoff?face(bases[run.slide.base],bases[run.slide.base-1]):face(bases[run.slide.base-1],bases[run.slide.base])):
           pace>.01?face(runnerPosition(pos),runnerPosition(clamp(pos+(run?.velocity<0?-.045:.045),0,4))):live?runner.root.rotation.y:face(bases[i],bases[i+1])
         const diff=dir-runner.root.rotation.y
-        runner.root.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*18))
+        runner.root.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*(replaySnap?1:1-Math.exp(-dt*18))
         runner.pose(t,{slide,speed:dt*pace/runner.root.scale.y})
         if(!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
           this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))
         }
       }
-      if(g.ball&&(live||followThrough||delivery||after&&g.age<.12||returning&&returnFlight<1)){
+      if(g.ball&&(live||followThrough||delivery||after&&g.age<(g.hitting&&!g.replay?.048:.105)||showReturn&&returnFlight<1)){
         const o=this.baseball
         o.visible=true;o.position.set(...g.ball)
         const carrier=live?(p.holder>=0?p.holder:p.throw&&(p.throw.carry||p.throw.elapsed<p.throw.setup)?p.throw.from:-1):-1
         if(carrier>=0)o.position.copy(this.fielders[carrier].ballPosition())
         else if(after&&!p&&g.msg!=='Foul ball'){
           o.position.lerp(this.fielders[1].ballPosition(),smooth(g.age/.049))
-          if(returning){
-            if(!this.returnStart||toss<.55)this.returnStart=o.position.clone()
-            if(returnFlight){
-              o.position.copy(this.returnStart).lerp(vec(.19,1.56,-18.16),returnFlight)
-              o.position.y+=4.9*.79*.79*returnFlight*(1-returnFlight)
-            }
+          if(returnFlight){
+            // Use the exact release pose, even if the frame skipped over release.
+            this.fielders[1].body.localToWorld(o.position.set(...catcherRelease))
+            o.position.lerp(this.fielders[0].ballPosition(),returnFlight)
+            o.position.y+=4.9*.79*.79*returnFlight*(1-returnFlight)
           }
         }
         const dist=o.position.distanceTo(this.camera.position)
-        const scale=Math.max(.042,dist*Math.tan(this.camera.fov*PI/360)*(live?.014:.013))
+        const scale=showReturn?Math.max(.042,dist*.0031):Math.max(.042,dist*Math.tan(this.camera.fov*PI/360)*(live?.014:.013))
         o.scale.setScalar(scale);o.rotation.x=t*25
         this.shade.visible=live&&carrier<0;this.shade.position.set(g.ball[0],.046,g.ball[2])
         this.shade.scale.setScalar(scale*.91)
-        if(!after&&carrier<0){
+        if(!after&&carrier<0&&(!g.replay||dt>0)){
           this.trace.unshift(o.position.clone());this.trace.length=Math.min(9,this.trace.length)
           this.ghosts.forEach((ghost,i)=>{
             if(this.trace[i+1]){

@@ -1,4 +1,6 @@
 import {customAnimal} from './mascots.js'
+import {initials} from './club-type.js'
+export {crest,wordmark} from './club-type.js'
 // Original league marks. Each animal is drawn in a 200-unit design space.
 const ink = '#071524', light = '#fff8e9'
 const path = (d, fill=ink) => '<path fill="'+fill+'" d="'+d+'"/>'
@@ -38,8 +40,12 @@ function animal(t){
   )+path(owl?'M83 121L100 108L117 121L100 164Z':'M78 139L89 132L111 132L122 139L100 159Z',owl?gold:ink)+path('M88 138L95 135L109 138L94 141Z',light)
 }
 export function logo(t){
-  return '<svg class="mascot" viewBox="0 0 200 200" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+(customAnimal(t)||animal(t))+
-  '<g fill="'+ink+'" stroke="'+light+'" stroke-width="2"><path d="M75 158H125L119 181L100 190L76 181Z"/></g><text x="100" y="180" fill="white" text-anchor="middle" font-size="20" font-weight="900" font-family="Barlow Condensed,sans-serif">'+t.id+'</text></svg>'
+  let mark=customAnimal(t)||animal(t)
+  if(t.id==='MN')mark+=mirror(badge('M23 30L11 4L42 28L35 16L71 49L39 42L16 64Z')+
+    path('M27 21L55 42L36 36L24 48Z',t.primary)+path('M34 103L56 105L49 97L68 111L57 112L69 120Z',light))+
+    path('M100 45L107 68L125 74L107 80L100 102L93 80L75 74L93 68Z',light)
+  return '<svg class="mascot" viewBox="0 0 200 200" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+
+    '<g transform="translate(2 0) scale(.98 .96)">'+mark+'</g>'+initials(t)+'</svg>'
 }
 export const icons = {
  settings:'M3 6H7M11 6H21M3 12H14M18 12H21M3 18H6M10 18H21M7 6A2 2 0 1 0 11 6A2 2 0 1 0 7 6M14 12A2 2 0 1 0 18 12A2 2 0 1 0 14 12M6 18A2 2 0 1 0 10 18A2 2 0 1 0 6 18',

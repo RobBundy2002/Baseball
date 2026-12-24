@@ -70,6 +70,37 @@ export function sponsorPanels(team) {
   }))
 }
 
+// Fictional regional sponsors. Each board has its own emblem, lettering and
+// colors so a close-up reads like a sign rather than a repeated ad strip.
+const partners={
+  ridge:['RIDGE LINE','OUTDOOR SUPPLY','#123535','#ffbf58','M3 84L39 16L52 38L66 8L99 84H78L66 54L54 84H34L43 61L38 53L24 84Z'],
+  tide:['HIGH TIDE','COASTAL OUTFITTERS','#064e85','#60ecd0','M7 67Q42 -17 93 34Q65 23 55 55Q89 44 96 66Q73 56 54 79Q17 100 7 67ZM7 47Q29 0 74 11Q37 15 7 47Z'],
+  mill:['FIELD MILL','FARM & GRAIN','#652037','#ffcf65','M46 91V17L51 6L56 17V91ZM38 80Q5 77 7 50Q37 53 38 80ZM38 47Q8 45 8 18Q39 19 38 47ZM64 80Q97 77 95 50Q65 53 64 80ZM64 47Q94 45 94 18Q63 19 64 47Z'],
+  sun:['SOLSTICE','SOLAR ENERGY','#591c36','#ff9743','M9 56A41 41 0 1 1 91 56H75A25 25 0 1 0 25 56ZM4 61H96L89 72H11ZM18 78H82L69 89H31Z'],
+  sky:['JETSTREAM','REGIONAL AIR','#103172','#78d5ff','M1 25H98L45 93L55 55L8 77L63 37H19Z'],
+  bolt:['SWITCHYARD','ELECTRIC CO.','#1e2431','#d1fa3f','M18 8H92L58 42H87L14 97L39 57H9L46 23H18Z'],
+  orchard:['PIEDMONT','ORCHARD COMPANY','#80302a','#ffd69c','M48 31Q14 11 10 51Q17 101 46 87L55 87Q83 101 91 51Q87 11 53 31L48 9H40ZM52 23Q54 0 85 4Q75 29 52 23Z']
+}
+export function parkSponsors(team){
+  const partner=['VA','GA','NC','VT','WV','PA'].includes(team.id)?'orchard':
+    ['AZ','NV','NM','TX','FL'].includes(team.id)?'sun':
+    ['coast','island','bay','tropical','lake','bayou'].includes(team.biome)?'tide':
+    ['mountain','forest','arctic'].includes(team.biome)?'ridge':
+    ['prairie','rolling','badlands'].includes(team.biome)?'mill':'sky'
+  const selections=team.id!=='VA'&&team.index%3===0?[partner,'bolt']:[partner]
+  return selections.map(key=>canvasTex(840,200,c=>{
+    const [title,sub,base,color,d]=partners[key]
+    c.fillStyle=base;c.fillRect(0,0,840,200)
+    c.fillStyle='#ffffff09'
+    for(let i=160;i<980;i+=50)c.fill(new Path2D('M'+i+' 0h21l-95 200h-21Z'))
+    c.fillStyle=color;c.fillRect(0,0,11,200)
+    c.save();c.translate(38,25);c.scale(1.52,1.52);c.fill(new Path2D(d));c.restore()
+    c.textAlign='center';c.font='italic 900 128px "Barlow Condensed",sans-serif'
+    c.fillStyle='#fff8e8';c.fillText(title,504,115,550)
+    c.font='700 38px Barlow,sans-serif';c.fillStyle=color;c.fillText(sub.split('').join(' '),503,166,530)
+  }))
+}
+
 export function scoreboard(team) {
   const texture=canvasTex(1440,576,()=>{})
   const c=texture.image.getContext('2d')

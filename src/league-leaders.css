@@ -1,0 +1,86 @@
+.league-leaders{position:absolute;inset:0;overflow:auto;pointer-events:auto;scrollbar-width:thin;background:linear-gradient(155deg,#071525ed,#081c35ba 34%,#051322f7 75%),radial-gradient(ellipse at 27% 18%,#20518499,transparent 55%)}
+.ll-wrap{width:min(94%,1160px);margin:auto;padding:18px 0 40px}
+.ll-top,.ll-title,.ll-sources,.ll-pages,.ll-profile,.league-leaders nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.ll-title{align-items:end;margin:24px 0 13px}
+.ll-title h1{font-size:clamp(42px,6vh,68px);outline:none}
+.ll-title select{max-width:85vw}
+.ll-wrap label,.ll-wrap small:not(.brand small),.ll-status,.ll-season{font:700 .73rem/1.35 Barlow;text-transform:uppercase;letter-spacing:.12em;color:#bccde1}
+.ll-wrap input,.ll-wrap select,.ll-top button,.ll-filters button,.ll-pages button,.ll-profile button{font:700 1rem Barlow;height:40px;padding:7px 12px;border-radius:7px;background:#071727;border:1px solid #b8d2ec4a;color:#fff;min-width:0}
+.ll-wrap label{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+.ll-wrap input{cursor:text}
+.ll-wrap select:hover,.ll-wrap button:hover:not(:disabled){color:var(--lime);border-color:var(--lime)}
+.ll-wrap button:disabled{cursor:default;opacity:.42}
+.ll-wrap nav{gap:8px;justify-content:flex-start;border-bottom:1px solid #bad5f13b}
+.ll-wrap nav button{padding:11px 22px;font:700 1.2rem var(--display);text-transform:uppercase;border-bottom:3px solid transparent}
+.ll-wrap nav button[aria-pressed=true]{color:var(--lime);background:linear-gradient(transparent,#d1fa3f1e);border-color:var(--lime)}
+.ll-filters{display:grid;grid-template-columns:1.25fr 1fr 1fr 1.12fr auto;gap:13px;align-items:end;margin:17px 0 9px}
+.ll-note,.ll-wrap p{font-size:.93rem;line-height:1.45;color:#cedced}
+.ll-status{margin:16px 0 9px;color:var(--lime)}
+.ll-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:15px}
+.ll-card{position:relative;overflow:hidden;display:grid;grid-template-columns:23% minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;padding:15px;border:1px solid #d8eaff4f;border-radius:13px;box-shadow:inset 0 3px var(--ink),0 8px 15px #07132735;
+background:radial-gradient(ellipse 98% 190% at 2% -2%,color-mix(in srgb,var(--ink) 43%,transparent),transparent),repeating-linear-gradient(120deg,#ffffff06 0 3px,transparent 3px 19px),#0b1c31}
+.ll-card .mascot,.ll-profile .mascot{width:100%;filter:drop-shadow(0 6px 3px #02081755)}
+.ll-card span:last-child{text-align:center}
+.ll-card strong,.ll-card b{display:block;font:italic 900 clamp(21px,1.98vw,29px)/1 var(--display);text-transform:uppercase;overflow-wrap:anywhere;margin-top:5px}
+.ll-card b{font-size:clamp(32px,3.5vw,47px);color:var(--lime);margin:0}
+.ll-card .ll-badge,.ll-profile .ll-badge{color:#cae5ff;text-align:center;font:italic 900 2.7rem/1 var(--display)}
+.ll-table{overflow:auto;background:#08182aef;border:1px solid #cce4ff3b;border-radius:12px;scrollbar-width:thin}
+.ll-table:focus-visible{outline:2px solid var(--lime)}
+.ll-wrap button:focus-visible{outline-offset:-2px}
+.ll-table table{width:100%;background:transparent;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ll-table td,.ll-table th{border:0;border-bottom:1px solid #b9d4eb20;padding:7px 11px;color:#e6eef9}
+.ll-table th:nth-child(2),.ll-table td:nth-child(3){text-align:left}
+.ll-table thead th{background:#102940;font-size:.83rem;text-transform:uppercase;letter-spacing:.06em;color:#c8d8e8}
+.ll-table button{height:32px}
+.ll-table th:nth-child(2) button{font-size:1.07rem}
+.ll-table tr>:nth-child(5){background:#c1f0380e;color:var(--lime);font-weight:700}
+.ll-table tr:hover td,.ll-table tr:hover th{background-color:#b4dbf610}
+.ll-table span{display:flex;gap:8px;align-items:center}
+.ll-table .mascot{width:32px}
+.ll-table em{font-size:.81rem;font-style:normal;color:#aabed7}
+.ll-pages{margin:15px auto;max-width:460px}
+.ll-pages span{color:#d9e8f9}
+.ll-empty{text-align:center;padding:46px 12px;background:#09192eeb;border-radius:13px}
+.ll-empty h2{margin:0 0 14px}
+.ll-dialog section{padding:clamp(14px,3vw,30px);border-top:4px solid var(--ink);background:linear-gradient(130deg,color-mix(in srgb,var(--ink) 17%,transparent),transparent 39%)}
+.ll-profile{flex-wrap:nowrap}
+.ll-profile .mascot{width:13%;flex:none}
+.ll-profile>div{flex:1;overflow-wrap:anywhere}
+.ll-profile h2{margin:5px 0}
+.ll-profile button{padding:7px}
+.ll-grades{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:20px 0 12px}
+.ll-grades b{display:block;font:italic 900 2rem var(--display)}
+.ll-grades i{display:block;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--value),#233749 var(--value))}
+.ll-season{border-block:1px solid #adc9e75e;padding:12px 0;margin:17px 0;color:var(--lime)}
+.ll-dialog dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 15px}
+.ll-dialog dl>div{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0614287a;padding:8px 10px;border-radius:7px}
+.ll-dialog dt{font-size:.88rem;color:var(--mist)}
+.ll-dialog dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:940px){
+ .ll-card{padding:12px;gap:7px;grid-template-columns:minmax(0,1fr) auto}
+ .ll-card .mascot,.ll-card .ll-badge{display:none}
+ .ll-filters{grid-template-columns:1fr 1fr 1fr}
+ .ll-filters label:nth-child(4){grid-column:1/3}
+ .ll-dialog dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:680px){
+ .ll-title{margin-top:15px}
+ .ll-wrap nav{gap:0;justify-content:space-between}
+ .ll-wrap nav button{font-size:1rem;padding:10px 5px}
+ .ll-sources{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ .ll-filters{gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ll-filters label:nth-child(4){grid-column:auto}
+ .ll-filters button{grid-column:1/-1;height:31px}
+ .ll-wrap input,.ll-wrap select{padding-inline:5px;font-size:.94rem}
+ .ll-podium{grid-template-columns:1fr;gap:7px}
+ .ll-card{grid-template-columns:47px minmax(0,1fr) auto;padding:9px 12px;gap:11px}
+ .ll-card .mascot,.ll-card .ll-badge{display:block}
+ .ll-card strong{margin-top:0}
+ .ll-top .brand{font-size:1rem}
+ .ll-pages{gap:4px;font-size:.85rem}
+ .ll-pages button,.ll-top button{padding:6px;font-size:.85rem}
+ .ll-grades{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ll-dialog dl{grid-template-columns:1fr}
+ .ll-profile h2{font-size:1.7rem}
+ .ll-table td,.ll-table th{padding:4px 7px}
+}

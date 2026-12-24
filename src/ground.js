@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mowOutfield} from './turf.js'
 import {fence} from './data/teams.js'
 export const backstopRadius=13.7
 export const side = 27.432 / Math.SQRT2
@@ -52,17 +53,13 @@ export function field(team){
     ctx.fillStyle='#a65f3b';ctx.fill()
     outline(4.15)
     ctx.save();ctx.clip()
-    ctx.fillStyle='#3b823d';ctx.fillRect(-128,-153,256,192)
+    mowOutfield(ctx,team)
     const mow=(ang,alpha)=>{
       ctx.save();ctx.rotate(ang);ctx.fillStyle='rgba(180,219,93,'+alpha+')'
       for(let i=-180;i<180;i+=11)ctx.fillRect(i,-180,5.5,360)
       ctx.restore()
     }
-    if(team.seed%3===0){
-      for(let r=6;r<140;r+=11){
-        ctx.beginPath();ctx.arc(0,-18,r,0,7);ctx.lineWidth=5.5;ctx.strokeStyle='#bfde722d';ctx.stroke()
-      }
-    }else{mow(team.seed%2?.78:.32,.16);mow(-.78,.105)}
+
     ctx.restore()
     const disk=(x,y,r,color)=>{
       ctx.beginPath();ctx.fillStyle=color;ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()

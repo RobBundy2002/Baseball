@@ -114,7 +114,7 @@ export function transferRoster(team,onSaved){
   modal.innerHTML=`<div class="sheet">
     <div class="sheethead"><h2>Roster files</h2><button class="close" aria-label="Close">×</button></div>
     <p>Paste one full name per line for ${team.state}. For multiple teams, use name, state, model, hometown and jersey number in that order. Only the name is required.</p>
-    <textarea aria-label="Roster data" rows="6" maxlength="500000" placeholder="Casey Ellis, VA, woman, Richmond&#10;Evan Kim, WA, man, Seattle"></textarea>
+    <textarea aria-label="Roster data" rows="6" maxlength="500000" placeholder="Casey Ellis, VA, woman, Charlottesville&#10;Evan Kim, WA, man, Seattle"></textarea>
     <p>Rows fill slots 1–16 on each team. Slots 1–9 bat, 10 starts on the mound, 11–13 are bench players and 14–16 are relievers. Include a slot column to target specific players.</p>
     <input type="file" accept=".csv,.tsv,.txt" hidden>
     <div class="actions"><button data-cmd="load">Choose file</button><button data-cmd="preview" class="primary">Review changes</button></div>

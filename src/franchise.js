@@ -1,4 +1,5 @@
 import './franchise.css'
+import {openLeaders} from './league-leaders.js'
 import {teams,positionCodes} from './data/teams.js'
 import {brand,icon,logo} from './art.js'
 import {
@@ -184,7 +185,7 @@ function numbers(s,view){
   const qualified=p=>view.filter!==-1||view.span===1||view.sort!==0||p[g.key]>=limit*(view.group===1?6:1)
   players.sort((a,b)=>Number(qualified(b))-Number(qualified(a))||
     (a[sort]===null)-(b[sort]===null)||(ascending?a[sort]-b[sort]:b[sort]-a[sort])||b[g.key]-a[g.key])
-  return `<section class="fr-panel"><div class="fr-row"><h3>Player leaders</h3>
+  return `<section class="fr-panel"><div class="fr-row"><h3>Player leaders</h3>${button('leaders','Open full rankings '+icon('next'),'fr-link')}</div><div class="fr-row">
     ${option([[0,'Season '+s.year],[1,'Career']],'span',view.span,'Period')}
     ${option([[-1,'League'],...teams.map(t=>[t.index,t.state])],'filter',view.filter,'Club')}
     ${option(statGroups.map((g,i)=>[i,g.name]),'group',view.group,'Category')}
@@ -371,6 +372,14 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
     const i=+x,j=+y
     notice=''
     if(cmd==='exit')return onExit()
+    if(cmd==='leaders'){
+      const scroll=root.scrollTop
+      return openLeaders(ui,{slot:currentSlot(),onExit:()=>{
+        ui.replaceChildren(root)
+        root.scrollTop=scroll
+        root.querySelector('[data-fr="leaders"]')?.focus({preventScroll:true})
+      }})
+    }
     if(cmd==='saves'){saving=!saving;backup=null;return draw(true)}
     if(cmd==='slotpick'){
       selectSlot(i);s=read();selecting=!s;panel=0;saving=false;query='';backup=null

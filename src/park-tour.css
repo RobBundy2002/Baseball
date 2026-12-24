@@ -1,0 +1,36 @@
+button.groundname{width:100%;display:flex;font-weight:500}
+button.groundname small{margin-left:5px;color:var(--lime);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+button.groundname:hover{background:#152941}
+.park-tour{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:3vh 3vw 4vh;pointer-events:auto;background:linear-gradient(#020b19c9,transparent 19%,transparent 56%,#030d1ae8 95%)}
+.tour-top,.tour-nav,.tour-caption,.tour-nav>div{display:flex;gap:10px;align-items:center}
+.tour-nav,.tour-top{justify-content:space-between}
+.park-tour button,.park-tour select{padding:11px 16px;border:1px solid #ffffff50;border-radius:8px;background:#061528dd;font-weight:700;min-height:43px}
+.park-tour option{background:var(--bg)}
+.park-tour select{max-width:42vw;text-overflow:ellipsis}
+.park-tour button:is([aria-pressed=true],:hover){background:var(--lime);border-color:var(--lime);color:var(--bg)}
+.tour-caption{margin-bottom:3vh;gap:1.2vw;text-shadow:0 2px 10px #000}
+.tour-caption>svg{width:clamp(65px,9vw,125px)}
+.tour-caption h1{font-size:clamp(32px,5.4vw,84px);margin:.05em 0 .12em}
+.tour-caption small,.tour-caption p{font-size:clamp(12px,1.17vw,18px);color:var(--lime);letter-spacing:.12em;font-weight:700;text-transform:uppercase}
+.tour-caption p{color:#fff}
+.tour-wordmark{width:17%;margin-left:auto}
+.tour-wordmark svg{width:100%;max-height:10vh}
+@media(max-width:940px),(max-height:650px){
+  button.groundname{padding:6px 2px}
+  button.groundname span{display:none}
+  .tour-wordmark{display:none}
+  .park-tour button,.park-tour select{font-size:13px;padding:6px 8px;min-height:35px}
+  .tour-nav,.tour-nav>div,.tour-top{gap:4px}
+  .tour-nav>div{flex-wrap:wrap;justify-content:center}
+  .tour-caption{margin-bottom:1.5vh}
+  .tour-caption>svg{width:60px}
+}
+@media(max-width:540px){
+  .tour-top{flex-wrap:wrap}
+  .tour-top [name=park]{order:3;max-width:100%;width:100%}
+  .tour-caption small,.tour-caption p{font-size:10px;letter-spacing:.05em}
+  .tour-caption{gap:10px}
+}
+
+.tour-landmark .tour-caption{display:none}
+.tour-landmark{background:linear-gradient(#020b19b5,transparent 17%,transparent 82%,#030d1aba)}

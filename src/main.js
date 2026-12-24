@@ -7,6 +7,8 @@ import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
 import {teams,positionCodes} from './data/teams.js'
 import {icon,logo,brand} from './art.js'
+import {openLeaders} from './league-leaders.js'
+import {openTour} from './park-tour.js'
 import {View} from './view.js'
 import {Game,atBase,names,clamp} from './game.js'
 import {times} from './park.js'
@@ -78,7 +80,7 @@ function teamPanel(i){
     ${btn('pick'+i,'Choose '+prefix+' team, '+team.state+' '+team.nickname,
       '<span>'+team.state+'</span><strong style="--count:'+team.nickname.length+'">'+team.nickname+icon('down')+'</strong>','clubname')}
     ${ratings({ratings:[avg('contact'),avg('power'),roster[9].arm,avg('speed')]})}
-    <div class="groundname">${icon('pin')}${team.stadium}</div>
+    <button class="groundname" data-action="tour-${i}" aria-label="Tour ${team.stadium}">${icon('pin')}<span>${team.stadium}</span><small>Tour park ›</small></button>
   </section>`
 }
 function setting(label,field,values){
@@ -94,7 +96,7 @@ function setup(){
   ui.innerHTML=`<div class="menu">
   <header>${brand}<div class="toolbar">${btn('season','Franchise',icon('trophy')+'Franchise','season-link')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
   <div class="stage">
-    <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('training','Open practice and tutorial','Practice') }${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
+    <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('training','Open practice and tutorial','Practice')}${btn('leaders','League leaders','Leaders')}${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
     <div class="matchup">
       ${teamPanel(0)}
       <div class="center"><strong>VS</strong>
@@ -294,7 +296,7 @@ function pause(){
   showOverlay('paused',`<div class="sheethead"><h2>Game paused</h2>${closeButton()}</div>
     <p>${game.label} · ${opts.home.stadium}</p>${lineScore()}
     <label class="music-volume">Walk-up music <input type="range" min="0" max="100" value="${Math.round(music.volume*100)}"><output>${Math.round(music.volume*100)}%</output></label>
-    <div class="plays">${game.events.slice(0,5).map(e=>'<p>'+e.inning+' · '+e.name+'<b>'+e.what+'</b></p>').join('')}</div>
+    <div class="plays"><h3>Recent at-bats</h3>${(game.atBats||[]).slice(0,5).map(e=>'<p>'+e.inning+' · '+e.name+'<b>'+e.what+(e.runs?' · '+e.runs+' R':'')+'</b></p>').join('')||'<p>No completed at-bats yet.</p>'}</div>
     <div class="actions">${!opts.practice?btn('save-game','Save and leave','Save & leave'):''}${btn('options','Gameplay options','Game settings')}${btn('box','View box score','Box score')}</div>
     <div class="actions">${btn('close','Resume game','Resume','primary')}${game.canSub?btn('dugout','Substitutions','Substitutions'):''}${replayButton()}${btn('help','How to play','Controls')}${btn('end','End game','End game')}</div>`)
 }
@@ -345,7 +347,7 @@ function playClip(clip){
     <div class="replay-controls">
       ${btn('prev-frame','Previous frame','− 1f')}${btn('toggle-replay','Play or pause replay','Pause')}${btn('next-frame','Next frame','+ 1f')}
       <input aria-label="Seek replay" id="scrub" type="range" min="0" max="1" step=".001" value="0">
-      <label>Speed <select id="speed">${list([.25,.5,1,1.5,2],replay.speed)}</select></label>
+      <label>Speed <select id="speed">${list([.25,.5,.75,1,1.5,2],replay.speed)}</select></label>
       <label>Camera <select id="camera">${list(['Director','Baseline','Outfield'],replay.angle)}</select></label>
     </div></div>`
 }
@@ -502,6 +504,14 @@ document.addEventListener('click',e=>{
   el.blur()
   if(handleFeature(a))return
   if(a==='season')return clubhouse()
+  if(a==='leaders'){
+    clearTimeout(parkTimer);overlay='leaders'
+    return openLeaders(ui,{onExit:setup})
+  }
+  if(a.startsWith('tour-')){
+    clearTimeout(parkTimer);overlay='tour'
+    return openTour(ui,view,opts[slot(+a.slice(-1))],opts.time,setup)
+  }
   if(a==='settings'){
     clearTimeout(parkTimer);music.muted=false;overlay='settings'
     return openSettings(ui,{onExit:setup,audio:music,club:opts[slot(opts.user)],onImport:transferRoster})
@@ -630,6 +640,7 @@ function frame(now){
   last=now
   if(document.hidden)return
   pollController()
+  if(overlay==='tour')return view.render(null,now/1000,dt)
   if(overlay)return
   if(!game&&now-lastPaint<42)return
   lastPaint=now
@@ -637,8 +648,9 @@ function frame(now){
     const sample=replay.advance(dt)
     if(!sample){if(reel.length)playClip(reel.shift());else endReplay();return}
     sample.replayAngle=replay.angle
+    sample.replaySeek=replay.discontinuity;replay.discontinuity=false
     $('#scrub').value=clamp(replay.time/replay.saved.duration)
-    view.render(sample,sample.time,dt)
+    view.render(sample,sample.time,replay.paused?0:dt*replay.speed)
     return
   }
   if(loading){
@@ -674,7 +686,14 @@ async function boot(){
     view=new View(canvas);view.configure(config)
     view.setPark(opts.home,opts.time)
     view.render(null,0,0)
-    loaded=true;setup();requestAnimationFrame(frame)
+    loaded=true;setup()
+    const park=new URLSearchParams(location.search).get('park')
+    const club=teams.find(t=>t.id===park)
+    if(club){
+      clearTimeout(parkTimer);overlay='tour'
+      openTour(ui,view,club,opts.time,setup,club.id==='VA'?6:0)
+    }
+    requestAnimationFrame(frame)
   }catch(err){
     console.error(err)
     ui.innerHTML='<div class="pregame">'+brand+'<h2>Unable to open the ballpark</h2><p>Enable WebGL 2 and hardware acceleration in your browser, then reload.</p><p id="reason"></p></div>'

@@ -45,7 +45,7 @@ export class Game {
     this.half=opts.practice==='pitch'?1-opts.user:opts.practice==='bat'?opts.user:0;this.inning=1;this.outs=0
     this.balls=0;this.strikes=0;this.on=[null,null,null]
     this.aim=[0,0];this.pitchId=0
-    this.time=0;this.events=[];this.revision=0
+    this.time=0;this.events=[];this.atBats=[];this.revision=0
     this.prepare()
   }
   get offense(){return this.teams[this.half]}
@@ -287,6 +287,14 @@ export class Game {
     if(this.stealResult)detail+=' · '+this.stealResult
     this.done=done
     this.msg=msg;this.detail=detail
+    if(done){
+      this.atBats??=[]
+      const p=this.play
+      const what=p?.hit&&!p.homer?['Safe','Single','Double','Triple','Inside the park!'][Math.round(p.runners.at(-1).pos)]||msg:msg
+      this.atBats.unshift({id:this.hitter.id,name:this.hitter.name,inning:this.label,what,
+        runs:p?.homer?p.runners.length:(p?.runs||Number(this.walkRun))})
+      this.atBats.length=Math.min(12,this.atBats.length)
+    }
     this.events.unshift({inning:this.label,name:this.hitter.name,what:this.stealResult||this.escape||msg})
     if(this.events.length>60)this.events.pop()
     this.set('result')

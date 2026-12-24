@@ -1,7 +1,7 @@
 import {defaultAppearance,skinTones} from '../appearance.js'
 
 const rows = [
-  ['Alabama','Birmingham','Iron Hammers','Forge Hound','Foundry Field','red-earth'],
+  ['Alabama','Birmingham','Iron Hammers','Forge Hound','Foundry Field','forest'],
   ['Alaska','Anchorage','Aurora Foxes','Arctic Fox','Aurora Basin','arctic'],
   ['Arizona','Phoenix','Dust Devils','Desert Hawk','Copper Mesa Park','desert'],
   ['Arkansas','Little Rock','River Runners','River Otter','Delta Bend Stadium','river'],
@@ -29,11 +29,11 @@ const rows = [
   ['Montana','Bozeman','Big Sky Ravens','Raven','Big Sky Ridge Park','mountain'],
   ['Nebraska','Omaha','Sandhills Stampede','Bison','Sandhills Crossing','prairie'],
   ['Nevada','Las Vegas','Silver State Jackrabbits','Jackrabbit','Silver Mirage Park','desert'],
-  ['New Hampshire','Manchester','White Mountain Wolverines','Wolverine','Granite Summit Grounds','mountain'],
+  ['New Hampshire','Manchester','White Mountain Wolverines','Wolverine','Granite Summit Grounds','forest'],
   ['New Jersey','Newark','Garden State Titans','Red-Tailed Hawk','Garden Gate Park','urban'],
   ['New Mexico','Albuquerque','Roadrunner Saints','Roadrunner','High Desert Mesa','desert'],
   ['New York','Buffalo','Empire Knights','Snowy Owl','Empire Crown Stadium','urban'],
-  ['North Carolina','Charlotte','Cape Fear Flyers','Red Wolf','Blue Ridge Crown Park','coast'],
+  ['North Carolina','Charlotte','Cape Fear Flyers','Red Wolf','Blue Ridge Crown Park','forest'],
   ['North Dakota','Fargo','Frostline Bisons','Bison','Frostline Fieldhouse','prairie'],
   ['Ohio','Cincinnati','Buckeye Riveters','White-Tailed Deer','Riverfront Foundry Park','river'],
   ['Oklahoma','Tulsa','Tornado Chasers','Coyote','Red Dirt Cyclone Park','prairie'],
@@ -43,12 +43,12 @@ const rows = [
   ['South Carolina','Charleston','Lowcountry Herons','Blue Heron','Palmetto Tide Grounds','coast'],
   ['South Dakota','Rapid City','Badlands Bison','Bison','Badlands Crown Park','badlands'],
   ['Tennessee','Nashville','Music City Notes','Cardinal','Music Row Ballpark','city'],
-  ['Texas','Austin','Lone Star Longhorns','Longhorn','Lone Star Horizon Park','desert'],
+  ['Texas','Austin','Lone Star Longhorns','Longhorn','Lone Star Horizon Park','rolling'],
   ['Utah','Salt Lake City','Wasatch Summit','Mountain Goat','Wasatch Sky Park','mountain'],
   ['Vermont','Burlington','Green Mountain Bears','Black Bear','Green Mountain Commons','forest'],
-  ['Virginia','Richmond','Blue Ridge Falcons','Peregrine Falcon','Old Dominion Overlook','mountain'],
+  ['Virginia','Charlottesville','Blue Ridge Falcons','Peregrine Falcon','Old Dominion Overlook','forest'],
   ['Washington','Seattle','Orcas','Orca','Rainline Harbor Park','coast'],
-  ['West Virginia','Charleston','Mountain Railers','Black Bear','Appalachian Switchyard','mountain'],
+  ['West Virginia','Charleston','Mountain Railers','Black Bear','Appalachian Switchyard','forest'],
   ['Wisconsin','Milwaukee','Dairyland Waves','Badger','Cream City Lake Park','lake'],
   ['Wyoming','Cheyenne','High Plains Outlaws','Pronghorn','High Plains Frontier Park','prairie']
 ];
@@ -126,6 +126,11 @@ export function clubRoster(team,count=10) {
     if (['man','woman'].includes(entry.model)) person.model = entry.model
     if (Number.isInteger(entry.skinTone) && entry.skinTone>=0 && entry.skinTone<skinTones.length) person.skinTone = entry.skinTone
     if (validLabel(entry.race)) person.race = entry.race
+    for(const key of ['bats','throws'])if(['R','L'].includes(entry[key]))person[key]=entry[key]
+    for(const skill of ['contact','power','speed','field','arm']){
+      const value=entry[skill]
+      if(Number.isInteger(value)&&value>0&&value<=99)person[skill]=value
+    }
   })
   return roster
 }

@@ -1,0 +1,89 @@
+import {rotundaCenter} from './rotunda.js'
+import {Vector3} from 'three'
+import {teams} from './data/teams.js'
+import {crest,icon,wordmark} from './art.js'
+import {panorama} from './park-horizon.js'
+import {turfCut} from './turf.js'
+import {times} from './park.js'
+import './park-tour.css'
+
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda']
+const vector=a=>new Vector3(...a)
+export function parkCamera({dugouts,pens,cf},angle,t,aspect){
+  const slide=Math.sin(t*.16)
+  const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
+  if(angle===1)return frame([slide*6,12,-4],[0,17,-126],31,42)
+  if(angle===2){
+    const {P}=dugouts.find(b=>b.side===1&&b.panel===5)
+    return frame(P(-10+slide*2,1.8,-6.9),P(-2,1.48,1.45),34)
+  }
+  if(angle===3){
+    const {P}=pens.find(b=>b.side===1)
+    return frame(P(2.4+slide*.65,3.16,3.94),P(-8.53,1.14,2.02),27)
+  }
+  if(angle===6)return frame([-24+slide*2,28,-79],rotundaCenter,28,35)
+  if(angle===5)return frame([slide*6,128,-28],[0,0,-61],62,82)
+  if(angle===4)return frame([8*slide,6,-cf+4],[0,5,-15],27,32)
+  return frame([-15+slide*12,23,24],[1,6,-49],53,70)
+}
+
+export function openTour(ui,view,initial,time,onExit,opening=0){
+  const root=document.createElement('section')
+  root.className='park-tour'
+  ui.replaceChildren(root)
+  let club=initial,angle=0
+  root.innerHTML=`<div class="tour-top">
+    <button type="button" data-tour="exit">${icon('prev')}Team select</button>
+    <select aria-label="Choose ballpark" name="park">${teams.map(t=>`<option value="${t.index}">${t.state} · ${t.stadium}</option>`).join('')}</select>
+    <select name="light" aria-label="Lighting">${times.map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select>
+  </div>
+  <div class="tour-bottom">
+    <div class="tour-caption" aria-live="polite"></div>
+    <div class="tour-nav"><button type="button" data-tour="prev" aria-label="Previous park">${icon('prev')}</button>
+    <div>${angles.map((name,i)=>`<button type="button" data-tour="${i}">${name}</button>`).join('')}</div>
+    <button type="button" data-tour="next" aria-label="Next park">${icon('next')}</button></div>
+  </div>`
+  const select=root.querySelector('[name=park]'),light=root.querySelector('[name=light]')
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  view.tourShot=(t,aspect)=>parkCamera(view.park.userData.tour,angle,reduced?0:t,aspect)
+  function change(i){
+    club=teams[(i+teams.length)%teams.length]
+    root.querySelector('[data-tour="6"]').hidden=club.id!=='VA'
+    if(angle===6&&club.id!=='VA')cut(1)
+    select.value=club.index
+    light.value=time
+    view.setPark(club,time)
+    root.querySelector('.tour-caption').innerHTML=`${crest(club)}
+      <div><small>${club.city}, ${club.id} &nbsp; / &nbsp; ${panorama(club).name}</small>
+      <h1>${club.stadium}</h1>
+      <p>${club.dims.map((d,j)=>['LF','CF','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
+      <div class="tour-wordmark">${wordmark(club)}</div>`
+  }
+  function cut(index){
+    angle=index
+    root.classList.toggle('tour-landmark',angle===6)
+    for(const b of root.querySelectorAll('.tour-nav div button'))b.setAttribute('aria-pressed',+b.dataset.tour===angle)
+  }
+  function act(action){
+    if(action==='exit'){
+      window.removeEventListener('keydown',keydown)
+      view.tourShot=null
+      return onExit()
+    }
+    if(action==='prev'||action==='next')return change(club.index+(action==='prev'?-1:1))
+    if(angles[+action])cut(+action)
+  }
+  function keydown(e){
+    if(e.target.tagName==='SELECT'&&e.key!=='Escape')return
+    if(e.key==='Escape')act('exit')
+    else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      const n=club.id==='VA'?angles.length:angles.length-1
+      cut((angle+(e.key==='ArrowRight'?1:-1)+n)%n)
+    }
+  }
+  root.onclick=e=>act(e.target.closest('button')?.dataset.tour)
+  select.onchange=()=>change(+select.value)
+  light.onchange=()=>{time=+light.value;change(club.index)}
+  window.addEventListener('keydown',keydown)
+  change(club.index);cut(opening)
+}

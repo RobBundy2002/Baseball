@@ -6,6 +6,9 @@ Choose from 50 fictional state clubs and play an exhibition or manage a franchis
 
 ## Where to start
 
+- **Tour park** on either team opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). All venues and sponsor brands are fictional.
+- **Leaders** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. Pick a franchise save for season and career statistics.
+
 - **Practice → Guided tutorial** runs four live drills. Practice batting and pitching separately with unlimited pitches.
 - **Controls → Graphics, sound & controls** changes graphics quality, camera distance, commentary, adaptive difficulty, controller input and key assignments. In a game, use **Esc → Game settings**.
 - **Settings → Rosters** edits players. Open **Franchise** for a season, lineup and front office.
@@ -27,7 +30,7 @@ Try one inning on Rookie as the away team. Space skips the lineup and flyover. T
 | Run | Runners start automatically. W advances another base, S holds at the next bag, A returns when allowed and Q cycles through runners. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. |
 | Substitute | Press T between pitches to bring in a pinch hitter or relief pitcher. Pitchers lose velocity and accuracy as energy drops. |
 | Replay | R replays the last pitch and ensuing play. Pick a camera, adjust speed, drag the timeline or step through the play. Press R or Space to return. The postgame screen also has a highlight reel. |
-| Pause | Esc opens the line score, recent plays and walk-up volume. |
+| Pause | Esc opens the line score, last five completed plate appearances and walk-up volume. |
 
 Arrow keys also move and clicking the field works like Space. Use a desktop keyboard and mouse with hardware-accelerated WebGL 2.
 
@@ -89,7 +92,7 @@ The loopback development server can load `~/.config/state-league-baseball/roster
 }
 ```
 
-Reload the page after editing the file. You can also override a club's `nickname`, `mascot`, and `primary` hex color. Browser edits take precedence. Restore defaults and save to return to the local version. Anyone with access to the running game on this computer can view these defaults. LAN mode, preview, production builds and GitHub Pages skip the private file.
+Reload the page after editing the file. Player defaults support `bats` and `throws` (L or R), as well as `contact`, `power`, `speed`, `field` and `arm` (1–99). You can also override a club's `nickname`, `mascot`, and `primary` hex color. Browser edits take precedence. Restore defaults and save to return to the local version. Anyone with access to the running game on this computer can view these defaults. LAN mode, preview, production builds and GitHub Pages skip the private file.
 
 ## Scope and artwork
 

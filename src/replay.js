@@ -20,7 +20,7 @@ const interpolate=(v,w,f)=>v.map((value,i)=>mix(value,w[i],f))
 
 export class Replay {
   highlights=[]
-  speed=1
+  speed=.75
   angle='Director'
   record(g){
     if(g.phase==='live'&&g.play.dash?.pickoff&&!this.current){
@@ -60,21 +60,28 @@ export class Replay {
   start(clip=this.saved){
     this.saved=clip
     if(!this.saved)return
-    this.index=0;this.time=0;this.playing=true;this.paused=false
+    this.index=0;this.time=0;this.playing=true;this.paused=false;this.discontinuity=true
   }
   seek(value){
     this.time=clamp(value,0,this.saved.duration)
-    this.index=0
+    this.index=0;this.discontinuity=true
   }
   advance(dt){
-    const {frames,duration,pitch}=this.saved
-    const speed=this.time<pitch.wind-.2?.91:this.time<pitch.wind+pitch.travel+.45?.48:duration>6?1:.79
-    if(!this.paused)this.time+=dt*speed*this.speed
+    const {frames,duration}=this.saved
+    if(!this.paused)this.time+=dt*this.speed
     if(this.time>duration+.65){this.playing=false;return}
     const t=frames[0].time+this.time
     while(this.index+1<frames.length&&frames[this.index+1].time<=t)this.index++
     const a=frames[this.index],b=frames[this.index+1]
-    if(!b||a.phase!==b.phase)return a
+    if(!b||a.phase!==b.phase){
+      const sample=Object.assign(Object.create(Game.prototype),a)
+      // Let the players complete the motion during the short end hold.
+      if(!b&&a.phase==='result'){
+        sample.age=Math.min(.61,Math.max(0,this.time-duration))
+        sample.time=a.time+sample.age
+      }
+      return sample
+    }
     const f=clamp((t-a.time)/(b.time-a.time))
     const copy=Object.assign(Object.create(Game.prototype),a)
     copy.time=t;copy.age=mix(a.age,b.age,f)

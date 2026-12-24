@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {bases} from './ground.js'
 import {skinTones} from './appearance.js'
+import {benchSpot,laneDepth,moundHeight} from './park-sidelines.js'
 
 const pi=Math.PI,clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>{const n=clamp(x);return n*n*(3-2*n)}
@@ -78,7 +79,7 @@ export function parkPeople(root,home,dugouts,pens){
     positions.quaternion.setFromUnitVectors(up,axis.normalize())
     stamp(rod,color)
   }
-  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,runner=false,coach=false,rest=0,clock=0,live=false,mask=false}={}){
+  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,rest=0,clock=0,live=false,mask=false}={}){
     origin=xyz;cs=Math.cos(yaw);sn=Math.sin(yaw);scale=live?1.26:1
     const skin=skinTones[n%skinTones.length],action=signal?.action,amt=signal?.weight||0
     const rock=Math.sin(clock*2.37+n)*.018
@@ -100,11 +101,12 @@ export function parkPeople(root,home,dugouts,pens){
       for(const s of [-1,1])dot(s*.055,h+.683,lean+.151,.014,.009,.01,black)
     }
     for(const s of [-1,1]){
-      const foot=local(s*(.18+crouch*.09),.08,crouch*.38+wind*s*.33)
-      const knee=local(s*(.137+crouch*.11),.49,crouch*.48+wind*s*.2)
+      const up=s>0?kick:0
+      const foot=local(s*(.18+crouch*.09),.08+up*.49,crouch*.38+wind*s*.33)
+      const knee=local(s*(.137+crouch*.11),.49+up*.48,crouch*.48+wind*s*.2+up*.39)
       link(local(s*.1,h-.05,0),knee,.098,pants)
       link(knee,foot,.075,pants)
-      dot(s*(.18+crouch*.09),.072,.045+crouch*.38+wind*s*.33,.083,.065,.156,black)
+      dot(s*(.18+crouch*.09),.072+up*.49,.045+crouch*.38+wind*s*.33,.083,.065,.156,black)
       const shoulder=local(s*.185,h+.395,lean)
       let lift=-1.3+crouch*.64+rest*.43,reach=.17+crouch*.22+rest*.18
       if(action==='safe'||action==='foul'||s<0&&action==='out')lift+=amt*(action==='safe'?1.32:2.39)
@@ -113,8 +115,9 @@ export function parkPeople(root,home,dugouts,pens){
         lift+=s<0&&runner?1.69+Math.sin(clock*6)*.94:.37*Math.sin(clock*2.3+s)
         reach+=runner?.13:0
       }
-      if(wind){lift+=s<0?2.2*wind:.9*wind;reach+=s<0?.58*wind:.16*wind}
-      const elbow=local(s*(.2+.285*Math.cos(lift)),h+.386+.31*Math.sin(lift),lean+.038)
+      if(wind){lift+=s<0?2.2*wind:.9*wind;reach+=s<0?.45*wind:.16*wind}
+      if(receive&&s>0){lift+=.47*receive;reach+=.11*receive}
+      const elbow=local(s*(.2+.285*Math.cos(lift)),h+.386+.31*Math.sin(lift),lean+.038+.22*wind)
       const hand=local(s*(.188+.51*Math.cos(lift)),h+.405+.555*Math.sin(lift),lean+reach)
       if(s<0&&action==='out'){hand.y+=.156*amt*scale;hand.x+=cs*.22*amt*scale;hand.z-=sn*.22*amt*scale}
       if(s<0&&action==='homer'){hand.x+=cs*.25*Math.cos(clock*10)*amt;hand.z-=sn*.25*Math.cos(clock*10)*amt}
@@ -137,30 +140,43 @@ export function parkPeople(root,home,dugouts,pens){
     if(g?.teams?.[0]){
       uniforms[0].trim=uniforms[0].cap=g.teams[0].primary
     }
-    for(const {P,rot,len,side,panel} of dugouts){
+    for(const section of dugouts){
+      const {P,rot,side,panel}=section
       const kit=uniforms[side]
       const cheering=side===g?.half&&(play?.homer||g?.active)
       for(let j=0;j<5;j++){
         const n=panel*5+j
         const lean=(j+panel)%3===0||cheering&&j%2
         const f=Math.sin(time*1.45+n)
-        actor(P((j-2)*len*.181,.04,lean?.48:1.55),rot+.35*f,kit,n,{
+        actor(P(...benchSpot(section,j,lean)),rot+.2*f,kit,n,{
           clock:time,crouch:lean?.12:1,rest:1,signal:cheering?{action:'homer',weight:.78+.21*f}:null
         })
       }
     }
-    for(const {P,rot,side} of pens){
+    for(const {P,rot,side,len=11} of pens){
+      const kit=uniforms[side]
+      for(const s of [-1,1]){
+        const x=s*(len*1.5+10.42)/2
+        for(const shift of [-.72,.72]){
+          actor(P(x+shift,.05,3.24),rot-s*.21,kit,side*7+(s+1)+(shift>0?1:0),{
+            crouch:1,rest:.86,clock:time
+          })
+        }
+      }
       for(let lane=0;lane<2;lane++){
-        const kit=uniforms[side],d=1.18+lane*1.7
+        const d=laneDepth(lane)
         const cycle=(time+lane*1.87+side*.91)%4.4
-        const wind=poseWindow(cycle-.39,1.06)
+        const wind=poseWindow(cycle-.845,.705)
+        const kick=poseWindow(cycle-.39,.63),receive=poseWindow(cycle-1.35,1.06)
         const toss=clamp((cycle-1.08)/.56),back=clamp((cycle-2.19)/1.1)
         const travel=toss-back
-        const from=P(-9.15,.07,d),to=P(9.15,.07,d)
-        actor(from,rot+pi/2,kit,side*7+lane,{wind,clock:time})
-        actor(to,rot-pi/2,kit,side*5+lane+3,{crouch:1,mask:true,clock:time})
+        const from=P(-9.15,moundHeight+.018,d),to=P(9.15,.07,d)
+        actor(from,rot+pi/2,kit,side*7+lane,{wind,kick,clock:time})
+        actor(to,rot-pi/2,kit,side*5+lane+3,{crouch:1,receive,mask:true,clock:time})
         if(travel>0&&travel<1){
-          positions.position.set(...P(-8.62+17.12*travel,1.76-.83*travel+travel*(1-travel)*(back?6.2:1.4),d))
+          const height=(back?1.18:2.146)*(1-travel)+.93*travel+travel*(1-travel)*(back?5.8:1.2)
+          const release=back?-8.98:-8.17
+          positions.position.set(...P(release+(8.5-release)*travel,height,d-(back?.32:.5)-.18*travel))
           positions.scale.setScalar(.069);stamp(ball,white)
         }
       }

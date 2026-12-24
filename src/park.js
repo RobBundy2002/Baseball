@@ -1,8 +1,10 @@
+import {horizon as buildSkyline,panorama,landscape} from './park-horizon.js'
+import {sidelines} from './park-sidelines.js'
 import * as T from 'three'
 import {populate} from './crowd.js'
 import {parkPeople} from './park-people.js'
 import {blueprint,pavilion,celebration,sunCycle,showers} from './park-venue.js'
-import {scoreboard,sponsorPanels} from './stadium-graphics.js'
+import {scoreboard,sponsorPanels,parkSponsors} from './stadium-graphics.js'
 import { fence } from './data/teams.js'
 import { bases,canvasTex,field,direction,random,backstopRadius } from './ground.js'
 
@@ -15,20 +17,19 @@ export function ballpark(team,time){
   const {biome:b,seed,id}=team
   const sunset=time===0
   const plan=blueprint(team)
-  const water=['lake','bay','river','tropical','bayou','coast','island'].includes(b)
-  const dry=['badlands','desert','red-earth'].includes(b)
-  const mountains=['mountain','arctic','island','forest','badlands'].includes(b)||['WA','OR','NC'].includes(id)
-  const city=['urban','city','lake','bay','river'].includes(b)||['WA','CA','GA','FL','NV','TX','NJ'].includes(id)
-  const skyTop=['#2561ac','#168be0','#041127'][time]
-  const horizon=['#ffb087','#c5efff','#31486e'][time]
+  const {region,alpine,dry,city,relief}=landscape(team)
+  const water=region==='water'||region==='river'
+  const scene=panorama(team)
+  const skyTop=[scene.sky[0],'#168be0','#030b24'][time]
+  const horizon=[scene.sky[1],scene.sky[2],scene.palette==='neon'?'#842963':'#324975'][time]
   const sun=v(sunset?-.32:.5,sunset?.115:.65,-1).normalize()
   const sky=new T.Mesh(new T.SphereGeometry(520,48,24),new T.ShaderMaterial({
     uniforms:{hi:{value:new T.Color(skyTop)},lo:{value:new T.Color(horizon)},sun:{value:sun},night:{value:night?1:0},offset:{value:seed%174},
-      drift:{value:new T.Vector2()},cover:{value:0}},
+      drift:{value:new T.Vector2()},cover:{value:0},polar:{value:scene.polar?1:0}},
     side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;
       void main(){dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 dir;uniform vec3 lo,hi,sun;uniform float night,offset,cover;uniform vec2 drift;
+    fragmentShader:`varying vec3 dir;uniform vec3 lo,hi,sun;uniform float night,offset,cover,polar;uniform vec2 drift;
       float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
       float noise(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
       return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -40,6 +41,18 @@ export function ballpark(team,time){
         vec3 moisture=mix(vec3(1.,.89,.8),vec3(.55,.64,.72),cover);
         c=mix(c,mix(moisture,vec3(.13,.18,.34),night),smoothstep(.45,.72,cloud+cover*.135)*.68*smoothstep(.01,.08,y));
         c+=vec3(1.,.71,.4)*(pow(s,18.)*.44+pow(s,290.)*.75+smoothstep(.99973,.99985,s)*3.)*(1.-night);
+        if(night>.5){
+          vec2 skyUV=d.xy/(.2+abs(d.z));
+          float star=hash(floor(skyUV*340.+offset));
+          c+=vec3(smoothstep(.99925,1.,star)*smoothstep(.12,.42,y))*(1.-cover);
+          if(polar>.5){
+            float wave=d.x*6.+drift.x*.28;
+            float v=y-.29-.05*sin(wave)-.055*sin(wave*1.83);
+            float sheet=exp(-abs(v)*9.)*smoothstep(-.04,.03,v);
+            float filaments=.42+.72*noise(vec2(wave*23.,v*1.8));
+            c+=mix(vec3(.025,.75,.39),vec3(.33,.062,.55),smoothstep(.01,.21,v))*sheet*filaments;
+          }
+        }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -60,8 +73,15 @@ export function ballpark(team,time){
   // Static details are grouped by primitive so the crowd and railings cost a few draws.
   const batches=new Map(), temp=new T.Object3D()
   const shapes={box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,12),
-    spire:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5),
+    globe:new T.SphereGeometry(.5,24,14),spire:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5),
     mesa:new T.CylinderGeometry(.31,.5,1,9),lit:new T.BoxGeometry()}
+  if(id==='VA'){
+    const front=new T.Shape()
+    front.moveTo(-.5,0);front.lineTo(.5,0);front.lineTo(0,1);front.closePath()
+    shapes.pediment=new T.ExtrudeGeometry(front,{depth:1,bevelEnabled:false}).translate(0,0,-1)
+    shapes.cupola=new T.SphereGeometry(.5,56,18,0,2*PI,0,PI/2)
+    shapes.drum=new T.CylinderGeometry(.5,.5,1,48)
+  }
   function put(type,color,x,y,z,w,h,d,ry=0,rx=0,rz=0){
     if(!batches.has(type))batches.set(type,[])
     temp.rotation.set(rx,ry,rz,'YXZ');temp.position.set(x,y,z);temp.scale.set(w,h,d)
@@ -166,8 +186,10 @@ export function ballpark(team,time){
     const lineIndex=i>=firstLeft?i-firstLeft:i-sections-curve
     const dugout=a.zone==='line'&&lineIndex>0&&lineIndex<straight-1
     const pen=dugout&&((i>=firstLeft&&lineIndex>=4)||(i<firstLeft&&lineIndex<=3))
-    panel(out?'#143c40':plate?'#0c2430':'#183c3d',edge(a,-.35),edge(b,-.35),edge(b,b.height),edge(a,a.height))
-    beam(out?'#ffcb43':plate?'#46636b':dark,edge(a,a.height),edge(b,b.height),.16)
+    if(!dugout||pen){
+      panel(out?'#143c40':plate?'#0c2430':'#183c3d',edge(a,-.35),edge(b,-.35),edge(b,b.height),edge(a,a.height))
+      beam(out?'#ffcb43':plate?'#46636b':dark,edge(a,a.height),edge(b,b.height),.16)
+    }
     // Keep bright sponsor artwork clear of the ball in both pitch cameras.
     const behindPlate=plate&&Math.abs(x)<1.6
     if((!dugout||pen)&&!behindPlate&&i!==sections/2-1){
@@ -180,26 +202,11 @@ export function ballpark(team,time){
     }
     // Ground-level dugout with a bench, padded rail, open front and team roof.
     const P=(s,y,d)=>[x+s*n[1]-n[0]*d,y,z-s*n[0]-n[1]*d]
-    const local=(c,s,y,d,w,dy,dz)=>box(c,...P(s,y,d),w,dy,dz,rot)
-    panel(pen?'#56834a':'#303f48',edge(a,.016),edge(b,.016),edge(b,.016,b.depth),edge(a,.016,a.depth))
+    panel(pen?'#884d38':'#303f48',edge(a,.016),edge(b,.016),edge(b,.016,b.depth),edge(a,.016,a.depth))
     if(dugout&&!pen){
-      local('#0b1622',0,1.17,2.26,len,2.4,.28)
-      local('#916044',0,.58,1.72,len-.3,.12,.43)
-      local('#18263a',0,2.42,1.38,len+.03,.2,3.1)
-      local(hue,0,2.47,-.18,len,.1,.11)
-      const roofAd=new T.Mesh(new T.PlaneGeometry(len*.82,1.45),new T.MeshBasicMaterial({map:banners[lineIndex===2||lineIndex===5?2:6]}))
-      roofAd.position.set(...P(0,2.55,1.38));roofAd.rotation.set(-PI/2,rot,0,'YXZ')
-      root.add(roofAd)
-      for(let j=0;j<4;j++)local('#557377',(j/4-.5)*len,1.62,.04,.076,1.58,.076)
-      local('#82aeb4',0,1.36,.02,len,.068,.068)
       dugouts.push({P,rot,len,side:x>0?1:0,panel:lineIndex})
     }else if(pen){
-      if(lineIndex===2||lineIndex===5)pens.push({P,rot,side:x>0?1:0})
-      local('#4b7744',0,.02,1.95,len,.06,3.66)
-      for(const side of [-1,1])local('#ad6845',0,.056,2.03+side*.85,len,.04,.94)
-      local('#e4e2da',0,.081,2.03,.12,.04,3)
-      for(let j=0;j<4;j++)local('#334e52',(j/4-.5)*len,1.84,.28,.06,2.25,.06)
-      local('#405755',0,2.96,.28,len,.066,.066)
+      if(lineIndex===2||lineIndex===5)pens.push({P,rot,len,side:x>0?1:0})
     }else{
       panel('#172d38',edge(a,a.height),edge(b,b.height),seat(b,-.08,0),seat(a,-.08,0))
     }
@@ -279,6 +286,8 @@ export function ballpark(team,time){
       }
     }
   }
+  sidelines({team,dugouts,pens,root,box,beam,cylinder,sign,banners})
+  root.userData.tour={dugouts,pens,cf}
   const concrete=new T.BufferGeometry()
   concrete.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   concrete.setAttribute('color',new T.Float32BufferAttribute(tints,3))
@@ -318,6 +327,20 @@ export function ballpark(team,time){
   }
   for(let i=-19;i<=19;i++){
     put('lit',night?white:'#d3d9d5',i*1.16,boardY+9.55,boardZ+1,.65,.16,.12)
+  }
+  // Paired roof signs sit above the lower bowl, outside the batter's eye.
+  const sponsors=parkSponsors(team)
+  for(const [index,texture] of sponsors.entries()){
+    const side=id==='VA'?1:index===0?-plan.side:plan.side
+    const x=side*35,y=15.4,z=-cf-2,angle=-side*.16
+    for(const k of [-1,1]){
+      const X=x+k*8.45,Z=z-1-k*8.45*Math.sin(angle)
+      box('#283c4b',X,9.5,Z,.43,10,.42)
+      beam('#526677',[X,9,Z],[x,13,z-1],.18)
+    }
+    box('#0c1e2a',x,y,z,21.52,5.58,.76,angle)
+    box('#9caeb5',x,y+2.81,z,21.82,.21,.95,angle)
+    sign(x+Math.sin(angle)*.43,y,z+.43,21,5,angle,texture,true)
   }
   const board=scoreboard(team)
   root.userData.board=board.update
@@ -377,7 +400,27 @@ export function ballpark(team,time){
     const h=12+rng()*32
     put('mesa',['#a96143','#c27956','#994c3f'][i%3],(rng()-.5)*620,h*.45-4,-205-rng()*92,35+rng()*84,h,66,rng()*3)
   }
-  if(mountains||!city&&!dry){
+  if(relief){
+    // Broad overlapping woodlands. The far range is bluer, the closer one
+    // lower and greener. Only the western alpine parks get steep snowcaps.
+    const phase=rng()*6.28
+    for(let layer=0;layer<3;layer++){
+      const geo=new T.BufferGeometry(),xyz=[],indices=[]
+      for(let i=0;i<=256;i++){
+        const x=(i-128)*3,z=-260+layer*34
+        const u=x*.026+phase+layer*3.5
+        const y=relief*(1.14-layer*.22+.095*Math.sin(u)+.062*Math.cos(u*2.37)+.028*Math.cos(u*3.82))+rng()*.53
+        xyz.push(x,-3,z,x,y,z)
+        const a=i*2
+        if(i)indices.push(a-2,a,a-1,a-1,a,a+1)
+      }
+      geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+      geo.setIndex(indices)
+      const tone=['#354f75','#295565','#244c38'][layer]
+      root.add(new T.Mesh(geo,new T.MeshBasicMaterial({color:tone,side:T.DoubleSide})))
+    }
+  }
+  if(alpine){
     const geo=new T.BufferGeometry(),xyz=[],colors=[],indices=[]
     const phase=rng()*6.28,cols=260,rows=34
     const base=new T.Color(b==='island'?'#1f604c':'#2b3e60'),ice=new T.Color('#dfe6ee')
@@ -387,9 +430,9 @@ export function ballpark(team,time){
       const u=x+Math.cos(j*.34+phase)*3+j*.58
       const slope=1-Math.abs(j-crest)/14
       const ridge=52+10*Math.sin(u*.055+phase)+6*Math.sin(u*.13)+4*Math.sin(u*.32+phase)
-      const y=(ridge*Math.max(0,slope)+rng()*3+3*Math.sin(u*.25+j*.3))*(mountains?1:.34)-3
+      const y=(ridge*Math.max(0,slope)+rng()*3+3*Math.sin(u*.25+j*.3))-3
       xyz.push(x,y,z)
-      const snow=b==='island'||dry?0:Math.max(0,Math.min(1,(y-48-5*Math.sin(x*.37)-rng()*5)*.18))
+      const snow=Math.max(0,Math.min(1,(y-48-5*Math.sin(x*.37)-rng()*5)*.18))
       colors.push(...base.clone().lerp(ice,snow).toArray())
       const n=j*(cols+1)+i
       if(i&&j)indices.push(n-cols-2,n-cols-1,n-1,n-1,n-cols-1,n)
@@ -399,19 +442,11 @@ export function ballpark(team,time){
     geo.setIndex(indices)
     root.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})))
   }
-  if(city){
-    for(let i=0;i<52;i++){
-      const x=(rng()-.5)*344,z=-161-rng()*48,w=5+rng()*11,h=6+rng()*23+(i%11===0?11:0)
-      box(['#28425d','#51627b','#384863','#445580'][i%4],x,h/2-1,z,w,h,11)
-      box('#293748',x,h,z,w*.7,2,8)
-      if(i%4===0)cylinder(dark,x,h+4,z,.25,12)
-      for(let k=1;k<h/2;k++)for(let j=-1;j<=1;j++)if(rng()>.35)
-        put('lit',night||sunset&&rng()>.76?'#ffd184':'#7094b0',x+j*w*.29,k*2-1,z+5.6,w*.2,.7,.1)
-    }
-  }
+  buildSkyline(team,{box,beam,cylinder,put,night,sunset,city})
   for(let i=0;i<185;i++){
     const a=rng()*2.2-1.1,[x,z]=direction(a,143+rng()*23)
     const h=5+rng()*13
+    if(id==='VA'&&x<-23&&x>-74&&z<-113)continue
     if(dry){
       put('rock','#955b45',x,1,z,h,.63*h,h,2*rng());continue
     }
@@ -422,53 +457,12 @@ export function ballpark(team,time){
         const rot=j*2*PI/7
         put('rock','#217345',x+Math.sin(rot)*2,h*.85,z+Math.cos(rot)*2,1.6,.9,6,rot,.29)
       }
-    }else if(mountains||['ME','VT','OR'].includes(id)){
+    }else if(alpine||['ME','VT','OR','WA','NH'].includes(id)){
       for(let j=0;j<3;j++)put('spire',j%2?'#215440':'#1d4b3f',x,h*(.38+j*.19),z,h*(.62-j*.09),h*.61,h*.58)
     }else put('rock',['#316648','#497b37','#285740'][i%3],x,h*.51,z,h*.66,h*.86,h*.7)
   }
   // Landmarks framed just outside the batter's eye.
   pavilion(team,cf,{box,cylinder,beam,put,night})
-  const x=-plan.side*(34+seed%11),z=-146
-  if(['WA','NY','IL','NV','GA','TN','MN','NJ'].includes(id)){
-    const h=33+seed%7
-    put('mesa','#bac0c6',x,h/2,z,5,h,5)
-    cylinder('#bdc6d1',x,h+5,z,.6,23)
-    if(['WA','NV'].includes(id)){
-      put('mesa','#bec3cc',x,h-5,z,17,5,17)
-      cylinder('#263f55',x,h-3,z,14,2)
-      cylinder(white,x,h-1,z,18,1)
-    }else for(let i=0;i<4;i++)box('#9c9794',x,h*.51-i*6,z,5+i*4,h-i*12,9)
-  }else if(id==='MO'){
-    for(let i=0;i<24;i++){
-      const p=j=>[x+Math.cos(j*PI/24)*25,Math.sin(j*PI/24)*57,z]
-      beam('#dee4e6',p(i),p(i+1),2.5)
-    }
-  }else if(water&&seed%3!==0){
-    put('mesa','#f6ead8',x,14,z,9,31,9)
-    for(let i=0;i<3;i++)cylinder('#b63339',x,7+8*i,z,8.2-i*.87,3.4)
-    cylinder(dark,x,29.5,z,8,1);put('lit','#ffefae',x,32,z,4.4,4,4.4)
-    put('spire','#b3443d',x,35,z,8,4,8)
-  }else if(water||id==='WV'||id==='CO'){
-    const c=id==='CA'?'#b04532':'#46647c'
-    box(c,0,17,z,205,2,6)
-    for(let s of [-1,1]){
-      box(c,s*48,22,z,2,48,6)
-      for(let j=0;j<16;j++)beam(c,[s*48,45,z],[s*(j*6),17,z],.32)
-    }
-  }else if(b==='prairie'||b==='rolling'){
-    for(let i=-2;i<=2;i++){
-      const dx=i*47,y=32+rng()*16
-      cylinder('#dadbd5',dx,y/2,-158,.9,y)
-      for(let j=0;j<3;j++){
-        const a=i+2*PI*j/3
-        beam('#f7efe4',[dx,y,-157],[dx+Math.cos(a)*16,y+Math.sin(a)*16,-157],.82)
-      }
-    }
-  }else{
-    for(let i=0;i<4;i++)cylinder(dark,x+(i%2?3:-3),16,z+(i>1?3:-3),.6,34)
-    cylinder(hue,x,31,z,12,9);put('spire','#747679',x,37,z,14,5,14)
-    sign(x,31,z+6.1,7,5,0,canvasTex(128,96,c=>{c.fillStyle=hue;c.fillRect(0,0,128,96);c.fillStyle=dark;c.font='900 82px "Barlow Condensed"';c.textAlign='center';c.fillText(id,64,78)}))
-  }
   for(const [shape,batch] of batches){
     const mesh=new T.InstancedMesh(shapes[shape],shape==='lit'?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
     for(let i=0;i<batch.length;i++){

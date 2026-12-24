@@ -26,7 +26,7 @@ const plans={
   RI:['port',1,2,27,'wave','surf'], SC:['arcade',-1,5,22,'gable','spray'],
   SD:['barn',-1,2,25,'step','sun'], TN:['clock',1,4,23,'truss','stars'],
   TX:['mission',-1,5,26,'cantilever','stars'], UT:['lodge',-1,3,30,'peak','sun'],
-  VT:['barn',1,3,26,'gable','snow'], VA:['arcade',1,4,27,'step','stars'],
+  VT:['barn',1,3,26,'gable','snow'], VA:['brick',1,5,20,'gable','stars'],
   WA:['bridge',1,3,26,'truss','surf'], WV:['forge',-1,2,27,'peak','sparks'],
   WI:['clock',-1,3,25,'truss','bells'], WY:['silo',-1,3,22,'peak','sun']
 }
@@ -101,6 +101,13 @@ export function pavilion(team,cf,{box,cylinder,beam,put,night}){
         put('spire',steel,center,cap+1,z,width*.9,6,width*.9)
         cylinder(cream,center,cap+4,z,.15,4)
       }
+      if(style==='brick'){
+        // A shallow slate roof with a cream cornice and dormer windows.
+        box(cream,center,h-2.16,z,width+.39,.45,6.74)
+        for(const side of [-1,1])box(steel,center,h-1.21,z+1.58*side,width+.18,.41,3.95,0,side*.42)
+        box(cream,center,h-1.26,z+2.58,1.66,1.22,.85)
+        box(steel,center,h-1.26,z+3.02,1.22,.89,.08)
+      }
       if(style==='barn'||style==='lodge'){
         for(const s of [-1,1]){
           const dy=style==='barn'?3:5
@@ -128,7 +135,7 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
   const startKey=key.color.clone(),warm=new T.Color('#ffbf87')
   const haze=fog.color.clone(),clouds=new T.Color('#9aaec0')
   const seed=team.seed%231
-  const dry=['desert','badlands','red-earth'].includes(team.biome)
+  const dry=['desert','badlands'].includes(team.biome)
   const stormy=['forest','bay','bayou','lake','arctic','coast','tropical','island'].includes(team.biome)
   return function update(t,g){
     const elapsed=g?.time??t
