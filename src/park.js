@@ -320,9 +320,31 @@ export function ballpark(team,time){
       beam('#9caeb3',seat(a,y,r),seat(a,y+3.12,r),.18)
       beam('#90a3ac',seat(a,y+1.14,r),left,.14)
       beam(night?'#ffffdc':hue,left,right,.21)
-      if(plan.roof==='truss'){
-        beam(canopy,left,seat(b,y+2.51,r-reach),.13)
-        beam(canopy,right,seat(a,y+2.51,r-reach),.13)
+      // Frame the open edge of each bay in local materials.
+      const timber=['lodge','barn'].includes(plan.style)
+      const frame=timber?'#986444':plan.style==='brick'?'#eee1c9':'#b1c3cc'
+      const drop=(p,d)=>[p[0],p[1]-d,p[2]]
+      const depth=plan.roof==='truss'?1.04:timber?.73:.54
+      const lowL=drop(left,depth),lowR=drop(right,depth)
+      beam(frame,lowL,lowR,timber?.19:.1)
+      const n=plan.bays*2
+      for(let k=0;k<n;k++){
+        const u=k/n,m=(k+.5)/n
+        if(plan.roof==='wave'||plan.roof==='cantilever'){
+          const mast=seat(a,y+4.7+crest(i),r)
+          if(!k){
+            beam(frame,seat(a,y+2.9,r),mast,.14)
+            beam(frame,mast,left,.082)
+            beam(frame,mast,along(left,right,.5),.065)
+          }
+          beam(hue,along(left,right,u),along(lowL,lowR,u),.105)
+        }else if(plan.roof==='step'){
+          beam(team.secondary,along(left,right,u),along(lowL,lowR,m),.18)
+        }else{
+          const joint=along(left,right,m)
+          beam(frame,along(lowL,lowR,u),joint,.093)
+          beam(frame,joint,along(lowL,lowR,(k+1)/n),.093)
+        }
       }
     }
   }

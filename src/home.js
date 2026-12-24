@@ -48,21 +48,30 @@ export function ticker(opts){
 }
 
 export function launchMenu(ui,view,opts,saves,first,tools){
-  const start=performance.now()*.001,club=opts.home,roster=rosterFor(club)
-  const slugger=roster.slice(0,9).reduce((a,b)=>a.power>b.power?a:b),batSide=slugger.bats==='L'?-1:1
-  let lift=0
+  const start=performance.now()*.001
+  let lift=0,club,roster,slugger,batSide
   const list=modes.slice()
   if(saves.length){
     const g=saves[0]
     list.unshift(['continue','Continue','replay',g.teams[0].id+' '+g.runs[0]+' – '+g.runs[1]+' '+g.teams[1].id+'  ·  '+g.label])
   }
-  const week=Math.floor((Date.now()-4*86400000)/604800000)
-  const features=[weeklyMatch(),[opts.away,club],...[1,2].map(i=>{
-    const h=(week+i*17)%50
-    return [teams[(h+13+i*4)%50],teams[h]]
-  })]
-  let title=first,selected=0,feature=-1,actor,role
-  const stages=[1,0,4,5]
+  const weekly=weeklyMatch()
+  const seed=Math.floor(Math.random()*teams.length)
+  const pool=teams.map((_,i)=>teams[(seed+17*i)%teams.length])
+    .filter(t=>t.id!==weekly[1].id&&t.id!==opts.home.id)
+  const features=[weekly,[opts.away,opts.home],...pool.slice(0,8).map(h=>[teams[(h.index+13)%teams.length],h])]
+  let title=first,selected=0,feature=2,actor,role
+  const stages=[0,1,4,5]
+  function host(i){
+    feature=i
+    club=features[i][1]
+    roster=rosterFor(club)
+    slugger=roster.slice(0,9).reduce((a,b)=>a.power>b.power?a:b)
+    batSide=slugger.bats==='L'?-1:1
+    view.setPark(club,i===1?opts.time:[0,2,1][i%3])
+    role=null
+  }
+  host(feature)
   const pick=(n,focus=false)=>{
     const buttons=ui.querySelectorAll('.game-list button')
     if(!buttons.length)return
@@ -102,10 +111,11 @@ export function launchMenu(ui,view,opts,saves,first,tools){
       b.onpointerenter=e=>{if(e.pointerType==='mouse')pick(i)}
       b.onfocus=()=>pick(i)
     }
-    pick(0);showMatch(0)
+    showMatch(feature)
   }
   function showMatch(i){
-    feature=i
+    if(i!==feature)host(i)
+    pick(selected)
     const [a,h]=features[i]
     ui.querySelector('.home-match').innerHTML=`<small>${i===0?'Game of the Week':i===1?'Your matchup':'Featured matchup'}</small>${logo(a)} ${a.id} <em>AT</em> ${h.id} ${logo(h)} ${icon('next')}`
   }
@@ -116,9 +126,14 @@ export function launchMenu(ui,view,opts,saves,first,tools){
   }else hub()
   view.tourShot=(time,aspect)=>{
     const t=reduced()?0:Math.max(0,time-start)
-    if(title)return parkCamera(view.park.userData.tour,stages[Math.floor(t/5)%stages.length],t,aspect)
+    const n=Math.floor(t/12)
+    const index=[2,0,3,1,4,5,6,7,8,9][n%features.length]
+    if(title){
+      if(feature!==index)host(index)
+      return parkCamera(view.park.userData.tour,stages[Math.floor(t/6)%stages.length],t,aspect)
+    }
     const target=ui.querySelector('.home-match')
-    if(!target.matches(':hover,:focus')&&feature!==Math.floor(t/12)%features.length)showMatch(Math.floor(t/12)%features.length)
+    if(target&&!target.matches(':hover,:focus')&&!document.querySelector('dialog[open]')&&feature!==index)showMatch(index)
     if(!actor.root.visible)return parkCamera(view.park.userData.tour,1,t,aspect)
     const yaw=.13*Math.sin(t*.17)+.08*(selected-3)
     const right=v(Math.cos(yaw),0,Math.sin(yaw)),forward=v(Math.sin(yaw),0,-Math.cos(yaw))

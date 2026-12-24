@@ -495,7 +495,11 @@ export class View {
         const slideTime=run?.slide?playTime-run.slide.start:-1
         const slide=slideTime>0?smooth(slideTime/(run.slide.duration*.64))*(1-smooth((slideTime-run.slide.duration-.13)/.38)):0
         const pace=peel&&playTime-run.outAt<3.8?1.62:stealing&&g.age>(g.stealAt??.55)?8.3:g.active&&!run?.out?Math.abs(run?.velocity||0)*27.432:0
+        const bag=Math.round(pos)
+        const round=bag>0&&bag<4&&run?.velocity>0&&run.goal>bag&&i<bag
+        const bank=round?smooth(1-Math.abs(pos-bag)/.16):0
         const dir=peel?mix(.52,-.91,smooth((playTime-run.outAt-2.4)/1.2)):slide?(p.dash?.pickoff?face(bases[run.slide.base],bases[run.slide.base-1]):face(bases[run.slide.base-1],bases[run.slide.base])):
+          bank?face(runnerPosition(pos-.08),runnerPosition(pos+.08)):
           pace>.01?face(runnerPosition(pos),runnerPosition(clamp(pos+(run?.velocity<0?-.045:.045),0,4))):live?runner.root.rotation.y:face(bases[i],bases[i+1])
         const diff=dir-runner.root.rotation.y
         runner.root.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*(replaySnap?1:1-Math.exp(-dt*18))
@@ -517,7 +521,7 @@ export class View {
         runner.gaze=(runner.gaze||0)+(watch-(runner.gaze||0))*ease
         const meters=run?.meters
         const sprint=g.active&&meters!=null&&!peel&&!run.out&&!p.dash
-          ?{meters,pace,top:run.rate*27.432}:null
+          ?{meters,pace,top:run.rate*27.432,bank,scale:runner.root.scale.y,brake:smooth(1-Math.abs(run.goal-pos)/.096)}:null
         runner.pose(t,{sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
         if(!following&&!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
           this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))

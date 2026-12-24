@@ -48,15 +48,28 @@ function fieldDetail(park){
     const d=6+rng()*28
     patch(pools,i,(i%2?1:-1)*(d+5+rng()*4),.012,-d,.34+rng()*.93,.143+rng()*.23,rng()*2)
   }
-  let track=0,frame=-1,match,feet
+  const clay=batch(new T.CircleGeometry(1,12),new T.MeshBasicMaterial({color:'#703920',transparent:true,depthWrite:false,opacity:.29}),48)
+  let track=0,frame=-1,match,feet,scuffs=0,slides=new WeakSet()
   return (g,wet)=>{
     pools.visible=wet>.06
     pools.material.opacity=wet*(.31+.048*Math.sin((g?.time||0)*4))
     wood.count=0
-    if(!g){grass.count=0;return}
+    if(!g){grass.count=clay.count=0;return}
     const p=g.play,t=g.active?g.age:(p?.elapsed||0)+g.age
     if(!g.replay){
-      if(match!==g.cameraId){grass.count=0;match=g.cameraId;frame=-1;feet=null}
+      if(match!==g.cameraId){grass.count=0;match=g.cameraId;frame=-1;feet=null;scuffs=clay.count=0;slides=new WeakSet()}
+      for(const runner of p?.runners||[]){
+        const slide=runner.slide
+        if(!slide||slides.has(slide)||t<slide.start+slide.duration*.68)continue
+        slides.add(slide)
+        const [x,z]=bases[slide.base],from=bases[slide.base-1]
+        const a=Math.atan2(from[1]-z,from[0]-x)+(p.dash?.pickoff?Math.PI:0)
+        for(let k=0;k<6;k++){
+          const d=.58+.44*rng(),offset=.49*(rng()-.5)
+          patch(clay,scuffs++%48,x+d*Math.cos(a)-offset*Math.sin(a),.014,
+            z+d*Math.sin(a)+offset*Math.cos(a),d-.13,.025+.064*rng(),-a+.06*rng())
+        }
+      }
       if(!g.active)feet=null
       else if(g.time-frame>.161){
         frame=g.time
@@ -68,7 +81,7 @@ function fieldDetail(park){
         feet=g.fielders.map(a=>a.slice())
       }
     }
-    grass.visible=!g.replay
+    grass.visible=clay.visible=!g.replay
     if(!p||p.dash||g.cage||t>2.2)return
     const flip=!p.broken&&p.rangeFeet>399&&p.launch>21&&g.swing?.power
     if(!p.broken&&!flip)return

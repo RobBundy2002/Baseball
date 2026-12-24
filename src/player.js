@@ -802,6 +802,12 @@ export function player(team,home,role,person,detail=true){
         nod=-lookUp*(1-slideT)
         turn+=gaze*(.38-.24*running)
         hip.y-=.038*running*Math.cos(2*stride)
+        if(sprint){
+          const brake=(sprint.brake||0)*running
+          hip.y-=.073*brake
+          lean-=.18*brake
+          tilt+=.218*(sprint.bank||0)*running
+        }
       }
       for(let i=0;i<2;i++){
         const side=i?1:-1
@@ -819,14 +825,14 @@ export function player(team,home,role,person,detail=true){
           const travel=cycle*(.122-Math.min(u,.244)+.244*ease(f,.13,.91))
           const heel=arc*(1-f)
           feet[i].set(side*(.19-.092*running),.069+running*arc*(.59-.47*f),
-            running*(travel-.31*heel+.086*arc*f))
+            running*(travel/(sprint.scale||1)-.31*heel+.086*arc*f))
           roll[i]=running*(1.91*heel-.26*arc*f)
           footYaw[i]=side*.045
           knees[i].z+=arc*.43
         }
         feet[i].lerp(point(i?.067:-.186,.079,i?0:-.421),slideT)
         feet[i].lerp(point(side*.225,.125+.163*i,-.639),sprawl)
-        roll[i]=lift*(.98-.64*phase)-.89*slideT+1.16*sprawl
+        roll[i]=(sprint&&running?roll[i]:lift*(.98-.64*phase))-.89*slideT+1.16*sprawl
         fists[i].set(side*.262,.974,.294)
         // Swing from the shoulder with a bent elbow. The hand follows an
         // arc from the hip toward the ribs, opposite the advancing knee.
@@ -878,6 +884,12 @@ export function player(team,home,role,person,detail=true){
       if(transfer){
         // Funnel into the chest. The free hand meets the pocket before the
         // ball changes hands. Keep the mitt low through a diving recovery.
+        const give=catchAge>0&&!tag&&!sprawl?ease(catchAge,0,.087)*(1-ease(transfer,.28,.91)):0
+        // Absorb the catch through the knees and shoulder before the exchange.
+        hip.y-=.046*give
+        turn-=.105*give
+        fists[1].z-=Math.min(.125,Math.max(0,fists[1].z-.18))*give
+        fists[1].y+=.064*give*(low-.45)
         const gather=ease(transfer,.09,.95)
         const handoff=ease(transfer,.43,.94)
         const chest=point(.124,1.116,.356)

@@ -68,12 +68,30 @@ export function field(team){
     ctx.beginPath();ctx.moveTo(0,1.7)
     ctx.lineTo(-27,-25.3);ctx.bezierCurveTo(-26,-54,26,-54,27,-25.3)
     ctx.closePath();ctx.fillStyle=dirt;ctx.fill()
+    // Overlapping curved drag passes follow the lip of the infield.
+    ctx.save();ctx.clip()
+    for(let j=0;j<142;j++){
+      ctx.beginPath()
+      ctx.arc(0,-side,13+j*.109,Math.PI,2*Math.PI)
+      ctx.lineWidth=j%14?.033:.089
+      ctx.strokeStyle=j%14?'#ffe7ae2b':'#6b331729'
+      ctx.stroke()
+    }
+    ctx.restore()
     ctx.save()
     ctx.translate(0,-side);ctx.rotate(Math.PI/4)
     ctx.beginPath();ctx.roundRect(-12.4,-12.4,24.8,24.8,1.3)
     ctx.fillStyle='#428844';ctx.fill()
     ctx.save();ctx.clip();mow(0,.12);ctx.restore();ctx.restore()
-    for(let i=1;i<4;i++)disk(...bases[i],3,dirt)
+    for(let i=1;i<4;i++){
+      disk(...bases[i],3,dirt)
+      ctx.save();ctx.clip();ctx.translate(...bases[i]);ctx.rotate(i*Math.PI/2-Math.PI/4)
+      for(let j=-25;j<=25;j++){
+        ctx.fillStyle=j%7?'#ffd69b27':'#77381726'
+        ctx.fillRect(j*.12,-3,.038,6)
+      }
+      ctx.restore()
+    }
     disk(0,0,4.1,dirt)
     disk(0,-18.44,2.8,dirt)
     for(let s of [-1,1]){

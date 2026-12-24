@@ -52,7 +52,7 @@ export class Replay {
           Math.abs(r.pos-f.play.pickup.base)<.105&&(r.start!==f.play.pickup.base||r.slide)))
         if(close)clip.review={at:close.time-clip.start,base:close.play.pickup.base}
       }
-      const receipt=clip.frames.findLast(f=>f.play?.pickup?.base)
+      const receipt=clip.frames.find(f=>f.play?.pickup?.base)
       const touch=clip.frames.find(f=>f.play?.runners.some(r=>r.pos>=r.start+.97))
       const target=decision||receipt||touch
       if(target){

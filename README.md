@@ -9,9 +9,9 @@ Choose from 50 fictional state clubs and play an exhibition or manage a franchis
 Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a controller to pick a mode. **Play Now** opens the team picker. The matchup in the footer picks both teams for you. **Continue** appears when a saved game is available.
 
 - **Play Now → Edit lineup** on either team card lets you select a starting pitcher, swap players, use the bench and change the batting order. The arrows move a hitter with their defensive position. Choose **Use lineup** on each club, then **Play ball**. Matchup changes follow a club when you swap sides and clear when you return to the main menu. Saved games keep their lineups.
-- **Full pregame** introduces visiting and home starters, brings both managers to the plate and ends the anthem with a five-jet flyover. Press **N** for the next scene or **Space** to skip. Choose Abbreviated or Instant in settings for a shorter start.
+- **Full pregame** opens with a park tour and the visiting lineup. The managers meet the umpire at home plate. Both clubs line up for the anthem, with five jets arriving 51 seconds in. The home starters then run to their positions for introductions, with the manager announced last. Relievers stay seated until you choose **Subs → Warm up**. Press **N** for the next scene or **Space** to skip. Choose Abbreviated or Instant in settings for a shorter start.
 - **Stadium Explorer** or **Tour park** on either team opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). The Chapel tour uses [UVA Today's exterior photograph](https://news.virginia.edu/content/renovations-slated-university-chapel) as a modeling reference. All venues and sponsor brands are fictional.
-- **Derby** gives one hitter ten outs against a pitcher. A home run keeps the round going. A miss, foul or ball in the park costs an out. Takes are free. The round tracks your longest homer and saves your best total.
+- **Derby** gives one hitter ten outs against a pitcher. A home run keeps the round going. A miss, foul or ball in the park costs an out. Takes are free. Play solo or draw an eight-hitter bracket. Win three matchups for the title. CPU hitters use their own ratings, with longest homer breaking a tie. The leaderboard stays in this browser.
 - **Road to Glory** follows a single hitter from a pinch-hitting role to the starting lineup. Spend training points between games. **Rivalry** sets up a nearby opponent and tracks your exhibition series.
 - **League Central** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. Pick a franchise save for season and career statistics.
 
@@ -22,7 +22,11 @@ Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a 
 
 ## SLB Sports
 
+The title screen and menu rotate through ballparks every 12 seconds. The featured player belongs to the host club. Play Now keeps your chosen teams. Reduced motion pauses the rotation.
+
 The **Game of the Week** in the main menu changes each Monday at 00:00 UTC and visits all 50 stadiums. Choose that matchup to open team selection. Rivalry games and the franchise championship have their own broadcast graphics.
+
+Choose SLB Sports, Coastline or Night Shift in settings, or let Auto match the presentation to the game. Franchise home and road splits start accumulating with newly played games.
 
 The score display tracks the current pitcher's pitch count. The ticker shows club and ballpark information plus results from the active franchise when available. Choose **SLB Tonight** on the final score screen to review up to five highlights from that game.
 
@@ -42,7 +46,7 @@ Try one inning on Rookie as the away team. Space skips the lineup and flyover. T
 | Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. Fielders run to the bag when that is faster. Outfielders have to get the ball back in. If you leave it in their hands, they make a backup throw after a short delay. |
 | Run | Runners start automatically. Tap W at a bag to advance one base. Hold W to keep rounding and release it to stop at the next bag. S holds at the next bag, A returns when allowed and Q cycles through runners. F switches between the runner camera and overhead view. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. X selects a headfirst slide, B a hook slide and D a feet-first slide. |
 | Substitute | Press T between pitches to bring in a pinch hitter or relief pitcher. Pitchers lose velocity and accuracy as energy drops. |
-| Replay | R replays the last pitch and ensuing play. Pick a camera, adjust speed, drag the timeline or step through the play. Press R or Space to return. Grip & break shows an illustrated grip and the simulated pitch path in slow motion. Freeze tag switches to the close play and Opposite angle reverses the view. Flight arc shows a projected home-run path. The postgame screen also has a highlight reel. |
+| Replay | R replays the last pitch and ensuing play. Pick a camera, adjust speed, drag the timeline or step through the play. Press R or Space to return. Grip & break shows an illustrated grip and the simulated pitch path in slow motion. Line cam follows a play at the bag at quarter speed. Freeze tag switches to the close play and Opposite angle reverses the view. Flight arc shows a projected home-run path. The postgame screen also has a highlight reel. |
 | Pause | Esc opens the line score, last five completed plate appearances and walk-up volume. |
 
 In the runner view, the green marker tracks the ball. The small field map shows your runner in green, other runners in blue, defenders in orange and the ball in white. You can advance during the return throw. A reversal takes time and a defender with the ball can tag a runner between bases.

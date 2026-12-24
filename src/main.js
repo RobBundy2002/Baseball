@@ -152,7 +152,6 @@ function mainMenu(first=false){
   lineupCards.clear()
   resetMenu()
   clearTimeout(parkTimer)
-  view.setPark(opts.home,opts.time)
   homeScreen=launchMenu(ui,view,opts,saves,first,tools)
 }
 function resetMenu(){
@@ -209,7 +208,7 @@ function hide(){
   if(game&&game.phase!=='final')sound('crowd')
 }
 function closeOverlay(){
-  if(overlay==='lesson'||overlay==='round'){hide();mainMenu();return}
+  if(overlay==='lesson'||overlay==='round'||overlay==='round derby-draw'){hide();mainMenu();return}
   if(['helpSheet','playSettings','dugout','boxscore'].includes(overlay)&&game&&game.phase!=='final'){pause();return}
   hide()
 }
@@ -1051,8 +1050,6 @@ async function boot(){
   try{
     await Promise.all([document.fonts.load('italic 900 48px "Barlow Condensed"'),document.fonts.load('700 20px Barlow')])
     view=new View(canvas);view.configure(config)
-    view.setPark(opts.home,opts.time)
-    view.render(null,0,0)
     loaded=true
     const park=new URLSearchParams(location.search).get('park')
     const club=teams.find(t=>t.id===park)
@@ -1060,6 +1057,7 @@ async function boot(){
       clearTimeout(parkTimer);overlay='tour'
       openTour(ui,view,club,opts.time,mainMenu,club.id==='VA'?6:0)
     }else mainMenu(true)
+    view.render(null,performance.now()*.001,0)
     requestAnimationFrame(frame)
   }catch(err){
     console.error(err)
