@@ -1,5 +1,5 @@
 import {player} from './player.js'
-import {Vector3} from 'three'
+import {Vector3,Mesh,BoxGeometry,MeshStandardMaterial,CylinderGeometry,Group} from 'three'
 import {parkCamera} from './park-tour.js'
 import {batPhase,boxOffset,boxDepth} from './batting.js'
 import {moundHeight,release} from './pitching.js'
@@ -12,6 +12,7 @@ export function introCard(g,index){
   const hitter=g.offense.roster[0],arm=g.pitcher
   if(index===7||index===8)return [away,'Batting practice · '+away.id,hitter.name,'#'+hitter.number+' · '+hitter.contact+' contact · '+hitter.power+' power']
   if(index===9||index===10)return [home,'Starting pitcher · '+arm.throws+'HP',arm.name,g.arsenal.map(p=>p.name).join(' · ')]
+  if(index===4)return [home,'Before the game',home.roster?.[2]?.name||g.teams[1].roster[2].name,'Signing autographs']
   if(index===5)return [home,'Home dugout',home.state+' '+home.nickname,home.stadium]
   if(index===6)return [home,'Bullpen',home.nickname,home.city+', '+home.state]
   if(index===2||index===11)return [home,'State League Baseball',away.id+' at '+home.id,away.nickname+' · '+home.nickname]
@@ -22,6 +23,37 @@ export function inCage(progress){
   return time>=chapters[7]&&time<chapters[9]
 }
 
+function autographs(view,g,t){
+  const key='finish|autograph'
+  if(!view.models.has(key)){
+    const root=new Group(),pro=player(g.teams[1],true,'guest',g.teams[1].roster[2])
+    const fan=player(g.teams[0],false,'guest',{...g.teams[0].roster[3],id:'fan',height:67})
+    const card=new Mesh(new BoxGeometry(.36,.014,.25),new MeshStandardMaterial({color:0xfff8df}))
+    const pen=new Mesh(new CylinderGeometry(.009,.006,.17),new MeshStandardMaterial({color:0x12294b}))
+    pro.root.rotation.y=1.43;fan.root.rotation.y=-1.46
+    pro.root.position.x=-.49;fan.root.position.x=.52
+    root.position.set(11,.015,5)
+    root.add(pro.root,fan.root,card,pen)
+    const ink=[]
+    for(let i=0;i<30;i++){
+      const stroke=new Mesh(new BoxGeometry(.012,.004,.037),pen.material)
+      stroke.position.set(Math.sin(i*.93)*.028,.009,(i-15)*.006)
+      stroke.rotation.y=Math.cos(i*.93)*.96
+      ink.push(stroke);card.add(stroke)
+    }
+    view.models.set(key,{root,pro,fan,card,pen,ink});view.crew.add(root)
+  }
+  const {root,pro,fan,card,pen,ink}=view.models.get(key)
+  root.visible=true
+  const f=Math.max(0,Math.min(1,(t-.45)/2)),lift=Math.max(0,Math.min(1,(t-2.45)*2))
+  card.position.set(.015,1.19,.04)
+  pen.position.set(.015+.028*Math.sin(f*28)-lift*.08,1.28+lift*.14,.04+(f-.5)*.18)
+  ink.forEach((m,i)=>m.visible=i<30*f)
+  pro.pose(t,{emotion:.5,greeting:{hand:0,weight:1,target:pro.root.worldToLocal(root.localToWorld(pen.position.clone()))}})
+  fan.pose(t,{emotion:.75,greeting:{hand:1,weight:1,target:v(.08,1.14,.38)}})
+  view.shot(v(11.1+t*.09,2.18,7.55),v(11,1.38,5),Math.max(26,41/view.camera.aspect))
+}
+
 // These shots run on the opening clock and never touch the real pitch,
 // box score, player stamina or the batter's place in the order.
 export function warmup(view,g,progress,dt){
@@ -30,6 +62,7 @@ export function warmup(view,g,progress,dt){
   const t=age-chapters[chapter],aspect=view.camera.aspect
   const bp=chapter===7||chapter===8,mound=chapter===9||chapter===10
   for(const model of view.crew.children)model.visible=false
+  if(chapter===4)return autographs(view,g,t)
   const arm=bp?g.offense.roster[9]:g.pitcher
   if(bp&&!view.models.has('finish|bpPitcher')){
     const model=player(g.offense,false,'pitch',arm)
