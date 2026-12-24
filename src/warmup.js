@@ -1,4 +1,4 @@
-import {Vector3,Mesh,SphereGeometry,MeshBasicMaterial} from 'three'
+import {Vector3} from 'three'
 import {catcherRelease,player} from './player.js'
 import {moundHeight,release} from './pitching.js'
 import {throwRelease,smooth} from './fielding.js'
@@ -48,7 +48,7 @@ export function homeDrills(view,g,c){
       p.y=f<.34?a.y*(1-f/.34)+.043*f/.34:
         .043+.35*Math.abs(Math.sin((f-.34)*Math.PI/.33))*Math.exp(-2*(f-.34))+.13*smooth((f-.9)/.1)
     }
-    flights.push({lane,p})
+    flights.push({lane,p,yaw:face(a,b),f,ground})
   }
   const battery=final?5:0
   pose[0].wind=Math.max(0,t-.1)
@@ -98,14 +98,19 @@ export function homeDrills(view,g,c){
     a.root.position.copy(loc[i]);a.root.rotation.y=yaw[i]
     a.pose(c.elapsed,pose[i])
   })
-  for(const {lane,p} of flights){
+  for(const {lane,p,yaw,f,ground} of flights){
     const key='finish|practiceBall'+lane
     if(!view.models.has(key)){
-      const root=new Mesh(new SphereGeometry(1,14,10),new MeshBasicMaterial({color:0xfffbe4}))
+      const root=view.baseball.clone()
+      root.geometry=root.geometry.clone()
+      root.material=root.material.clone()
+      root.material.map=root.material.map.clone()
       view.models.set(key,{root});view.crew.add(root)
     }
     const ball=view.models.get(key).root
     ball.visible=true;ball.position.copy(p)
+    ball.rotation.set(0,yaw,.16,'YZX')
+    ball.rotateX(f*(ground?56:lane? -66:-31))
     ball.scale.setScalar(Math.max(.041,Math.min(.082,view.camera.position.distanceTo(p)*.0027)))
   }
   const aspect=view.camera.aspect

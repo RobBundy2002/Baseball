@@ -49,10 +49,23 @@ export function batterRoutine(time,sequence,variant,walkedIn=false){
 // the tangent on either side of each key, especially the instant of release.
 const gather=[0,.043,1.112,.371],release=[1,...throwRelease]
 const feeds=[
-  [gather,[.39,-.299,.751,.162],[.72,-.359,.968,.424],release,[1.24,-.18,1.618,.643],[1.68,.021,1.34,.465]],
-  [gather,[.42,-.382,1.134,-.193],[.68,-.695,1.264,.093],release,[1.28,.179,1.341,.618],[1.72,.377,1.023,.352]],
-  [gather,[.4,-.428,1.312,-.253],[.68,-.532,1.681,.016],[.84,-.457,1.742,.291],release,[1.25,.103,1.064,.636],[1.72,.327,.84,.271]]
+  [gather,[.29,-.19,.84,.18],[.54,-.355,.76,.05],[.76,-.404,.98,.21],
+    [.93,-.34,1.345,.446],release,[1.1,-.231,1.615,.704],[1.32,-.085,1.67,.679],[1.72,.056,1.291,.421]],
+  [gather,[.29,-.296,1.117,.032],[.54,-.514,1.26,-.179],[.71,-.688,1.41,-.08],
+    [.85,-.636,1.504,.149],[.945,-.449,1.49,.391],release,[1.086,-.046,1.371,.736],
+    [1.29,.296,1.092,.516],[1.72,.346,.935,.241]],
+  [gather,[.26,-.28,.977,.037],[.445,-.423,1.183,-.248],[.64,-.486,1.58,-.139],
+    [.79,-.598,1.721,.069],[.914,-.494,1.647,.297],release,[1.078,-.083,1.246,.722],
+    [1.23,.208,.942,.591],[1.44,.361,.795,.352],[1.72,.336,.82,.233]]
 ]
+// The catcher turns while rising. Let the hand trail a raised elbow, then
+// roll over and finish across the left knee after the ball has departed.
+export const catcherRelease=[-.30,1.47,.52]
+const returnPath=[
+  [.18,0,1.014,.375],[.266,-.24,.979,.12],[.336,-.408,1.201,-.098],
+  [.417,-.475,1.512,-.04],[.491,-.49,1.618,.17],[.55,...catcherRelease],
+  [.606,-.069,1.204,.63],[.692,.218,.862,.503],[.824,.267,.797,.237]]
+export const returnHand=t=>handPath(returnPath,t)
 function handPath(keys,t){
   let i=0
   while(i<keys.length-2&&keys[i+1][0]<t)i++
@@ -74,8 +87,8 @@ export function fieldThrow(t,distance){
   const flip=distance<15,side=!flip&&distance<35,long=!flip&&!side
   const scale=flip?.31:side?.73:1
   const effort=1-ease(t,1.64,2.57)
-  const coil=ease(t,0,.52),drive=ease(t,.43,1.06)
-  const follow=ease(t,1,1.74)
+  const coil=ease(t,.025,.56),drive=ease(t,.54,1.115)
+  const follow=ease(t,.964,1.47)
   const hop=long?arc(ease(t,.015,.532)):0
   const stride=ease(t,long?.34:.12,.848)
   const step=arc(stride)+arc(1-effort)
@@ -83,12 +96,12 @@ export function fieldThrow(t,distance){
   const rearLift=arc(ease(t,1.045,1.82))
   const wrist=handPath(feeds[flip?0:side?1:2],t)
   const pocket=point(.124,1.116,.356).lerp(point(.04,1.225,.606),coil*scale)
-    .lerp(point(.294,1.065,.18),drive)
+    .lerp(point(.237,1.061,.097),ease(t,.59,1.056))
   // Settle over the lead foot as the arm crosses the chest.
   const weight=scale*effort*(.094*ease(t,.37,1.25)-.045*coil)
   return {wrist,pocket,weight,flip,side,effort,hop,scale,cross,step,stride,drive,rearLift,
-    hipYaw:(-.68*coil+1.16*ease(t,.34,.94))*scale*effort,
-    turn:(-.85*coil+1.14*drive+.53*follow)*scale*effort,
+    hipYaw:(-.77*coil+1.34*ease(t,.37,.962))*scale*effort,
+    turn:(-1.06*coil+1.54*drive+.46*follow)*scale*effort,
     lean:((flip?.29:-.19)*coil+(flip?-.27:.21)*drive+.384*scale*follow)*effort,
-    tilt:(side?.183:-.221)*drive*effort*scale}
+    tilt:((side?.116:-.225)*drive+.086*coil)*effort*scale}
 }

@@ -33,8 +33,14 @@ function ballModel(){
     c.fillStyle='#fffeeb';c.fillRect(0,0,w,h);c.strokeStyle='#c9312f';c.lineWidth=3
     for(let i=0;i<2;i++){
       c.beginPath()
-      for(let j=0;j<=256;j++)c.lineTo(j,h*(i?.75:.25)+Math.cos(j/256*PI*2)*18)
-      c.stroke()
+      const seam=j=>h*(i?.75:.25)+Math.cos(j/256*PI*2)*18
+      for(let j=0;j<=256;j++)c.lineTo(j,seam(j))
+      c.lineWidth=1.3;c.stroke()
+      c.beginPath()
+      for(let j=0;j<256;j+=7){
+        c.moveTo(j-2,seam(j)-4);c.lineTo(j+1,seam(j));c.lineTo(j-2,seam(j)+4)
+      }
+      c.lineWidth=1.9;c.stroke()
     }
   })
   return new T.Mesh(new T.SphereGeometry(1,24,16),new T.MeshStandardMaterial({map,emissive:0x44402f}))
@@ -471,7 +477,8 @@ export class View {
             }
           }
           if(p.delivery?.index===i&&!holding){
-            throwing=(playTime-p.delivery.at)/p.delivery.setup
+            if(playTime<p.delivery.at)transfer=1
+            throwing=Math.max(0,(playTime-p.delivery.at)/p.delivery.setup)
             if(throwing<2.57)look=face(loc,p.delivery.destination)
             else throwing=0
           }
@@ -607,7 +614,8 @@ export class View {
         const span=dist*Math.tan(this.camera.fov*PI/360)
         const batted=!!p&&!p.dash&&!p.throw&&carrier<0
         const scale=carrier>=0?ballRadius:batted?Math.max(ballRadius,span*(following?.0039:.0053)):
-          showReturn?Math.max(.042,dist*.0031):Math.max(.042,span*(following?.007:live?.014:.013))
+          showReturn?Math.max(.042,dist*.0027):live&&p.throw?
+            Math.max(.042,span*.006):Math.max(.042,span*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)
         const rolling=live&&p.ground&&!p.dash&&!p.throw&&carrier<0
         if(rolling){
@@ -616,7 +624,21 @@ export class View {
           o.position.y+=scale-ballRadius
           o.rotation.set(0,-p.angle,0,'YXZ')
           o.rotateX(-Math.hypot(...p.pos)/ballRadius)
-        }else o.rotation.set(t*(g.pitchLab?28:25),0,g.pitchLab?g.pitch.dx*3.2:0,'XYZ')
+        }else if(live&&p.throw&&carrier<0){
+          const th=p.throw
+          const yaw=Math.atan2(th.pocket[0]-th.release[0],th.pocket[2]-th.release[2])
+          o.rotation.set(0,yaw,.17*(g.defender(th.from).throws==='L'?-1:1),'YZX')
+          o.rotateX(-(th.elapsed-th.setup)*52)
+        }else if(showReturn){
+          o.rotation.set(returnFlight*31,0,.18,'ZXY')
+        }else if(!live&&g.pitch){
+          // The seam axis is fixed through the flight. Use the pitch clock
+          // so frame skips and slow-motion scrubbing preserve the rotation.
+          const pitch=g.pitch,spin=pitch.name==='Curveball'?1:-1
+          const slot=({Fastball:.09,Slider:1.19,Curveball:-.41,Changeup:-.56,Sinker:-.82,Cutter:.55,Splitter:-.24}[pitch.name]??0)*(pitch.side||1)
+          o.rotation.set(0,0,slot,'ZXY')
+          o.rotateX(spin*Math.max(0,pitchTime-pitch.wind)*(g.pitchLab?23:pitch.name==='Splitter'?32:62))
+        }else o.rotation.set(t*25,0,0,'XYZ')
         this.shade.visible=live&&carrier<0;this.shade.position.set(g.ball[0],.046,g.ball[2])
         this.shade.scale.setScalar(scale*.91)
         if(!after&&!rolling&&carrier<0&&(!g.replay||dt>0)){

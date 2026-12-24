@@ -1,6 +1,6 @@
 import {contactGrip,impactPhase} from './batting.js'
 import {kitColors,gearColors} from './kits.js'
-import {plant,batterySigns,batterRoutine,fieldThrow} from './player-motion.js'
+import {plant,batterySigns,batterRoutine,fieldThrow,returnHand} from './player-motion.js'
 import {appearanceSeed,skinTones,hairColors,defaultAppearance} from './appearance.js'
 import {uniformArt} from './uniform-art.js'
 import {uniformWear} from './player-uniform.js'
@@ -157,7 +157,7 @@ function bindDistantPlayer(body,parts,material){
 
 // Athlete-local forward is +Z. Close players use a smooth articulated mesh,
 // with rigid pieces of each bone batched together to limit draw calls.
-export const catcherRelease=[-.30,1.47,.52]
+export {catcherRelease} from './player-motion.js'
 export function player(team,home,role,person,detail=true){
   const root=new T.Group(),body=new T.Group()
   root.add(body)
@@ -532,7 +532,7 @@ export function player(team,home,role,person,detail=true){
     const pad=hit&&s>0&&kit.guards.toLowerCase().includes('shin')
       ?shapes(body,[[ink,0,0,0,.025,.142,.086],[trim,.021,0,0,.012,.031,.08]]):null
     const guards=catcher?shapes(body,[[ink,0,0,0,.104,.093,.093],[trim,0,0,.078,.071,.046,.02]]):null
-    return (foot,fist,pole,kneePole,yaw=0,roll=0,gesture=0)=>{
+    return (foot,fist,pole,kneePole,yaw=0,roll=0,gesture=0,snap=0)=>{
       const hip=point(.092*s*(1+frame*.8),-.032,0).applyQuaternion(pelvis.quaternion).add(pelvis.position)
       const knee=joint(hip,foot,.451*legScale,.443*legScale,kneePole)
       thigh(hip,knee);shin(knee,foot)
@@ -549,6 +549,10 @@ export function player(team,home,role,person,detail=true){
       upper(shoulder,elbow);fore(elbow,fist)
       hand.position.copy(fist)
       hand.quaternion.setFromUnitVectors(up,fist.clone().sub(elbow).normalize())
+      if(s<0&&snap){
+        hand.rotateY(.98*snap)
+        hand.rotateX(-.53*snap)
+      }
       if(catcher&&s<0&&gesture)hand.quaternion.slerp(new T.Quaternion().setFromAxisAngle(point(1,0,0),pi-.12),gesture)
       if(s>0)glove.position.copy(fist)
     }
@@ -787,17 +791,19 @@ export function player(team,home,role,person,detail=true){
         const phase=clamp(returnThrow)
         const rise=ease(phase,0,.37)*(1-ease(phase,.67,1))
         const meet=ease(phase,0,.18),cock=ease(phase,.18,.39)
-        const toss=ease(phase,.39,.55),finish=ease(phase,.55,.73)
+        const toss=ease(phase,.372,.582),finish=ease(phase,.534,.719)
         const settle=ease(phase,.73,1)
         hip.y+=.384*rise;hip.z+=.128*rise
-        turn=(-.69*cock+.94*toss+.36*finish)*(1-settle)
+        hipYaw+=(-.49*cock+.88*ease(phase,.315,.529))*(1-settle)
+        turn=(-.858*cock+1.21*toss+.39*finish)*(1-settle)
+        tilt-=.157*toss*(1-settle)
+        poles[0].lerp(point(-1,-.51+.64*cock-.78*toss,-.56+1.33*ease(phase,.301,.49)),cock*(1-settle))
         lean+=(-.19*cock+.27*toss+.14*finish)*(1-settle)
         const chest=point(0,.781+.38*rise,.375)
         fists[1].lerp(chest,meet*(1-settle))
         fists[0].lerp(chest,meet*(1-settle))
-        const arm=point(-.46,1.316,-.105).lerp(point(...catcherRelease),toss)
-          .lerp(point(.225,.84,.617),finish)
-        fists[0].lerp(arm,cock*(1-settle))
+        fists[0].lerp(returnHand(phase),ease(phase,.18,.283)*(1-settle))
+        fists[1].lerp(point(.235,1.08,.149),toss*(1-settle))
         transfer=ease(meet,.59,.96)
         close=.96*(1-cock)
         roll[0]=.35*toss*(1-settle)
@@ -920,8 +926,8 @@ export function player(team,home,role,person,detail=true){
         const motion=fieldThrow(throwing,distance)
         const {hop,drive,stride,effort,scale,step,cross,rearLift}=motion
         hip.x+=motion.weight
-        hip.z+=(.155*drive+.104*cross)*scale*effort
-        hip.y+=.134*hop-.085*effort*ease(throwing,0,.52)
+        hip.z+=(.216*drive+.079*cross-.062*ease(throwing,.14,.55)*(1-drive))*scale*effort
+        hip.y+=.117*hop-.079*effort*ease(throwing,0,.52)+.058*drive*effort
         hipYaw+=motion.hipYaw
         turn+=motion.turn
         lean+=motion.lean
@@ -950,8 +956,8 @@ export function player(team,home,role,person,detail=true){
         fists[1].lerp(motion.pocket,effort)
         // Lead with the elbow and let it fold down as the hand decelerates.
         const lift=ease(throwing,.1,.63)*(1-ease(throwing,.86,1.42))
-        poles[0].lerp(point(-1,motion.flip?-.93:-.66+lift*(motion.side?.96:.69),
-          -.54+(motion.flip?.19:1.08)*drive),effort)
+        poles[0].lerp(point(-1,motion.flip?-.93:-.65+lift*(motion.side?.815:.605),
+          -.47+(motion.flip?.29:1.36)*ease(throwing,.406,.87)),effort)
         close=.79*(1-ease(throwing,0,.46))
       }
       if(tag){
@@ -1152,7 +1158,9 @@ export function player(team,home,role,person,detail=true){
     }
     held.copy(fists[1]).lerp(fists[0],throwing>0?1:transfer)
     shadow.position.z=hip.z
-    for(let i=0;i<2;i++)limbs[i](feet[i],fists[i],poles[i],knees[i],footYaw[i],roll[i],sign)
+    const clock=throwing||returnThrow/.55||wind
+    const snap=ease(clock,.91,1.095)*(1-ease(clock,1.21,1.64))
+    for(let i=0;i<2;i++)limbs[i](feet[i],fists[i],poles[i],knees[i],footYaw[i],roll[i],sign,snap)
   }
   return {root,pose,body,head,ballPosition,bat,stain:wear.stain,clean:wear.clean}
 }

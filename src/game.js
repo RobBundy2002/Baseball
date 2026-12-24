@@ -5,7 +5,7 @@ import {contactPoint} from './ball-contact.js'
 import {enterShowcase,countAppearance} from './showcase.js'
 import {resultTime,plateTime} from './finish.js'
 import {battedBall,conditions,trajectory,landing,homerPosition} from './flight.js'
-import {ballRadius,carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
+import {smooth,ballRadius,carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
 import {planSwing,impactTime} from './batting.js'
 import {bases,positions,names} from './ground.js'
 import {direction} from './ground.js'
@@ -939,10 +939,13 @@ export class Game {
           ...throwPath(start,cutoff.loc,player.throws==='L'?-1:1)}
       }
     }
-    const duration=Math.max(setup+distance/speed,receiver.d/10.6)
+    // Wait for coverage before winding up rather than floating a throw
+    // for the entire time it takes the receiver to reach the bag.
+    const flight=distance/(speed*(.62+.38*smooth((distance-4)/18)))
+    const duration=Math.max(setup+flight,receiver.d/10.6)
     const runTime=distance/this.reachSpeed(i)
     const carry=runTime<duration
-    return {base,start,elapsed:0,from:i,destination:target,carry,setup,duration:carry?runTime:duration,
+    return {base,start,elapsed:0,from:i,destination:target,carry,setup:duration-flight,motion:setup,duration:carry?runTime:duration,
       receiver:carry?i:receiver.k,...throwPath(start,target,player.throws==='L'?-1:1,base===1&&!carry)}
   }
   throwTime(base){
@@ -978,7 +981,7 @@ export class Game {
     const th=p.throw=this.routeTo(base)
     throwFault(this,th)
     p.route=undefined
-    if(!th.carry)p.delivery={index:i,at:this.age,setup:th.setup,destination:th.destination}
+    if(!th.carry)p.delivery={index:i,at:this.age+th.setup-(th.motion??th.setup),setup:th.motion??th.setup,destination:th.destination}
     p.holder=-1;p.selected=th.receiver
     this.revision++
   }

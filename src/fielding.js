@@ -14,7 +14,7 @@ export function catchable(distance,height,dive=0){
 }
 
 export function throwSetup(distance,arm){
-  return (.185+.097*smooth(distance/25))*(1+(70-arm)*.002)
+  return (.222+.118*smooth(distance/32)+.084*smooth((distance-33)/35))*(1+(70-arm)*.002)
 }
 
 export function throwPath(start,target,side,first=false){
@@ -32,7 +32,11 @@ export function thrownBall(th){
   const flight=th.duration-th.setup
   const t=clamp((th.elapsed-th.setup)/flight)
   const out=th.release.map((v,i)=>v+(th.pocket[i]-v)*t)
-  out[1]+=4.905*flight*flight*t*(1-t)
+  // A spinning throw carries above a gravity-only arc. A short feed
+  // receives little lift. The release and receiving pocket stay fixed.
+  const length=Math.hypot(th.release[0]-th.pocket[0],th.release[2]-th.pocket[2])
+  const lift=1-.29*smooth((length-12)/35)
+  out[1]+=4.905*flight*flight*t*(1-t)*lift
   return out
 }
 

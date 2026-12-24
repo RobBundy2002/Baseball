@@ -86,7 +86,7 @@ export function rates(st){
 }
 
 // Simulate each trip to the plate, advancing real lineup slots and crediting the same lines as live games.
-export function simulateGame(away,home,innings,rng=Math.random){
+export function simulateGame(away,home,innings,rng=Math.random,onHit){
   const clubs=[away,home],score=[0,0],order=[0,0],stats=new Map()
   const stat=p=>{
     if(!stats.has(p.id))stats.set(p.id,newStatLine())
@@ -157,6 +157,7 @@ export function simulateGame(away,home,innings,rng=Math.random){
           }
           if(distance===4)run(batter)
           else bases[distance-1]=batter
+          if(onHit&&!error)onHit({inning,side,batter:batter.name,distance,score:[...score]})
           if(distance===1&&!bases[1]&&rng()<.08){
             if(rng()<.72+(batter.speed-70)*.006){bases[1]=batter;b.sb++}
             else{b.cs++;p.outs++;outs++;creditOut(stat,[defense[0],defense[4]])}
