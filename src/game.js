@@ -727,6 +727,7 @@ export class Game {
       p.pos=rebound?this.reboundPoint(rebound.range):direction(p.angle,p.range(t))
       this.ball=[p.pos[0]+p.sourceX*clamp(1-t*2),rebound?rebound.y:y,p.pos[1]]
       if(!airborne)p.ground=true
+      if(p.ground)p.rollSpeed=gap([previous[0],previous[2]],p.pos)/Math.max(.0001,dt)
       // If a grounder gets through, let an outfielder charge it. A player
       // steering manually can still override the assist and keep chasing.
       if(p.ground&&p.selected<6&&Math.hypot(...p.pos)>38&&
@@ -823,7 +824,7 @@ export class Game {
       if(t>.25&&!(p.looseUntil>t)&&(primary||fielder!==i)&&(p.robbed||!handlingError(this,fielder,primary?dive:0,this.ball[1]))){
         this.possess(fielder)
         if(!p.ground){
-          p.caught=true;p.log.push(p.robbed?'Home run robbed!':p.foul?'Foul out':'Fly out');this.outs++;p.outs++
+          p.catchIndex=fielder;p.catchTime=t;p.caught=true;p.log.push(p.robbed?'Home run robbed!':p.foul?'Foul out':'Fly out');this.outs++;p.outs++
           for(const r of p.runners){
             if(r.start===0){
               r.out=true;r.outAt=t
@@ -953,7 +954,7 @@ export class Game {
     p.tag=null
     p.holder=p.selected=i;p.holdTime=0;p.settled=0
     const recovery=p.dive?.index===i?p.dive.start+.86-this.age:0
-    const bare=!th&&p.ground&&i<6&&i!==1&&this.ball[1]<.32&&p.speed<17
+    const bare=!th&&p.ground&&i<6&&i!==1&&this.ball[1]<.32&&(p.rollSpeed??p.speed)<10.5
     p.gather=Math.max(bare?.087:gatherTime,recovery,p.wallContact?.index===i?p.wallContact.at+.52-this.age:0)
     p.pickup={bare,scoop:th?.scoop,index:i,at:this.age,ball:this.ball.slice(),from:th?.start,base:th&&!th.relay?th.base:null}
     this.revision++

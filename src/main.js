@@ -543,12 +543,13 @@ function startReplay(highlights=false){
 }
 function playClip(clip){
   if(reelLength)replay.angle=clip.contact!=null&&(clip.arc||clip.rank>=8)?'Contact':'Director'
+  if(replay.angle==='Zone'&&!clip.pitch?.mph)replay.angle='Director'
   if(replay.angle==='Contact'&&clip.contact==null)replay.angle='Director'
   replay.start(clip)
-  if(!reelLength&&clip.baseline)announce('host-27')
+  if(!reelLength&&clip.baseline&&!clip.shown)announce('host-27')
   else if(reelLength){
     const calls=[reelLength===reel.length+1?'roundup-4':null,clip.recap].filter(Boolean)
-    if(calls.length)announce(calls)
+    if(calls.length)announce(calls,true)
   }
   const list=(values,current)=>values.map(v=>'<option '+(current===v?'selected':'')+'>'+v+'</option>').join('')
   const pitch=clip.pitch

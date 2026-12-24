@@ -13,7 +13,9 @@
 @keyframes rating-grow{from{transform:scaleX(0)}}
 @keyframes match-show{0%,100%{opacity:0;clip-path:inset(0 50%)}15%,84%{opacity:1;clip-path:inset(0)}}
 .scene-tag,.landing-readout{padding:7px 12px;border-left:4px solid #ffd472;border-radius:2px;white-space:nowrap;font-size:clamp(10px,1.24vw,16px)}
-.scene-tag{top:18%}
+.scene-tag{bottom:14%}
+#app:has(.scene-tag:not([hidden])) .hud :is(.victory-call,.verdict){display:none}
+@media(max-width:650px){.scene-tag{bottom:24%;max-width:94vw;white-space:normal;text-align:center}}
 .landing-readout{background:#ffda83;color:#0c1b2c;transform:translate(-50%,-125%);border:0}
 .landing-readout:after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:7px solid transparent;border-top-color:#ffda83}
 .now-batting .career-line{display:block;color:#ffd378;font-size:12px}

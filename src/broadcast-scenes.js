@@ -67,10 +67,10 @@ function benches(view,g,t,offenseWins){
         const f=smooth((t+.32-.15*j)/.62)
         const pos=v(...P(j*.93,.05,-.42))
         const pose={celebrate:happy?f:0,gesture:j===1?2:1,frustrated:happy?0:.65*f}
-        if(happy&&j===-1){
+        if(happy&&j===(side===0?1:-1)){
           const sign=prop(view,team)
-          const hand=v(-.35,1.58+.16*Math.sin(t*7),.31)
-          pose.greeting={hand:0,weight:1,target:hand,high:false}
+          const hand=v(.23*j,1.61+.095*Math.sin(t*7),.31)
+          pose.greeting={hand:j===1?1:0,weight:1,target:hand,high:false}
           sign.position.copy(pos).add(hand.clone().multiplyScalar(a.body.scale.y).applyAxisAngle(v(0,1,0),rot))
           sign.rotation.set(0,rot,.09*Math.sin(7*t),'YXZ')
         }
@@ -110,7 +110,7 @@ function flip(view,g,t){
   const actor=cast(view,g,g.half,g.hitter,'bat')
   place(actor,v(-side*.857,.01,.066),side*pi/2,t,{swing:.51+.49*smooth(t/.55),power:true,aim:[0,0]})
   const u=smooth((t-.42)/1.05)
-  actor.bat.position.y+=3.8*u*(1-u)-.92*u
+  actor.bat.position.y+=2.9*u*(1-u)-.92*u
   actor.bat.position.z+=1.24*u
   actor.bat.rotateZ(-pi*2.12*u)
   actor.bat.visible=u<.96
@@ -122,16 +122,17 @@ function souvenir(view,g,t){
   const mate=g.offense.roster.find(p=>p.id!==g.hitter.id)
   const center=v(...P(0,1.13,-.91))
   view.baseball.visible=true
-  view.baseball.scale.setScalar(.046)
+  view.baseball.scale.setScalar(.051)
   view.baseball.position.copy(center)
-  view.baseball.position.y+=.13*Math.sin(t*1.7)
+  view.baseball.position.y+=.09+.13*Math.sin(t*1.7)
+  view.baseball.position.addScaledVector(v(...P(.22,0,0)).sub(v(...P(0,0,0))),smooth((t-1.14)/.74)-.5)
   for(const j of [-1,1]){
     const a=cast(view,g,g.half,j===1?g.hitter:mate,j===1?'run':'lineup')
     const pos=v(...P(.67*j,.05,-.91))
     const dir=center.clone().sub(pos),yaw=Math.atan2(dir.x,dir.z)
     a.root.position.copy(pos);a.root.rotation.y=yaw
     const target=a.body.worldToLocal(view.baseball.position.clone())
-    target.z-=.046
+    target.z-=.084;target.y-=.049
     const weight=j<0?1-smooth((t-1.03)/.64):smooth((t-.19)/.72)
     place(a,pos,yaw,t,{greeting:{target,hand:j>0?0:1,weight},emotion:.83,talk:j<0?.66:.12})
   }
@@ -148,12 +149,12 @@ export function insert(view,g,dt){
   const big=p?.outs>1||p?.robbed||p?.runs>=2
   const toss=p?.homer&&g.hitter.celebration==='Bat toss'
   const gift=p?.firstHomer&&!g.walkoff&&g.age>plateTime(g)+1.61
-  if(visit||gift||p?.homer&&t>=.48&&t<4.98||big&&!g.walkoff&&!p?.homer&&!p?.insideHomer&&t>.55&&t<2.51){
+  if(visit||gift||p?.homer&&t>=0&&t<4.98||big&&!g.walkoff&&!p?.homer&&!p?.insideHomer&&t>.55&&t<2.51){
     clear(view)
     if(visit)mound(view,g,g.age-1.3,dt,true)
     else if(gift)souvenir(view,g,g.age-plateTime(g)-1.61)
-    else if(toss&&t<1.92)flip(view,g,t-.48)
-    else if(p.homer&&t<3.11)mound(view,g,t-(toss?1.92:.48),dt,false)
+    else if(toss&&t<1.59)flip(view,g,t)
+    else if(p.homer&&t<3.11)mound(view,g,t-(toss?1.59:0),dt,false)
     else{
       benches(view,g,t-(p.homer?3.11:.55),!!(p.homer||p.runs))
       return true

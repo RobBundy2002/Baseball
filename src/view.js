@@ -269,7 +269,7 @@ export class View {
       const toss=returning?clamp((g.age-.18)/.94):0
       const returnFlight=returning?clamp((g.age-.697)/.79):0
       const showReturn=returning&&g.age>=.105
-      const zoneCam=g.replayAngle==='Zone'&&!g.pitchLab&&!live&&!g.baseline&&!g.reviewSide
+      const zoneCam=g.replayAngle==='Zone'&&!g.pitchLab&&!live&&!g.lineCam&&!g.freeze
       const plateView=zoneCam||!g.replay&&this.angle==='Behind plate'&&!showReturn&&!live
       if(g.replaySeek){this.trace=[];this.lastPlay=null}
       const replaySnap=g.replay&&(g.replaySeek||this.lastReplayAngle!==g.replayAngle)
@@ -300,6 +300,8 @@ export class View {
         this.shot(vec(s*18.2,1.6,-17.7),vec(s*22.89,1.15,-20.52),28)
       }else if(struck){
         this.shot(vec(2.55*batSide,1.64,-3.65),vec(-batSide*.55,1.03,0),Math.max(34,46/aspect))
+      }else if(after&&!g.replay&&!g.walkoff&&g.pitch?.framed&&g.age>.14&&g.age<1.36){
+        this.shot(vec(batSide*2.56,1.48,-2.37),vec(-.34*batSide,1.22,.55),31)
       }else if(after&&!g.replay&&!g.walkoff&&g.msg==='Strikeout'&&g.age>.31){
         this.shot(vec(2.22*batSide,1.62,-2.7),vec(-.59*batSide,1.35,0),30)
       }else if(after&&!g.cage&&!g.replay&&!g.walkoff&&p&&!p.homer&&g.age>1.42){
@@ -375,6 +377,12 @@ export class View {
             const side=p.angle<0?1:-1
             nextLook.set(Math.sin(a)*d,g.arc.height*.137,-Math.cos(a)*d)
             nextCam.copy(nextLook).add(vec(side*Math.cos(a)*d*1.47,d*1.12,side*Math.sin(a)*d*1.47))
+          }else if(g.replayAngle==='Director'&&!p.throw&&(p.dive||p.jump||p.catchIndex!=null)&&(!p.pickup||p.caught)){
+            const i=p.catchIndex??p.dive?.index??p.jump.index
+            const [fx,fz]=g.fielders[i]
+            cut='glove'+i
+            nextCam.set(fx+(fx<0?6:-6),3.67,fz+7.4)
+            nextLook.set(fx+clamp(bp[0]-fx,-3,3)*.28,clamp(bp[1],.82,2.15),fz)
           }else if(g.replayAngle==='Outfield'){
             nextCam.set(-6,43,-111)
             nextLook.set(bp[0]*.9,Math.max(1,bp[1]),bp[2]*.94)
@@ -457,7 +465,7 @@ export class View {
           obj.position.x-=Math.cos(this.shoulder.yaw)*.66*overlap
           obj.position.z-=Math.sin(this.shoulder.yaw)*.66*overlap
         }
-        obj.visible=g.cage?i===0:plateView&&i===1?false:i!==1||!g.hitting||live&&!followThrough||!!g.replay||showReturn
+        obj.visible=g.cage?i===0:plateView&&i===1?false:i!==1||!g.hitting||live&&!followThrough||!!g.replay||showReturn||after&&g.pitch?.framed
         if(!obj.visible&&g.cage)continue
         obj.scale.setScalar(live&&!following&&!g.cage?fieldScale:1)
         // Shorten the set with runners on. Follow-through and recovery use
@@ -546,12 +554,12 @@ export class View {
         const unmask=i===1&&live&&(p.foul||p.dropped)?smooth(playTime/.37):0
         const pivot=live&&p.pivot?.index===i?Math.sin(PI*clamp((playTime-p.pivot.at)/.41)):0
         const calling=live&&p.callOff?.index===i?Math.sin(PI*clamp((playTime-p.callOff.at)/.64)):0
-        const bare=live&&(p.holder===i?p.pickup?.bare:p.selected===i&&i<6&&i!==1&&p.ground&&p.speed<17&&!p.throw)
+        const bare=live&&(p.holder===i?p.pickup?.bare:p.selected===i&&i<6&&i!==1&&p.ground&&(p.rollSpeed??p.speed)<10.5&&!p.throw)
         const sliding=dive&&p.dive.low&&!p.dive.backhand
         if(pivot)obj.position.y+=pivot*.19
         const chat=!live&&readyTime>=0&&i>=2&&i<=4&&!!g.on[i-2]&&g.balls+g.strikes>0
         if(chat)obj.rotation.y=face(loc,bases[i-1])
-        o.pose(t,{talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
+        o.pose(t,{replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage
@@ -620,7 +628,7 @@ export class View {
         const sprint=g.active&&meters!=null&&!peel&&!run.out&&!p.dash
           ?{meters,pace,top:run.rate*27.432,bank,scale:runner.root.scale.y,brake:smooth(1-Math.abs(run.goal-pos)/.096)}:null
         if(!live&&readyTime>=0&&i>0&&g.balls+g.strikes>0)runner.root.rotation.y=face(bases[i],g.fielders[i+1])
-        runner.pose(t,{talk:readyTime>=0&&i>0&&g.balls+g.strikes>0?.65:0,breeze,sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
+        runner.pose(t,{replay:g.replay,talk:readyTime>=0&&i>0&&g.balls+g.strikes>0?.65:0,breeze,sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
         if(!following&&!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
           this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))
         }
@@ -652,7 +660,7 @@ export class View {
             Math.max(.042,span*.006):Math.max(.042,span*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)
         if(g.contactCam){
-          const crush=.22*smooth(1-Math.abs(g.impactOffset)/.026)
+          const crush=.14*smooth(1-Math.abs(g.impactOffset)/.026)
           o.scale.set(ballRadius*(1+crush*.53),ballRadius*(1+crush*.53),ballRadius*(1-crush))
         }
         const rolling=live&&p.ground&&!p.dash&&!p.throw&&carrier<0

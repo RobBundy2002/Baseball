@@ -90,7 +90,7 @@ export class Replay {
       clip.verdict=g.escape||g.stealResult||g.msg
       const p=g.play
       clip.stats=p&&!p.dash?[Math.round(p.speed*2.237)+' MPH',Math.round(p.launch)+'°',p.rangeFeet+' FT projected'].join(' · '):''
-      clip.spectacular=!!(p?.robbed||p?.caught&&(p.dive||p.jump)||p?.outs>1||p?.pickup?.scoop&&p.outs)
+      clip.spectacular=!!(p?.robbed||p?.caught&&(p.dive&&p.dive.index===p.catchIndex||p.jump&&p.jump.index===p.catchIndex)||p?.outs>1||p?.pickup?.scoop&&p.outs)
       clip.recap=p?.outs>1?'roundup-5':p?.caught?'roundup-6':p?.homer?'roundup-7':null
       clip.rank=g.walkoff?15:p?.homer||p?.insideHomer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:clip.spectacular?7:p?.dive?5:g.msg==='Strikeout'?3:1
       clip.scoreline=g.teams.map((team,i)=>team.id+' '+g.runs[i]).join(' · ')
