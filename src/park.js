@@ -7,6 +7,7 @@ import {roofMascot} from './park-mascot.js'
 import * as T from 'three'
 import {populate} from './crowd.js'
 import {parkPeople} from './park-people.js'
+import {nationalColors} from './colors.js'
 import {blueprint,pavilion,celebration,sunCycle,showers} from './park-venue.js'
 import {scoreboard,sponsorPanels,parkSponsors} from './stadium-graphics.js'
 import { fence } from './data/teams.js'
@@ -386,8 +387,9 @@ export function ballpark(team,time){
   root.userData.boardReady=board.ready
   sign(boardX,boardY,boardZ+.9,boardW,boardH,0,board.texture,true)
   // Home colors flank the league pennant. Move the free edge in the wind.
+  const flyColors=nationalColors(root,boardZ,cylinder,put)
   const pennants=[]
-  for(let i=-1;i<=1;i++){
+  for(const i of [-1,1]){
     cylinder('#bcc9ce',boardX+i*13,boardY+12.5,boardZ,.15,7)
     const map=canvasTex(192,96,c=>{
       c.fillStyle=i?hue:white;c.fillRect(0,0,192,96)
@@ -411,7 +413,7 @@ export function ballpark(team,time){
     staff(t,game,economy);fireworks(game);mascot(t,game)
     const gust=breeze(t,team.seed,cloud)
     wind.value.set(gust.phase,gust.strength)
-    streamers(gust)
+    flyColors(gust);streamers(gust)
     pennants.forEach((pos,j)=>{
       for(let k=0;k<pos.count;k++){
         const u=(k%11)/10,phase=gust.phase-u*6.8+j*.38

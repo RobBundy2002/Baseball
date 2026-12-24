@@ -1,3 +1,4 @@
+import {flagShot} from './colors.js'
 import {rotundaCenter} from './rotunda.js'
 import {Vector3} from 'three'
 import {teams} from './data/teams.js'
@@ -7,7 +8,7 @@ import {turfCut} from './turf.js'
 import {times} from './park.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag']
 const vector=a=>new Vector3(...a)
 export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
   const slide=Math.sin(t*.16)
@@ -21,6 +22,7 @@ export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
     const {P}=pens.find(b=>b.side===1)
     return frame(P(2.4+slide*.65,3.16,3.94),P(-8.53,1.14,2.02),27)
   }
+  if(angle===10)return flagShot(cf,t,aspect)
   if(angle===9)return frame([34+slide*3,27,-cf+34],[45,26,-cf-14],38,46)
   if(angle===6)return frame([-24+slide*2,28,-79],rotundaCenter,28,35)
   if(angle===7||angle===8){
