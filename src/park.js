@@ -45,10 +45,10 @@ export function ballpark(team,time){
         vec3 moisture=mix(vec3(1.,.89,.8),vec3(.55,.64,.72),cover);
         c=mix(c,mix(moisture,vec3(.13,.18,.34),night),smoothstep(.45,.72,cloud+cover*.135)*.68*smoothstep(.01,.08,y));
         c+=vec3(1.,.71,.4)*(pow(s,18.)*.44+pow(s,290.)*.75+smoothstep(.99973,.99985,s)*3.)*(1.-night);
-        if(night>.5){
+        if(night>.02){
           vec2 skyUV=d.xy/(.2+abs(d.z));
           float star=hash(floor(skyUV*340.+offset));
-          c+=vec3(smoothstep(.99925,1.,star)*smoothstep(.12,.42,y))*(1.-cover);
+          c+=vec3(smoothstep(.99925,1.,star)*smoothstep(.12,.42,y))*(1.-cover)*night;
           if(polar>.5){
             float wave=d.x*6.+drift.x*.28;
             float v=y-.29-.05*sin(wave)-.055*sin(wave*1.83);
@@ -406,7 +406,7 @@ export function ballpark(team,time){
     crowdMotion(t,cheer,game,economy)
     const cloud=root.userData.cover=daylight(t,game)
     passing(t,economy)
-    for(const glow of glows)glow.material.opacity=night?.85:.41+.42*sky.material.uniforms.night.value+.09*cloud
+    for(const glow of glows)glow.material.opacity=night?.85:.16+.76*sky.material.uniforms.night.value+.09*cloud
     root.userData.wet=weather(t,cloud,economy)
     staff(t,game,economy);fireworks(game);mascot(t,game)
     const gust=breeze(t,team.seed,cloud)

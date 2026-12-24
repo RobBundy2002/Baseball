@@ -133,7 +133,7 @@ export function pavilion(team,cf,{box,cylinder,beam,put,night}){
 export function sunCycle(sky,key,fill,rim,fog,team,time){
   const uniforms=sky.material.uniforms
   const firstSky=uniforms.hi.value.clone(),firstHorizon=uniforms.lo.value.clone()
-  const twilight=new T.Color('#192954'),amber=new T.Color('#da6e63')
+  const twilight=new T.Color('#101835'),amber=new T.Color('#e98155'),afterglow=new T.Color('#324975'),moon=new T.Color('#d5e5ff')
   const startKey=key.color.clone(),warm=new T.Color('#ffbf87')
   const haze=fog.color.clone(),clouds=new T.Color('#9aaec0')
   const seed=team.seed%231
@@ -141,7 +141,8 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
   const stormy=['forest','bay','bayou','lake','arctic','coast','tropical','island'].includes(team.biome)
   return function update(t,g){
     const elapsed=g?.time??t
-    const clock=g?Math.min(1,.7*elapsed/520+.3*((g.inning-1)+g.half*.5)/(g.opts?.innings||9)):0
+    const progress=g?((g.inning-1)+g.half*.5+(g.outs||0)/6)/(g.opts?.innings||9):0
+    const clock=g?Math.min(1,Math.max(elapsed/650,progress*1.24)):0
     const front=.5+.3*Math.sin(elapsed*.037+seed)+.2*Math.cos(elapsed*.097+seed)
     const cloud=front*(dry?.28:stormy?.94:.68)
     const dusk=time===0?clock:time===1?clock*.23:0
@@ -150,15 +151,18 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     if(uniforms.night)uniforms.night.value=time===2?1:time===0?dusk*dusk:0
     key.shadow.intensity=1-.42*cloud-.26*dusk
     uniforms.hi.value.copy(firstSky).lerp(twilight,dusk).lerp(clouds,cloud*.22)
-    uniforms.lo.value.copy(firstHorizon).lerp(amber,dusk)
+    const after=Math.max(0,(dusk-.46)/.54)
+    uniforms.lo.value.copy(firstHorizon).lerp(amber,Math.min(1,dusk*2.4)).lerp(afterglow,after)
     if(time!==2){
       uniforms.sun.value.set(time===0?-.32+clock*.42:.5-.58*clock,time===0?.115-clock*.221:.65-clock*.31,-1).normalize()
       key.position.set(-34+clock*58,time===0?35-clock*21:74-clock*30,25-clock*17)
-      key.color.copy(startKey).lerp(warm,dusk)
+      key.color.copy(startKey).lerp(warm,dusk).lerp(moon,after)
+      key.position.y+=after*46
     }
     key.intensity=time===2?1.44:2.05*(1-cloud*.48-dusk*.22)
     fill.intensity=(time===2?1.04:1.95)*(1-dusk*.2)
     rim.intensity=time===2?1.39:1.3-cloud*.42+dusk*.48
+    if(time===0)rim.color.set(0xffb267).lerp(moon,after)
     fog.density=(time===2?.0037:.00335)+cloud*.0009
     fog.color.copy(haze).lerp(clouds,time===2?cloud*.05:cloud*.39).lerp(twilight,dusk*.49)
     return cloud
