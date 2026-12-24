@@ -32,13 +32,13 @@ export function restore(raw,sound){
 const prefix='slb:game:1:'
 const key=g=>prefix+(g.opts.franchise?g.opts.franchiseSlot??0:'exhibition')
 export function saveGame(g){
-  if(g.opts.practice||g.phase==='final')return false
+  if(g.opts.multiplayer||g.opts.practice||g.phase==='final')return false
   try{localStorage.setItem(key(g),snapshot(g))}catch{return false}
   try{localStorage.setItem('slb:recent-game',key(g))}catch{}
   return true
 }
 export function discardGame(g){
-  if(g.opts.practice)return
+  if(g.opts.multiplayer||g.opts.practice)return
   try{localStorage.removeItem(key(g))}catch{}
 }
 export function availableGames(canResume,sound){

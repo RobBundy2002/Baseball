@@ -10,12 +10,15 @@
     "test": "node --test",
     "test:visual": "node scripts/browser-check.mjs visual",
     "benchmark": "node scripts/browser-check.mjs benchmark",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "dev:multiplayer": "npm run build && node server.js",
+    "start": "node server.js"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "playwright": "1.64.1",

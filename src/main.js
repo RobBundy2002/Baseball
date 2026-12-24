@@ -12,6 +12,8 @@ import {analysisCall,micLine} from './telecast-data.js'
 import {classic} from './data/parks.js'
 let heritage=''
 import {teams} from './data/teams.js'
+import {connectLobby,sendRoom,closeRoom,holdKeys,onlineGame,updateGame} from './multiplayer.js'
+import './multiplayer.css'
 import {arrange,positionAt} from './lineup.js'
 import {editLineup} from './lineup-editor.js'
 import './lineup.css'
@@ -71,7 +73,7 @@ const keycap=k=>{
 }
 const announce=(index,force=false)=>{if(!muted&&config.announcer)booth.call(index,force)}
 const btn=(a,title,html,cl='')=>'<button type="button" class="'+cl+'" data-action="'+a+'" aria-label="'+title+'" title="'+title+'">'+html+'</button>'
-const tools=()=>btn('help','How to play',icon('controls')+'<span>Controls</span>','help')+btn('sound',muted?'Enable sound':'Mute sound',icon(muted?'mute':'sound'))+btn('full','Toggle fullscreen',icon('expand'))
+const tools=()=>(game?.opts.multiplayer?'':btn('help','How to play',icon('controls')+'<span>Controls</span>','help'))+btn('sound',muted?'Enable sound':'Mute sound',icon(muted?'mute':'sound'))+btn('full','Toggle fullscreen',icon('expand'))
 const levels=['Rookie','Pro','All-Star']
 const exhibition={...savedKits(),away:teams[1],home:teams[46],user:0,level:0,innings:9,time:0}
 let opts=exhibition,replay=new Replay(),seasonResult
@@ -174,6 +176,7 @@ function mainMenu(first=false){
   homeScreen=launchMenu(ui,view,opts,saves,first,tools)
 }
 function resetMenu(){
+  closeRoom();roomBusy=false;pointerAim=null
   delete ui.dataset.station
   leaveHome()
   opts=exhibition
@@ -190,7 +193,7 @@ function setup(){
   ui.innerHTML=`<div class="menu">
   <header>${btn('home','Main menu',icon('prev')+' Main menu','menu-back')}<div class="toolbar">${btn('season','Franchise',icon('trophy')+'Franchise','season-link')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
   <div class="stage">
-    <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('career','Batter career','Career')}${btn('derby','Home Run Derby','Derby')}${btn('training','Open practice and tutorial','Practice')}${btn('kits','Choose uniforms','Uniforms')}${btn('leaders','League leaders','Leaders')}${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
+    <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('multiplayer','Host or join a lobby','Play with a friend','friend-mode')}${btn('career','Batter career','Career')}${btn('derby','Home Run Derby','Derby')}${btn('training','Open practice and tutorial','Practice')}${btn('kits','Choose uniforms','Uniforms')}${btn('leaders','League leaders','Leaders')}${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
     <div class="matchup">
       ${teamPanel(0)}
       <div class="center"><strong>${isRivalry(opts)?'Rivals':'VS'}</strong>
@@ -223,6 +226,107 @@ function showOverlay(name,markup){
   music.stop()
   clips.crowd.pause()
 }
+let roomCode='',roomHost=false,roomBusy=false,inviteBase=''
+function openLobby(){
+  const away=opts.away,home=opts.home
+  showOverlay('multiplayer',`<div class="sheethead"><h2>Play with a friend</h2>${closeButton()}</div>
+    <div class="room-teams">${logo(away)}<div><small>${opts.innings} innings · You play ${opts.user?'home':'away'}</small>
+      <strong>${away.state} at ${home.state}</strong>${home.stadium}</div>${logo(home)}</div>
+    <p>Host this matchup with league rosters. Your friend plays the other team.</p>
+    <div id="room-actions">${btn('lobby-host','Host a lobby','Host lobby','primary')}
+    <div class="room-join"><label for="lobby-code">Have a code?</label>
+      <input id="lobby-code" maxlength="5" placeholder="ABCDE" autocomplete="off" spellcheck="false">
+      ${btn('lobby-join','Join lobby','Join lobby')}</div></div>
+    <div id="room-wait" hidden><small>Room code</small><strong id="room-code"></strong>${btn('lobby-copy','Copy invite','Copy invite')}</div>
+    <p id="lobby-status" role="status"></p><div id="lobby-launch"></div>`)
+  $('#lobby-code').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lobbyConnect('guest')}}
+}
+function lobbyConnect(kind){
+  const code=$('#lobby-code').value.trim().toUpperCase()
+  const {user,level,innings,time}=opts
+  if(kind==='guest'&&!/^[A-HJ-NP-Z2-9]{5}$/.test(code)){
+    $('#lobby-status').textContent='Enter the five characters from your friend’s invite.'
+    return
+  }
+  $('#lobby-status').textContent='Connecting…'
+  $('#room-actions').hidden=true
+  connectLobby(kind==='host'?{type:'host',options:{away:opts.away.id,home:opts.home.id,user,level,innings,time}}:
+    {type:'join',code},roomMessage)
+}
+function roomMessage(m){
+  if(m.type==='start'){
+    leaveHome();hide();clearTimeout(parkTimer)
+    game=onlineGame(m,sound);opts=game.opts
+    roomBusy=true;pointerAim=null;steps=loading=0;dirty=-1;hs=0;scene=null
+    keys.clear();replay=new Replay();seasonResult=undefined
+    deliveryCalled=lastAtBat=null;called=entryKey=introduced=''
+    pitchers=game.teams.map(t=>t.roster[9].id)
+    tuneIn();eventTitle='Private game · '+roomCode
+    view.pregame=null;view.setPark(opts.home,opts.time)
+    ui.innerHTML='<div class="pregame"><h2>Joining the field…</h2></div>'
+    sound('crowd')
+    sendRoom({type:'ready'})
+    return
+  }
+  if(m.type==='state'){
+    if(game?.opts.multiplayer)updateGame(game,m)
+    return
+  }
+  if(m.type==='status'&&game?.opts.multiplayer){
+    const own=m.paused.includes(opts.user)
+    roomBusy=m.missing||m.loading||m.paused.length>0
+    if(!roomBusy){
+      if(overlay==='roomPause')hide()
+      dirty=-1;last=performance.now()
+    }else{
+      const title=m.reconnecting?'Reconnecting…':m.missing?'Waiting for your friend':m.loading?'Loading the ballpark…':own?'Game paused':'Your friend paused'
+      showOverlay('roomPause',`<h2>${title}</h2><p>Room ${roomCode}${m.missing?' · Holding your spot for 45 seconds':''}</p>
+        <div class="actions">${own?btn('lobby-resume','Resume game','Resume','primary'):''}${btn('menu','Leave game','Leave game')}</div>`)
+    }
+    return
+  }
+  if((m.type==='ended'||m.type==='error')&&game?.opts.multiplayer){
+    if(game.phase==='final')return
+    roomBusy=true
+    showOverlay('roomPause','<h2>Room closed</h2><p id="room-ended"></p>'+btn('menu','Main menu','Main menu','primary'))
+    $('#room-ended').textContent=m.message
+    return
+  }
+  if(overlay!=='multiplayer')return
+  const status=$('#lobby-status')
+  if(m.type==='joined'){
+    inviteBase=m.inviteBase||''
+    roomCode=m.code;roomHost=m.side===m.options.user
+    $('#room-wait').hidden=false
+    $('#room-code').textContent=roomCode
+    const {away,home,innings}=m.options
+    const club=id=>teams.find(t=>t.id===id)
+    $('.room-teams').innerHTML=`${logo(club(away))}<div><small>${innings} innings · You play ${m.side?'home':'away'}</small>
+      <strong>${club(away).state} at ${club(home).state}</strong>${club(home).stadium}</div>${logo(club(home))}`
+    $('.room-teams + p').hidden=true
+  }else if(m.type==='lobby'){
+    status.textContent=m.full?(roomHost?'Your friend joined. You’re ready to play.':'Waiting for the host to start…'):'Share the code with your friend on the same server.'
+    $('#lobby-launch').innerHTML=m.full&&roomHost?btn('lobby-start','Start multiplayer game','Start game','primary'):''
+  }else if(m.type==='error'||m.type==='ended'){
+    openLobby();$('#lobby-status').textContent=m.message
+  }
+}
+function roomPause(){
+  if(game?.phase==='final')return
+  keys.clear();holdKeys(keys);sendRoom({type:'pause',value:true})
+}
+async function copyInvite(){
+  const url=new URL(inviteBase||location.href)
+  url.search='';url.hash=''
+  url.searchParams.set('room',roomCode)
+  const local=['127.0.0.1','localhost','[::1]'].includes(url.hostname)
+  const invite=local?roomCode:url.href
+  const status=$('#lobby-status')
+  try{
+    await navigator.clipboard.writeText(invite)
+    status.textContent=local?'Code copied. Other devices need the server’s network address.':'Invite link copied.'
+  }catch{status.textContent=invite}
+}
 function hide(){
   if(overlay==='weekly'){clearTimeout(weeklyTimer);booth.stop()}
   $('dialog')?.close()
@@ -230,6 +334,9 @@ function hide(){
   if(game&&game.phase!=='final')sound('crowd')
 }
 function closeOverlay(){
+  if(overlay==='multiplayer')closeRoom()
+  if(overlay==='roomPause')return sendRoom({type:'pause',value:false})
+  if(game?.opts.multiplayer)return hide()
   if(overlay==='lesson'||overlay==='round'||overlay==='round derby-draw'){hide();mainMenu();return}
   if(['helpSheet','playSettings','dugout','boxscore','videoBoard'].includes(overlay)&&game&&game.phase!=='final'){pause();return}
   hide()
@@ -310,7 +417,12 @@ function boxScore(){
 }
 function handleFeature(a){
   if(special.handle(a))return true
-  if(a==='rivals'){
+  if(a==='multiplayer'){openLobby()}
+  else if(a==='lobby-host'||a==='lobby-join')lobbyConnect(a==='lobby-host'?'host':'guest')
+  else if(a==='lobby-start')sendRoom({type:'start'})
+  else if(a==='lobby-copy')copyInvite()
+  else if(a==='lobby-resume')sendRoom({type:'pause',value:false})
+  else if(a==='rivals'){
     const club=opts[slot(opts.user)]
     opts[slot(1-opts.user)]=teams.find(t=>t.id===rival(club.id))
     setup()
@@ -439,6 +551,7 @@ function lineScore(){
   return '<div class="scroll"><table><thead><tr><th>Club</th>'+Array.from({length:cols},(_,n)=>'<td>'+(n+1)+'</td>').join('')+'<th>R</th><th>H</th><th>E</th></tr></thead><tbody>'+game.score.map(row).join('')+'</tbody></table></div>'
 }
 function pause(){
+  if(game?.opts.multiplayer)return roomPause()
   if(!game||loading||scene||game.phase==='final')return
   showOverlay('paused',`<div class="sheethead"><h2>Game paused</h2>${closeButton()}</div>
     <p>${game.label} · ${opts.home.stadium}</p>${lineScore()}
@@ -503,9 +616,9 @@ function finish(){
     recordHistory(game)
     discardGame(game);clips.crowd.pause();sound('cheer')
     if(opts.championship)announce('calls-39',true)
-    seasonResult=opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
+    seasonResult=opts.multiplayer?'Private game':opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
     if(opts.championship)return beginScene('ceremony')
-    if(!opts.practice)return beginInterview()
+    if(!opts.practice&&!opts.multiplayer)return beginInterview()
   }
   const who=game.runs[1]>game.runs[0]?1:0,team=game.teams[who]
   const star=starOfGame(game)
@@ -513,7 +626,7 @@ function finish(){
     <span>${who===opts.user?'Victory':'Defeat'} · Final / ${game.inning}</span><h1>${team.nickname} win!</h1>
     <div class="star"><small>Player of the game</small><strong>${star.player.name}</strong><span>${star.summary}</span></div>
     ${lineScore()}${seasonResult?'<strong>'+seasonResult+'</strong>':''}
-    <div class="actions">${opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${btn('interview','Postgame interview','Interview')}${btn('box','Box score','Box score')}${btn('menu','Main menu','Main menu')}</div></div>`
+    <div class="actions">${opts.multiplayer?'':opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${opts.multiplayer?'':btn('interview','Postgame interview','Interview')}${btn('box','Box score','Box score')}${btn('menu','Main menu','Main menu')}</div></div>`
 }
 
 function dugout(){
@@ -657,7 +770,7 @@ function hud(){
   const hitter=g.hitter,pitcher=g.pitcher
   const runs=visibleRuns(g)
   const score=g.teams.map((t,i)=>`<div class="scoreline${g.half===i?' batting':''}" style="${teamStyle(t)}">
-    ${logo(t)}<b>${t.id}</b><small>${opts.user===i?'YOU':'CPU'}</small><strong>${runs[i]+(g.active&&i===g.half?p.runs:0)}</strong></div>`).join('')
+    ${logo(t)}<b>${t.id}</b><small>${opts.user===i?'YOU':opts.multiplayer?'P2':'CPU'}</small><strong>${runs[i]+(g.active&&i===g.half?p.runs:0)}</strong></div>`).join('')
   const bases=g.on.map(r=>'<i class="'+(r?'occupied':'')+'"></i>').join('')
   const counts=`<div class="counts">
     <div class="pitch-tally"><small>Pitch count</small> ${g.score[1-g.half].stint}</div>
@@ -723,12 +836,12 @@ function hud(){
     }
   }else if(g.hitting){
     const ready=g.phase==='ready'
-    action=ready?'Pitch incoming':g.swing?g.swing.bunt?'Bunt':'Swing':opts.level===0?'Swing on green':'Track the pitch'
+    action=ready?opts.multiplayer?'Waiting for pitch':'Pitch incoming':g.swing?g.swing.bunt?'Bunt':'Swing':opts.level===0?'Swing on green':'Track the pitch'
     sub='Pitching · '+pitcher.name
     guide=instruction('Mouse / WASD','Aim')+instruction('Space','Swing')+instruction('X','Power')+instruction('B','Bunt')
     if(g.stealBase)guide+=instruction('E',g.steal?'Cancel steal':'Steal '+atBase[g.stealBase+1])
     if(g.stealBase&&ready)sub='Lead '+Math.round(g.lead/.3048)+' ft · '+keyLabel('z')+' / '+keyLabel('c')+' adjust'
-    control=ready?'<div class="pitch-clock"><span>Automatic pitch</span><progress max="1"></progress></div>':btn('action','Swing','Swing','primary compact')
+    control=ready&&opts.multiplayer?'<strong>Live · '+roomCode+'</strong>':ready?'<div class="pitch-clock"><span>Automatic pitch</span><progress max="1"></progress></div>':btn('action','Swing','Swing','primary compact')
     if(g.swing&&!g.swing.bunt)guide=instruction('C','Check swing')
     if(ready&&g.on[0]&&g.on[1]&&!g.on[2])guide+=instruction('D','Double steal')
     if(g.steal)center='<div class="steal-sign">'+(g.doubleSteal?'Double steal':'Stealing '+atBase[g.steal+1])+'</div>'
@@ -757,7 +870,7 @@ function hud(){
 function refresh(){
   if(dirty!==game.revision)hud()
   if(scene)return
-  if(game.hitting&&game.phase==='ready')$('.pitch-clock progress').value=clamp(game.age/game.autoDelay)
+  if(!opts.multiplayer&&game.hitting&&game.phase==='ready')$('.pitch-clock progress').value=clamp(game.age/game.autoDelay)
   if(game.phase==='meter')$('.meter b').style.left=(game.meter*100)+'%'
   if(game.active&&!opts.practice){
     const p=game.play
@@ -827,6 +940,11 @@ function press(k){
   if(replay.playing){if(['r','escape',' '].includes(k))endReplay();return}
   if(scene){if(k===' '||k==='escape')endScene();return}
   if(loading){if(k===' ')resumeFromIntro();return}
+  if(opts.multiplayer){
+    if(k==='escape'||k==='p')return roomPause()
+    if(!roomBusy)sendRoom({type:'press',key:k})
+    return
+  }
   if(k==='r')return startReplay()
   if(k==='t')return dugout()
   if(k==='escape'||k==='p')pause()
@@ -891,6 +1009,7 @@ document.addEventListener('click',e=>{
     return playClip(replay.highlights[index])
   }
   if(a==='skip-replay')return endReplay()
+  if(a==='big-board'&&game?.opts.multiplayer)return roomPause()
   if(a==='big-board'&&game){
     const canvas=view.park.userData.boardCanvas
     showOverlay('videoBoard',`<div class="sheethead"><h2>${opts.home.stadium}</h2>${closeButton()}</div><div class="stadium-screen"></div>`)
@@ -917,6 +1036,7 @@ document.addEventListener('click',e=>{
     return
   }
   if(a.startsWith('sub')&&game?.substitute(+a.slice(3))){hide();return}
+  if(a==='help'&&game?.opts.multiplayer)return roomPause()
   if(a==='help')return help()
   if(a==='close')return closeOverlay()
   if(a==='pause')return pause()
@@ -942,6 +1062,7 @@ document.addEventListener('click',e=>{
   }
   if(a.startsWith('runner-')&&game?.active&&game.hitting){
     const index=Number(a.slice(7))
+    if(opts.multiplayer)return sendRoom({type:'focus',index:index===game.play.focus?-1:index})
     game.focusRunner(index===game.play.focus?-1:index)
     return
   }
@@ -1045,10 +1166,15 @@ window.addEventListener('keydown',e=>{
   }
 })
 window.addEventListener('keyup',e=>keys.delete(code(e)))
-window.addEventListener('blur',()=>{keys.clear();if(!overlay&&!replay.playing)pause()})
+window.addEventListener('blur',()=>{keys.clear();if(game?.opts.multiplayer)return holdKeys(keys);if(!overlay&&!replay.playing)pause()})
+let pointerAim
 const pointer=e=>{
   if(!game||loading||overlay||replay.playing||!view?.screen||game.play||e.target.closest('button'))return
-  game.aimAt(...view.aim(e.clientX,e.clientY))
+  const [x,y]=view.aim(e.clientX,e.clientY)
+  if(opts.multiplayer){
+    pointerAim={type:'aim',x,y}
+    if(e.type==='pointerdown'){sendRoom(pointerAim);pointerAim=null}
+  }else game.aimAt(x,y)
 }
 canvas.addEventListener('pointermove',pointer)
 canvas.addEventListener('pointerdown',e=>{
@@ -1091,6 +1217,7 @@ function frame(now){
     view.render(Object.assign(Object.create(game),{[scene.type]:value}),game.time+age,dt)
     return
   }
+  if(game?.phase==='loading')return
   if(game&&!clips.crowd.paused){
     const pre=view.pregame
     const swell=pre?.side===1?(pre.part==='team'?.55:pre.featured?.64*Math.exp(-((pre.age-3.58)**2)/.42):0):0
@@ -1178,6 +1305,15 @@ function frame(now){
     $('.progress b').style.width=loading*100+'%'
     if(loading>=1)resumeFromIntro()
   }
+  if(game?.opts.multiplayer){
+    if(roomBusy||game.phase==='loading')return
+    holdKeys(new Set([...keys,...priorPad]))
+    if(pointerAim){sendRoom(pointerAim);pointerAim=null}
+    if(game.pitchStarted){music.fadeOut(420);game.pitchStarted=false}
+    refresh()
+    view.render(game,game.time,dt)
+    return
+  }
   if(game&&!loading){
     previewHitter(game)
     const held=priorPad.size?new Set([...keys,...priorPad]):keys
@@ -1214,7 +1350,10 @@ async function boot(){
     const search=new URLSearchParams(location.search)
     const park=search.get('park')
     const club=teams.find(t=>t.id===park)
-    if(club){
+    if(search.has('room')){
+      setup();openLobby();$('#lobby-code').value=search.get('room').slice(0,5).toUpperCase()
+      $('#lobby-status').textContent='Select Join lobby to accept this invite.'
+    }else if(club){
       clearTimeout(parkTimer);overlay='tour'
       openTour(ui,view,club,opts.time,mainMenu,search.get('view')==='downtown'?13:club.id==='VA'?6:0)
     }else mainMenu(true)

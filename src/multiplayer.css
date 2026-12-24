@@ -1,0 +1,15 @@
+.mode-picker .friend-mode{color:var(--lime);border:1px solid currentColor}
+dialog.multiplayer{width:min(540px,94vw)}
+.multiplayer .sheet,.roomPause .sheet{padding:clamp(18px,4vw,34px)}
+.room-teams{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#071625;padding:18px 12px;border:1px solid #ffffff24;border-radius:12px;text-align:center;margin:12px 0}
+.room-teams .mascot{width:clamp(42px,8vw,72px);height:auto}
+.room-teams small,#room-wait small,.room-join label{color:#add0ee;text-transform:uppercase;font-weight:700;letter-spacing:.09em}
+.room-teams strong{display:block;font:italic 900 clamp(19px,3vw,28px)/1.1 var(--display);text-transform:uppercase;margin:5px 0}
+.room-join{display:grid;grid-template-columns:1fr auto;gap:10px;border-top:1px solid #ffffff26;padding-top:18px;margin-top:18px;align-items:center}
+.room-join label{grid-column:1/-1;font-size:13px}
+.room-join input{width:100%;min-width:0;padding:10px 15px;border:1px solid #fff5;background:#071625;border-radius:8px;color:white;font:700 20px monospace;letter-spacing:.19em;text-transform:uppercase}
+#room-wait{text-align:center;padding:16px 0}
+#room-code{display:block;font:900 54px/1.25 var(--display);letter-spacing:.2em;color:var(--lime)}
+.multiplayer .primary{width:100%;justify-content:center}
+#lobby-status{overflow-wrap:anywhere;color:#cfecff}
+.multiplayer [hidden]{display:none}

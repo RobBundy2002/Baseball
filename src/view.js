@@ -129,7 +129,14 @@ export class View {
     this.fielders=g.fielders.map((_,i)=>add(i===0?'pitch':i===1?'catch':'glove',g.defender(i),g.defense,i<2||!!g.featured?.has(i)))
     this.batter=add('bat',g.hitter,g.offense)
     if(!g.replay)g.bodyTrace=pitch=>intersectBatter(this.batter,pitch)
-    this.runners=[g.hitter,...g.on].map(r=>r?add('run',r,g.offense,!!g.replay||g.hitting):null)
+    this.runners=[g.hitter,...g.on].map((r,i)=>{
+      // A result may already have moved players to their destination bases.
+      const person=g.play?.runners.find(run=>run.start===i)?.player??r
+      if(!person)return null
+      const actor=add('run',person,g.offense,!!g.replay||g.hitting)
+      actor.runnerId=person.id
+      return actor
+    })
     for(const unused of previous.values())dispose(unused.root)
     this.rosterKey=this.lineupKey(g)
     this.lastHalf=g.half
@@ -583,8 +590,7 @@ export class View {
         const runner=this.runners[i]
         if(!runner)continue
         if(g.cage){runner.root.visible=false;continue}
-        const player=i?g.on[i-1]:g.hitter
-        const run=p?.runners.find(r=>r.player?.id===player?.id)
+        const run=p?.runners.find(r=>r.player.id===runner.runnerId)
         const stealing=i>0&&(i===g.steal||g.doubleSteal&&i===1)&&delivery
         const lead=i===g.stealBase&&i>0?(g.lead||0)/27.432:0
         const turn=live&&p.pivot?.start===i?clamp((playTime-p.pivot.at)/.52):-1
@@ -604,7 +610,7 @@ export class View {
           runner.root.position.x+=arc*(2-bag)
           runner.root.position.z-=arc*Number(bag===2)
         }
-        const dir=peel?mix(.52,-.91,smooth((playTime-run.outAt-2.4)/1.2)):slide?(p.dash?.pickoff?face(bases[run.slide.base],bases[run.slide.base-1]):face(bases[run.slide.base-1],bases[run.slide.base])):
+        const dir=turn>=0?face(bases[1],bases[2]):peel?mix(.52,-.91,smooth((playTime-run.outAt-2.4)/1.2)):slide?(p.dash?.pickoff?face(bases[run.slide.base],bases[run.slide.base-1]):face(bases[run.slide.base-1],bases[run.slide.base])):
           bank?face(runnerPosition(pos-.08),runnerPosition(pos+.08)):
           pace>.01?face(runnerPosition(pos),runnerPosition(clamp(pos+(run?.velocity<0?-.045:.045),0,4))):live?runner.root.rotation.y:face(bases[i],bases[i+1])
         const diff=dir-runner.root.rotation.y

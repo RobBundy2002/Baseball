@@ -106,6 +106,14 @@ npm run dev
 
 Open [the local game](http://127.0.0.1:5173/Baseball/) or use the address Vite prints if that port is taken. See [visual tests and performance benchmarks](scripts/README.md) for optional Playwright checks. Run `npm test` for rules and simulated game checks. Run `npm run build` and `npm run preview` to try the production bundle. A push to main runs the same tests and builds the GitHub Pages site. The base path is set in `vite.config.js`.
 
+### Play with a friend
+
+Run `npm run dev:multiplayer` after installing dependencies. Open [the multiplayer game](http://localhost:3001/Baseball/), choose **Play Now**, select both teams, innings and your side, then choose **Play with a friend → Host lobby**. Share the invite link or give your friend the server URL and five-character code. They choose **Join lobby** and the host selects **Start game**. On the same Wi-Fi, use the server computer's LAN address on the second device.
+
+The home side pitches first. Aim with the mouse or WASD. Press Space to start the meter and again to release. The other player swings with Space, X or B and controls runners after contact. Both players can pause with P. Keep the tab open through a brief disconnect. The server holds the game for 45 seconds and the browser retries automatically. Closing the game or restarting the server ends the room.
+
+The Node server runs one simulation per room using league rosters. Private matches start at the plate and skip the pregame, substitutions, instant replays and single-player saves. For internet play, run a single Node 24 instance with `npm ci`, `npm run build` and `npm start`. Route HTTPS and WebSocket upgrades for `/multiplayer` to the same port (default 3001 or `PORT`). Serve the game at `/Baseball/`. GitHub Pages only serves static files. To connect a separate static site to a hosted server, set `VITE_MULTIPLAYER_URL` to its full secure WebSocket URL before building.
+
 ### Private local defaults
 
 The loopback development server can load `~/.config/state-league-baseball/roster.json` outside the repository. The file is optional. Use club codes, positions, and fictional example data like this.
@@ -127,6 +135,6 @@ Reload the page after editing the file. Player defaults support `bats` and `thro
 
 Three.js draws the field, articulated players, uniforms, baseball, crowd and stadium scenery in real time. Each state has a seeded roster and ballpark configuration with its own name, dimensions, colors, seating and regional scenery. Parks share construction pieces. Club marks use original SVG illustrations with related mascot designs, a club palette and state initials. Barlow and Barlow Condensed are bundled through Fontsource. OpenAI Sound generated the effects, crowd ambience, 16 instrumental walk-ups, an additional relief entrance, park and team introductions and play-by-play clips. The game chooses recorded lines for the weather, matchup and live play. Sound levels and fades were adjusted for playback.
 
-This is a stylized 3D game. Steal outcomes, catches, tagging up, hit scoring, substitutions and CPU decisions are simplified. Ties start each extra half with a runner on second. Pitcher decisions favor the pitcher who recorded the most outs. Commentary is event-based and uses a limited set of prerecorded lines. There is no online multiplayer or cloud sync.
+This is a stylized 3D game. Steal outcomes, catches, tagging up, hit scoring, substitutions and CPU decisions are simplified. Ties start each extra half with a runner on second. Pitcher decisions favor the pitcher who recorded the most outs. Commentary is event-based and uses a limited set of prerecorded lines. Private matches require a running room server. Saves stay on the device.
 
 [See the visual feature checklist](VISUAL_IDEAS.md).
