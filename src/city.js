@@ -46,7 +46,7 @@ const designs={
   TX:['Lone Star Clock','clock',4,'#c98752'],
   UT:['Wasatch Capitol','dome',2,'#78979c'],
   VT:['Champlain Landing','light',1,'#b74837'],
-  VA:['Lawn Colonnade','arcade',7,'#913f32'],
+  VA:['University Grounds','grounds',0,'#913f32'],
   WA:['Sound Pavilion','wings',9,'#9cb7be'],
   WV:['Kanawha Capitol','dome',3,'#edb737'],
   WI:['Lakefront Wings','wings',14,'#f0eee2'],
@@ -54,11 +54,13 @@ const designs={
 }
 export function cityView(team,cf,side){
   const [name,style,n,color]=designs[team.id]
+  if(style==='grounds')return {name,style,x:0,z:-145,top:43}
   const x=-side*78,z=-cf-17
   const top=['steps','deco','glass'].includes(style)?38+n*3.5:style==='arcade'?28:style==='cactus'?31:style==='grain'?32:style==='clock'?36+n*1.8:style==='dome'?46:style==='balloon'?50:42
   return {x,z,name,style,n,color,top}
 }
 export function cityModel(site,{box,put,beam,cylinder,night}){
+  if(site.style==='grounds')return // The Rotunda and Chapel are modeled separately.
   const {x,z,n,style,color}=site
   const ivory='#eddfc5',slate='#263546',bronze='#a86543',green='#3c7865'
   const lit=night?'#ffe8ab':'#6d8b99'

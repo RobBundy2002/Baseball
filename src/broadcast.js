@@ -75,7 +75,7 @@ export function createBooth(){
     const token=++generation
     const keys=Array.isArray(index)?index:[index]
     const pa=typeof keys[0]==='string'&&keys[0].startsWith('lineupPASolo-')
-    const home=pa&&keys[0]!=='lineupPASolo-0'
+    const home=pa&&keys[0]!=='lineupPASolo-0'||keys[0]==='visitor-11'
     const data=await Promise.all(keys.map(fetchClip))
     if(token!==generation||data.some(clip=>!clip))return
     last=index

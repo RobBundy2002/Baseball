@@ -80,6 +80,7 @@ export class Game {
     if(this.hitting)roster[this.score[this.half].order%9]=replacement
     else {
       this.score[this.opts.user].stint=0;this.confidence=64
+      if(this.warmingArm===replacement.id)this.warmingArm=null
       roster[9]={...replacement,relief:true}
     }
     this.events.unshift({name:replacement.name,inning:this.label,what:this.hitting?'Pinch hitter':'New pitcher'})

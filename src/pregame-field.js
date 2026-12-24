@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
 import {player} from './player.js'
-import {defensiveSlot} from './lineup.js'
+import {positionAt,defensiveSlot} from './lineup.js'
 import {flagShot} from './colors.js'
 import {smooth} from './fielding.js'
 import {moundHeight} from './pitching.js'
@@ -20,7 +20,83 @@ function lineup(view,g,side,i,featured){
   }
   return view.models.get(key)
 }
+function bay(view,side){
+  return view.park.userData.tour.dugouts.find(d=>d.side===side&&d.panel===(side?5:2))
+}
+function manager(view,g,side){
+  const key='finish|plate-'+side
+  if(!view.models.has(key)){
+    const ump=side===2,team=g.teams[side%2]
+    const person={id:ump?'plate-umpire':'skipper-'+team.id,name:ump?'Umpire':team.manager,
+      official:ump,staff:true,model:'man',number:ump?42:side?80:86,height:72,weight:ump?206:193,
+      hairColor:ump?2:8,hairStyle:'Cropped',eyeWear:'None',sleeves:'Short'}
+    const actor=player(team,side===1,'lineup',person)
+    view.models.set(key,actor);view.crew.add(actor.root)
+  }
+  return view.models.get(key)
+}
+function introductions(view,g,c){
+  const {part,side,i,age:t}=c
+  const {P,rot}=bay(view,side)
+  const name=t-(part==='manager'?1.8:2)
+  const wave=smooth(name/.35)*(1-smooth((name-1.23)/.68))
+  const aspect=view.camera.aspect
+  let focus,yaw
+  for(let j=0;j<=10;j++){
+    const coach=j===10,star=coach?part==='manager':j===i
+    const actor=coach?manager(view,g,side):lineup(view,g,side,j,star)
+    const {root}=actor
+    root.visible=true
+    const code=coach?'MGR':positionAt(g.teams[side],j)
+    const field=side&&code!=='DH'&&!coach
+    if(field){
+      const index=j===9?0:(g.teams[side].order?.[j]??j)+1
+      const [x,z]=g.fielders[index]
+      root.position.set(x,index===0?moundHeight:.012,z)
+      root.rotation.y=index===1?Math.PI:Math.atan2(-x,-z)
+    }else{
+      const offset=side?(coach?-.85:1.14):(j-5)*1.36
+      root.position.set(...P(offset,.052,star?.58:1.11))
+      root.rotation.y=rot+.06*Math.sin(c.elapsed+j)
+    }
+    actor.pose(c.elapsed+j*.2,{salute:0,waveHello:star?wave*(side?1:.24):0,emotion:star?.68:.2})
+    if(star){focus=root.position.clone();yaw=root.rotation.y}
+  }
+  if(part==='team'){
+    if(side)return view.shot(v(4-t*1.36,11,7),v(0,1,-39),Math.max(53,74/aspect))
+    return view.shot(v(...P(-8+t*1.6,1.66,-5)),v(...P(-3+t,1.25,1)),Math.max(33,49/aspect))
+  }
+  const angle=yaw+.29-.112*t,dist=side?4.4-.22*t:3.56
+  const eye=focus.clone().add(v(Math.sin(angle)*dist,1.62,Math.cos(angle)*dist))
+  view.shot(eye,focus.add(v(0,side?1.19:1.42,0)),Math.max(side?31:23,34/aspect))
+}
+
+function clearLines(view,g,t){
+  for(let side=0;side<2;side++){
+    const {P,len}=bay(view,side)
+    const x=(side?1:-1)*len
+    const door=v(...P(x,.04,-.45)),inside=v(...P(x,.04,2.51))
+    let n=0
+    for(let i=0;i<g.players[side].length;i++){
+      if(side&&i<10&&positionAt(g.teams[side],i)!=='DH')continue
+      const start=onLine(side,i),d=start.distanceTo(door)
+      const age=Math.max(0,t-n++*.39)
+      const speed=5.9*Math.min(1,age/.45)
+      const meters=age<.45?age*speed/2:5.9*(age-.225)
+      if(meters>d+2.92)continue
+      const actor=lineup(view,g,side,i,false)
+      const pos=actor.root.position
+      actor.root.visible=true
+      if(meters<=d)pos.copy(start).lerp(door,meters/d)
+      else pos.copy(door).lerp(inside,(meters-d)/2.96)
+      const target=meters<d-.01?door:inside
+      actor.root.rotation.y=Math.atan2(target.x-pos.x,target.z-pos.z)
+      actor.pose(t,{sprint:{meters,pace:speed,top:5.9}})
+    }
+  }
+}
 function entrance(view,g,t){
+  clearLines(view,g,t)
   const aspect=view.camera.aspect
   for(let i=0;i<9;i++){
     const f=view.fielders[i],a=onLine(1,defensiveSlot(g.teams[1],i))
@@ -55,15 +131,8 @@ function plateMeeting(view,g,c,flag){
   const weight=smooth(age/.52)*(1-smooth((age-1.55)/.54))
   const meet=v(sign*.426,1.13+.054*Math.sin((age-.52)*Math.PI*3.88),-.146)
   for(let i=0;i<3;i++){
-    const ump=i===2,team=g.teams[i%2],key='finish|plate-'+i
-    if(!view.models.has(key)){
-      const person={id:ump?'plate-umpire':'skipper-'+team.id,name:ump?'Umpire':team.manager,
-        official:ump,staff:true,model:'man',number:ump?42:i?80:86,height:72,weight:ump?206:193,
-        hairColor:ump?2:8,hairStyle:'Cropped',eyeWear:'None',sleeves:'Short'}
-      const actor=player(team,i===1,'lineup',person)
-      view.models.set(key,actor);view.crew.add(actor.root)
-    }
-    const {root,pose}=view.models.get(key)
+    const ump=i===2
+    const {root,pose}=manager(view,g,i)
     root.visible=true
     root.position.set(ump?0:i?.85:-.85,.012,ump?.29:-.58)
     const look=ump?Math.PI+.775*(1-2*turn):i?-.85:.85
@@ -81,33 +150,26 @@ function plateMeeting(view,g,c,flag){
 export function pregameField(view,g,c){
   const {part,age:t,elapsed}=c,aspect=view.camera.aspect
   if(part==='field')return entrance(view,g,t)
+  if(c.side!=null)return introductions(view,g,c)
   const flag=view.park.userData.colors.position
   const anthem=part==='anthem',side=anthem?(Math.floor(t/6)%2):c.side
   if(anthem&&t>=flyoverAt&&t<flyoverAt+9)return flyover(view,t-flyoverAt)
   const slot=anthem?2+1.6*(t%6):c.i??0
-  const hello=t-(c.featured?1.92:0)
   for(let club=0;club<2;club++)for(let i=0;i<g.players[club].length;i++){
     const model=lineup(view,g,club,i,side===club&&Math.abs(slot-i)<(anthem?1.55:.5)),root=model.root
     root.visible=true;root.scale.setScalar(1)
     root.position.copy(onLine(club,i))
     const salute=anthem?smooth((t-i*.024-club*.12)/2)*(1-smooth((t-anthemLength+1.52)/1.36)):0
-    const greet=part==='lineup'&&side===club&&slot===i
     const faceFlag=Math.atan2(flag.x-root.position.x,flag.z-root.position.z)
-    root.rotation.y=faceFlag+(club?1:-1)*(.55*(1-salute)+.17*greet)
-    model.pose(elapsed+i*.15,{salute,waveHello:greet?smooth(hello/.31)*(1-smooth((hello-1.2)/.56)):0,emotion:greet?.63:0})
+    root.rotation.y=faceFlag+(club?1:-1)*(.55*(1-salute))
+    model.pose(elapsed+i*.15,{salute})
   }
   if(part==='meeting'||anthem){
     plateMeeting(view,g,c,flag)
     if(!anthem||t>=24&&t<30)return
   }
   const focus=onLine(side,slot),sign=side?1:-1
-  if(part==='team'){
-    const center=onLine(side,6.5-.62*t)
-    return view.shot(center.clone().add(v(-sign*5,1.95,-6)),center.add(v(0,1.18,0)),Math.max(43,62/aspect))
-  }
-  if(!anthem){
-    view.shot(focus.clone().add(v(-sign*(1.94-.15*t),1.57,-2.27)),focus.add(v(0,1.3,0)),Math.max(30,38/aspect))
-  }else if(t>=4&&t<12||t>=32&&t<39){
+  if(t>=4&&t<12||t>=32&&t<39){
     view.shot(...flagShot(view.park.userData.tour.cf,t,aspect))
   }else if(t<4||t>=24&&t<32||t>=48){
     const high=t>=24&&t<32

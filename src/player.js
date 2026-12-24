@@ -562,7 +562,7 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
@@ -997,6 +997,18 @@ export function player(team,home,role,person,detail=true){
       fists[1].set(.25,.84,.106)
       poles[0].set(-1,-.87,.22)
       if(waveHello)fists[0].lerp(point(-.42+.105*Math.sin(10*t),1.805,.265),waveHello)
+    }
+    if(seated){
+      hip.set(0,.565,0)
+      lean=.24+.028*Math.sin(t*1.1)
+      gaze=Math.sin(t*.75)*.48
+      nod=.12+.04*Math.cos(1.7*t)
+      for(const j of [0,1]){
+        const s=j?1:-1
+        feet[j].set(s*.254,.07,.413)
+        fists[j].set(s*.14,.677+breathe,.485)
+        poles[j].set(s,-.74,.24)
+      }
     }
     if(greeting){
       const {hand,high,weight,target}=greeting

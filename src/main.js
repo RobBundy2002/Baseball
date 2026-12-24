@@ -486,11 +486,14 @@ function dugout(){
   const g=game,club=g.teams[g.opts.user]
   const list=g.hitting?club.bench:club.pen
   const current=g.hitting?g.hitter:g.pitcher
+  const bullpen=club.pen.map((r,i)=>btn('warm-'+i,(g.warmingArm===r.id?'Sit down ':'Warm up ')+r.name,
+    '<strong>'+r.name+'</strong><span>'+(g.warmingArm===r.id?'Warming · Sit down':'Warm up · '+r.throws+'HP')+'</span>','reserve')).join('')
   const profile=r=>g.hitting?'Contact '+r.contact+' · Power '+r.power+' · Speed '+r.speed:'Arm '+r.arm+' · Fielding '+r.field
   showOverlay('dugout',`<div class="sheethead"><h2>${g.hitting?'Pinch hitter':'Bullpen'}</h2>${closeButton()}</div>
     <p>Replacing ${current.name} · ${profile(current)}${g.hitting?'':' · '+Math.round(g.energy)+'% energy'}</p>
     <p>Choose a replacement for the rest of this game. Removed players cannot return.</p>
     <div class="reserves">${list.map((r,i)=>btn('sub'+i,'Bring in '+r.name,'<strong>#'+r.number+' '+r.name+'</strong><span>'+profile(r)+'</span>','reserve')).join('')||'<p>No substitutes left</p>'}</div>
+    ${bullpen?'<h3>Warm up a reliever</h3><div class="reserves">'+bullpen+'</div>':''}
     ${btn('resume','Back to game','Back to game','primary')}`)
 }
 const canReplay=()=>replay.saved&&['result','ready','change','final'].includes(game?.phase)
@@ -734,7 +737,7 @@ function refresh(){
 function nextScene(){
   if(!loading||!view.pregame)return
   const {elapsed}=view.pregame
-  const stops=[...chapters.filter(t=>t<27.95),...plan.segments.filter(s=>s.part!=='lineup').map(s=>s.at)]
+  const stops=[...chapters.filter(t=>t<27.95),...plan.segments.filter(s=>s.part!=='lineup'&&s.part!=='manager').map(s=>s.at)]
   if(plan.segments.length>1)stops.push(plan.duration-(45-chapters[9]))
   const next=stops.find(t=>t>elapsed+.12&&t<plan.duration)
   if(next==null)return resumeFromIntro()
@@ -798,6 +801,11 @@ document.addEventListener('click',e=>{
   if(a==='skip-replay')return endReplay()
   if(a==='dugout')return dugout()
   if(a==='resume')return hide()
+  if(a.startsWith('warm-')&&game?.canSub){
+    const arm=game.teams[game.opts.user].pen[Number(a.slice(5))]
+    if(arm){game.warmingArm=game.warmingArm===arm.id?null:arm.id;game.revision++;dugout()}
+    return
+  }
   if(a.startsWith('sub')&&game?.substitute(+a.slice(3))){hide();return}
   if(a==='help')return help()
   if(a==='close')return closeOverlay()

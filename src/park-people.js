@@ -136,6 +136,10 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
       if(receive&&s>0){lift+=.47*receive;reach+=.11*receive}
       const elbow=local(s*(.2+.285*Math.cos(lift)),h+.386+.31*Math.sin(lift),lean+.038+.22*wind)
       const hand=local(s*(.188+.51*Math.cos(lift)),h+.405+.555*Math.sin(lift),lean+reach)
+      if(rest&&crouch===1){
+        elbow.copy(local(s*.254,h+.147,.22))
+        hand.copy(local(s*.162,h+.09,.46))
+      }
       if(rake)hand.copy(local(s*.049,.84+s*.083,.153+s*.16))
       if(!rake&&!coach&&!mask&&!signal&&step)hand.addScaledVector(local(0,0,1).sub(local(0,0,0)),-s*step*.26)
       if(s<0&&action==='out'){hand.y+=.156*amt*scale;hand.x+=cs*.22*amt*scale;hand.z-=sn*.22*amt*scale}
@@ -184,7 +188,11 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
       const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+Math.PI*poseWindow((phase+Math.PI*2)%(2*Math.PI)-1.43,3.44)
       actor(pos,yaw,i%2?arrivals[i%6]:concessions,i,{clock:time,step:Math.sin(time*5+i)*Math.cos(phase),vendor:i%2===0})
     }
+    const scene=g?.pregame?.part
+    const empty=['meeting','anthem','field'].includes(scene)
+    const intro=['team','lineup','manager'].includes(scene)
     for(const section of dugouts){
+      if(empty||intro&&g.pregame.side===section.side)continue
       const {P,rot,side,panel}=section
       const kit=uniforms[side]
       const cheering=side===g?.half&&(play?.homer||g?.walkoff||g?.active||play?.runs||play?.hit)
@@ -198,16 +206,23 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
       }
     }
     for(const {P,rot,side,len=11} of pens){
+      if(empty||!side&&g?.pregame?.source>=24.6&&g.pregame.source<27.95)continue
       const kit=uniforms[side]
-      for(const s of [-1,1]){
+      const relief=g?.teams?.[side]?.pen
+      const ready=relief?.find(p=>p.id===g?.warmingArm)
+      const seated=(relief?.length??3)-Number(!!ready)
+      let placed=0
+      for(const s of [1,-1]){
         const x=s*(len*1.5+10.42)/2
         for(const shift of [-.72,.72]){
+          if(placed++>=seated)continue
           actor(P(x+shift,.05,3.24),rot-s*.21,kit,side*7+(s+1)+(shift>0?1:0),{
             crouch:1,rest:.86,clock:time
           })
         }
       }
-      for(let lane=0;lane<2;lane++){
+      if(ready){
+        const lane=0
         const d=laneDepth(lane)
         const cycle=(time+lane*1.87+side*.91)%4.4
         const wind=poseWindow(cycle-.845,.705)
@@ -215,7 +230,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         const toss=clamp((cycle-1.08)/.56),back=clamp((cycle-2.19)/1.1)
         const travel=toss-back
         const from=P(-9.15,moundHeight+.018,d),to=P(9.15,.07,d)
-        actor(from,rot+pi/2,kit,side*7+lane,{wind,kick,clock:time})
+        actor(from,rot+pi/2,kit,ready.number,{wind,kick,clock:time})
         actor(to,rot-pi/2,kit,side*5+lane+3,{crouch:1,receive,mask:true,clock:time})
         if(travel>0&&travel<1){
           const height=(back?1.18:2.146)*(1-travel)+.93*travel+travel*(1-travel)*(back?5.8:1.2)

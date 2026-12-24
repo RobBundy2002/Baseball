@@ -22,6 +22,7 @@ export function parkCamera({site,dugouts,pens,cf,arrival,stretch},angle,t,aspect
     const {P}=pens.find(b=>b.side===1)
     return frame(P(2.4+slide*.65,3.16,3.94),P(-8.53,1.14,2.02),27)
   }
+  if(angle===11&&site?.style==='grounds')return frame([slide*3,22,-18],[0,21,-150],34,56)
   if(angle===11&&site){
     const y=(site.top+12)*.5
     return frame([site.x+slide*8,y+6,site.z+50],[site.x,y,site.z],Math.max(37,site.top*1.22-6),63)
@@ -35,7 +36,7 @@ export function parkCamera({site,dugouts,pens,cf,arrival,stretch},angle,t,aspect
   }
   if(angle===5)return frame([slide*6,128,-28],[0,0,-61],62,82)
   if(angle===4)return frame([8*slide,6,-cf+4],[0,5,-15],27,32)
-  return frame([-4+slide*6,15.6,10.6],[0,4,-38],49,68)
+  return frame([slide*4,12.2,6.8],[0,3,-43],53,71)
 }
 
 export function openTour(ui,view,initial,time,onExit,opening=0){

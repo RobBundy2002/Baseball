@@ -11,13 +11,19 @@ const insertion=27.95
 export function planFor(g,mode,variation,calls){
   if(mode==='Instant')return {duration:0,calls:[],segments:[]}
   const short=mode==='Abbreviated'
-  const angles=[[7,5,1],[7,1,4],[5,7,1],[7,11,5]][variation%4].slice()
+  const angles=[[0,5,1],[0,1,4],[0,7,1],[0,11,5]][variation%4].slice()
   if(g.opts.home.id==='VA')angles[2]=variation%2?6:9
   const segments=[{at:0,part:'tour',offset:0}]
   if(short)return {duration:17.3,calls:calls.slice(0,2),angles,segments}
   const schedule=calls.filter(([time])=>time<27)
   let at=insertion
   for(let side=0;side<2;side++){
+    if(side){
+      segments.push({at,part:'meeting'})
+      schedule.push([at+.34,['visitor-12']]);at+=7.6
+      segments.push({at,part:'anthem'});at+=anthemLength
+      segments.push({at,part:'field'});at+=entranceTime
+    }
     const team=g.teams[side]
     const cards=side&&teamClip(team)==='matchup-50'
     segments.push({at,part:'team',side})
@@ -25,16 +31,19 @@ export function planFor(g,mode,variation,calls){
     at+=cards?2.4:5.25
     for(let i=0;i<10;i++){
       const name=playerName(team.roster[i])
+      const pos=positionCall[positionAt(team,i)]
       const featured=!!side&&name.length>0
       segments.push({at,part:'lineup',side,i,featured})
-      if(featured)name.unshift('lineupPASolo-'+positionCall[positionAt(team,i)])
-      if(name.length)schedule.push([at+.08,name])
-      at+=featured?4.55:2.32
+      if(name.length){
+        const label=side?'lineupPASolo-'+pos:pos<4?'lineupPASolo-'+pos:'visitor-'+(pos-2)
+        schedule.push([at+.08,[label,...name]])
+      }
+      at+=featured?4.78:name.length?4.39:2.32
     }
+    segments.push({at,part:'manager',side})
+    schedule.push([at+.08,['visitor-'+(10+side),'manager-'+team.index]])
+    at+=4.12
   }
-  segments.push({at,part:'meeting'});at+=7.6
-  segments.push({at,part:'anthem'});at+=anthemLength
-  segments.push({at,part:'field'});at+=entranceTime
   segments.push({at,part:'warmup',offset:insertion})
   for(const [time,keys] of calls)if(time>=27)schedule.push([at+time-insertion,keys])
   return {duration:at+introDuration-insertion,calls:schedule,segments,angles}
@@ -53,11 +62,15 @@ export function pitcherLine(p){
 export function ceremonyCard(g,c){
   if(c.part==='team'){
     const team=g.teams[c.side]
-    return [team,c.side?'On your feet for your':'Visiting lineup',team.state+' '+team.nickname,'Manager · '+team.manager]
+    return [team,c.side?'On your feet for your':'Visiting lineup',team.state+' '+team.nickname,team.city+' · Starting lineup']
+  }
+  if(c.part==='manager'){
+    const team=g.teams[c.side]
+    return [team,c.side?'Your manager':'Visiting manager',team.manager,team.state+' '+team.nickname]
   }
   if(c.part==='meeting'){
     const [away,home]=g.teams
-    return [home,'At home plate · Managers',away.manager+' & '+home.manager,away.nickname+' · '+home.nickname]
+    return [home,'At home plate','Meeting the umpire',away.nickname+' · '+home.nickname]
   }
   if(c.part==='lineup'){
     const team=g.teams[c.side],p=team.roster[c.i]

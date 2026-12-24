@@ -16,7 +16,7 @@ export function introCard(g,index){
   if(index===9||index===10)return [home,'Starting pitcher · '+arm.throws+'HP',arm.name,arm.season?.outs?pitcherLine(arm):g.arsenal.map(p=>p.name).join(' · ')]
   if(index===4)return [home,'Before the game',g.teams[1].roster[2].name,'Signing autographs']
   if(index===5)return [home,'Meet the mascot',home.mascot,home.nickname]
-  if(index===6)return [home,'Bullpen',home.nickname,home.city+', '+home.state]
+  if(index===6)return [away,'Visiting bullpen',away.nickname,'Relief staff · '+g.teams[0].pen.length+' available']
   if(index===2&&g.opts.records)return [home,'State League standings',away.id+' at '+home.id,
     g.opts.records.map((r,i)=>(i?home.id:away.id)+'  '+r.w+'–'+r.l).join('   ·   ')]
   if(index===2||index===11)return [home,'State League Baseball',away.id+' at '+home.id,away.nickname+' · '+home.nickname]
@@ -103,7 +103,7 @@ export function warmup(view,g,progress,dt){
   const pitch=bp?view.models.get('finish|bpPitcher'):view.fielders[0],catcher=view.fielders[1]
   for(let i=0;i<9;i++){
     const actor=view.fielders[i],[x,z]=g.fielders[i]
-    actor.root.visible=!bp
+    actor.root.visible=mound&&i<2
     actor.root.position.set(x,i===0?moundHeight:.012,z)
     actor.root.rotation.y=i===1?Math.PI:Math.atan2(-x,-z)
     actor.root.scale.setScalar(1)
@@ -149,9 +149,27 @@ export function warmup(view,g,progress,dt){
     const side=g.pitcher.throws==='L'?1:-1
     view.shot(chapter===9?v(side*(4.48-t*.39),1.76,-14.36):v(-side*2.14,2.13,-23.9+t*.26),
       v(0,1.29,-17.86),Math.max(29,41/aspect))
+  }else if(chapter===6){
+    // A quiet bullpen cutaway before the lineups. The visiting relief
+    // staff follow the action from the seats beside the throwing lanes.
+    const {P,len,rot}=view.park.userData.tour.pens.find(b=>!b.side)
+    const x=(len*1.5+10.42)/2
+    g.teams[0].pen.forEach((pitcher,i)=>{
+      const key='finish|relief-'+i
+      if(!view.models.has(key)){
+        const model=player(g.teams[0],false,'lineup',pitcher)
+        view.models.set(key,model);view.crew.add(model.root)
+      }
+      const model=view.models.get(key)
+      model.root.visible=true
+      model.root.position.set(...P(x+(i-1)*1.03,.05,3.21))
+      model.root.rotation.y=rot
+      model.pose(age+i*2.2,{seated:true})
+    })
+    view.shot(v(...P(x-1.1+t*.56,1.25,.46)),v(...P(x-.16+.09*t,1.06,3.19)),Math.max(39,67/aspect))
   }else{
     const angle=cue?.angles[chapter]??[7,5,g.opts.home.id==='VA'?6:1,0,4,8,3,0,0,0,0,0][chapter]
-    const shot=parkCamera(view.park.userData.tour,angle,chapter===0?t*2.3:(t-1.8)*2.2,aspect)
+    const shot=parkCamera(view.park.userData.tour,angle,chapter===0?t*.83:(t-1.8)*2.2,aspect)
     view.shot(...shot)
   }
 }
