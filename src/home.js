@@ -15,7 +15,7 @@ const modes=[
   ['play-now','Play Now','play','Pick your clubs, uniforms and game length.'],
   ['season','Franchise','trophy','Build a roster and take it through the postseason.'],
   ['career','Road to Glory','user','Earn a starting job, one at-bat at a time.'],
-  ['derby','Home Run Derby','ball','Go deep as often as you can before ten outs.'],
+  ['derby','Home Run Derby','ball','Take on seven sluggers or swing for a solo record.'],
   ['training','Practice','controls','Take swings, work on pitches or run the tutorial.'],
   ['leaders','League Central','cpu','Compare player ratings, season stats and career leaders.'],
   ['settings','Rosters','swap','Edit players, equipment and walk-up music.'],

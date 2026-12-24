@@ -118,3 +118,51 @@ dialog.boxscore{width:min(96vw,1100px)}
 .field-caption{bottom:4%;width:max-content;max-width:92%;text-align:center;background:#031323e8;padding:.52em 1em;font:500 clamp(15px,1.6vw,23px)/1.22 Barlow}
 .field-caption.answer{color:#adf5fb}
 @media(max-height:560px){.field-strap{bottom:22%;padding:.4rem .8rem}.field-caption{bottom:2%}}
+
+.showcase .derby-secondary{padding:12px 16px;margin:9px 8px 0 0;border:1px solid var(--line);border-radius:7px}
+.showcase [data-action=bracket-new]{width:100%;margin:0}
+dialog.derby-draw{width:min(94vw,980px)}
+.derby-draw .sheet{padding:clamp(14px,2.3vh,26px);gap:12px}
+.derby-feature{display:flex;align-items:center;gap:20px;padding:12px 24px;border-left:5px solid var(--gold);background:linear-gradient(113deg,#244565,#0c192b)}
+.derby-feature.champion{background:repeating-linear-gradient(116deg,#ffe79811 0 2px,transparent 2px 34px),linear-gradient(125deg,#81582d,#251a21 76%)}
+.derby-feature .mascot{width:78px}
+.derby-feature small,.slugger small,.draw-grid article>small{display:block;color:var(--gold);text-transform:uppercase;font:700 .76rem Barlow;letter-spacing:.06em}
+.draw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.draw-grid section{display:flex;flex-direction:column}
+.draw-grid h3{font-size:1.24rem}
+.draw-grid section>div{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:9px;margin-top:6px}
+.draw-grid article{background:#142b43;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.draw-grid article>small{padding:27px 12px;text-align:center;color:var(--mist)}
+.slugger{display:flex;gap:10px;align-items:center;padding:5px 8px;font:700 1rem/1.1 var(--display)}
+.slugger+.slugger{border-top:1px solid var(--line)}
+.slugger .mascot{width:32px}
+.slugger small{font-size:.65rem;color:#b9cce0}
+.slugger b{font:italic 900 1.55rem var(--display);margin-left:auto}
+.slugger.won b{color:var(--gold)}
+.slugger.human{box-shadow:inset 4px 0 var(--gold);background:#24496a}
+.derby-draw table{border-collapse:collapse;text-align:right;width:100%;font:700 1rem var(--display)}
+.derby-draw :is(th,td){border-bottom:1px solid var(--line);padding:8px}
+.derby-draw :is(th,td):first-child{text-align:left}
+.derby-draw td svg{display:inline;width:28px;vertical-align:middle}
+@media(max-width:740px){
+ .draw-grid{grid-template-columns:1fr}
+ .draw-grid section:not(:has(.slugger)){display:none}
+ .derby-feature{padding:10px;gap:9px}
+ .derby-feature h2{font-size:1.68rem}
+ .derby-draw :is(th,td){padding:5px 2px}
+ .derby-draw .actions{flex-wrap:wrap}
+}
+
+.derby-draw .actions{position:sticky;bottom:0;background:#0c1d30;margin:0;padding:8px 0}
+@media(min-width:741px) and (max-height:750px){
+  dialog.derby-draw{max-height:97dvh}
+  .derby-draw .sheet{padding:9px 16px;gap:6px}
+  .derby-draw h2{font-size:1.65rem}
+  .derby-draw .derby-feature{padding:5px 15px}
+  .derby-draw .derby-feature .mascot{width:54px}
+  .draw-grid .slugger{padding:2px 8px}
+  .draw-grid .slugger .mascot{width:24px}
+  .draw-grid section>div{gap:5px}
+  .derby-draw .actions button{height:36px}
+  .derby-draw .sheet p{margin:0;font-size:.87rem}
+}

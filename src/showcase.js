@@ -1,3 +1,4 @@
+import {drawBracket,finishRound,logRounds,recordTable,derbyMarkup,userPair,rounds} from './derby.js'
 import {teams} from './data/teams.js'
 import {rosterFor,validatePlayer} from './rosters.js'
 import {logo} from './art.js'
@@ -47,10 +48,12 @@ export function countAppearance(g){
   return s.n>=s.limit
 }
 export function showcaseUI({show,btn,close,start,exhibition,menu}){
-  let entrant
+  let entrant,draw
+  const bracket=()=>show('round derby-draw',derbyMarkup(draw,logo,button,head))
   const button=(a,t,primary='')=>btn(a,t,t,primary)
   const head=t=>`<div class="sheethead"><h2>${t}</h2>${close()}</div>`
   function open(mode){
+    draw=null
     const club=exhibition[exhibition.user?'home':'away']
     const roster=rosterFor(club)
     const c=mode==='career'&&career()
@@ -59,7 +62,7 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
       ${button('pro-play','Play next game','primary')}`:''
     const form=`<label>${club.state} · Choose a hitter<select id="entrant">${roster.slice(0,9).map((p,i)=>`<option value="${i}">#${p.number} ${p.name} · ${p.power} PWR</option>`).join('')}</select></label>
       ${mode==='career'?'<label>Player name<input id="pro-name" maxlength="24" placeholder="Your name" autocomplete="off"></label>':''}
-      <p role="status"></p>${button(mode==='career'?'pro-new':'derby-new',c?'Replace career and start':mode==='career'?'Start career':'Start Derby','primary')}`
+      <p role="status"></p>${mode==='derby'?button('bracket-new','Draw eight-player bracket','primary'):''}${button(mode==='career'?'pro-new':'derby-new',c?'Replace career and start':mode==='career'?'Start career':'Solo round',mode==='career'?'primary':'derby-secondary')}${mode==='derby'?button('derby-records','Leaderboard','derby-secondary'):''}`
     show('showcase',head(mode==='career'?'Road to Glory':'Home Run Derby')+stats+
       '<p>'+(mode==='career'?'Start with one pinch-hit appearance per game. Earn a starting job at 35 XP, All-Star honors at 140 and legend status at 350. Choose a roster player as your model. Progress stays on this browser.':'Hit as many home runs as you can before ten outs. Any swing that stays in the park or goes foul costs an out. Takes are free.')+'</p>'+
       (c?'<details><summary>Replace saved career</summary>'+form+'</details>':form))
@@ -80,6 +83,13 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
       show('round',head(rank(c))+'<h3>'+c.name+' · +'+xp+' XP</h3><p>'+s.h+' for '+s.ab+' · '+s.hr+' HR · '+c.xp+' career XP</p>'+ (saved?button('career','Career hub','primary'):'Unable to save progress.')+button('menu','Main menu'))
     }else{
       const {hr,best,outs}=g.challenge
+      if(draw){
+        const before=draw.results.length
+        finishRound(draw,{hr,best})
+        logRounds(draw.results.slice(before),draw.champion)
+        return bracket()
+      }
+      logRounds([{...entrant,hr,best}])
       let record=hr
       try{
         const key='slb:derby:best'
@@ -91,14 +101,25 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
   }
   function handle(a){
     if(a==='career'||a==='derby'){menu();open(a)}
-    else if(a==='pro-new'||a==='derby-new'){
+    else if(a==='derby-records'){
+      show('round derby-draw',head('Derby leaderboard')+'<p>Best rounds on this browser · All entrants</p>'+recordTable(logo)+button(draw?'bracket-return':'derby','Back','primary'))
+    }else if(a==='bracket-return')bracket()
+    else if(a==='bracket-play'){
+      const opponent=userPair(draw).find(e=>!e.user)
+      entrant.target=opponent.hr
+      entrant.round=rounds[draw.rounds.length-1]
+      play(null)
+    }else if(a==='pro-new'||a==='derby-new'||a==='bracket-new'){
       const slot=+document.querySelector('#entrant').value,club=exhibition[exhibition.user?'home':'away']
       if(a==='pro-new'){
         try{play(rookie(club.index,slot,document.querySelector('#pro-name').value))}
         catch(e){document.querySelector('dialog [role=status]').textContent=e.message}
       }else{
         entrant={club:club.index,slot}
-        play(null)
+        if(a==='bracket-new'){
+          draw=drawBracket(entrant,exhibition.home,Math.random,exhibition.level)
+          bracket()
+        }else play(null)
       }
     }else if(a==='pro-play')play(career())
     else if(a==='derby-play')play(null)
