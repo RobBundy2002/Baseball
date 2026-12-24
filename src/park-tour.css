@@ -43,3 +43,5 @@ button.groundname:hover{background:#152941}
 @media(max-height:460px){
   .tour-nav button{min-height:29px;padding:5px 7px}
 }
+
+.park-tour.tour-landmark:has([data-tour="11"][aria-pressed=true]) .tour-caption{display:flex}

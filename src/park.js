@@ -7,6 +7,7 @@ import {roofMascot} from './park-mascot.js'
 import * as T from 'three'
 import {populate} from './crowd.js'
 import {parkPeople} from './park-people.js'
+import {cityView,cityModel} from './city.js'
 import {nationalColors} from './colors.js'
 import {blueprint,pavilion,celebration,sunCycle,showers} from './park-venue.js'
 import {scoreboard,sponsorPanels,parkSponsors,ribbonFeed} from './stadium-graphics.js'
@@ -127,6 +128,8 @@ export function ballpark(team,time){
   // bullpens, along the dugouts and through the arc behind home plate.
   const wall=[],aisles=[],fans=[],dugouts=[],pens=[]
   const cf=fence(team,0)
+  const site=cityView(team,cf,plan.side)
+  let signal
   const boardX=0,boardZ=-cf-3.5
   const boardY=18,boardW=45,boardH=18
   const sections=24,curve=6,straight=8,backstop=8
@@ -327,7 +330,7 @@ export function ballpark(team,time){
   const streamers=entrance(team,{root,box,beam,cylinder,put,sign,night})
   root.userData.wet=0
   const mascot=roofMascot(root,team,dugouts)
-  root.userData.tour={dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
+  root.userData.tour={site,dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
   const concrete=new T.BufferGeometry()
   concrete.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   concrete.setAttribute('color',new T.Float32BufferAttribute(tints,3))
@@ -413,6 +416,10 @@ export function ballpark(team,time){
     staff(t,game,economy);fireworks(game);mascot(t,game)
     const gust=breeze(t,team.seed,cloud)
     wind.value.set(gust.phase,gust.strength)
+    if(signal){
+      const score=game?.phase==='result'&&game.half===1&&(game.walkoff||game.play?.homer||game.play?.insideHomer)
+      signal.color.setScalar(score?1.6+.8*Math.sin(game.age*(4.6+plan.bays*.64)):night?.85:.38)
+    }
     ribbon.update(game?.warming?game.time:t,game)
     flyColors(gust);streamers(gust)
     pennants.forEach((pos,j)=>{
@@ -515,9 +522,12 @@ export function ballpark(team,time){
   }
   // Landmarks framed just outside the batter's eye.
   pavilion(team,cf,{box,cylinder,beam,put,night})
+  cityModel(site,{box,beam,cylinder,put,night})
   for(const [shape,batch] of batches){
     const leaves=shape==='leaf'||shape==='needle'
-    const mesh=new T.InstancedMesh(shapes[shape],leaves?foliage(wind):shape==='lit'?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
+    const lamps=shape==='festival'
+    const mesh=new T.InstancedMesh(lamps?shapes.lit:shapes[shape],leaves?foliage(wind):shape==='lit'||lamps?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
+    if(lamps)signal=mesh.material
     for(let i=0;i<batch.length;i++){
       mesh.setMatrixAt(i,batch[i][0]);mesh.setColorAt(i,new T.Color(batch[i][1]))
     }

@@ -170,7 +170,15 @@ export function scoreboard(team) {
       c.restore()
     }
     rect(0,456,1440,120,'#10243b')
-    if(state?.cage){
+    if(state?.festival){
+      const [player,name]=state.festival
+      rect(0,96,1440,360,team.primary)
+      for(let i=0;i<10;i++)rect(0,96+i*36,1440,16,'#08162823')
+      badge(team,146,276,258);badge(team,1294,276,258)
+      text('HOME RUN',720,233,224,853,white,true)
+      text(player.toUpperCase(),720,387,77,789,gold)
+      text(name.toUpperCase(),720,514,65,1320,white,true)
+    }else if(state?.cage){
       const {hitter,half,teams,drill,challenge}=state
       drawHitter(c,teams[half],hitter,half===1)
       text(hitter.name.toUpperCase(),750,185,71,800,white,true)
@@ -227,7 +235,8 @@ export function scoreboard(team) {
   }
   function update(game,message){
     const hitter=game?.replay?null:game?.hitter
-    state=game&&{cage:game.cage,drill:game.drill,challenge:game.challenge,teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
+    const festival=game?.phase==='result'&&game.half===1&&(game.play?.homer||game.play?.insideHomer)&&hitter?[hitter.name,team.city+'  •  '+team.nickname]:null
+    state=game&&{festival,cage:game.cage,drill:game.drill,challenge:game.challenge,teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
       town:game.opts?.outOfTown,start:3*Math.floor(((game.score?.[0]?.pitches||0)+(game.score?.[1]?.pitches||0))/2),
       hitter,line:game.stats?.get(hitter?.id)??{ab:0,h:0,hr:0,bb:0},
       pitches:game.score?.[1-game.half]?.pitches??0,

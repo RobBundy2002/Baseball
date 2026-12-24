@@ -10,7 +10,7 @@ const insertion=27.95
 export function planFor(g,mode,variation,calls){
   if(mode==='Instant')return {duration:0,calls:[],segments:[]}
   const short=mode==='Abbreviated'
-  const angles=[[7,5,1],[7,1,4],[5,7,1],[1,5,7]][variation%4].slice()
+  const angles=[[7,5,1],[7,1,4],[5,7,1],[7,11,5]][variation%4].slice()
   if(g.opts.home.id==='VA')angles[2]=variation%2?6:9
   const segments=[{at:0,part:'tour',offset:0}]
   if(short)return {duration:17.3,calls:calls.slice(0,2),angles,segments}

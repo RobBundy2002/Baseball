@@ -8,9 +8,9 @@ import {turfCut} from './turf.js'
 import {times} from './park.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','City']
 const vector=a=>new Vector3(...a)
-export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
+export function parkCamera({site,dugouts,pens,cf,arrival,stretch},angle,t,aspect){
   const slide=Math.sin(t*.16)
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
   if(angle===1)return frame([slide*6,12,-4],[0,17,-126],31,42)
@@ -21,6 +21,10 @@ export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
   if(angle===3){
     const {P}=pens.find(b=>b.side===1)
     return frame(P(2.4+slide*.65,3.16,3.94),P(-8.53,1.14,2.02),27)
+  }
+  if(angle===11&&site){
+    const y=(site.top+12)*.5
+    return frame([site.x+slide*8,y+6,site.z+50],[site.x,y,site.z],Math.max(37,site.top*1.22-6),63)
   }
   if(angle===10)return flagShot(cf,t,aspect)
   if(angle===9)return frame([34+slide*3,27,-cf+34],[45,26,-cf-14],38,46)
@@ -62,13 +66,15 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     light.value=time
     view.setPark(club,time)
     root.querySelector('.tour-caption').innerHTML=`${crest(club)}
-      <div><small>${club.city}, ${club.id} &nbsp; / &nbsp; ${panorama(club).name}</small>
+      <div><small>${club.city}, ${club.id} &nbsp; / &nbsp; ${angle===11?view.park.userData.tour.site.name:panorama(club).name}</small>
       <h1>${club.stadium}</h1>
       <p>${club.dims.map((d,j)=>['LF','CF','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
       <div class="tour-wordmark">${wordmark(club)}</div>`
   }
   function cut(index){
     angle=index
+    const label=root.querySelector('.tour-caption small')
+    if(label)label.textContent=club.city+', '+club.id+'   /   '+(index===11?view.park.userData.tour.site.name:panorama(club).name)
     root.classList.toggle('tour-landmark',angle>=6)
     for(const b of root.querySelectorAll('.tour-nav div button'))b.setAttribute('aria-pressed',+b.dataset.tour===angle)
   }

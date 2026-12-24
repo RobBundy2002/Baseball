@@ -1,3 +1,4 @@
+import {cityView,cityModel} from '../src/city.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {teams} from '../src/data/teams.js'
@@ -48,4 +49,17 @@ test('replay playback rate, seeking to an earlier frame and paused end hold',()=
   assert.equal(r.advance(1).phase,'delivery')
   assert.ok(r.discontinuity)
   assert.equal(r.time,.1)
+})
+
+test('each city has a distinct tour site and finite geometry',()=>{
+  const names=new Set()
+  for(const team of teams){
+    const site=cityView(team,121,1)
+    names.add(site.name)
+    let count=0
+    const check=(_, ...args)=>{count++;assert.ok(args.flat().every(Number.isFinite),team.id)}
+    cityModel(site,{box:check,beam:check,cylinder:check,put:(_,c,...args)=>check(c,...args),night:true})
+    assert.ok(count>5,team.id)
+  }
+  assert.equal(names.size,50)
 })
