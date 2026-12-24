@@ -315,6 +315,7 @@ export function ballpark(team,time){
     const [top,end]=tier(count,0,0,false)
     if(i===terrace){
       const pool=['AZ','FL','HI','CA','NV','TX'].includes(id)
+      const party=!pool&&['GA','IL','LA','MA','MD','MN','MO','NY','OH','PA','TN','WA','WI'].includes(id)
       const [x,y,z]=along(seat(a,top,end),seat(b,top,end),.5)
       const w=Math.min(8,distance(seat(a,top,end),seat(b,top,end))-.21)
       const B=(color,u,h,d,s,k,l)=>box(color,x+Math.cos(rot)*u-n[0]*d,y+h,z-Math.sin(rot)*u-n[1]*d,s,k,l,rot)
@@ -328,6 +329,21 @@ export function ballpark(team,time){
       }
       for(const s of [-1,1]){
         B('#647387',s*(w*.5-.03),1.16,3.5,.069,1.17,7)
+        if(party){
+          for(const j of [1.1,5.78])B(hue,s*(w*.5-.23),2.48,j,.18,3.56,.18)
+          B('#975834',s*w*.248,1.38,5.45,w*.49,1.39,1.46)
+          B('#eed0a4',s*w*.248,2.13,5.45,w*.49,.15,1.61)
+          for(const j of [1.73,3.29]){
+            B('#344455',s*w*.24,1.15,j,.13,.94,.13)
+            B('#f4c784',s*w*.24,1.7,j,1.37,.15,1.11)
+            B('#dc4a35',s*w*.24,1.89,j,.15,.24,.15)
+          }
+          if(s===1){
+            for(let j=-5;j<=5;j++)B(j%2?hue:team.secondary,w*j/11,4.31,3.41,w/11,.14,5.44)
+            B('#ffc870',0,4.19,.74,w,.12,.16)
+          }
+          continue
+        }
         const u=s*w*.23,d=pool?6.2:3.58
         B('#233343',u,1.87,d,.09,2.49,.09)
         put('spire',s>0?hue:team.secondary,x+Math.cos(rot)*u-n[0]*d,y+3.24,z-Math.sin(rot)*u-n[1]*d,2.85,.61,2.85)
@@ -475,7 +491,10 @@ export function ballpark(team,time){
   root.userData.animate=(t,cheer,game,economy)=>{
     crowdMotion(t,cheer,game,economy)
     for(const flag of postseason)flag.visible=!!game?.opts?.championship
-    for(const mat of deciduous)mat.color.set(0xffffff).lerp(autumn,game?.opts?.championship?.82:0)
+    const record=game?.opts?.records?.[1]
+    const games=record?record.w+record.l:0
+    const fall=game?.opts?.championship?.82:Math.max(0,Math.min(.7,(games-32)/24))
+    for(const mat of deciduous)mat.color.set(0xffffff).lerp(autumn,fall)
     const cloud=root.userData.cover=daylight(t,game)
     passing(t,economy)
     for(const glow of glows)glow.material.opacity=night?.85:.16+.76*sky.material.uniforms.night.value+.09*cloud

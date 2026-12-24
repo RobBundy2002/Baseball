@@ -3,6 +3,7 @@ import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
 import {cutAt,retiredBatter,hasFinish,visibleRuns} from './finish.js'
 import {battingCage,bullpenScene,ceremony,onField} from './cutscenes.js'
+import {boardSponsor} from './stadium-graphics.js'
 import {downtown} from './downtown.js'
 import {warmup} from './pregame.js'
 import {finishScene} from './celebration.js'
@@ -194,7 +195,7 @@ export class View {
       else this.shot(vec(sway,26,32),vec(-sway*.8,12,-59),Math.max(49,61-this.camera.aspect*6))
     }else{
       if(this.actorGame!==g.cameraId||this.lastHalf!==g.half||this.rosterKey!==this.lineupKey(g)&&!['result','final'].includes(g.phase))this.rebuild(g)
-      const message=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():''
+      const message=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():intro?'':boardSponsor(this.host,g)
       const boardKey=[...visibleRuns(g),g.inning,g.half,g.balls,g.strikes,g.outs,message,g.hitter.id,g.hitter.number,g.pitcher.id,g.score[1-g.half].pitches].join('|')
       if(this.lastBoard!==boardKey||this.boardGame!==g.cameraId){
         const scorebug=Object.create(g,{runs:{value:visibleRuns(g)}})

@@ -508,6 +508,7 @@ function startReplay(highlights=false){
   hide();keys.clear();playClip(reel.shift()||lastReplay)
 }
 function playClip(clip){
+  if(reelLength)replay.angle=clip.contact!=null&&(clip.arc||clip.rank>=8)?'Contact':'Director'
   if(replay.angle==='Contact'&&clip.contact==null)replay.angle='Director'
   replay.start(clip)
   if(!reelLength&&clip.baseline)announce('host-27')
@@ -518,6 +519,8 @@ function playClip(clip){
     <div class="film-wipe">${network}</div>
     ${replayHeader(clip,reelLength-reel.length,reelLength,network)}
     ${replayTools(clip)}
+    ${reelLength>1?`<nav class="reel-nav" aria-label="Game highlights">${replay.highlights.map((h,i)=>
+      `<button data-action="highlight-${i}" aria-current="${h===clip}" aria-label="Highlight ${i+1}, ${h.label}">${h.deciding?'Final':(h.half?'▼':'▲')+h.inning}</button>`).join('')}</nav>`:''}
     <div class="replay-strip"><strong>${clip.verdict}${reelLength?' · '+clip.scoreline:''}</strong>
       <span>${pitch.name}${pitch.mph?' · '+pitch.mph+' MPH':''}${clip.stats?' · '+clip.stats:''}</span>
       ${btn('skip-replay','Return to game','Return '+keycap('R'),'skip')}</div>
@@ -805,13 +808,30 @@ document.addEventListener('click',e=>{
     return openSettings(ui,{onExit:back,audio:music,club:opts[slot(opts.user)],onImport:transferRoster})
   }
   if(a==='replay')return startReplay()
+  if(a.startsWith('highlight-')&&reelLength&&replay.playing){
+    const index=Number(a.slice(10))
+    if(!replay.highlights[index])return
+    booth.stop()
+    reel=replay.highlights.slice(index+1)
+    return playClip(replay.highlights[index])
+  }
   if(a==='skip-replay')return endReplay()
   if(a==='big-board'&&game){
     const canvas=view.park.userData.boardCanvas
     showOverlay('videoBoard',`<div class="sheethead"><h2>${opts.home.stadium}</h2>${closeButton()}</div><div class="stadium-screen"></div>`)
     canvas.setAttribute('aria-label','Stadium scoreboard with both batting orders')
     $('.stadium-screen').append(canvas)
-    $('.stadium-screen').insertAdjacentHTML('afterend',scouting(game))
+    const filter=[-1,-1]
+    function drawCharts(){
+      $('.charts')?.remove()
+      $('.stadium-screen').insertAdjacentHTML('afterend',scouting(game,filter))
+      $('.charts').onchange=({target})=>{
+        filter[target.dataset.scout]=Number(target.value)
+        drawCharts()
+        $('[data-scout="'+target.dataset.scout+'"]').focus()
+      }
+    }
+    drawCharts()
     return
   }
   if(a==='dugout')return dugout()
@@ -1082,11 +1102,12 @@ async function boot(){
     await Promise.all([document.fonts.load('italic 900 48px "Barlow Condensed"'),document.fonts.load('700 20px Barlow')])
     view=new View(canvas);view.configure(config)
     loaded=true
-    const park=new URLSearchParams(location.search).get('park')
+    const search=new URLSearchParams(location.search)
+    const park=search.get('park')
     const club=teams.find(t=>t.id===park)
     if(club){
       clearTimeout(parkTimer);overlay='tour'
-      openTour(ui,view,club,opts.time,mainMenu,club.id==='VA'?6:0)
+      openTour(ui,view,club,opts.time,mainMenu,search.get('view')==='downtown'?13:club.id==='VA'?6:0)
     }else mainMenu(true)
     view.render(null,performance.now()*.001,0)
     requestAnimationFrame(frame)

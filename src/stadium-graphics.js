@@ -84,12 +84,22 @@ const partners={
   bolt:['SWITCHYARD','ELECTRIC CO.','#1e2431','#d1fa3f','M18 8H92L58 42H87L14 97L39 57H9L46 23H18Z'],
   orchard:['PIEDMONT','ORCHARD COMPANY','#80302a','#ffd69c','M48 31Q14 11 10 51Q17 101 46 87L55 87Q83 101 91 51Q87 11 53 31L48 9H40ZM52 23Q54 0 85 4Q75 29 52 23Z']
 }
-export function parkSponsors(team){
-  const partner=['VA','GA','NC','VT','WV','PA'].includes(team.id)?'orchard':
+function regionalSponsor(team){
+  return ['VA','GA','NC','VT','WV','PA'].includes(team.id)?'orchard':
     ['AZ','NV','NM','TX','FL'].includes(team.id)?'sun':
     ['coast','island','bay','tropical','lake','bayou'].includes(team.biome)?'tide':
     ['mountain','forest','arctic'].includes(team.biome)?'ridge':
     ['prairie','rolling','badlands'].includes(team.biome)?'mill':'sky'
+}
+
+export function boardSponsor(team,g){
+  if(g.phase!=='ready'||g.cage||g.balls||g.strikes||g.age>=1.75)return ''
+  const order=g.score[g.half].order
+  const rotation=[...new Set([regionalSponsor(team),'sky','bolt','tide'])]
+  return order?rotation[(order-1)%rotation.length]:''
+}
+export function parkSponsors(team){
+  const partner=regionalSponsor(team)
   const selections=team.id!=='VA'&&team.index%3===0?[partner,'bolt']:[partner]
   return selections.map(key=>canvasTex(840,200,c=>{
     const [title,sub,base,color,d]=partners[key]
@@ -204,7 +214,14 @@ export function scoreboard(team) {
     }
     c.restore()
     rect(369,470,702,105,'#132d47')
-    if(message)text(message,720,523,61,665,gold,true)
+    if(partners[message]){
+      const [title,sub,base,color,path]=partners[message]
+      rect(369,470,702,105,base)
+      c.save();c.translate(403,481);c.scale(.84,.84);c.fillStyle=color
+      c.fill(new Path2D(path),'evenodd');c.restore()
+      text(title,752,508,63,475,white,true)
+      text(sub.split('').join(' '),752,554,24,455,color)
+    }else if(message)text(message,720,523,61,665,gold,true)
     else{
       text(balls+' – '+strikes,471,524,65,161)
       text(outs+(outs===1?' OUT':' OUTS'),687,523,51,198,gold)

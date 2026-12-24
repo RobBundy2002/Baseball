@@ -171,6 +171,24 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
 
 // A venue-specific flight for each particle, drawn in one call. The game clock
 // drives the effect, so pausing or replaying never spawns another celebration.
+// Five rows of three-bit masks per letter. This shell opens into the
+// host state's initials without needing a font or a texture on the GPU.
+const alphabet=[
+  '25755','65656','34443','65556','74647','74644','34553','55755','72227',
+  '11152','55655','44447','57755','57775','25552','65644','25573','65655',
+  '34216','72222','55557','55552','55775','55255','55222','71247'
+]
+export function skyLetters(id){
+  const dots=[]
+  for(const [i,letter] of [...id].entries()){
+    const mask=alphabet[letter.charCodeAt(0)-65]
+    for(let row=0;row<5;row++)for(let col=0;col<3;col++){
+      if(Number(mask[row])&(4>>col))dots.push([i*4+col-3,2-row])
+    }
+  }
+  return dots
+}
+
 export function celebration(root,team,cf){
   const {show,side}=blueprint(team),rng=random(team.seed)
   const stream=['spray','surf','lava','sparks'].includes(show)
@@ -226,15 +244,28 @@ export function celebration(root,team,cf){
       delay.push(k,tail*.035)
     }
   }
+  for(const [x,y] of skyLetters(team.id)){
+    for(let j=0;j<10;j++){
+      const a=j*Math.PI/5
+      sparks.push(x*3.55+Math.cos(a)*.56,y*3.55+Math.sin(a)*.56,0)
+      rgb.push(...(j%2?colors[2]:colors[1]).toArray())
+      delay.push(6,j*.007)
+    }
+  }
   const shells=new T.BufferGeometry()
   for(const [key,data,n] of [['position',sparks,3],['color',rgb,3],['cue',delay,2]])shells.setAttribute(key,new T.Float32BufferAttribute(data,n))
   const age={value:0}
   const burst=new T.Points(shells,new T.ShaderMaterial({
-    uniforms:{age,cf:{value:cf}},transparent:true,depthWrite:false,vertexColors:true,blending:T.AdditiveBlending,
-    vertexShader:`uniform float age,cf;attribute vec2 cue;varying vec4 light;
+    uniforms:{age,cf:{value:cf},home:{value:0}},transparent:true,depthWrite:false,vertexColors:true,blending:T.AdditiveBlending,
+    vertexShader:`uniform float age,cf,home;attribute vec2 cue;varying vec4 light;
     void main(){
       float t=age-.44-.54*cue.x-cue.y;
       vec3 center=vec3((mod(cue.x,2.)*2.-1.)*(45.-floor(cue.x*.5)*12.),32.+mod(cue.x,3.)*5.,-cf-8.);
+      if(cue.x>5.5){
+        if(home<.5){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;light=vec4(0.);return;}
+        t=age-1.-cue.y;
+        center=vec3(0.,49.,-cf-8.);
+      }
       vec3 p=center+position*(1.-exp(-1.6*max(t,0.)));
       p.y+=t<0.?t*46.:-4.9*t*t;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -248,6 +279,7 @@ export function celebration(root,team,cf){
   burst.frustumCulled=false;burst.visible=false;root.add(burst)
   return g=>{
     age.value=g?.ceremony||g?.age||0
+    burst.material.uniforms.home.value=g?.ceremony||g?.half===1?1:0
     burst.visible=age.value<4.9&&!!(g?.ceremony||g?.phase==='result'&&(g.play?.homer||g.play?.insideHomer))
     showpiece.visible=!!g?.ceremony||!!((g?.play?.homer||g?.walkoff)&&g.phase==='result'&&g.half===1)
     if(showpiece.visible)material.uniforms.age.value=g.age

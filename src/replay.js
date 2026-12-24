@@ -19,6 +19,21 @@ function capture(g,clip){
 }
 const interpolate=(v,w,f)=>v.map((value,i)=>mix(value,w[i],f))
 
+// Preserve the deciding play and give both offenses room in the recap.
+// Clips remain chronological, even after a lower-ranked clip is replaced.
+export function selectHighlights(list,clip){
+  const next=[...list,clip]
+  if(next.length<=5)return next
+  const value=c=>{
+    if(c.deciding)return Infinity
+    const onlyTeam=!next.some(o=>o!==c&&o.half===c.half)
+    const onlyInning=!next.some(o=>o!==c&&o.inning===c.inning)
+    return c.rank+(onlyTeam?7:0)+(onlyInning?2:0)
+  }
+  const scores=next.map(value)
+  next.splice(scores.indexOf(Math.min(...scores)),1)
+  return next
+}
 export class Replay {
   highlights=[]
   speed=.75
@@ -75,12 +90,14 @@ export class Replay {
       clip.verdict=g.escape||g.stealResult||g.msg
       const p=g.play
       clip.stats=p&&!p.dash?[Math.round(p.speed*2.237)+' MPH',Math.round(p.launch)+'°',p.rangeFeet+' FT projected'].join(' · '):''
-      clip.rank=g.walkoff?15:p?.homer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:p?.dive?5:g.msg==='Strikeout'?3:1
+      clip.rank=g.walkoff?15:p?.homer||p?.insideHomer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:p?.dive?5:g.msg==='Strikeout'?3:1
       clip.scoreline=g.teams.map((team,i)=>team.id+' '+g.runs[i]).join(' · ')
       clip.label=g.label+' · '+g.hitter.lastName
-      if(clip.rank>1||!this.highlights.length){
-        this.highlights.push(clip)
-        if(this.highlights.length>5)this.highlights.splice(this.highlights.findIndex(c=>c.rank===Math.min(...this.highlights.map(h=>h.rank))),1)
+      clip.half=g.half;clip.inning=g.inning
+      clip.deciding=!!g.walkoff||(!g.opts.practice&&g.inning>=g.opts.innings&&g.outs>=3&&
+        (g.runs[1]>g.runs[0]||g.half===1&&g.runs[0]>g.runs[1]))
+      if(clip.deciding||clip.rank>1||!this.highlights.length){
+        this.highlights=selectHighlights(this.highlights,clip)
       }
       this.saved=clip
       this.current=null

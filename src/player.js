@@ -565,7 +565,7 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    stroll=null,breeze=0,shield=0,dispute=0,seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    breeze=0,shield=0,dispute=0,seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
@@ -959,19 +959,6 @@ export function player(team,home,role,person,detail=true){
         hip.y-=.319*tag
         fists[1].lerp(point(.059,.244,.781),tag)
         glove.rotation.z=-2.44*tag
-      }
-    }
-    if(stroll!=null){
-      // A walking stride alternates long planted steps with low clearance.
-      const cycle=stroll/1.46
-      lean=.038;turn=.075*Math.sin(2*pi*cycle);hipYaw=-turn
-      hip.y=.946+.021*Math.cos(4*pi*cycle)
-      for(let i=0;i<2;i++){
-        const u=(cycle+.5*i)%1,step=clamp((u-.5)*2),side=i?1:-1
-        const z=.365-1.46*Math.min(u,.5)+.73*step*step*(3-2*step)
-        feet[i].set(.107*side,.069+.11*Math.sin(pi*step),z)
-        roll[i]=.25*Math.sin(2*pi*step)
-        fists[i].set(.264*side,.825-.027*Math.cos(4*pi*u),.055-.25*Math.cos(2*pi*u))
       }
     }
     if(slide&&run&&slideStyle==='head'){

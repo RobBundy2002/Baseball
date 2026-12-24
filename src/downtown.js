@@ -99,6 +99,24 @@ export function downtown(team,time){
     box('#63737b',x,h+.8,z,w*.64,1.6,d*.74)
     for(let y=3;y<h-1;y+=3)pane(windowTone(),x,y,z,w+.12,1.56,d+.13)
   }
+  // Parallel blocks, cross streets and a green edge at the end of the mall.
+  for(const s of sides)for(let row=0;row<3;row++){
+    const x=s*(avenue+31+row*27)
+    box('#525765',x-s*13.5,-.036,-29,7,.04,176)
+    for(let k=0;k<10;k++){
+      const z=40-k*16
+      if(coast&&z< -53&&z> -107)continue
+      const h=(.39+rng()*.68)*height,w=12+rng()*6
+      box(pick(colors),x,h*.5,z,w,h,13.4)
+      box('#665f59',x,h,z,w+.15,.34,13.6)
+      box('#918983',x,h+.68,z,w*.47,1.4,7)
+      for(let y=3;y<h-.67;y+=3)pane(windowTone(),x,y,z,w+.11,1.39,13.49)
+    }
+  }
+  if(mall)for(let j=0;j<120;j++){
+    const x=rng()*71-35,z=-61-rng()*44
+    put('rock',green(),x,3,z,9,7+rng()*8,9,j)
+  }
   const site={...cityView(team,120,1),x:0,z:-86}
   cityModel(site,{put,box,cylinder,beam,night,sign})
   if(coast){
@@ -220,7 +238,7 @@ export function downtown(team,time){
       cylinder(metal,lamp,.33,z-1,.33,.64)
       put('globe',night||sunset?'#ffdc8b':cream,lamp,4.08,z-1,.55,.72,.55)
       put('spire',metal,lamp,4.53,z-1,.78,.36,.78)
-      if(i%2===1)panel(lamp+s*.58,2.85,z-.97,1,1.55,team.id,team.primary,cream)
+      if(i%2===1)panel(lamp+s*.58,2.85,z-.97,1,.68,team.id,team.primary,cream)
     }
     if(plaza&&i%3===0){
       const u=path-s*1.64
@@ -268,6 +286,46 @@ export function downtown(team,time){
       }
     }
   }
+  // Shoppers stay on the sidewalks, clear of the road and tram tracks.
+  const people=[]
+  for(let i=0;i<36;i++){
+    const side=i%2?1:-1,x=side*(plaza?1.3+rng()*1.75:7.52+rng()*.92)
+    const z=-49+rng()*60
+    if(mall&&side<0&&Math.abs(z)<5)continue
+    const skin=pick(['#ebbc8b','#b87957','#794837','#e2a576'])
+    const coat=pick([team.primary,team.secondary,'#e7dcc7','#2b525e','#883d37'])
+    const pants=pick(['#415273','#63483c',metal])
+    const person=new T.Object3D()
+    const pieces=[]
+    const limb=(color,a,b,c,w,h,d,step=0)=>{
+      pieces.push({color,a,b,c,w,h,d,step})
+    }
+    limb(coat,0,1.19,0,.42,.64,.31)
+    limb(skin,0,1.65,0,.3,.32,.3)
+    limb(metal,0,1.81,0,.32,.12,.32)
+    for(const s of sides){
+      limb(pants,.108*s,.49,0,.18,.86,.19,s)
+      limb(coat,.264*s,1.2,0,.129,.54,.14,-s)
+    }
+    people.push({x,z,person,pieces,dir:i%3?1:-1})
+  }
+  const pedestrians=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),people.length*7)
+  pedestrians.frustumCulled=false;scene.add(pedestrians)
+  let slot=0
+  for(const p of people)for(const part of p.pieces)pedestrians.setColorAt(slot++,new T.Color(part.color))
+  function walk(t){
+    let index=0
+    for(const {x,z,person,pieces,dir} of people){
+      const swing=.42*Math.sin(t*5.8+z)
+      for(const {a,b,c,w,h,d,step} of pieces){
+        person.scale.set(w,h,d)
+        person.rotation.x=step*swing
+        person.position.set(x+a,b,c+z+dir*t*.95-step*swing*h*.5)
+        person.updateMatrix();pedestrians.setMatrixAt(index++,person.matrix)
+      }
+    }
+    pedestrians.instanceMatrix.needsUpdate=true
+  }
   const shapes={
     box:()=>new T.BoxGeometry(),lit:()=>new T.BoxGeometry(),
     round:()=>new T.CylinderGeometry(.5,.5,1,18),mesa:()=>new T.CylinderGeometry(.31,.5,1,12),
@@ -283,14 +341,19 @@ export function downtown(team,time){
   }
   function shot(camera,t){
     const wide=t<4,k=wide?t/4:(t-4)/5.5
-    if(wide){
+    walk(t)
+    if(wide&&coast){
+      camera.position.set(-41+k*29,19-k*6,-50)
+      camera.lookAt(3,site.top*.42,-86)
+    }else if(wide){
       camera.position.set(-19+k*18,36+height*.38-k*10,54-k*21)
       camera.lookAt(0,mall?5:site.top*.26,-50)
     }else{
-      camera.position.set(mall?-.8:-2+k*3,5.4-2.3*k,24-10*k)
-      camera.lookAt(mall?5.3:0,mall?6.1:Math.min(15,site.top*.31),mall?-4:-44)
+      camera.position.set(mall?-.8:-2+k*3,5.4-2.3*k,24-(mall?6:10)*k)
+      camera.lookAt(mall?5.3:0,mall?7.35:Math.min(15,site.top*.31),mall?-4:-44)
     }
-    camera.fov=Math.min(82,Math.max(wide?47:56,(wide?63:72)/camera.aspect))
+    const field=wide?(coast?71:47):mall?60:56
+    camera.fov=Math.min(90,Math.max(field,field*1.35/camera.aspect))
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     sky.position.copy(camera.position)
   }

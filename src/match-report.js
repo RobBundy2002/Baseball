@@ -32,6 +32,15 @@ function portrait(node,club,p,home){
 // Each comparison uses the selected nine and starter, including a last-minute swap.
 export function broadcastPanel(root,g,cue,chapter){
   root.querySelector('.match-pair')?.remove()
+  if(chapter===3){
+    root.querySelectorAll('.lineup').forEach((lineup,side)=>{
+      const team=g.teams[side]
+      lineup.querySelectorAll('li').forEach((row,i)=>{
+        row.style.setProperty('--row',i)
+        if(!row.querySelector('canvas'))portrait(row,team,team.roster[i],!!side)
+      })
+    })
+  }
   if(cue.part==='lineup'){
     const card=root.querySelector('.venue-intro')
     const team=g.teams[cue.side]
@@ -57,9 +66,10 @@ export function broadcastPanel(root,g,cue,chapter){
   root.append(panel)
 }
 
-export function scouting(g){
+export function scouting(g,choices=[]){
   return '<div class="charts">'+g.teams.map((team,i)=>{
-    const pitches=(g.heat||[]).filter(row=>row.half===i)
+    const id=team.roster[choices[i]]?.id
+    const pitches=(g.heat||[]).filter(row=>row.half===i&&(id==null||row.id===id))
     const hits=pitches.filter(row=>row.hit&&Number.isFinite(row.angle))
     const bins=Array(25).fill(0)
     const bin=x=>Math.max(0,Math.min(4,Math.round(x*1.5)+2))
@@ -74,7 +84,11 @@ export function scouting(g){
       const d=Math.min(72,p.distance*.16)
       return `<circle cx="${65+d*Math.sin(p.angle)}" cy="${78-d*Math.cos(p.angle)}" r="2.85" fill="#ffd577"/>`
     }).join('')
-    return `<section><b>${team.id} at bat</b><figure><svg viewBox="0 0 84 84">${cells}<rect x="17" y="17" width="49" height="49" fill="none" stroke="#fff"/></svg>
+    return `<section><b>${team.id} at bat</b>
+      <select data-scout="${i}" aria-label="${team.id} batter">
+        <option value="-1">All batters</option>
+        ${team.roster.slice(0,9).map((p,n)=>`<option value="${n}" ${choices[i]===n?'selected':''}>#${p.number} ${p.name}</option>`).join('')}
+      </select><figure><svg viewBox="0 0 84 84">${cells}<rect x="17" y="17" width="49" height="49" fill="none" stroke="#fff"/></svg>
       <figcaption>${pitches.length} ${pitches.length===1?'pitch':'pitches'} seen</figcaption></figure>
       <figure><svg viewBox="0 0 130 84"><path d="M65 78L14 27Q65 -14 116 27Z" fill="#194942" stroke="#80bab3"/><path d="M65 78l-15-15 15-15 15 15Z" stroke="#b5c6c8" fill="none"/>${dots}</svg>
       <figcaption>${hits.length} ${hits.length===1?'hit':'hits'} · projected</figcaption></figure></section>`

@@ -115,6 +115,18 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
       dot(0,h+.64,lean+.26,.175,.118,.107,'#212b38')
       link(local(0,h+.64,lean+.29),local(0,h+.64,lean+.67),.095,'#ddd9cd')
       dot(0,h+.64,lean+.69,.112,.112,.061,black)
+      if(crouch<.5){
+        const hub=local(0,1.27,.43)
+        for(const [x,z] of [[-.38,.13],[.38,.13],[0,.93]]){
+          link(hub,local(x,.04,z),.028,black)
+          link(hub,local(x*.61,.53,.43+(z-.43)*.61),.042,'#616c72')
+        }
+        link(hub,local(0,h+.61,.43),.072,black)
+        link(local(0,h+.65,.25),local(0,h+.65,.63),.163,black)
+        dot(0,h+.65,.74,.109,.109,.03,'#415980')
+        dot(0,h+.85,.34,.159,.103,.049,black)
+        dot(.138,h+.77,.53,.036,.027,.026,'#ff3d1a')
+      }
     }
     if(mask){
       dot(0,h+.64,lean+.145,.131,.146,.04,black)
