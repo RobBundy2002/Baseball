@@ -47,7 +47,12 @@ export function avoidCollision(g,dt){
     }
     if(d<.83&&!p.collision){
       p.collision={at:g.age,pair:[p.selected,i]}
-      p.looseUntil=g.age+.23;g.revision++
+      const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0
+      const impulse=(1.42-d)*.5
+      g.fielders[p.selected]=[a[0]-nx*impulse,a[1]-nz*impulse]
+      g.fielders[i]=[b[0]+nx*impulse,b[1]+nz*impulse]
+      p.looseUntil=g.age+.31;g.revision++
+      return
     }
     const lateral=(2.5-d)*dt*3/Math.max(.01,d)
     g.fielders[i]=[b[0]+dx*lateral,b[1]+dz*lateral]

@@ -742,6 +742,10 @@ function refresh(){
   if(game.phase==='meter')$('.meter b').style.left=(game.meter*100)+'%'
   if(game.active&&!opts.practice){
     const p=game.play
+    if(p.callOff&&!p.callOff.heard){
+      p.callOff.heard=true
+      if(!muted&&config.announcer)fieldMic.call('diamondMic-0',true)
+    }
     const event=p.throw||p.pickup||p
     if(deliveryCalled!==event){
       deliveryCalled=event

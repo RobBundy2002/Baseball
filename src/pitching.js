@@ -1,6 +1,8 @@
 // Pitcher-relative coordinates, in meters. The hand and the simulated ball
 // use the same release point. A clock of 1 is the instant of release.
 export const release = [-.335,1.648,1.217]
+const offsets={Overhand:[.18,.135,.01],Sidearm:[-.31,-.414,-.15]}
+export const releaseFor=slot=>offsets[slot]?release.map((v,i)=>v+offsets[slot][i]):release
 export const moundHeight = .22
 export const ballOffset = [-.024,.024,.04]
 
@@ -98,7 +100,7 @@ const cycle=(t,start,end)=>{
 // The style channels fade to zero before foot strike. The follow-through
 // starts only once the ball has left the hand. Keep the clock, lead foot
 // plant, arm slot and ball release independent of the pitcher's style.
-export function pitchingPose(t,stretch=false,style='Classic',signature=.5){
+export function pitchingPose(t,stretch=false,style='Classic',signature=.5,slot){
   let [x,y,z,hipYaw,turn,lean,tilt]=body(t)
   const lead=stride(t),rear=push(t)
   const throwing=hand(t),pocket=glove(t)
@@ -153,6 +155,12 @@ export function pitchingPose(t,stretch=false,style='Classic',signature=.5){
   throwing[0]+=.072*sweep
   throwing[1]-=.087*sweep
   throwing[2]+=(.146-.21*signature)*follow
+  const guide=elbow(t)
+  if(offsets[slot]){
+    const w=cycle(t,.69,.97)*(1-cycle(t,1.01,1.26))
+    offsets[slot].forEach((d,i)=>{throwing[i]+=w*d;guide[i]+=w*d*.53})
+    tilt+=w*offsets[slot][1]*.28
+  }
   return {hip:[x,y,z],hipYaw,turn,lean,tilt,lead,rear,lift,
-    hand:throwing,glove:pocket,elbow:elbow(t)}
+    hand:throwing,glove:pocket,elbow:guide}
 }

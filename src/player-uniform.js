@@ -38,7 +38,7 @@ export function uniformWear(person,seed){
           if(region==='thigh')scuff=Math.max(scuff,.67*front*streak(.77,.38))
           if(region==='shin')scuff=Math.max(scuff,.84*streak(.15,.26))
         }
-        const blend=Math.min(.89,scuff*(.67+.48*fleck))
+        const blend=Math.min(.89,scuff*(.67+.48*fleck)*(.68+.16*(mask>>2)))
         const base=panel.base,k=i*3
         color.setXYZ(i+offset,
           base[k]*(1-blend)+blend*.327/(cloth?.r||1),
@@ -51,7 +51,8 @@ export function uniformWear(person,seed){
   }
   function sync(){repaint(uniforms.get(person)||0)}
   function stain(kind){
-    const mask=(uniforms.get(person)||0)|(soil[kind]||0)
+    const last=uniforms.get(person)||0
+    const mask=(last&3)|(soil[kind]||0)|(Math.min(5,(last>>2)+1)<<2)
     uniforms.set(person,mask)
     repaint(mask)
   }

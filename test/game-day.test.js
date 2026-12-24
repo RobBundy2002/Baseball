@@ -6,7 +6,7 @@ import {attendance} from '../src/crowd.js'
 import {trajectory,conditions} from '../src/flight.js'
 import {snapshot,restore} from '../src/checkpoint.js'
 import {seating} from '../src/video-wall.js'
-import {release,moundHeight} from '../src/pitching.js'
+import {releaseFor,moundHeight} from '../src/pitching.js'
 import {positions} from '../src/ground.js'
 import {pitchDiagram} from '../src/replay-tools.js'
 import {planFor} from '../src/pregame-plan.js'
@@ -36,7 +36,7 @@ test('warming an arm uses the game clock and survives a checkpoint',()=>{
 test('pitch origin matches delivery and pitch maps preserve metadata without audio',()=>{
   const g=game()
   g.deliver()
-  const p=g.pitch
+  const p=g.pitch,release=releaseFor(g.pitcher.armSlot)
   assert.deepEqual(p.origin,[release[0]*p.side,moundHeight+release[1],positions[0][1]+release[2]])
   assert.match(pitchDiagram(p),/Release .*ft high/)
   g.result('Called strike','',false)

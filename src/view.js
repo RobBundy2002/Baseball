@@ -509,8 +509,8 @@ export class View {
             const progress=(pitchTime-g.pitch.wind)/g.pitch.travel
             reach=smooth((progress-.49)/.49)*(1-smooth((progress-1.28)/.74))
             const frame=after?smooth(g.age/.136):0
-            receive=vec(-o.body.scale.x*.284*clamp(g.pitch.x,-1.65,1.65)*(1-.16*frame),
-              clamp(1.027+.432*g.pitch.y,.24,1.63),.542-.11*frame)
+            receive=vec(-o.body.scale.x*.284*clamp(g.pitch.x,-1.65,1.65)*(1-(g.pitch.framed?.24:.11)*frame),
+              clamp(1.027+.432*g.pitch.y*(1-(g.pitch.framed?.19:.055)*frame),.24,1.63),.542-.11*frame)
           }
         }
         const distance=p?.delivery?.index===i?Math.hypot(p.delivery.destination[0]-loc[0],p.delivery.destination[1]-loc[1]):0
@@ -524,7 +524,12 @@ export class View {
         const stumble=live&&p.wallContact?.index===i?Math.sin(PI*clamp((playTime-p.wallContact.at)/.58)):live&&p.collision?.pair.includes(i)?Math.sin(Math.PI*clamp((playTime-p.collision.at)/.62)):0
         if(jump)obj.position.y+=wallReach(playTime,p.jump)
         const unmask=i===1&&live&&(p.foul||p.dropped)?smooth(playTime/.37):0
-        o.pose(t,{breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
+        const pivot=live&&p.pivot?.index===i?Math.sin(PI*clamp((playTime-p.pivot.at)/.41)):0
+        const calling=live&&p.callOff?.index===i?Math.sin(PI*clamp((playTime-p.callOff.at)/.64)):0
+        const bare=live&&(p.holder===i?p.pickup?.bare:p.selected===i&&i<6&&i!==1&&p.ground&&p.speed<17&&!p.throw)
+        const sliding=dive&&p.dive.low&&!p.dive.backhand
+        if(pivot)obj.position.y+=pivot*.19
+        o.pose(t,{pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage
@@ -551,13 +556,14 @@ export class View {
         const run=p?.runners.find(r=>r.start===i)
         const stealing=i>0&&(i===g.steal||g.doubleSteal&&i===1)&&delivery
         const lead=i===g.stealBase&&i>0?(g.lead||0)/27.432:0
-        const pos=run?run.pos:i+lead+(stealing?(6.78+g.on[i-1].speed*.025)/27.432*Math.max(0,g.age-(g.stealAt??.55)):0)
+        const turn=live&&p.pivot?.start===i?clamp((playTime-p.pivot.at)/.52):-1
+        const pos=turn>=0?mix(p.pivot.pos,2,turn*(2-turn)):run?run.pos:i+lead+(stealing?(6.78+g.on[i-1].speed*.025)/27.432*Math.max(0,g.age-(g.stealAt??.55)):0)
         const peel=i===0&&run?.out&&p.caught&&g.canWalkOff
         runner.root.visible=live?!!run&&(!run.out||peel||playTime-run.outAt<.56)&&!run.scored:i>0
         runner.root.scale.setScalar(live&&!following?1.44:1)
         runner.root.position.copy(flat(peel?retiredBatter(run,playTime):runnerPosition(pos)))
         const slideTime=run?.slide?playTime-run.slide.start:-1
-        const slide=slideTime>0?smooth(slideTime/(run.slide.duration*.64))*(1-smooth((slideTime-run.slide.duration-.13)/.38)):0
+        const slide=turn>=0?smooth((turn+.25)/.6):slideTime>0?smooth(slideTime/(run.slide.duration*.64))*(1-smooth((slideTime-run.slide.duration-.13)/.38)):0
         const pace=peel&&playTime-run.outAt<3.8?1.62:stealing&&g.age>(g.stealAt??.55)?8.3:g.active&&!run?.out?Math.abs(run?.velocity||0)*27.432:0
         const bag=Math.round(pos)
         const round=bag>0&&bag<4&&run?.velocity>0&&run.goal>bag&&i<bag
@@ -591,7 +597,7 @@ export class View {
         const meters=run?.meters
         const sprint=g.active&&meters!=null&&!peel&&!run.out&&!p.dash
           ?{meters,pace,top:run.rate*27.432,bank,scale:runner.root.scale.y,brake:smooth(1-Math.abs(run.goal-pos)/.096)}:null
-        runner.pose(t,{breeze,sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
+        runner.pose(t,{talk:!live&&!delivery&&i>0?.65:0,breeze,sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
         if(!following&&!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
           this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))
         }

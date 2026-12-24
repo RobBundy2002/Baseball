@@ -23,8 +23,8 @@ const choose=(key,label,person)=>'<label>'+label+'<select name="'+key+'">'+athle
   .map(v=>trackOption(v,v,person[key]===v)).join('')+'</select></label>'
 const sections=[
   ['Face & build',[['faceShape','Face shape'],['eyeColor','Eyes'],['hairStyle','Hair style'],['facialHair','Facial hair']]],
-  ['Equipment',[['eyeWear','Eyewear'],['gloveColor','Glove preset'],['batColor','Bat finish'],['guards','Batting guards'],['sleeves','Sleeves'],['cleats','Cleats']]],
-  ['Motion',[['battingStyle','Swing'],['pitchingStyle','Delivery'],['runningStyle','Running']]],
+  ['Equipment',[['eyeWear','Eyewear'],['chain','Chain'],['gloveColor','Glove preset'],['batColor','Bat finish'],['guards','Batting guards'],['sleeves','Sleeves'],['cleats','Cleats']]],
+  ['Motion',[['battingStyle','Swing'],['pitchingStyle','Delivery'],['armSlot','Arm slot'],['celebration','Home run'],['runningStyle','Running']]],
   ['Gear colors',[]]
 ]
 const gearLabels={gloveLeather:'Glove leather',gloveLaces:'Glove laces',battingGloves:'Batting gloves',armSleeve:'Arm sleeve'}
@@ -320,7 +320,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     }
     if(['model','number','skinTone','hairColor','stance','bats','throws',...athleteFields].includes(input.name)){
       edited()
-      const views={battingStyle:'Bat',pitchingStyle:'Pitch',runningStyle:'Run',stance:'Bat',bats:'Bat',throws:'Pitch',
+      const views={armSlot:'Pitch',chain:'Face',battingStyle:'Bat',pitchingStyle:'Pitch',runningStyle:'Run',stance:'Bat',bats:'Bat',throws:'Pitch',
         hairStyle:'Face',facialHair:'Face',faceShape:'Face',eyeColor:'Face',eyeWear:'Face',guards:'Bat',batColor:'Bat',gloveColor:'Field',
         sleeves:'Field',cleats:'Field',height:'Field',weight:'Field'}
       setCamera(views[input.name]||camera)

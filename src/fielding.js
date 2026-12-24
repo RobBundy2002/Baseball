@@ -37,6 +37,12 @@ export function thrownBall(th){
   const length=Math.hypot(th.release[0]-th.pocket[0],th.release[2]-th.pocket[2])
   const lift=1-.29*smooth((length-12)/35)
   out[1]+=4.905*flight*flight*t*(1-t)*lift
+  if(th.scoop){
+    const u=t/.89
+    out[1]=u<1?th.release[1]*(1-u)+4.905*flight*flight*.89*.89*u*(1-u):
+      th.pocket[1]*(t-.89)/.11+.07*Math.sin(Math.PI*(t-.89)/.11)
+    out[1]+=ballRadius*(1-Math.abs(1-u))*(t>.89?(1-t)/.11:1)
+  }
   return out
 }
 

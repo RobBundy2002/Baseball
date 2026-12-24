@@ -1,6 +1,6 @@
 import {Vector3} from 'three'
 import {catcherRelease,player} from './player.js'
-import {moundHeight,release} from './pitching.js'
+import {moundHeight,releaseFor} from './pitching.js'
 import {throwRelease,smooth} from './fielding.js'
 import {bases} from './ground.js'
 import {defensiveSlot} from './lineup.js'
@@ -58,7 +58,7 @@ export function homeDrills(view,g,c){
   const catchAt=final?3.64:3.28
   Object.assign(pose[1],{receive:v(.055,1.04,.49),reach:smooth((t-1.14)/.46)*(1-smooth((t-1.72)/.31)),
     catchAge:t-1.62,throwDown:final,returnThrow:clamp((t-1.75)/.94)})
-  toss(0,v(...release).multiply(v(actors[0].body.scale.x,1,1)).add(loc[0]),loc[1].clone().add(v(0,1.04,-.49)),(t-1.1)/.52,.14)
+  toss(0,v(...releaseFor(g.pitcher.armSlot)).multiply(v(actors[0].body.scale.x,1,1)).add(loc[0]),loc[1].clone().add(v(0,1.04,-.49)),(t-1.1)/.52,.14)
   const pop=1.75+.94*.55
   if(t>1.62&&t<pop)held.push([0,1])
   if(t>catchAt&&t<catchAt+.44)held.push([0,battery])

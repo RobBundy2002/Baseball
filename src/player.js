@@ -372,9 +372,9 @@ export function player(team,home,role,person,detail=true){
     shapes(sweat,[[white,.085,.028,.091,.0025,.007,.003],[white,-.077,-.038,.102,.003,.006,.002]])
     if(person.number%3===0&&kit.eyeWear!=='Eye black')
       shapes(face,[[-1,1].map(s=>[white,s*.049,-.035,.119,.024,.004,.004,0,s*.46])].flat())
-    if(!catcher&&person.number%2)shapes(chain,Array.from({length:19},(_,j)=>{
+    if(!catcher&&kit.chain!=='None')shapes(chain,Array.from({length:19},(_,j)=>{
       const u=(j-9)/9
-      return [j%2?'#d3a550':'#ffe69a',.12*u,-.158+.147*u*u,.167-.085*u*u,.009,.009,.006]
+      return [kit.chain==='Silver'?(j%2?'#afbccc':'#f7ffff'):j%2?'#d3a550':'#ffe69a',.12*u,-.158+.147*u*u,.167-.085*u*u,.009,.009,.006]
     }))
   }
   const hat=group(head),cage=group(head)
@@ -568,10 +568,13 @@ export function player(team,home,role,person,detail=true){
   const ballPosition=()=>body.localToWorld(held.clone())
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
+  let staining=''
+  const signature=((seed>>>8)%997)/997
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    breeze=0,shield=0,dispute=0,seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
-    if(slide>.62)wear.stain('slide')
-    if(dive>.72)wear.stain('dive')
+    bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
+    const stain=slide>.62?'slide':dive>.72?'dive':''
+    if(stain&&stain!==staining)wear.stain(stain)
+    staining=stain
     wear.sync()
     const dt=prevTime==null?1/60:Math.min(.12,Math.max(0,t-prevTime))
     prevTime=t
@@ -621,7 +624,8 @@ export function player(team,home,role,person,detail=true){
       const pull=ease(s,.03,.735)*(1-square)*active
       const weight=step*(1-square)
       hip.set(-.023-.057*coil+.129*weight,.926+breathe-.028*coil+.029*weight,-.021)
-      hip.y+=.029*upright-.068*compact
+      hip.x+=.066*(signature-.5)*stance
+      hip.y+=.043*(signature-.5)*stance+.029*upright-.068*compact
       hipYaw=.28*open-.18-.22*coil+1.27*ease(s,0,.54)*(1-square)*active+.65*square
       lean=.159+.105*compact-.094*upright+.049*coil-.078*finish-.061*strike*aim[1]
       tilt=-.037-.082*pull
@@ -667,7 +671,7 @@ export function player(team,home,role,person,detail=true){
       const arc=2.13+.15*Number(power)*ease(s,0,.27)
       const sweep=arc*(2*ease(s,.087,impactPhase*2-.087)-1)
       let angle=mix(sweep,2*pi-2.13,recover)+(1.24+.38*Number(power))*finish
-      const rest=.965+.123*variant-.31*finish+.083*upright+(kit.battingStyle==='Quiet hands'?.004:.054)*Math.sin(4.3*t)*(1-cock)
+      const rest=.965+.35*(signature-.5)*stance+.123*variant-.31*finish+.083*upright+(kit.battingStyle==='Quiet hands'?.004:.054)*Math.sin((3.1+2.4*signature)*t+signature*6)*(1-cock)
       let raise=mix(rest,plane.angle+.28*(s-impactPhase),strike)+.49*Math.sin(pi*recover)
       let tug=0
       if(walk)walkedIn=true
@@ -717,7 +721,7 @@ export function player(team,home,role,person,detail=true){
       poles[0].set(-1,-.37-strike,-.55)
       poles[1].set(.13,-1,-.46)
     }else if(pitch&&!live){
-      const p=pitchingPose(wind,stretch,kit.pitchingStyle,variant)
+      const p=pitchingPose(wind,stretch,kit.pitchingStyle,variant,kit.armSlot)
       const idle=breathe*(1-ease(wind,0,.18)+ease(wind,2.13,2.38))
       hip.fromArray(p.hip);hip.y+=idle
       hipYaw=p.hipYaw;turn=p.turn;lean=p.lean;tilt=p.tilt
@@ -890,9 +894,11 @@ export function player(team,home,role,person,detail=true){
         hip.x+=Math.max(-.29,Math.min(.27,(receive.x-.15)*.54))*reach
         lean+=.17*extend*(1-down)*(1-sprawl)-.32*ease(receive.y,1.1,1.79)*reach
         nod=(1-receive.y)*.32*reach-.55*sprawl
-        fists[1].lerp(receive,catchAge>=0&&!tag?1:reach)
+        fists[bare?0:1].lerp(receive,catchAge>=0&&!tag?1:reach)
         glove.rotation.z=-2.5*down-1.16*sprawl
-        glove.rotation.y=-.22*reach
+        glove.rotation.y=backhand?-1.85*reach:-.22*reach
+        if(backhand){turn-=.45*reach;glove.rotation.z-=.78*reach}
+        if(bare)fists[1].lerp(point(.36,.69,.14),reach)
       }
       if(firstStretch){
         // Anchor the back cleat on the bag and split the stance to the
@@ -914,7 +920,7 @@ export function player(team,home,role,person,detail=true){
         knees[1].set(-.1,.36,.98)
         fists[0].lerp(point(-.263,.837,.103),firstStretch)
       }
-      if(transfer){
+      if(transfer&&!bare){
         // Funnel into the chest. The free hand meets the pocket before the
         // ball changes hands. Keep the mitt low through a diving recovery.
         const give=catchAge>0&&!tag&&!sprawl?ease(catchAge,0,.087)*(1-ease(transfer,.28,.91)):0
@@ -1002,6 +1008,8 @@ export function player(team,home,role,person,detail=true){
       if(wallPlant){feet[0].z+=jump*.31;fists[1].z+=jump*.21}
       lean-=jump*.14
     }
+    if(calling){fists[0].lerp(point(-.61,1.91,.27),calling);gaze-=.47*calling}
+    if(pivot){feet[0].y+=.23*pivot;feet[1].y+=.39*pivot;roll[1]+=.58*pivot;hip.y+=.11*pivot}
     if(stumble){tilt+=.46*stumble;hip.y-=.29*stumble;lean+=.35*stumble}
     if(carrySide&&run){
       const grip=carrySide<0?1:0
@@ -1202,7 +1210,7 @@ export function player(team,home,role,person,detail=true){
       const shoulder=point(shoulderWidth,.401*torsoScale,0).applyQuaternion(trunk.quaternion).add(hip)
       fists[1].sub(shoulder).clampLength(0,.635).add(shoulder)
     }
-    held.copy(fists[1]).lerp(fists[0],throwing>0?1:transfer)
+    held.copy(fists[1]).lerp(fists[0],throwing>0||bare?1:transfer)
     shadow.position.z=hip.z
     const clock=throwing||returnThrow/.55||wind
     const snap=ease(clock,.91,1.095)*(1-ease(clock,1.21,1.64))
