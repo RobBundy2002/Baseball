@@ -31,7 +31,7 @@ export function parkCamera({dugouts,pens,cf,arrival,stretch},angle,t,aspect){
   }
   if(angle===5)return frame([slide*6,128,-28],[0,0,-61],62,82)
   if(angle===4)return frame([8*slide,6,-cf+4],[0,5,-15],27,32)
-  return frame([-15+slide*12,23,24],[1,6,-49],53,70)
+  return frame([-4+slide*6,15.6,10.6],[0,4,-38],49,68)
 }
 
 export function openTour(ui,view,initial,time,onExit,opening=0){

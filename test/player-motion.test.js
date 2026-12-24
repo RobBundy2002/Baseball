@@ -153,3 +153,15 @@ test('a sprint plants the cleat in world space and lifts the other foot even aft
   assert.ok(alternate[1].y<.01)
   check(start[1],sample(0)[1])
 })
+
+test('fielders running onto the field take real steps without a per-frame speed hint',()=>{
+  for(const role of ['pitch','catch','glove']){
+    const a=actor(role)
+    a.pose(0,{live:true,sprint:{meters:0,pace:7,top:8}})
+    assert.ok(toe(a,'leadCleat').y>.18)
+    a.pose(.25,{live:true,sprint:{meters:1.792,pace:7,top:8}})
+    assert.ok(toe(a).y>.18)
+    a.pose(.5,{live:true})
+    assert.ok(toe(a).y<.01)
+  }
+})

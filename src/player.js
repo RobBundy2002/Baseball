@@ -577,7 +577,7 @@ export function player(team,home,role,person,detail=true){
       stride=sprint.meters*2*pi/cycle
       jog=clamp(velocity/3.6)
     }
-    if(live&&!run&&!speed)jog=0
+    if(live&&!run&&!speed&&!sprint)jog=0
     const wave=Math.sin(stride),motion=wave*jog
     const breathe=Math.sin(2.96*t+person.number)*.006
     let hipYaw=0,lean=.08,tilt=0,turn=0,gaze=0,nod=0
