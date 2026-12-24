@@ -7,6 +7,7 @@ import {parkCamera} from './park-tour.js'
 import {rosterFor} from './rosters.js'
 import {read} from './franchise-saves.js'
 import {standings} from './franchise-engine.js'
+import {weeklyMatch} from './network.js'
 import './home.css'
 
 const v=(...p)=>new Vector3(...p)
@@ -33,7 +34,7 @@ export function newsItems(opts){
     if(trade)news.push(teams[season.club].nickname+' have made '+season.trades.length+' trade'+(season.trades.length>1?'s':'')+' this season')
   }
   for(const club of [opts.away,opts.home]){
-    const stars=rosterFor(club).slice(0,9)
+    const stars=(club.roster??rosterFor(club)).slice(0,9)
     const slugger=stars.reduce((p,q)=>p.power>q.power?p:q)
     news.push(club.id+'   /   '+slugger.name+' leads the lineup with '+slugger.power+' power')
   }
@@ -55,8 +56,8 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     const g=saves[0]
     list.unshift(['continue','Continue','replay',g.teams[0].id+' '+g.runs[0]+' – '+g.runs[1]+' '+g.teams[1].id+'  ·  '+g.label])
   }
-  const week=Math.floor(Date.now()/604800000)
-  const features=[[opts.away,club],...[0,1,2].map(i=>{
+  const week=Math.floor((Date.now()-4*86400000)/604800000)
+  const features=[weeklyMatch(),[opts.away,club],...[1,2].map(i=>{
     const h=(week+i*17)%50
     return [teams[(h+13+i*4)%50],teams[h]]
   })]
@@ -106,7 +107,7 @@ export function launchMenu(ui,view,opts,saves,first,tools){
   function showMatch(i){
     feature=i
     const [a,h]=features[i]
-    ui.querySelector('.home-match').innerHTML=`<small>${i?'Featured matchup':'Your matchup'}</small>${logo(a)} ${a.id} <em>AT</em> ${h.id} ${logo(h)} ${icon('next')}`
+    ui.querySelector('.home-match').innerHTML=`<small>${i===0?'Game of the Week':i===1?'Your matchup':'Featured matchup'}</small>${logo(a)} ${a.id} <em>AT</em> ${h.id} ${logo(h)} ${icon('next')}`
   }
   if(title){
     ui.innerHTML=`<button class="title-game" data-action="enter-home" aria-label="Enter State League Baseball">

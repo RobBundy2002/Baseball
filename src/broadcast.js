@@ -22,7 +22,7 @@ export function opening(opts,cloud,rivalry,variation=0,game){
     const lead='leagueRead-'+(h.w>a.w?0:h.w<a.w?1:2)
     topics.unshift(lead,lead)
   }
-  const opener=opts.championship?'leagueOpen-5':openers[variation%openers.length]
+  const opener=opts.championship?'leagueOpen-5':rivalry&&variation%2?'leagueOpen-3':openers[variation%openers.length]
   // Start the throw to the cage and mound just ahead of each camera cut.
   return [[0,[opener]],[6.92,call],[18.84,[topics[Math.floor(variation/7)%topics.length]]],
     [27.25,playerCall(game?.offense.roster[0],'cage')],

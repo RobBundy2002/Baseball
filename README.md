@@ -18,6 +18,12 @@ Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a 
 - **Rosters** edits players. Open **Franchise** for a season, lineup and front office.
 - **Continue** reopens an unfinished game. Exhibition and the three franchise slots have separate checkpoints. The game saves between pitches, when the page closes if possible, and on **Esc → Save & leave**. A manual save can capture a live throw. Browser storage must be available. Finish or abandon a game to clear its checkpoint. Replays and uniform stains last only for the open session.
 
+## SLB Sports
+
+The **Game of the Week** in the main menu changes each Monday at 00:00 UTC and visits all 50 stadiums. Choose that matchup to open team selection. Rivalry games and the franchise championship have their own broadcast graphics.
+
+The score display tracks the current pitcher's pitch count. The ticker shows club and ballpark information plus results from the active franchise when available. Choose **SLB Tonight** on the final score screen to review up to five highlights from that game.
+
 ## First game
 
 Try one inning on Rookie as the away team. Space skips the lineup and flyover. The CPU automatically starts its windup after 2.9 seconds for each new batter and 2.1 seconds between pitches. Follow the shrinking white ring, aim over the plate and swing when the ring turns green. Earlier swings tend to pull the ball. A late swing favors the opposite field. You can also square up early and hold a bunt through the pitch.

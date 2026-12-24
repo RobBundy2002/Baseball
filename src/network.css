@@ -1,0 +1,63 @@
+:root{--gold:#ffd577;--lime:var(--gold);--navy:#07152c}
+.slb-mark{display:inline-flex;align-items:center;position:relative;font:italic 900 1em/.88 var(--display);text-transform:uppercase;letter-spacing:.008em;color:white;white-space:nowrap;isolation:isolate}
+.slb-mark b{font:inherit;color:inherit;margin:0;text-shadow:0 .04em .12em #0006}
+.slb-mark i{font:inherit;color:#0b1a30;letter-spacing:-.02em;font-size:.7em;padding:.12em .27em .16em;margin-left:.16em;position:relative}
+.slb-mark i:before{content:'';position:absolute;inset:0;z-index:-1;transform:skew(-15deg);background:linear-gradient(110deg,#fff2bd,#ffc556)}
+.slb-mark:before{content:'';display:block;height:.71em;width:.11em;background:var(--gold);transform:skew(-15deg);box-shadow:-.16em 0 #fff;margin:0 .08em 0 .23em}
+.walkup .slb-open{position:fixed;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;overflow:hidden;
+ background:radial-gradient(ellipse at 60% 40%,#193765dc,transparent 64%),repeating-linear-gradient(115deg,#fff1 0 1px,transparent 1px 8vw),linear-gradient(115deg,#071126,#0b2342 45%,#040c17);
+ animation:slb-wipe 2.4s cubic-bezier(.65,0,.2,1) both}
+.slb-open:before,.slb-open:after{content:'';position:absolute;left:-10vw;height:130%;width:38vw;transform:skew(-24deg);border-right:2.4vw solid #ffcf72;box-shadow:1.15vw 0 0 #081428,1.5vw 0 #fff;background:linear-gradient(90deg,#050f25,#153554);animation:slb-doors .74s ease-out both}
+.slb-open:after{left:auto;right:-10vw;transform:rotate(180deg) skew(-24deg)}
+.slb-ident{display:grid;justify-items:center;gap:.18em;z-index:1;font-size:min(11.5vw,21vh);animation:slb-reveal .68s ease-out both}
+.slb-ident strong{color:#fff;font:700 .155em Barlow;letter-spacing:.32em;text-transform:uppercase;text-shadow:0 3px 8px #000}
+@keyframes slb-doors{to{width:17vw}}
+@keyframes slb-reveal{from{opacity:0;transform:scale(1.7)}}
+@keyframes slb-wipe{0%,74%{opacity:1;clip-path:polygon(0 0,140% 0,100% 100%,0 100%)}99%{opacity:1}100%{visibility:hidden;opacity:0;clip-path:polygon(0 0,0 0,-40% 100%,0 100%)}}
+.walkup>.skip{z-index:4}
+.walkup.pregame>.slb-corner,.field-tag,.slb-final,.inning-sponsor{display:flex;align-items:center;gap:1.15em;background:#091a33ee;border-left:4px solid var(--gold);text-transform:uppercase;font:700 clamp(11px,1.6vh,19px) Barlow;letter-spacing:.12em;padding:.8em 1.5em .8em 1em;opacity:1}
+.walkup.pregame>.slb-corner{position:absolute;top:4vh;left:4vw}
+.slb-corner em{font-style:normal}
+.slb-corner .slb-mark,.field-tag .slb-mark,.slb-final .slb-mark,.inning-sponsor .slb-mark{font-size:1.86em}
+.walkup .venue-intro,.hud .now-batting,.hud .broadcast-card,.hud .toolbar button,.field-strap{border-radius:3px}
+.walkup .venue-intro small,.hud .now-batting small,.broadcast-card small,.broadcast-card i{color:var(--gold)}
+.hud .scoreboard{border-radius:3px;border-color:#bbcce658;box-shadow:0 4px 12px #07182d66}
+.hud .scoreline{background:linear-gradient(107deg,color-mix(in srgb,var(--club) 65%,var(--navy)),#0d203dfc 78%);grid-template-columns:41px 34px 30px 42px}
+.hud .scoreline strong{font-size:1.9rem;background:linear-gradient(115deg,#152f51,#0a1a33);box-shadow:inset 1px 0 #ffffff14}
+.hud .scoreline.batting strong{background:linear-gradient(105deg,#fff2b4,#f8bf53);color:var(--navy)}
+.hud .counts{grid-template-rows:20px 31px 29px;padding:0 11px;gap:1px 13px;background:linear-gradient(#0e2442 62%,#405574 62%,#091c35 64%)}
+.hud .counts small{color:#fbd894}
+.hud .pitch-tally{display:flex;align-items:center;justify-content:space-between;width:calc(100% + 22px);grid-column:1/-1;background:#061329;font:700 14px/20px Barlow;padding:0 11px}
+.hud .pitch-tally small{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:#bacde2}
+.slb-live{font-size:clamp(19px,1.85vw,33px);margin-left:.4em;filter:drop-shadow(0 2px 4px #031325);pointer-events:none}
+.hud>.league-wire{position:fixed;inset:auto 0 0;height:clamp(34px,5.6vh,58px)}
+.finals .scoreboard,.finals .slb-corner,.finals .slb-final{outline:2px solid #ffd577;box-shadow:0 0 20px #e7af4d66}
+.finals .slb-open,.pregame.final.finals{background:radial-gradient(ellipse at 60% 40%,#78582fbd,transparent 70%),linear-gradient(115deg,#141528,#2e2111ee,#0b1322)}
+.finals h1,.finals .slb-ident strong{color:#ffe6aa}
+.film-header{background:#07152cf2;border-left:4px solid var(--gold);padding:9px 17px 11px;clip-path:polygon(0 0,100% 0,calc(100% - 15px) 100%,0 100%)}
+.film-header .replay-title{padding:0;color:#fff;background:none;transform:none;margin-top:.32em}
+.film-network{display:flex;align-items:center;gap:12px;font:italic 900 20px/1 var(--display);text-transform:uppercase}
+.film-network>b i{color:var(--gold)}
+.film-network small{font:700 10px/1 Barlow;letter-spacing:.09em;padding-right:10px;color:#d1deef}
+@media(max-width:1110px){
+ .slb-live{font-size:17px}
+ .film-header{max-width:41vw}
+ .film-network small{font-size:9px}
+ .broadcast .film-tools{max-width:52vw}
+ .hud .adaptive-level{top:calc(2.7vh + 55px);left:46%}
+}
+@media(max-width:800px){
+ .slb-live{position:absolute;right:0;top:calc(100% + 6px)}
+ .film-header{max-width:94vw;padding:6px 10px}
+ .film-network{font-size:16px}
+ .film-header .replay-title{font-size:16px}
+ .broadcast .film-tools{top:calc(4vh + 59px);max-width:94vw}
+ .hud .adaptive-level{display:none}
+ .hud .now-batting{top:calc(2.7vh + 66px)}
+}
+@media(max-height:540px){
+ .walkup:not(.flyover)>.slb-corner,.inning-sponsor,.hud>.league-wire{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .walkup .slb-open{display:none}
+}
