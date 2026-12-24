@@ -1,5 +1,5 @@
 import {player} from './player.js'
-import {Vector3,Mesh,BoxGeometry,MeshStandardMaterial,CylinderGeometry,Group} from 'three'
+import {Vector3,Mesh,SphereGeometry,BoxGeometry,MeshStandardMaterial,CylinderGeometry,Group} from 'three'
 import {parkCamera} from './park-tour.js'
 import {batPhase,boxOffset,boxDepth} from './batting.js'
 import {moundHeight,release} from './pitching.js'
@@ -12,7 +12,7 @@ export function introCard(g,index){
   const hitter=g.offense.roster[0],arm=g.pitcher
   if(index===7||index===8)return [away,'Batting practice · '+away.id,hitter.name,'#'+hitter.number+' · '+hitter.contact+' contact · '+hitter.power+' power']
   if(index===9||index===10)return [home,'Starting pitcher · '+arm.throws+'HP',arm.name,g.arsenal.map(p=>p.name).join(' · ')]
-  if(index===4)return [home,'Before the game',home.roster?.[2]?.name||g.teams[1].roster[2].name,'Signing autographs']
+  if(index===4)return [home,'Before the game',g.teams[1].roster[2].name,'Signing autographs']
   if(index===5)return [home,'Home dugout',home.state+' '+home.nickname,home.stadium]
   if(index===6)return [home,'Bullpen',home.nickname,home.city+', '+home.state]
   if(index===2||index===11)return [home,'State League Baseball',away.id+' at '+home.id,away.nickname+' · '+home.nickname]
@@ -27,13 +27,38 @@ function autographs(view,g,t){
   const key='finish|autograph'
   if(!view.models.has(key)){
     const root=new Group(),pro=player(g.teams[1],true,'guest',g.teams[1].roster[2])
-    const fan=player(g.teams[0],false,'guest',{...g.teams[0].roster[3],id:'fan',height:67})
+    const fan=new Group()
+    // A spectator in a pullover and jeans on the raised first-row landing.
+    const part=(color,x,y,z,w,h,d,roll=0,round=true)=>{
+      const piece=new Mesh(round?new SphereGeometry(.5,18,14):new BoxGeometry(),new MeshStandardMaterial({color}))
+      piece.scale.set(w,h,d);piece.position.set(x,y,z);piece.rotation.z=roll;fan.add(piece)
+    }
+    const skin='#ba7851',shirt=g.teams[1].secondary,denim='#344e72',hair='#3b221a'
+    part('#526575',1.56,.19,0,2.9,.38,2.35,0,false)
+    for(const k of [-1,1]){
+      part(denim,.58,.81,k*.1,.17,.9,.18,0,false)
+      part('#f5e7cd',.51,.43,k*.1,.29,.11,.17)
+      part(shirt,.302,1.42,k*.162,.53,.155,.17,.54)
+      part(skin,.093,1.302,k*.138,.132,.113,.117)
+    }
+    part(shirt,.48,1.412,0,.375,.636,.49,-.32)
+    part(shirt,.538,1.673,0,.315,.21,.416)
+    part(skin,.353,1.835,0,.287,.37,.261)
+    part(hair,.405,1.946,0,.315,.233,.302)
+    part(hair,.48,1.81,0,.118,.23,.242)
+    part(skin,.21,1.813,0,.07,.05,.049)
+    for(const k of [-1,1]){
+      part(hair,.225,1.852,k*.052,.018,.024,.022)
+      part(skin,.379,1.814,k*.132,.036,.055,.03)
+    }
+    part('#733f39',.225,1.757,0,.02,.013,.072)
     const card=new Mesh(new BoxGeometry(.36,.014,.25),new MeshStandardMaterial({color:0xfff8df}))
     const pen=new Mesh(new CylinderGeometry(.009,.006,.17),new MeshStandardMaterial({color:0x12294b}))
-    pro.root.rotation.y=1.43;fan.root.rotation.y=-1.46
-    pro.root.position.x=-.49;fan.root.position.x=.52
-    root.position.set(11,.015,5)
-    root.add(pro.root,fan.root,card,pen)
+    pro.root.rotation.y=1.43
+    pro.root.position.x=-.49
+    root.position.set(14.64,.015,4.735)
+    root.rotation.y=-Math.PI/4
+    root.add(pro.root,fan,card,pen)
     const ink=[]
     for(let i=0;i<30;i++){
       const stroke=new Mesh(new BoxGeometry(.012,.004,.037),pen.material)
@@ -46,12 +71,12 @@ function autographs(view,g,t){
   const {root,pro,fan,card,pen,ink}=view.models.get(key)
   root.visible=true
   const f=Math.max(0,Math.min(1,(t-.45)/2)),lift=Math.max(0,Math.min(1,(t-2.45)*2))
-  card.position.set(.015,1.19,.04)
-  pen.position.set(.015+.028*Math.sin(f*28)-lift*.08,1.28+lift*.14,.04+(f-.5)*.18)
+  card.position.set(.015,1.32,.04)
+  pen.position.set(.015+.028*Math.sin(f*28)-lift*.08,1.41+lift*.14,.04+(f-.5)*.18)
   ink.forEach((m,i)=>m.visible=i<30*f)
   pro.pose(t,{emotion:.5,greeting:{hand:0,weight:1,target:pro.root.worldToLocal(root.localToWorld(pen.position.clone()))}})
-  fan.pose(t,{emotion:.75,greeting:{hand:1,weight:1,target:v(.08,1.14,.38)}})
-  view.shot(v(11.1+t*.09,2.18,7.55),v(11,1.38,5),Math.max(26,41/view.camera.aspect))
+  fan.rotation.z=.013*Math.sin(t*3)
+  view.shot(root.localToWorld(v(-1+t*.12,2.15,2.65)),root.localToWorld(v(0,1.47,0)),Math.max(28,41/view.camera.aspect))
 }
 
 // These shots run on the opening clock and never touch the real pitch,
