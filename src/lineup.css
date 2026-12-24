@@ -26,7 +26,7 @@
 .card-row button:disabled{opacity:.28;cursor:default}
 .card-fields p{font-size:.85rem;line-height:1.4;margin:10px 0;color:var(--mist)}
 .card-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0c1d30;padding-top:8px}
-.card-actions .primary{padding:10px 22px;font-size:1.05rem}
+.lineup-editor .card-actions .primary{margin-top:0;height:44px;padding:10px 22px;font-size:1.05rem}
 @media(max-width:660px){
   .club-actions .edit-card,.club-actions .groundname small{font-size:.68rem;letter-spacing:0}
   .club-actions svg{display:none}
@@ -47,7 +47,12 @@
   .card-row{padding:clamp(1px,.35vh,3px) 0}
   .card-fields select{padding:3px}
   .card-row button{height:clamp(23px,4.5vh,29px)}
-  .card-fields p{margin:5px 0}
+  .lineup-editor .card-fields p{margin:5px 0;line-height:1.25}
   .card-actions{padding:5px 0}
-  .card-actions .primary{padding:6px 18px}
+  .lineup-editor .card-actions .primary{height:35px;padding:6px 18px}
+}
+@media(max-width:520px){
+  .menu .center{gap:5px}
+  .menu .center .swap{min-width:0;padding:0 8px;flex:1;font-size:.8rem;gap:4px}
+  .menu .center strong{font-size:22px}
 }
