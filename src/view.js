@@ -295,8 +295,8 @@ export class View {
             const n=g.lineCam.base,[x,z]=bases[n],[u,w]=bases[n-1]
             const dx=(x-u)/27.432,dz=(z-w)/27.432
             cut='line'+n
-            // Low tripod just outside the lane, looking back toward the runner.
-            nextCam.set(x+dx*5.2-dz*3.7,1.07,z+dz*5.2+dx*3.7)
+            // Look across the lane from the infield side, clear of the base umpire.
+            nextCam.set(x+dx*3.6+dz*5.8,1.37,z+dz*3.6-dx*5.8)
             nextLook.set(x-dx*1.18,1.01,z-dz*1.18)
           }else if(g.freeze){
             const target=bases[g.freeze.base]
@@ -384,7 +384,7 @@ export class View {
           obj.position.x-=Math.cos(this.shoulder.yaw)*.66*overlap
           obj.position.z-=Math.sin(this.shoulder.yaw)*.66*overlap
         }
-        obj.visible=g.cage?i===0:i!==1||!g.hitting||live||!!g.replay||showReturn
+        obj.visible=g.cage?i===0:i!==1||!g.hitting||live&&!followThrough||!!g.replay||showReturn
         if(!obj.visible&&g.cage)continue
         obj.scale.setScalar(live&&!following&&!g.cage?fieldScale:1)
         // Shorten the set with runners on. Follow-through and recovery use

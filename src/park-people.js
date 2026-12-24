@@ -247,7 +247,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         actor([s*23.16,.025,-15.32],-s*1.48,uniforms[g.half],s+5,{live,coach:true,clock:time,runner})
       }
       for(let base=1;base<=4;base++){
-        if(base===4&&!live&&g.hitting&&!g.replay)continue
+        if(base===4&&g.hitting&&!g.replay&&(!live||g.active&&g.age<.48))continue
         const [x,z]=bases[base]
         const point=base===4?[g.hitter?.bats==='L'?.055:-.055,.015,2.13]:
           base===2?[2.91,.015,z-4.26]:[x+Math.sign(x)*3.5,.015,z-1.13]
