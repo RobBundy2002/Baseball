@@ -542,7 +542,12 @@ export class View {
           }
         }
         const dist=o.position.distanceTo(this.camera.position)
-        const scale=after&&p?.homer?Math.max(.06,dist*.006):showReturn?Math.max(.042,dist*.0031):Math.max(.042,dist*Math.tan(this.camera.fov*PI/360)*(following?.007:live?.014:.013))
+        // Limit broadcast enlargement after contact. Keep the pitch camera
+        // and the physical radius used for catches and bounces independent.
+        const span=dist*Math.tan(this.camera.fov*PI/360)
+        const batted=!!p&&!p.dash&&!p.throw&&carrier<0
+        const scale=batted?Math.max(ballRadius,span*(following?.0048:.007)):
+          showReturn?Math.max(.042,dist*.0031):Math.max(.042,span*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)
         const rolling=live&&p.ground&&!p.dash&&!p.throw&&carrier<0
         if(rolling){
@@ -555,10 +560,10 @@ export class View {
         this.shade.visible=live&&carrier<0;this.shade.position.set(g.ball[0],.046,g.ball[2])
         this.shade.scale.setScalar(scale*.91)
         if(!after&&!rolling&&carrier<0&&(!g.replay||dt>0)){
-          this.trace.unshift(o.position.clone());this.trace.length=Math.min(9,this.trace.length)
+          this.trace.unshift(o.position.clone());this.trace.length=Math.min(batted?5:9,this.trace.length)
           this.ghosts.forEach((ghost,i)=>{
             if(this.trace[i+1]){
-              ghost.visible=true;ghost.position.copy(this.trace[i+1]);ghost.scale.setScalar(scale*(.91-i*.09))
+              ghost.visible=true;ghost.position.copy(this.trace[i+1]);ghost.scale.setScalar(scale*(batted?.72-i*.13:.91-i*.09))
             }
           })
         }
