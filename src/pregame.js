@@ -1,3 +1,4 @@
+import {player} from './player.js'
 import {Vector3} from 'three'
 import {parkCamera} from './park-tour.js'
 import {batPhase,boxOffset,boxDepth} from './batting.js'
@@ -29,7 +30,13 @@ export function warmup(view,g,progress,dt){
   const t=age-chapters[chapter],aspect=view.camera.aspect
   const bp=chapter===7||chapter===8,mound=chapter===9||chapter===10
   for(const model of view.crew.children)model.visible=false
-  const pitch=view.fielders[0],catcher=view.fielders[1]
+  const arm=bp?g.offense.roster[9]:g.pitcher
+  if(bp&&!view.models.has('finish|bpPitcher')){
+    const model=player(g.offense,false,'pitch',arm)
+    view.models.set('finish|bpPitcher',model)
+    view.crew.add(model.root)
+  }
+  const pitch=bp?view.models.get('finish|bpPitcher'):view.fielders[0],catcher=view.fielders[1]
   for(let i=0;i<9;i++){
     const actor=view.fielders[i],[x,z]=g.fielders[i]
     actor.root.visible=!bp
@@ -38,6 +45,10 @@ export function warmup(view,g,progress,dt){
     actor.root.scale.setScalar(1)
     if(i>1)actor.pose(age,{})
   }
+  if(bp){
+    pitch.root.visible=true
+    pitch.root.position.set(0,moundHeight,-18.44)
+  }
   const pitchTime=t-.36
   const flight=(pitchTime-1)/.58
   const ball=view.baseball
@@ -45,7 +56,7 @@ export function warmup(view,g,progress,dt){
   pitch.pose(age,{wind:thrown?Math.max(0,pitchTime):0,readyTime:thrown?-1:t%2})
   catcher.pose(age,{receive:v(0,1,.48),reach:thrown?Math.max(0,1-Math.abs(flight-1)*3):0,catchAge:mound&&flight>1?(flight-1)*.58:-1})
   if(thrown&&flight>=0&&(bp||flight<=1)){
-    const side=g.pitcher.throws==='L'?-1:1
+    const side=arm.throws==='L'?-1:1
     ball.visible=true;ball.scale.setScalar(.044)
     ball.position.set(side*release[0],moundHeight+release[1],-18.44+release[2]).lerp(v(0,1,mound?.79:0),flight)
     ball.position.y+=.6*flight*(1-flight)
@@ -62,11 +73,12 @@ export function warmup(view,g,progress,dt){
     actor.root.rotation.y=side*Math.PI/2
     actor.bat.visible=true
     actor.pose(age,{swing:batPhase({at:1.58-.176,duration:.176},pitchTime),load:Math.max(0,1-Math.abs(flight-.59)*2)})
-    if(chapter===7)view.shot(v(side*(3.4-.25*t),1.36,-5.36),v(-.4*side,1.04,0),Math.max(30,44/aspect))
+    if(chapter===7&&t<1.28)view.shot(v(3.65-.33*t,1.58,-10.5),v(0,1.21,-18.3),23)
+    else if(chapter===7)view.shot(v(side*(3.4-.25*t),1.36,-5.36),v(-.4*side,1.04,0),Math.max(30,44/aspect))
     else{
       // Inside the net, over the hitter's shoulder, then follow the pull.
       const follow=Math.min(1,Math.max(0,(t-1.94)/1.22))
-      view.shot(v(-1.88*side,1.82+.26*follow,3.18-.2*t),
+      view.shot(v(.78*side,1.82+.26*follow,3.18-.2*t),
         v(-side*(.46+1.46*follow),1.13+2.28*follow,-.3-5*follow),Math.max(40,50/aspect))
     }
   }else if(mound){
