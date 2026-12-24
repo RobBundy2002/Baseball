@@ -41,7 +41,7 @@ export function blueprint(team){
 export function pavilion(team,cf,{box,cylinder,beam,put,night}){
   const {style,side,bays,height,roof}=blueprint(team)
   if(team.id==='VA')return chapel(cf,{box,beam,put,night})
-  const x=side*(team.id==='NV'?102:39),z=-cf-15
+  const x=side*(team.id==='NV'?102:team.id==='WV'?10:39),z=-cf-15
   const steel='#20364b',sand='#e3c99c',brick='#913f34',wood='#805035'
   const ink=team.primary,glass=night?'#ffd889':'#7ca7c0',cream='#e8e0ce'
   const width=24/bays
