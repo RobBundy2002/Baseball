@@ -88,13 +88,14 @@ for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>{
   if(config.announcer){booth.unlock();fieldMic.unlock()}
   if(game&&!overlay&&game.phase==='ready'&&music.failed)music.play(game.hitter)
 },{capture:true})
-const clips=Object.fromEntries(['bat','mitt','crowd','cheer','swoosh','slide'].map(k=>[k,new Audio(import.meta.env.BASE_URL+'sounds/'+k+'.wav')]))
+const clips=Object.fromEntries(['bat','mitt','crowd','cheer','swoosh','slide','organ-0','organ-1','organ-2'].map(k=>[k,new Audio(import.meta.env.BASE_URL+'sounds/'+k+'.wav')]))
 clips.swoosh.volume=.46;clips.slide.volume=.58
 clips.crowd.loop=true;clips.crowd.volume=.36;clips.cheer.volume=.68
 function sound(key){
   if(muted)return
   const clip=clips[key]
   if(!clip)return
+  if(key.startsWith('organ-'))clip.volume=.42
   if(key==='cheer')clip.volume=game?.play?.homer||game?.walkoff||game?.phase==='final'?.98:game?.active?.38:.6
   if(key==='bat'||key==='mitt')clip.playbackRate=.96+Math.abs(Math.sin(game?.time||0))*.08
   if(key!=='crowd')clip.currentTime=0
@@ -629,7 +630,10 @@ function hud(){
     if(g.cage&&g.phase==='result'&&p?.homer)announce(cue(g),true)
     if(!opts.practice){
       const analyst=config.presentation==='Full'&&g.score[1-g.half].pitches%3===1?analysisCall(g):null
-      if(g.phase==='change'&&g.inning===7&&g.half)view.park.userData.rally()
+      if(g.phase==='change'&&!g.rainDelay&&g.half&&g.age<.22){
+        if(g.inning===7)view.park.userData.rally()
+        if(g.inning===7||g.inning===1||g.inning%3===0)sound('organ-'+(g.teams[1].index%3))
+      }
       if(g.phase!=='change'||config.presentation!=='Full')announce(analyst||situation(g)||cue(g),g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
     }
   }
@@ -649,7 +653,9 @@ function hud(){
     <div class="outs" aria-label="${g.outs} outs">${[1,2,3].map(i=>'<i class="'+(i<=g.outs?'occupied':'')+'"></i>').join('')}</div></div>`
   let action='',sub='',guide='',control='',center=''
   if(g.phase==='change'){
-    if(config.presentation==='Full'){
+    if(g.rainDelay){
+      center=`<div class="verdict"><strong>Rain delay</strong><span>Grounds crew on the infield · ${g.label} to follow</span>${btn('action','Resume','Resume '+keycap('Space'),'primary')}</div>`
+    }else if(config.presentation==='Full'){
       const cut=intermission(g,btn('action','Continue','Continue '+keycap('Space'),'primary'),network)
       center=cut.markup
       if(cut.clip&&g.age<.2)announce(cut.clip,true)

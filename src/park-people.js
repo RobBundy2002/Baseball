@@ -1,3 +1,4 @@
+import {departures,gateOpen,tarpFront} from './park-events.js'
 import {coachAt} from './plays.js'
 import {hasFinish,cutAt} from './finish.js'
 import * as T from 'three'
@@ -85,7 +86,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     positions.quaternion.setFromUnitVectors(up,axis.normalize())
     stamp(rod,color)
   }
-  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,rake=false,camera=false,vendor=false,rest=0,clock=0,live=false,mask=false}={}){
+  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,rake=false,camera=false,vendor=false,sale=0,pull=false,rest=0,clock=0,live=false,mask=false}={}){
     origin=xyz;cs=Math.cos(yaw);sn=Math.sin(yaw);scale=live?1.26:1
     const skin=skinTones[n%skinTones.length],action=signal?.action,amt=signal?.weight||0
     const rock=Math.sin(clock*2.37+n)*.018
@@ -146,7 +147,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
       let lift=-1.3+crouch*.64+rest*.43,reach=.17+crouch*.22+rest*.18
       if(action==='safe'||action==='foul'||s<0&&action==='out')lift+=amt*(action==='safe'?1.32:2.39)
       if(s<0&&action==='homer')lift+=amt*(2.54+.5*Math.sin(clock*10))
-      if(vendor){lift=-.91;reach=.49}
+      if(vendor){lift=-.91+(s>0?1.42*sale:0);reach=.49}
       if(coach){
         lift+=runner==='Hold'?1.84:runner==='Tag up'?1.19:s<0&&runner?1.69+Math.sin(clock*6)*.94:.37*Math.sin(clock*2.3+s)
         reach+=runner?.13:0
@@ -163,6 +164,8 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         hand.copy(shaft(s>0?.72:.895))
         elbow.copy(local(s>0?.425:-.188,h+.03,s>0?.044:.231))
       }
+      if(pull)hand.copy(local(s*.23,h-.23,.51))
+      if(sale&&s>0)dot(.62,h+.63,.5,.081,.12,.08,'#ffcc64')
       if(camera)hand.copy(local(s*.106,h+.57,lean+(s>0?.27:.456)))
       if(!rake&&!coach&&!mask&&!signal&&step)hand.addScaledVector(local(0,0,1).sub(local(0,0,0)),-s*step*.26)
       if(s<0&&action==='out'){hand.y+=.156*amt*scale;hand.x+=cs*.22*amt*scale;hand.z-=sn*.22*amt*scale}
@@ -185,16 +188,25 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     const time=g?.time??t
     if(!g||g.warming){
       for(const [i,x] of (root.userData.gates||[]).entries()){
+        const open=gateOpen(time,i)
+        actor([x+1.53,.93,45.59+open*.72],-1.6,attendants,i,{clock:time,signal:{action:'safe',weight:1-open*.78}})
         for(let j=0;j<(economy?3:5);j++){
           const id=i*5+j
-          const f=((time*.054+id*.417)%1+1)%1,z=70.5-27.7*f
+          const f=((time*.054+id*.417)%1+1)%1,z=Math.max(47.2-open*4.5,70.5-27.7*f)
           const height=.06+.84*ease((49-z)/2.86)
           const offset=(j%2?.64:-.64)+.18*Math.sin(i+time*.5)
           actor([x+offset,height,z],pi,arrivals[(id+i)%6],id,{step:.88*Math.sin(time*6.8+id),clock:time})
         }
       }
     }
-    if(g?.phase==='change'&&!g.half){
+    if(g?.phase==='change'&&g.rainDelay){
+      const x=tarpFront(g.age)
+      for(let j=0;j<13;j++){
+        const z=3-j*3.65
+        actor([x+.74,.012,z],-pi/2,attendants,j,{pull:true,crouch:.62,step:.88*Math.sin(time*10+j),clock:time})
+        link(new T.Vector3(x,.23,z),new T.Vector3(x+.23,.51,z),.031,white)
+      }
+    }else if(g?.phase==='change'&&!g.half){
       for(let j=0;j<4;j++){
         const x=16.89+j*1.67,z=-23+g.age*1.34+(j%2)*.55
         actor([x,.012,z],0,attendants,j,{step:.81*Math.sin(g.age*6.3+j),rake:true,clock:time})
@@ -206,10 +218,12 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     for(const [i,[a,b]] of aisles.entries()){
       if(economy&&i%2)continue
       const phase=time*.29+i*2.44
-      const f=.5+.47*Math.sin(phase)
+      const exit=i%2&&departures(g)>0
+      const sale=i%2?0:ease((Math.abs(Math.sin(phase))-.84)/.14)
+      const f=exit?(time*.115+i*.17)%1:.5+.47*Math.sin(phase)
       const pos=a.map((x,j)=>x+(b[j]-x)*f)
-      const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+Math.PI*poseWindow((phase+Math.PI*2)%(2*Math.PI)-1.43,3.44)
-      actor(pos,yaw,i%2?arrivals[i%6]:concessions,i,{clock:time,step:Math.sin(time*5+i)*Math.cos(phase),vendor:i%2===0})
+      const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+sale*1.44+(exit?0:Math.PI)*poseWindow((phase+Math.PI*2)%(2*Math.PI)-1.43,3.44)
+      actor(pos,yaw,i%2?arrivals[i%6]:concessions,i,{clock:time,sale,step:Math.sin(time*5+i)*(exit?1:Math.cos(phase)*(1-sale)),vendor:i%2===0})
     }
     if(!economy)for(const side of [-1,1]){
       const x=side*46,z=-31

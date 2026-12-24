@@ -9,6 +9,7 @@ import {districtLife} from './neighborhood.js'
 import {entrance} from './park-arrival.js'
 import {roofMascot} from './park-mascot.js'
 import * as T from 'three'
+import {parkEvents} from './park-events.js'
 import {populate} from './crowd.js'
 import {parkPeople} from './park-people.js'
 import {cityView,cityModel} from './city.js'
@@ -487,7 +488,7 @@ export function ballpark(team,time){
   }
   const autumn=new T.Color('#ee8230')
   const deciduous=[]
-  const glows=[]
+  const glows=[],events=parkEvents(root,fans)
   const passing=passingScene(root,water,seed,id)
   const crowdMotion=root.userData.animate
   root.userData.animate=(t,cheer,game,economy)=>{
@@ -499,7 +500,11 @@ export function ballpark(team,time){
     for(const mat of deciduous)mat.color.set(0xffffff).lerp(autumn,fall)
     const cloud=root.userData.cover=daylight(t,game)
     passing(t,economy)
-    for(const glow of glows)glow.material.opacity=night?.85:.16+.76*sky.material.uniforms.night.value+.09*cloud
+    events(t,game,economy)
+    glows.forEach((glow,i)=>{
+      const fade=Math.max(0,Math.min(1,(sky.material.uniforms.night.value-.045-i*.042)*7))
+      glow.material.opacity=night?.85:.03+.87*fade*fade*(3-2*fade)+.09*cloud
+    })
     root.userData.wet=weather(t,cloud,economy)
     outsideLife(t,game)
     staff(t,game,economy);fireworks(game);mascot(t,game)

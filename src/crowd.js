@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {departures} from './park-events.js'
 import {canvasTex} from './ground.js'
 
 // Use the scoring frame, so replay seeking cannot restart a second wave.
@@ -38,7 +39,11 @@ export function attendance(g){
   if(!g)return 1
   const record=g.opts?.records?.[1],played=record?record.w+record.l:0
   const interest=g.opts?.championship?1:played?.73+.27*record.w/played:.943
-  return interest*(g.warming?.63+.37*Math.min(1,(g.time||0)/45):1)
+  const away=g.opts?.records?.[0]
+  const draw=away?.w+away?.l?away.w/(away.w+away.l):.5
+  const rivalry=g.teams?.[0]?.region&&g.teams[0].region===g.teams[1]?.region
+  const seats=g.opts?.championship?1:Math.min(1,interest+.13*(draw-.5)+(rivalry?.035:0))
+  return seats*(1-departures(g))*(g.warming?.63+.37*Math.min(1,(g.time||0)/45):1)
 }
 
 export function populate(root,fans,tint,hue,id='SLB'){
@@ -70,11 +75,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
   root.userData.animate=(t,cheer=0,g,economy=false)=>{
     for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
-    clock.value=t;occupied.value=attendance(g)
+    clock.value=t;occupied.value+=(attendance(g)-occupied.value)*(g?.warming||!g?1:1-Math.exp(-dt*.21))
     const lineup=g?.teams?.[1]?.roster
     if(lineup)numbers.value.set(lineup[0].number,lineup[3].number,lineup[9].number)
     standing.value+=(Number(standFor(g))-standing.value)*(1-Math.exp(-dt*4.7))
-    chant.value=g?.phase==='change'&&g.half===1?g.age:0
+    chant.value=g?.phase==='change'&&g.half===1?g.age*(.86+(g.teams[1].index%5)*.12):0
     rally.value=g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
     // The nearest sections stand and track the ball over the railing.
@@ -190,6 +195,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float turn=.48*chat*sign(sin(phase))*smoothstep(.69,.95,position.y);
         transformed.xz=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*transformed.xz;
         transformed.x+=chat*.074*sign(sin(phase))*lift;
+        vec2 toBall=homerImpact.xy-instanceMatrix[3].xz;
+        float hustle=surge*(1.-smoothstep(1.,6.,length(toBall)));
+        float across=dot(toBall,normalize(instanceMatrix[0].xz));
+        transformed.x+=clamp(across,-1.,1.)*hustle*(.58+.19*wave);
+        transformed.y+=hustle*(.13*impulse+.19*lift);
         float gapX=homerImpact.x-instanceMatrix[3].x;
         transformed.x+=sign(gapX)*.32*surge*lift*(1.-smoothstep(.4,4.,distance(instanceMatrix[3].xz,homerImpact.xy)));
         transformed.z+=.043*lift*sin(phase+stadiumTime*1.27);
@@ -338,21 +348,22 @@ function supporters(root,fans,hue,id){
     return close&&Math.abs(x)>4.6&&index-Math.floor(index)<.032&&y>3.1
   })
   if(!rows.length)return ()=>{}
-  const map=canvasTex(768,128,c=>{
-    for(let i=0;i<3;i++){
+  rows.forEach((fan,i)=>{if(i%4===3)fan[2]*=.73})
+  const map=canvasTex(1024,128,c=>{
+    for(let i=0;i<4;i++){
       c.fillStyle='#fff3c5';c.fillRect(0,0,256,128)
       c.fillStyle=hue;c.fillRect(5,5,246,118)
-      c.fillStyle=['#122039','#ffed9b','#f2f3fe'][i];c.fillRect(14,16,228,96)
-      c.fillStyle=['#fff4df','#803148','#22314e'][i];c.textAlign='center'
+      c.fillStyle=['#122039','#ffed9b','#f2f3fe','#fff7ec'][i];c.fillRect(14,16,228,96)
+      c.fillStyle=['#fff4df','#803148','#22314e','#e53e52'][i];c.textAlign='center'
       c.font='italic 900 81px sans-serif'
-      c.fillText(['GO '+id,'K !','LET’S GO'][i],126,93,212)
+      c.fillText(['GO '+id,'K !','LET’S GO','BALL PLEASE!'][i],126,93,212)
       c.translate(256,0)
     }
   })
   const material=new T.MeshBasicMaterial({map})
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',
-      '#include <uv_vertex>\n vMapUv.x=(vMapUv.x+float(gl_InstanceID%3))/3.;')
+      '#include <uv_vertex>\n vMapUv.x=(vMapUv.x+float(gl_InstanceID%4))/4.;')
   }
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(.716,.351),material,rows.length)
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)

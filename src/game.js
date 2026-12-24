@@ -112,6 +112,7 @@ export class Game {
     this.phase=phase;this.age=0;this.revision++
   }
   prepare(){
+    this.rainDelay=false
     this.score[this.half].byInning[this.inning-1]??=0
     this.pitch=null;this.ball=null;this.play=null;this.aim=[0,0]
     this.swing=null;this.wind=0;this.msg='';this.detail=''
@@ -430,6 +431,8 @@ export class Game {
       this.outs=0;this.on=[null,null,null];this.ball=null;this.play=null;this.pitch=null;this.swing=null
       this.positionDefense()
       if(this.inning>this.opts.innings)this.on[1]=this.offense.roster[(this.score[this.half].order+8)%9]
+      this.rainDelay=!this.delayed&&this.wet>.61
+      if(this.rainDelay)this.delayed=true
       return this.set('change')
     }
     this.prepare()
@@ -449,7 +452,7 @@ export class Game {
     if(!this.active&&(move[0]||move[1])){
       this.aimAt(this.aim[0]+dt*move[0]*2.65*(this.hitting?1:-1),this.aim[1]-dt*move[1]*2.65)
     }
-    if(this.phase==='change'&&this.age>=3.4)this.prepare()
+    if(this.phase==='change'&&this.age>=(this.rainDelay?8:3.4))this.prepare()
     else if(this.phase==='ready'&&this.hitting&&this.age>=this.autoDelay){
       if(this.stealBase&&this.lead>3.2&&Math.random()<(this.lead-3.1)*.22)startDash(this,this.stealBase,true)
       else this.deliver()

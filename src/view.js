@@ -267,7 +267,9 @@ export class View {
       this.lastReplayAngle=g.replayAngle
       const readyTime=g.phase==='ready'&&!intro?g.age:-1
       const sequence=g.score[1-g.half].pitches
-      if(g.phase==='change'&&!g.half){
+      if(g.phase==='change'&&g.rainDelay){
+        this.shot(vec(36-g.age*2.3,42,25),vec(0,0,-18),Math.max(52,57/aspect))
+      }else if(g.phase==='change'&&!g.half){
         this.shot(vec(25-g.age*.87,3.6,-13),vec(19,1.13,-22.96+g.age*1.3),Math.max(25,40/aspect))
       }else if(g.phase==='change'&&g.half===1&&g.inning%2===0){
         const {P}=this.park.userData.tour.dugouts.find(d=>d.side&&d.panel===5)
@@ -281,6 +283,9 @@ export class View {
       }else if(intro||g.phase==='change'||g.phase==='final'){
         const sweep=intro?intro*intro*(3-2*intro):.6+Math.sin(t*.2)*.3
         this.shot(vec(-54+66*sweep,47-17*sweep,15+11*sweep),vec(0,6,-45),58-9*sweep)
+      }else if(after&&g.appeal&&!g.replay&&g.age>.33){
+        const s=g.hitter.bats==='L'?-1:1
+        this.shot(vec(s*18.2,1.6,-17.7),vec(s*22.89,1.15,-20.52),28)
       }else if(struck){
         this.shot(vec(2.55*batSide,1.64,-3.65),vec(-batSide*.55,1.03,0),Math.max(34,46/aspect))
       }else if(after&&!g.replay&&!g.walkoff&&g.msg==='Strikeout'&&g.age>.31){
