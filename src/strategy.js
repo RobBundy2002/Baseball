@@ -64,11 +64,11 @@ export function handlingError(g,i,dive,height){
   if(p.error!=null||p.checked)return false
   p.checked=true
   if(p.speed<27&&dive===0&&height<2)return false
-  const risk=(100-g.defender(i).field)*.00043+dive*.036+(height>2?.016:0)
+  const risk=(100-g.defender(i).field)*.00043+(p.badHop&&g.age-p.badHop<.5?.17:0)+dive*.036+(height>2?.016:0)
   if(Math.random()>=risk)return false
   p.error=i;p.looseUntil=g.age+.42;p.ground=true
   g.score[1-g.half].errors++
-  p.log.push('Error · '+g.defender(i).lastName)
+  p.log.push((p.badHop?'Bad hop':height>1.6?'Dropped ball':'Bobble')+' · '+g.defender(i).lastName)
   g.revision++
   return true
 }

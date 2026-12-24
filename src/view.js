@@ -1,6 +1,7 @@
 import {intersectBatter,deflection} from './ball-contact.js'
 import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
+import {wallReach,bobble} from './defense.js'
 import {cutAt,retiredBatter,hasFinish,visibleRuns} from './finish.js'
 import {battingCage,bullpenScene,ceremony,onField} from './cutscenes.js'
 import {boardSponsor} from './stadium-graphics.js'
@@ -498,9 +499,9 @@ export class View {
         const jump=live&&p.jump?.index===i?leap(playTime,p.jump):0
         const shield=live&&p.glare?.index===i?Math.sin(PI*clamp((playTime-p.glare.at)/.55)):0
         const stumble=live&&p.wallContact?.index===i?Math.sin(PI*clamp((playTime-p.wallContact.at)/.58)):live&&p.collision?.pair.includes(i)?Math.sin(Math.PI*clamp((playTime-p.collision.at)/.62)):0
-        obj.position.y+=jump*1.04
+        if(jump)obj.position.y+=wallReach(playTime,p.jump)
         const unmask=i===1&&live&&(p.foul||p.dropped)?smooth(playTime/.37):0
-        o.pose(t,{breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive})
+        o.pose(t,{breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage
@@ -586,12 +587,15 @@ export class View {
             o.position.y+=4.9*.79*.79*returnFlight*(1-returnFlight)
           }
         }
+        if(carrier>=0&&p.throw?.fumble&&p.throw.elapsed<p.throw.fumble){
+          o.position.y=bobble(p.throw.elapsed/p.throw.fumble)
+        }
         const dist=o.position.distanceTo(this.camera.position)
         // Limit broadcast enlargement after contact. Keep the pitch camera
         // and the physical radius used for catches and bounces independent.
         const span=dist*Math.tan(this.camera.fov*PI/360)
         const batted=!!p&&!p.dash&&!p.throw&&carrier<0
-        const scale=batted?Math.max(ballRadius,span*(following?.0039:.0053)):
+        const scale=carrier>=0?ballRadius:batted?Math.max(ballRadius,span*(following?.0039:.0053)):
           showReturn?Math.max(.042,dist*.0031):Math.max(.042,span*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)
         const rolling=live&&p.ground&&!p.dash&&!p.throw&&carrier<0

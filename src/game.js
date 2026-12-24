@@ -1,5 +1,6 @@
+import {wallReach,overWall,throwFault} from './defense.js'
 import {wallPanel} from './data/parks.js'
-import {foulLimit,leap,slideRadius,avoidCollision,landmark,updateConfidence} from './plays.js'
+import {foulLimit,slideRadius,avoidCollision,landmark,updateConfidence} from './plays.js'
 import {contactPoint} from './ball-contact.js'
 import {enterShowcase,countAppearance} from './showcase.js'
 import {resultTime,plateTime} from './finish.js'
@@ -564,8 +565,10 @@ export class Game {
         })
         this.spaceRunners()
       }
+    }else if(k==='c'&&!p.throw){
+      p.route=p.route==='direct'?'cutoff':p.route==='cutoff'?undefined:'direct'
     }else if(k==='j'&&p.holder<0&&!p.throw&&!p.ground&&!p.jump){
-      p.jump={index:p.selected,at:this.age}
+      p.jump={index:p.selected,at:this.age,plant:p.selected>=6&&p.wall-Math.hypot(...this.fielders[p.selected])<2.35}
     }else if(k==='shift'&&p.holder<0&&!p.throw&&!p.dive){
       p.dive={start:this.age,index:p.selected,origin:this.fielders[p.selected].slice()}
       this.sound('slide')
@@ -631,9 +634,17 @@ export class Game {
       if(th.elapsed>=th.duration){
         this.fielders[th.receiver]=target.slice()
         p.throw=null
-        this.possess(th.receiver,th)
-        if(th.relay)p.queue ||= (this.hitting&&this.bestThrow())||th.base
-        else this.putout(th.base)
+        if(th.bag){
+          // The pulled receiver must bring the ball back to the bag on foot.
+          const gapToBag=gap(target,th.bag)
+          p.throw={from:th.receiver,receiver:th.receiver,carry:true,elapsed:0,base:th.base,
+            start:target,destination:th.bag,duration:.13+gapToBag/this.reachSpeed(th.receiver),setup:0}
+          this.sound('mitt')
+        }else{
+          this.possess(th.receiver,th)
+          if(th.relay)p.queue ||= (this.hitting&&this.bestThrow())||th.base
+          else this.putout(th.base)
+        }
         if(!this.active)return
       }
     }else if(p.holder>=0){
@@ -652,20 +663,26 @@ export class Game {
       }
     }else{
       const previous=this.ball,travel=p.flight(t)
-      const y=p.elev(t)
+      let y=p.elev(t)
+      if(p.badHop){
+        const u=(t-p.badHop)/.46
+        if(u>0&&u<1)y+=.93*4*u*(1-u)
+      }
       if(p.foul&&(!airborne||travel>=p.wall+.54)){
         if(this.strikes<2)this.strikes++
         return this.result('Foul ball','Into foul territory',false)
       }
       if(this.hitting&&!p.jump&&p.selected>=6&&p.wall-travel<9&&y>2.2&&y<5.3)
-        p.jump={at:t,index:p.selected}
-      const jumpHeight=p.jump?.index===p.selected?leap(t,p.jump)*1.04:0
+        p.jump={at:t,index:p.selected,plant:p.wall-Math.hypot(...this.fielders[p.selected])<2.35}
+      const jumpHeight=p.jump?.index===p.selected?wallReach(t,p.jump):0
       if(!p.foul&&travel>=p.wall&&!p.wallHit){
         const delta=Math.max(.00001,travel-p.flight(t-dt))
         const time=t-dt*clamp((travel-p.wall)/delta)
         const height=p.elev(time),panel=wallPanel(this.opts.home,p.angle)
-        const rob=jumpHeight>.23&&height<=2.69+jumpHeight&&gap(this.fielders[p.selected],direction(p.angle,p.wall))<1.54
+        const rob=airborne&&p.selected>=6&&p.jump?.index===p.selected&&
+          overWall(height,panel.height,gap(this.fielders[p.selected],direction(p.angle,p.wall)),p.jump,time)
         if(rob){
+          p.looseUntil=0
           p.robbed=true
         }else if(time<p.air&&height>panel.height){
           const tally=p.runners.length
@@ -767,6 +784,10 @@ export class Game {
       }
       if(!p.dropped)avoidCollision(this,dt)
       const arrive=gap(this.fielders[i],[this.ball[0],this.ball[2]])
+      if(p.ground&&!p.badHop&&!p.hopChecked&&i<6&&arrive<3&&this.ball[1]<.35&&p.speed>30){
+        p.hopChecked=true
+        if(Math.random()<.045+(this.wet||0)*.08)p.badHop=t
+      }
       const primary=p.robbed||catchable(arrive,this.ball[1]-jumpHeight,dive)||crossesGlove(previous,this.ball,prior,this.fielders[i],dive)
       const fielder=primary?i:fieldedBy
       if(t>.25&&!(p.looseUntil>t)&&(primary||fielder!==i)&&(p.robbed||!handlingError(this,fielder,primary?dive:0,this.ball[1]))){
@@ -902,14 +923,14 @@ export class Game {
       .filter(o=>o.k!==i).sort((a,b)=>a.d-b.d)[0]
     const setup=throwSetup(distance,player.arm)
     const speed=26+player.arm*.112
-    if(i>=6&&distance>66){
+    if(i>=6&&this.play.route!=='direct'&&distance>(this.play.route==='cutoff'?28:66)){
       // A middle infielder already in the throwing lane can cut off a long
       // throw. Don't pull the defender covering the destination off the bag.
       const cutoff=[3,5].filter(k=>k!==receiver.k).map(k=>{
         const loc=this.fielders[k]
         return {k,loc,d1:gap(start,loc),d2:gap(loc,target)}
       }).sort((a,b)=>Math.max(a.d1,a.d2)-Math.max(b.d1,b.d2))
-        .find(o=>Math.max(o.d1,o.d2)<distance*.77&&o.d1+o.d2<distance*1.13)
+        .find(o=>this.play.route==='cutoff'?o.d1>2&&o.d2>2:Math.max(o.d1,o.d2)<distance*.77&&o.d1+o.d2<distance*1.13)
       if(cutoff){
         const arm=this.defender(cutoff.k).arm
         return {base,start,elapsed:0,from:i,receiver:cutoff.k,relay:true,
@@ -955,6 +976,8 @@ export class Game {
     const start=this.fielders[i].slice(),target=bases[base]
     if(gap(start,target)<.65){this.putout(base);return}
     const th=p.throw=this.routeTo(base)
+    throwFault(this,th)
+    p.route=undefined
     if(!th.carry)p.delivery={index:i,at:this.age,setup:th.setup,destination:th.destination}
     p.holder=-1;p.selected=th.receiver
     this.revision++

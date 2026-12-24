@@ -239,7 +239,7 @@ function help(){
   <section><h3>Pitching</h3><p>${keycap('1–4')} Choose a pitch. The camera follows your throwing arm. Place the target with the mouse or ${keycap('WASD')}. Press ${keycap('Space')} to start the meter. Press again in the green band for an accurate pitch. If a pitch hits a batter who takes it, they get first base.</p>
   <p>With a runner leading off, press ${keycap('K')} to attempt a pickoff. Before the meter, ${keycap('F')} cycles defensive alignments. Pitchers lose velocity and control as energy drops. Open ${keycap('T')} between pitches to make a substitution.</p></section>
   <section><h3>Fielding</h3><p>Rookie chases automatically. Move the marked fielder with ${keycap('WASD')} or hold ${keycap('Space')} to chase the white circle. ${keycap('Shift')} dives and ${keycap('Q')} switches defenders.</p>
-  <p>Queue a throw at any time with ${keycap('1')} first, ${keycap('2')} second, ${keycap('3')} third, or ${keycap('4')} home. Press ${keycap('J')} to jump at the wall. Long throws can use a cutoff. Queue another throw to redirect the relay or turn two.</p></section>
+  <p>Queue a throw at any time with ${keycap('1')} first, ${keycap('2')} second, ${keycap('3')} third, or ${keycap('4')} home. Press ${keycap('J')} to jump at the wall. Use ${keycap('C')} to cycle Auto, Direct and Cutoff before a throw from the outfield. Queue another throw to redirect the relay or turn two.</p></section>
   <section><h3>Running</h3><p>Runners start toward the next base on contact. ${keycap('W')} advances from a bag. Hold it to round the next bag or release it to stop there. ${keycap('S')} stops at the next bag, and ${keycap('A')} sends them back when allowed.</p>
   <p>${keycap('Q')} cycles runners. Press ${keycap('F')} to switch between the runner camera and the overhead field view. Click a runner card to select one player. Click it again to control everyone. After a catch, runners touch their base before advancing. Choose ${keycap('X')} headfirst, ${keycap('B')} hook or ${keycap('D')} feet first for a slide. With first and second occupied, ${keycap('D')} arms a double steal before the pitch. Adjust the lead with ${keycap('Z')} and ${keycap('C')}. Before release, ${keycap('E')} toggles a steal of second or third when open.</p></section>
   </div>
@@ -663,6 +663,8 @@ function hud(){
       sub=names[p.selected]+' · '+g.defender(p.selected).lastName+(p.queue?'  ·  Queued '+atBase[p.queue]:'')
       if(p.dropped)action='Dropped third strike'
       if(p.collision)sub+=' · Mine!'
+      if(!p.throw)sub+=' · C '+(p.route==='direct'?'Direct':p.route==='cutoff'?'Cutoff':'Auto relay')
+      if(p.throw?.bag||p.throw?.fumble)action=p.throw.bag?'Off the bag':'Dropped transfer'
       guide=instruction('J','Leap')+instruction('WASD','Move')+(opts.level===0?'<span>Auto chase</span>':instruction('Space','Chase'))+instruction('Q','Switch')+instruction('Shift','Dive')
       control='<div class="throws">'+atBase.slice(1).map((n,i)=>btn('key'+(i+1),'Throw to '+n,instruction(i+1,n),receiver===i+1?'chosen':'')).join('')+'</div>'
     }
