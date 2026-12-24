@@ -146,14 +146,14 @@ export function interview(g,take=0){
   const choices=[s.hr&&0,s.pitches&&1,s.rbi&&2,(s.h||s.bb)&&3,close&&4,5]
     .filter((v,i)=>i===0?!!s.hr:v>0)
   const i=choices[Math.floor(take/2)%choices.length]
-  const alt=take%2===1,q=i===5?8:i
+  const alt=take%2===1,guestOpen=Boolean((take+Math.floor(take/4))%2),guestClose=Boolean((take+Math.floor(take/3))%2),q=i===5?8:i
   const [question,answer]=exchanges[i]
   const woman=player.model==='woman'
   const end=i===0?10.84:8.6+(woman?[4.59,5.01,4.72,5.41,5.57,5.37]:[4.07,5.73,4.72,6.25,6.52,6.07])[i]
   return {player,summary,side,duration:end+3,lines:[
-    alt?[0,'sideline-6',alternate[6]]:[0,'field-7',"We're down on the field with our player of the game."],
-    alt&&i!==0?[4.19,'sideline-'+q,alternate[q]]:[3.8,'field-'+i,question],
+    guestOpen?[0,'sideline-6',alternate[6]]:[0,'field-7',"We're down on the field with our player of the game."],
+    alt&&i!==0?[4.19,'sideline-'+q,alternate[q]]:[guestOpen?4.19:3.8,'field-'+i,question],
     [8.32,(woman?'reply-woman-':'reply-man-')+i,answer],
-    alt?[end,'sideline-7',alternate[7]]:[end,'field-6',"Thanks for the time. Enjoy this one."]
+    guestClose?[end,'sideline-7',alternate[7]]:[end,'field-6',"Thanks for the time. Enjoy this one."]
   ]}
 }

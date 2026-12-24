@@ -1,7 +1,7 @@
 import {playerName} from './pa.js'
 import {positionAt} from './lineup.js'
 import {innings} from './franchise-stats.js'
-import {introDuration,teamClip} from './broadcast.js'
+import {teamClip} from './broadcast.js'
 
 export const flyoverAt=51
 const positionCall={C:2,'1B':3,'2B':4,'3B':5,SS:6,LF:7,CF:8,RF:9,DH:10,SP:11}
@@ -23,7 +23,7 @@ export function planFor(g,mode,variation,calls){
       segments.push({at,part:'meeting'})
       schedule.push([at+.34,['visitor-12']]);at+=7.6
       segments.push({at,part:'anthem'});at+=anthemLength
-      segments.push({at,part:'field'});at+=entranceTime
+      segments.push({at,part:'field'});schedule.push([at+9.6,['host-28']]);at+=entranceTime
     }
     const team=g.teams[side]
     const cards=side&&teamClip(team)==='matchup-50'
@@ -35,19 +35,20 @@ export function planFor(g,mode,variation,calls){
       const pos=positionCall[positionAt(team,i)]
       const featured=!!side&&name.length>0
       segments.push({at,part:'lineup',side,i,featured})
+      if(side&&i===9&&!name.length)schedule.push([at+.08,['host-29']])
       if(name.length){
         const label=side?'lineupPASolo-'+pos:pos<4?'lineupPASolo-'+pos:'visitor-'+(pos-2)
         schedule.push([at+.08,[label,...name]])
       }
-      at+=featured?4.78:name.length?4.39:2.32
+      at+=side?4.78:name.length?4.39:2.32
     }
     segments.push({at,part:'manager',side})
     schedule.push([at+.08,['visitor-'+(10+side),'manager-'+team.index]])
     at+=4.12
   }
-  segments.push({at,part:'warmup',offset:insertion})
-  for(const [time,keys] of calls)if(time>=27)schedule.push([at+time-insertion,keys])
-  return {duration:at+introDuration-insertion,calls:schedule,segments,angles}
+  segments.push({at,part:'throwdown',side:1})
+  schedule.push([at+.1,['opening-'+(14+(variation>>1)%2)]])
+  return {duration:at+5.2,calls:schedule,segments,angles}
 }
 export function frameAt(plan,elapsed){
   const segment=plan.segments.findLast(s=>s.at<=elapsed)||plan.segments[0]
@@ -61,6 +62,7 @@ export function pitcherLine(p){
     (p.throws==='L'?'Left':'Right')+' arm · '+p.arm+' arm strength'
 }
 export function ceremonyCard(g,c){
+  if(c.part==='throwdown')return [g.defense,'Last warmup','Down to second',g.defender(1).lastName+' to '+g.defender(5).lastName]
   if(c.part==='team'){
     const team=g.teams[c.side]
     return [team,c.side?'On your feet for your':'Visiting lineup',team.state+' '+team.nickname,team.city+' · Starting lineup']

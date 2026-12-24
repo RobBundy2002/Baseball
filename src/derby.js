@@ -1,7 +1,7 @@
 import {wallPanel} from './data/parks.js'
 import {teams,fence} from './data/teams.js'
 import {rosterFor} from './rosters.js'
-import {battedBall,trajectory} from './flight.js'
+import {battedBall,trajectory,conditions} from './flight.js'
 
 export const rounds=['Quarterfinals','Semifinals','Championship']
 const player=e=>rosterFor(teams[e.club])[e.slot]
@@ -39,7 +39,7 @@ export function simulateRound(hitter,park,rng=Math.random,level=1){
     const angle=timing*5.15+(rng()-.5)*.92
     if(Math.abs(angle)>Math.PI/4||q<.21){outs++;continue}
     const {speed,elevation}=battedBall(q,true,hitter.power,under,true,rng)
-    const f=trajectory(speed,elevation,1.027,Infinity)
+    const f=trajectory(speed,elevation,1.027,Infinity,conditions(park,angle))
     const wall=fence(park,angle)
     if(f.distance<=wall){outs++;continue}
     let a=0,b=f.air

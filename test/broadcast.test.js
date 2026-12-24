@@ -40,8 +40,8 @@ test('all league names use recordings and unrecognized custom names never become
   assert.deepEqual(playerCall({name:'Unknown Player'},'batter'),['lead-11'])
   const g=game(),list=opening(opts,0,false,0,g)
   assert.equal(list[0][0],0)
-  assert.deepEqual(list[3][1],playerCall(g.hitter,'cage'))
-  assert.deepEqual(list[5][1],playerCall(g.pitcher,'starter'))
+  assert.equal(list.length,3)
+  assert.ok(list.every(([t])=>t<27))
 })
 test('the winning player gets a complete field interview',()=>{
   const g=game()

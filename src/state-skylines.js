@@ -3,6 +3,9 @@ import * as T from 'three'
 // A fluted volcanic cone with a recessed caldera. The Honolulu shoreline
 // and the lower Diamond Head ridge are separate foreground layers.
 export function volcano(root,night){
+  const core=root.userData.caldera=new T.Mesh(new T.SphereGeometry(1,32,12),
+    new T.MeshBasicMaterial({color:0xff5610,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+  core.scale.set(24,7,16);core.position.set(23,75,-268);core.visible=false;root.add(core)
   const xyz=[],colors=[],indices=[],n=144
   const rings=[[146,-6,0x204e42],[119,8,0x275843],[88,22,0x294e3e],
     [65,36,0x3a5043],[46,51,0x524947],[32,66,0x514140],[23,76,0x493536],

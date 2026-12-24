@@ -135,11 +135,11 @@ export function field(team){
     ctx.putImageData(im,0,0)
   })
   noise.wrapS=noise.wrapT=T.RepeatWrapping
-  const moisture={value:0}
+  const moisture={value:0},rainTime={value:0}
   mat.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:noise}
-    shader.uniforms.moisture=moisture
-    shader.fragmentShader='uniform sampler2D grain; uniform float moisture;\n'+shader.fragmentShader
+    shader.uniforms.moisture=moisture;shader.uniforms.rainTime=rainTime
+    shader.fragmentShader='uniform sampler2D grain; uniform float moisture,rainTime;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>
         float grainValue=texture2D(grain,vMapUv*vec2(74.,56.)).r;
         float clay=smoothstep(.03,.105,diffuseColor.r-diffuseColor.g);
@@ -151,11 +151,16 @@ export function field(team){
         vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
         float sheen=pow(1.-abs(ray.y),3.)*(.38+.62*grainValue);
         vec3 reflection=mix(vec3(.26,.34,.43),vec3(.82,.89,1.),smoothstep(.04,.7,ray.y));
+        vec2 cell=vMapUv*vec2(370.,278.);
+        float pulse=fract(rainTime*1.74+fract(dot(floor(cell),vec2(.753,.291))));
+        float ring=1.-smoothstep(.0,.045,abs(length(fract(cell)-.5)-pulse*.45));
+        float lamp=pow(max(0.,dot(ray,normalize(vec3(.46,.34,-1.)))),64.);
         outgoingLight=mix(outgoingLight,reflection,.36*damp*sheen);
+        outgoingLight+=vec3(.9,.94,1.)*damp*(.23*lamp+.046*ring*(1.-pulse));
         #include <opaque_fragment>`)
   }
   const field=new T.Mesh(new T.PlaneGeometry(256,192),mat)
-  field.name='turf';field.userData.moisture=moisture
+  field.name='turf';field.userData.moisture=moisture;field.userData.rainTime=rainTime
   field.userData.noise=noise
   field.rotation.x=-Math.PI/2
   field.position.z=-57

@@ -34,8 +34,16 @@ export function standFor(g){
   const close=g.runs&&Math.abs(g.runs[0]-g.runs[1])<=1
   return !!(g.walkoff||g.phase==='change'&&g.half===1||close&&g.inning>=g.opts?.innings&&(g.strikes===2||g.on?.[2]||g.outs===2))
 }
+export function attendance(g){
+  if(!g)return 1
+  const record=g.opts?.records?.[1],played=record?record.w+record.l:0
+  const interest=g.opts?.championship?1:played?.73+.27*record.w/played:.943
+  return interest*(g.warming?.63+.37*Math.min(1,(g.time||0)/45):1)
+}
+
 export function populate(root,fans,tint,hue,id='SLB'){
-  const standing={value:0},chant={value:0},rally={value:-1}
+  const numbers={value:new T.Vector3(7,23,42)}
+  const occupied={value:1},standing={value:0},chant={value:0},rally={value:-1}
   const clock={value:0},cheers={value:0}
   const target={value:new T.Vector3()},contact={value:0}
   const crowd=[],impact={value:new T.Vector3(0,0,-1)}
@@ -62,7 +70,9 @@ export function populate(root,fans,tint,hue,id='SLB'){
   root.userData.animate=(t,cheer=0,g,economy=false)=>{
     for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
-    clock.value=t
+    clock.value=t;occupied.value=attendance(g)
+    const lineup=g?.teams?.[1]?.roster
+    if(lineup)numbers.value.set(lineup[0].number,lineup[3].number,lineup[9].number)
     standing.value+=(Number(standFor(g))-standing.value)*(1-Math.exp(-dt*4.7))
     chant.value=g?.phase==='change'&&g.half===1?g.age:0
     rally.value=g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
@@ -95,6 +105,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
   }
   const material=new T.MeshLambertMaterial({vertexColors:true})
   material.onBeforeCompile=shader=>{
+    shader.uniforms.favorites=numbers
+    shader.uniforms.occupied=occupied
     shader.uniforms.stadiumTime=clock
     shader.uniforms.cheers=cheers
     shader.uniforms.standing=standing;shader.uniforms.chant=chant
@@ -105,8 +117,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
       attribute vec3 skinTone;
       attribute vec4 headwear;
       attribute vec2 part;
-      uniform float stadiumTime, cheers, contactStrength, standing, chant, rallyTime;
-      uniform vec3 hitPoint,homerImpact;
+      uniform float occupied, stadiumTime, cheers, contactStrength, standing, chant, rallyTime;
+      uniform vec3 hitPoint,homerImpact,favorites;
     `+shader.vertexShader
       .replace('#include <color_vertex>',`
         vec3 accent=part.y>0.5 ? headwear.rgb : vec3(.019,.033,.065);
@@ -119,6 +131,13 @@ export function populate(root,fans,tint,hue,id='SLB'){
         }
         if(part.y>2.5)vColor.rgb=color;
         if(part.y>3.5)vColor.rgb=mix(vec3(.94,.88,.66),vec3(.015,.025,.047),step(.39,instanceColor.g));
+        if(part.y>4.5){
+          float number=style<.36?favorites.x:style<.7?favorites.y:favorites.z;
+          float digit=part.y<12.?floor(number/10.):mod(number,10.);
+          int masks[10]=int[10](63,6,91,79,102,109,125,7,127,111);
+          int segment=int(mod(part.y-5.,7.));
+          if((masks[int(digit)]&(1<<segment))==0||(number<10.&&part.y<12.))vColor.rgb=instanceColor;
+        }
       `)
       .replace('#include <begin_vertex>',`
         vec3 transformed=position;
@@ -177,6 +196,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
         transformed.z+=reach*.27*lift;
         transformed.x+=reach*clamp(dot(toward,instanceMatrix[0].xyz)*.08,-.23,.23)*lift;
         transformed.y+=(reach*.22+surge*(.25+.12*impulse))*lift;
+        if(fract(phase*13.738)>occupied)transformed=vec3(0.);
       `)
   }
   const caps=[hue,'#0c1d32','#f0e8d2','#183359',hue]
@@ -245,6 +265,16 @@ function spectator(close){
     form(navy,[[.417,.007,.006,.147],[.696,.008,.005,.145]],4,0,0,4)
     form(navy,[[.613,.206,.138,.011],[.643,.215,.139,.011]],10,0,0,4)
     form(navy,[[.651,.037,.007,.139],[.696,.032,.007,.128]],5,.085,0,4)
+    // Two stitched digits on the close crowd mesh. Segment masks follow
+    // the current leadoff hitter, cleanup hitter and starting pitcher.
+    for(let k=0;k<2;k++){
+      const x=k?.053:-.053
+      const bars=[[0,.065],[.036,.033],[.036,-.033],[0,-.065],[-.036,-.033],[-.036,.033],[0,0]]
+      bars.forEach(([dx,dy],i)=>{
+        const y=.531+dy,w=dx?.009:.043,h=dx?.034:.009
+        form(navy,[[y-h,w,.006,.152],[y+h,w,.006,.152]],4,x+dx,0,5+i+7*k)
+      })
+    }
     form([.245,.074,.02],[[.369,.037,.021,.246],[.425,.08,.063,.254],[.513,.073,.046,.265]],6,.126,1,3)
     for(let i=0;i<4;i++)form([.36,.119,.035],[[.464,.023,.026,.269],[.534,.023,.029,.266],[.56,.012,.018,.262]],5,.071+i*.038,1,3)
     for(const s of [-1,1]){

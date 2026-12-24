@@ -135,7 +135,7 @@ export function ballpark(team,time){
   const cf=fence(team,0)
   const site=cityView(team,cf,plan.side)
   let signal
-  const {screen,ads,open}=seating(team),{w:boardW,h:boardH,y:boardY,point}=screen
+  const {screen,ads,open,terrace}=seating(team),{w:boardW,h:boardH,y:boardY,point}=screen
   const {stakes}=design(id)
   const wallColor=({lodge:'#174333',forge:'#26374a',clock:'#254a44',mission:'#633b36',sail:'#104665',bridge:'#193254',garage:'#343841',barn:'#532c30',silo:'#284850'})[plan.style]||'#143c40'
   const sections=24,curve=6,straight=8,backstop=8
@@ -313,6 +313,34 @@ export function ballpark(team,time){
       return [top,end]
     }
     const [top,end]=tier(count,0,0,false)
+    if(i===terrace){
+      const pool=['AZ','FL','HI','CA','NV','TX'].includes(id)
+      const [x,y,z]=along(seat(a,top,end),seat(b,top,end),.5)
+      const w=Math.min(8,distance(seat(a,top,end),seat(b,top,end))-.21)
+      const B=(color,u,h,d,s,k,l)=>box(color,x+Math.cos(rot)*u-n[0]*d,y+h,z-Math.sin(rot)*u-n[1]*d,s,k,l,rot)
+      B('#394352',0,-1.9,3.56,w,4.9,7.12)
+      B('#dbc19b',0,.61,3.56,w,.18,7.12)
+      B('#34445a',0,1.62,6.92,w,2,.18)
+      if(pool){
+        B('#f5f4e9',0,.73,3.26,w-.44,.12,5.4)
+        B('#1bafce',0,.804,3.26,w-.86,.05,4.89)
+        for(let j=0;j<8;j++)B('#8cebea',Math.cos(j*17)*w*.22,.841,1.3+j*.536,w*.27,.018,.046)
+      }
+      for(const s of [-1,1]){
+        B('#647387',s*(w*.5-.03),1.16,3.5,.069,1.17,7)
+        const u=s*w*.23,d=pool?6.2:3.58
+        B('#233343',u,1.87,d,.09,2.49,.09)
+        put('spire',s>0?hue:team.secondary,x+Math.cos(rot)*u-n[0]*d,y+3.24,z-Math.sin(rot)*u-n[1]*d,2.85,.61,2.85)
+        if(!pool){
+          B('#9d6a42',u,1.47,d,1.89,.12,1.26)
+          for(const j of [-1,1]){
+            B('#704329',u,1,d+j*.78,1.91,.14,.32)
+            B('#413a37',u,1,d+j*.5,.86,.62,.11)
+          }
+        }
+      }
+      aisles.push([seat(a,top+.73,end+.55),seat(b,top+.73,end+.55)])
+    }
     if(i%6===2){
       const row=end-1.05
       aisles.push([seat(a,top-.43,row),seat(b,top-.43,row)])
@@ -429,21 +457,42 @@ export function ballpark(team,time){
     cloth.position.set(...point(i*boardW*.31+1.85,py+2.45));cloth.rotation.y=-screen.a
     root.add(cloth);pennants.push(cloth.geometry.attributes.position)
   }
+  const postseason=[]
+  for(const side of [-1,1]){
+    const map=canvasTex(768,112,c=>{
+      c.fillStyle='#091d38';c.fillRect(0,0,768,112)
+      c.fillStyle='#ffce6b';c.font='italic 900 71px "Barlow Condensed"';c.textAlign='center'
+      c.fillText('CHAMPIONSHIP   /   '+team.id,384,82,744)
+    })
+    const flag=new T.Mesh(new T.PlaneGeometry(13,1.9),new T.MeshBasicMaterial({map}))
+    flag.position.set(side*23,11.61,46.74);flag.visible=false;root.add(flag);postseason.push(flag)
+  }
+  const autumn=new T.Color('#ee8230')
+  const deciduous=[]
   const glows=[]
-  const passing=passingScene(root,water,seed)
+  const passing=passingScene(root,water,seed,id)
   const crowdMotion=root.userData.animate
   root.userData.animate=(t,cheer,game,economy)=>{
     crowdMotion(t,cheer,game,economy)
+    for(const flag of postseason)flag.visible=!!game?.opts?.championship
+    for(const mat of deciduous)mat.color.set(0xffffff).lerp(autumn,game?.opts?.championship?.82:0)
     const cloud=root.userData.cover=daylight(t,game)
     passing(t,economy)
     for(const glow of glows)glow.material.opacity=night?.85:.16+.76*sky.material.uniforms.night.value+.09*cloud
     root.userData.wet=weather(t,cloud,economy)
     staff(t,game,economy);fireworks(game);mascot(t,game)
     const gust=breeze(t,team.seed,cloud)
+    root.userData.gust=gust.strength
     wind.value.set(gust.phase,gust.strength)
     if(signal){
       const score=game?.phase==='result'&&game.half===1&&(game.walkoff||game.play?.homer||game.play?.insideHomer)
       signal.color.setScalar(score?1.6+.8*Math.sin(game.age*(4.6+plan.bays*.64)):night?.85:.38)
+    }
+    const glow=root.userData.caldera
+    if(glow){
+      const pulse=game?.phase==='result'&&game.half===1&&game.play?.homer
+      glow.visible=!!pulse
+      if(pulse)glow.material.opacity=.39+.24*Math.cos(game.age*5.4)
     }
     ribbon.update(game?.warming?game.time:t,game)
     flyColors(gust);streamers(gust)
@@ -597,6 +646,7 @@ export function ballpark(team,time){
     const lamps=shape==='festival'
     const mesh=new T.InstancedMesh(lamps?shapes.lit:shapes[shape],leaves?foliage(wind):shape==='lit'||lamps?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
     if(lamps)signal=mesh.material
+    if(shape==='leaf')deciduous.push(mesh.material)
     for(let i=0;i<batch.length;i++){
       mesh.setMatrixAt(i,batch[i][0]);mesh.setColorAt(i,new T.Color(batch[i][1]))
     }

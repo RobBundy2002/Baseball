@@ -64,16 +64,19 @@ export class Replay {
         const p=g.play
         clip.duration+=p.followTime||0
         const peak=p.speed*Math.sin(p.launch*Math.PI/180)/10.6
-        clip.arc={height:Math.round(p.elev(peak)/.3048),distance:p.rangeFeet,
+        clip.arc={landing:p.landing?.point,height:Math.round(p.elev(peak)/.3048),distance:p.rangeFeet,
           points:Array.from({length:81},(_,i)=>{
-            const t=i*p.air/80,d=p.flight(t)
+            const t=i*(p.landing?.time??p.air)/80,d=p.flight(t)
             return [d*Math.sin(p.angle)+p.sourceX*clamp(1-t*2),p.elev(t),-d*Math.cos(p.angle)]
           })}
       }
+      const contact=clip.frames.find(f=>f.play&&!f.play.dash&&!f.play.dropped)
+      if(contact)clip.contact=contact.time-clip.start
       clip.verdict=g.escape||g.stealResult||g.msg
       const p=g.play
       clip.stats=p&&!p.dash?[Math.round(p.speed*2.237)+' MPH',Math.round(p.launch)+'°',p.rangeFeet+' FT projected'].join(' · '):''
       clip.rank=g.walkoff?15:p?.homer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:p?.dive?5:g.msg==='Strikeout'?3:1
+      clip.scoreline=g.teams.map((team,i)=>team.id+' '+g.runs[i]).join(' · ')
       clip.label=g.label+' · '+g.hitter.lastName
       if(clip.rank>1||!this.highlights.length){
         this.highlights.push(clip)

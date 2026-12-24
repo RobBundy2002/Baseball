@@ -22,7 +22,7 @@ export function pitchDiagram(p){
       <g stroke="#8baec5" fill="none"><rect x="159" y="25" width="48" height="72"/><path d="M175 25V97M191 25V97M159 49H207M159 73H207"/></g>
       <path class="break-line" fill="none" stroke="#d1fa3f" stroke-width="3"/>
       <circle class="break-dot" r="5" fill="#fff"/>
-    </svg><span>${caption}</span><small>Grip & spin illustration · pitch path</small></aside>`
+    </svg><span>${caption}</span><small>${p.origin?'Release '+(p.origin[1]/.3048).toFixed(2)+' ft high · '+(Math.abs(p.origin[0])/.3048).toFixed(2)+' ft '+(p.origin[0]<0?'left':'right'):'Grip & spin illustration · pitch path'}</small></aside>`
 }
 
 export function replayTools(clip){
@@ -85,7 +85,7 @@ export function reviewFrame(g,r,ui){
   const path=[]
   for(let i=0;i<=32;i++){
     const f=i/32,b=4*f*(1-f)
-    path.push([183+(p.x*f-1.18*p.side*(1-f)+p.dx*b/.284)*21,61-((1-f)*1.94+p.y*f+(.09+p.dy)*b/.432)*23])
+    path.push([183+(p.x*f+(p.origin?.[0]??-.335*p.side)/.284*(1-f)+p.dx*b/.284)*21,61-((1-f)*((p.origin?.[1]??1.865)-1.027)/.432+p.y*f+(.09+p.dy)*b/.432)*23])
   }
   lab.querySelector('.break-line').setAttribute('d','M'+path.map(pt=>pt.join(' ')).join('L'))
   const [x,y]=path[Math.round(progress*32)],dot=lab.querySelector('.break-dot')

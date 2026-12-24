@@ -131,6 +131,13 @@ export function pitchingPose(t,stretch=false,style='Classic',signature=.5){
   // A high hand break, a chest-high pause or a quick belt-level set.
   const hitch=cycle(t,0,.15)*(1-cycle(t,.15,.42))
   for(const fist of [throwing,pocket]){
+    if(style==='Overhead'){
+      fist[1]+=.49*hitch*weight
+      fist[2]-=.13*hitch
+    }else if(style==='Compact'){
+      fist[1]-=.17*gather
+      fist[2]-=.08*gather
+    }
     fist[1]+=(rock?.27:quick?-.164:high?.105:0)*gather+
       (.26*signature-.105)*hitch*weight
     fist[2]+=(rock?-.172:quick?.05:0)*gather+.072*hitch

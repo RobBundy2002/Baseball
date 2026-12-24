@@ -2,7 +2,35 @@
 // is looked up in memory and is never interpolated into an asset URL.
 const first="alina andre archer avery brooke cameron carmen carter cole dylan eli elise evan evelyn hannah jalen jordan jules kai keiko keira lily logan mason maya mia micah miles naomi nico noah olivia rafael reese riley samira sydney taylor theo valeria".split(' ')
 const last="bennett bishop burke cruz dawson delgado ellis fields foster hawkins hendrix hollis keane kim maddox mercer navarro parks price reyes sato tucker vega wilder".split(' ')
-const local=new Map()
+const local=new Map(),recordings=new Map()
+const recordingKey=p=>'slb:pronunciation:'+p.id
+export function pronunciation(person){
+  const key=recordingKey(person)
+  if(!recordings.has(key)){
+    try{recordings.set(key,JSON.parse(localStorage.getItem(key)))}catch{return}
+  }
+  const clip=recordings.get(key)
+  if(clip?.name===person.name&&typeof clip.wav==='string'&&clip.wav.startsWith('UklGR'))return clip
+}
+
+export async function setPronunciation(person,file){
+  const key=recordingKey(person)
+  if(!file){localStorage.removeItem(key);recordings.delete(key);return}
+  if(file.size>300000)throw Error('Use a WAV recording of the full name under 300 KB.')
+  const bytes=new Uint8Array(await file.arrayBuffer())
+  if(String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WAVE')
+    throw Error('Choose a WAV recording.')
+  const context=new AudioContext()
+  try{
+    const buffer=await context.decodeAudioData(bytes.slice().buffer)
+    if(buffer.duration>1.7)throw Error('Trim the recording to 1.7 seconds or less so it fits the lineup.')
+  }finally{await context.close()}
+  let data=''
+  for(let i=0;i<bytes.length;i+=8192)data+=String.fromCharCode(...bytes.subarray(i,i+8192))
+  const clip={name:person.name,wav:btoa(data)}
+  localStorage.setItem(key,JSON.stringify(clip))
+  recordings.set(key,clip)
+}
 const normalize=s=>s.trim().toLowerCase().replace(/\s+/g,' ')
 if(typeof window!=='undefined'&&import.meta.env.DEV&&['localhost','127.0.0.1'].includes(location.hostname)){
   try{
@@ -18,6 +46,8 @@ if(typeof window!=='undefined'&&import.meta.env.DEV&&['localhost','127.0.0.1'].i
 export function playerName(person){
   if(!person?.name)return []
   const name=normalize(person.name)
+  const recording=pronunciation(person)
+  if(recording)return [recording]
   if(local.has(name))return [local.get(name)]
   const parts=name.split(' ')
   if(parts.length!==2)return []

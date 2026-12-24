@@ -33,7 +33,18 @@ export function avoidCollision(g,dt){
     if(i===p.selected)continue
     const a=g.fielders[p.selected],b=g.fielders[i]
     const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz)
-    if(d>=2.5)continue
+    if(d>=3.9)continue
+    // Give the primary glove the lane, even before bodies overlap.
+    if(d>=2.5){
+      const target=p.target
+      if(!target)continue
+      const u=target[0]-a[0],v=target[1]-a[1],span=Math.hypot(u,v)
+      if(span<.2||dx*u+dz*v<=0)continue
+      const side=(u*dz-v*dx)/span
+      const step=Math.sign(side||1)*Math.max(0,1.34-Math.abs(side))*dt*2/span
+      g.fielders[i]=[b[0]-v*step,b[1]+u*step]
+      continue
+    }
     if(d<.83&&!p.collision){
       p.collision={at:g.age,pair:[p.selected,i]}
       p.looseUntil=g.age+.23;g.revision++

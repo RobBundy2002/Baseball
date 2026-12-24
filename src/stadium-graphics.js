@@ -8,7 +8,7 @@ import {appearanceSeed,skinTones,hairColors} from './appearance.js'
 // A small illustrated headshot shares the selected face, hair, skin tone,
 // cap and accessories. Draw directly into the scoreboard texture instead
 // of running a second renderer while a pitch is in progress.
-function drawHitter(c,club,player,home){
+export function drawHitter(c,club,player,home){
   const seed=appearanceSeed(player.id)
   const skin=skinTones[player.skinTone]??skinTones[(seed>>>2)%6]
   const hair=hairColors[player.hairColor]??hairColors[(seed>>>12)%6]
@@ -308,7 +308,7 @@ export function ribbonFeed(team,plan){
   const update=(t,g)=>{
     const homer=g?.half===1&&g.phase==='result'&&(g.play?.homer||g.play?.insideHomer)
     const rally=g?.half===1&&g.on?.[2]&&g.phase!=='change'
-    const step=Math.floor(Math.abs(t)/7)
+    const step=g?.score&&!g.warming?g.score[0].order+g.score[1].order+g.inning:Math.floor(Math.abs(t)/7)
     const key=[homer,rally,step,g?.phase==='change'].join('/')
     for(const [i,map] of maps.entries()){
       map.offset.x=t*(homer?.44:.088)

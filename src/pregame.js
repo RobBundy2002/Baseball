@@ -1,33 +1,22 @@
 import {canvasTex} from './ground.js'
 import {pregameField} from './pregame-field.js'
-import {pitcherLine} from './pregame-plan.js'
 import {player} from './player.js'
 import {Vector3,Mesh,SphereGeometry,BoxGeometry,MeshStandardMaterial,CylinderGeometry,Group,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {parkCamera} from './park-tour.js'
-import {batPhase,boxOffset,boxDepth} from './batting.js'
-import {moundHeight,release} from './pitching.js'
-import {introDuration} from './broadcast.js'
 const v=(...args)=>new Vector3(...args)
-export const chapters=[0,4,9.5,13,17.3,21.2,24.6,27.95,31.36,34.94,37.95,40.95]
+export const chapters=[0,4,9.5,13,17.3,21.2,24.6]
 
 export function introCard(g,index){
   const {away,home}=g.opts
-  const hitter=g.offense.roster[0],arm=g.pitcher
-  if(index===7||index===8)return [away,'Earlier · Batting practice · '+away.id,hitter.name,'#'+hitter.number+' · '+hitter.contact+' contact · '+hitter.power+' power']
-  if(index===9||index===10)return [home,'Starting pitcher · '+arm.throws+'HP',arm.name,arm.season?.outs?pitcherLine(arm):g.arsenal.map(p=>p.name).join(' · ')]
+  if(index===1)return [home,'Earlier today · Team arrivals',home.nickname,home.city+' · '+home.stadium]
   if(index===4)return [home,'Before the game',g.teams[1].roster[2].name,'Signing autographs']
   if(index===5)return [home,'Meet the mascot',home.mascot,home.nickname]
   if(index===6)return [away,'Visiting bullpen',away.nickname,'Relief staff · '+g.teams[0].pen.length+' available']
   if(index===2&&g.opts.records)return [home,'State League standings',away.id+' at '+home.id,
     g.opts.records.map((r,i)=>(i?home.id:away.id)+'  '+r.w+'–'+r.l).join('   ·   ')]
-  if(index===2||index===11)return [home,'State League Baseball',away.id+' at '+home.id,away.nickname+' · '+home.nickname]
+  if(index===2)return [home,'State League Baseball',away.id+' at '+home.id,away.nickname+' · '+home.nickname]
   return [home,home.city+', '+home.state,home.stadium,home.dims.map((d,j)=>['LF','CF','RF'][j]+' '+d+'′').join(' · ')]
 }
-export function inCage(progress){
-  const time=progress*introDuration
-  return time>=chapters[7]&&time<chapters[9]
-}
-
 function autographs(view,g,t){
   const key='finish|autograph'
   if(!view.models.has(key)){
@@ -139,69 +128,32 @@ function autographs(view,g,t){
 // box score, player stamina or the batter's place in the order.
 export function warmup(view,g,progress,dt){
   const cue=view.pregame
-  const age=cue?.source??progress*introDuration
+  const age=cue?.source??0
   const chapter=chapters.findLastIndex(t=>age>=t)
   const t=age-chapters[chapter],aspect=view.camera.aspect
-  const bp=chapter===7||chapter===8,mound=chapter===9||chapter===10
   for(const model of view.crew.children)model.visible=false
   if(cue&&cue.source==null)return pregameField(view,g,cue)
   if(chapter===4)return autographs(view,g,t)
-  const arm=bp?g.offense.roster[9]:g.pitcher
-  if(bp&&!view.models.has('finish|bpPitcher')){
-    const model=player(g.offense,false,'pitch',arm)
-    view.models.set('finish|bpPitcher',model)
-    view.crew.add(model.root)
-  }
-  const pitch=bp?view.models.get('finish|bpPitcher'):view.fielders[0],catcher=view.fielders[1]
-  for(let i=0;i<9;i++){
-    const actor=view.fielders[i],[x,z]=g.fielders[i]
-    actor.root.visible=mound&&i<2
-    actor.root.position.set(x,i===0?moundHeight:.012,z)
-    actor.root.rotation.y=i===1?Math.PI:Math.atan2(-x,-z)
-    actor.root.scale.setScalar(1)
-    if(i>1)actor.pose(age,{})
-  }
-  if(bp){
-    pitch.root.visible=true
-    pitch.root.position.set(0,moundHeight,-18.44)
-  }
-  const pitchTime=t-.36
-  const flight=(pitchTime-1)/.58
-  const ball=view.baseball
-  const thrown=bp||mound
-  pitch.pose(age,{wind:thrown?Math.max(0,pitchTime):0,readyTime:thrown?-1:t%2})
-  catcher.pose(age,{receive:v(0,1,.48),reach:thrown?Math.max(0,1-Math.abs(flight-1)*3):0,catchAge:mound&&flight>1?(flight-1)*.58:-1})
-  if(thrown&&flight>=0&&(bp||flight<=1)){
-    const side=arm.throws==='L'?-1:1
-    ball.visible=true;ball.scale.setScalar(.044)
-    ball.position.set(side*release[0],moundHeight+release[1],-18.44+release[2]).lerp(v(0,1,mound?.79:0),flight)
-    ball.position.y+=.6*flight*(1-flight)
-    if(flight>1){
-      const s=(flight-1)*.58
-      const pull=g.hitter.bats==='L'?1:-1
-      ball.position.set(s*(chapter===8?14*pull:1.2),1+(chapter===8?16:9)*s-4.9*s*s,-35*s)
+  if(chapter===1){
+    // Follow three members of the selected home lineup through the plaza.
+    for(let i=0;i<3;i++){
+      const key='finish|arriving'+i
+      if(!view.models.has(key)){
+        const a=player(g.teams[1],true,'lineup',g.teams[1].roster[i])
+        view.models.set(key,a);view.crew.add(a.root)
+      }
+      const a=view.models.get(key),meters=t*1.56+.41*i
+      a.root.visible=true
+      a.root.position.set(7.57+i*1.7,.069,64-meters)
+      a.root.rotation.y=Math.PI
+      a.pose(age+i*.22,{stroll:meters,emotion:.31})
     }
+    const z=63.59-t*1.56
+    if(t<2.7)view.shot(v(13.35,1.52,z-4.33),v(9.6,1.03,z),Math.max(34,59/aspect))
+    else view.shot(v(7.3,2.24,z+4.5),v(9.6,1.94,z-2),Math.max(47,58/aspect))
+    return
   }
-  if(bp){
-    const actor=view.batter
-    const side=g.hitter.bats==='L'?-1:1
-    actor.root.visible=true;actor.root.position.set(-side*boxOffset,.01,boxDepth)
-    actor.root.rotation.y=side*Math.PI/2
-    actor.bat.visible=true
-    actor.pose(age,{swing:batPhase({at:1.58-.176,duration:.176},pitchTime),load:Math.max(0,1-Math.abs(flight-.59)*2)})
-    if(chapter===7&&t<1.28)view.shot(v(3.65-.33*t,1.58,-10.5),v(0,1.21,-18.3),23)
-    else if(chapter===7)view.shot(v(side*(3.4-.25*t),1.36,-5.36),v(-.4*side,1.04,0),Math.max(30,44/aspect))
-    else{
-      // Inside the net, over the hitter's shoulder, then follow the pull.
-      const follow=Math.min(1,Math.max(0,(t-1.94)/1.22))
-      view.shot(v(.78*side,1.82+.26*follow,3.18-.2*t),
-        v(-side*(.46+1.46*follow),1.13+2.28*follow,-.3-5*follow),Math.max(40,50/aspect))
-    }
-  }else if(mound){
-    const side=g.pitcher.throws==='L'?1:-1
-    view.shot(chapter===9?v(side*(4.48-t*.39),1.76,-14.36):v(-side*2.14,2.13,-23.9+t*.26),
-      v(0,1.29,-17.86),Math.max(29,41/aspect))
-  }else if(chapter===6){
+  if(chapter===6){
     // A quiet bullpen cutaway before the lineups. The visiting relief
     // staff follow the action from the seats beside the throwing lanes.
     const {P,len,rot}=view.park.userData.tour.pens.find(b=>!b.side)

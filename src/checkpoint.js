@@ -24,7 +24,7 @@ export function restore(raw,sound){
   if(p){
     for(const r of p.runners)r.player=person(r.player)
     if(p.dash){if(p.throw)p.dash.th=p.throw}
-    else Object.assign(p,g.trajectory(p.speed,p.launch,p.initial,p.wall))
+    else Object.assign(p,g.trajectory(p.speed,p.launch,p.initial,p.wall,p.conditions))
   }
   return g
 }

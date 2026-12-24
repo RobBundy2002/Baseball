@@ -5,6 +5,7 @@ import {flagShot} from './colors.js'
 import {smooth} from './fielding.js'
 import {moundHeight} from './pitching.js'
 import {anthemLength,flyoverAt} from './pregame-plan.js'
+import {homeDrills} from './warmup.js'
 import {flyover} from './flyover.js'
 
 const v=(...args)=>new Vector3(...args)
@@ -41,24 +42,17 @@ function introductions(view,g,c){
   const name=t-(part==='manager'?1.8:2)
   const wave=smooth(name/.35)*(1-smooth((name-1.23)/.68))
   const aspect=view.camera.aspect
+  if(side&&homeDrills(view,g,c))return
   let focus,yaw
   for(let j=0;j<=10;j++){
     const coach=j===10,star=coach?part==='manager':j===i
+    if(side&&!coach&&positionAt(g.teams[side],j)!=='DH')continue
     const actor=coach?manager(view,g,side):lineup(view,g,side,j,star)
     const {root}=actor
     root.visible=true
-    const code=coach?'MGR':positionAt(g.teams[side],j)
-    const field=side&&code!=='DH'&&!coach
-    if(field){
-      const index=j===9?0:(g.teams[side].order?.[j]??j)+1
-      const [x,z]=g.fielders[index]
-      root.position.set(x,index===0?moundHeight:.012,z)
-      root.rotation.y=index===1?Math.PI:Math.atan2(-x,-z)
-    }else{
-      const offset=side?(coach?-.85:1.14):(j-5)*1.36
-      root.position.set(...P(offset,.052,star?.58:1.11))
-      root.rotation.y=rot+.06*Math.sin(c.elapsed+j)
-    }
+    const offset=side?(coach?-.85:1.14):(j-5)*1.36
+    root.position.set(...P(offset,.052,star?.58:1.11))
+    root.rotation.y=rot+.06*Math.sin(c.elapsed+j)
     actor.pose(c.elapsed+j*.2,{salute:0,waveHello:star?wave*(side?1:.24):0,emotion:star?.68:.2})
     if(star){focus=root.position.clone();yaw=root.rotation.y}
   }

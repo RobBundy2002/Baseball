@@ -20,16 +20,31 @@ export function battedBall(q,power,rating,under,derby,random=Math.random){
   return {speed,elevation}
 }
 
-export function trajectory(speed,degrees,initial,wall){
+// The projection along a hit's bearing is signed. A short liner spends
+// much less time in the wind than a high fly.
+export function conditions(team,angle,time=0,wet=0){
+  const seed=team.index+1
+  const bearing=Math.sin(seed*7.31)*2.6
+  const wind=(2.4+1.25*Math.sin(seed*3.4)+.62*Math.cos(time*.25))*Math.cos(bearing-angle)
+  return {wind,grass:1+.078*Math.sin(seed*2.21)-wet*.13,dirt:1+.06*Math.cos(seed*3.1)-wet*.19}
+}
+
+export function trajectory(speed,degrees,initial,wall,env={}){
+
   const rad=degrees*Math.PI/180
   const vy=speed*Math.sin(rad),vx=speed*Math.cos(rad)
   const gravity=10.6,air=(vy+Math.sqrt(vy*vy+2*gravity*(initial-ballRadius)))/gravity
   const drag=.162+.038*clamp((speed-34)/12,0,1)
-  const travel=t=>-vx*Math.expm1(-drag*t)/drag
+  const breeze=env.wind||0
+  const travel=t=>breeze*t-(vx-breeze)*Math.expm1(-drag*t)/drag
   const distance=travel(air)
-  const roll=clamp(vx*Math.exp(-drag*air)*.74,0,27)
+  const roll=clamp((breeze+(vx-breeze)*Math.exp(-drag*air))*.74,0,27)
+  // Blend the two surfaces around the infield cutout.
+  const grass=env.grass??1,dirt=env.dirt??1
+  const mix=clamp((distance-22)/19,0,1)
+  const speedFactor=dirt+(grass-dirt)*mix
   const up=Math.min(4.6,(gravity*air-vy)*.39)
-  const flight=t=>t<=air?travel(t):distance+rollDistance(t-air,roll)
+  const flight=t=>t<=air?travel(t):distance+rollDistance(t-air,roll*speedFactor)
   const range=t=>Math.min(wall-.55,flight(t))
   const elev=t=>t<=air?initial+vy*t-gravity*t*t/2:skipHeight(t-air,up)
   return {flight,elev,range,distance,air}
@@ -40,7 +55,7 @@ export function trajectory(speed,degrees,initial,wall){
 export function landing(p,team){
   const {bays,roof}=blueprint(team)
   const {height,i:section,u,length}=wallPanel(team,p.angle)
-  const {open}=seating(team)
+  const {open,terrace}=seating(team)
   const layout=deck(team,section),rows=layout.rows
   const upper=layout.upper&&!open.has(section)
   const aisle=(section%2===0||length>10)&&Math.abs(u-.5)*length<.5
@@ -49,6 +64,7 @@ export function landing(p,team){
   function surface(d){
     const row=(d-p.wall-2.2)/.86
     if(row<0)return ballRadius
+    if(terrace===section&&row>=rows&&row<rows+7.1/.86)return height+.2+.51*rows+.81
     if(upper&&row>=rows-2.5/.86&&row<rows-2.5/.86+upperRows)
       return height+.2+.51*rows+4.28+.51*Math.floor(row-rows+2.5/.86)+seatHeight
     return row<rows?height+.2+Math.floor(row)*.51+seatHeight:ballRadius
@@ -75,7 +91,10 @@ export function homerPosition(p,age){
     const [nx,nz]=hit.normal??[0,1],bounce=Math.min(7,6*u)
     return [x+nx*bounce,Math.max(ballRadius,y-2*u-4.905*u*u),z+nz*bounce]
   }
-  if(hit.kind==='stands')return [x,y+skipHeight(u,1.76)-ballRadius,z]
+  if(hit.kind==='stands'){
+    const skip=.48*(1-Math.exp(-u*4))
+    return [x+Math.sin(p.angle)*skip,y+skipHeight(u,1.76)-ballRadius,z-Math.cos(p.angle)*skip]
+  }
   const d=p.flight(t)
   return [d*Math.sin(p.angle),p.elev(t),-d*Math.cos(p.angle)]
 }

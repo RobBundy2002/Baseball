@@ -59,7 +59,7 @@ export function roofMascot(root,team,dugouts){
       (g?.half===0?g.strikes===2:g?.on?.slice(1).some(Boolean))
     const boost=time-(root.userData.rallyAt??-100)
     const leading=boost>=0&&boost<5.4
-    const dance=!solemn&&(!g||intermission||g?.warming||rally)
+    const dance=!solemn&&(leading||!g||intermission||g?.warming||rally)
     const faceFans=intermission&&!stretch&&g.inning%2===1
     const call=faceFans?Math.sin(Math.PI*Math.min(1,g.age/3.4))**2:0
     const t=intermission?g.age:time,beat=t*(dance?6.25:2.3)*pace,bounce=Math.abs(Math.sin(beat))

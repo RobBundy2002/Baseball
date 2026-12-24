@@ -1,6 +1,3 @@
-import {playerCall} from './pa.js'
-
-export const introDuration=45
 // Start after the article in "the [club]" when the PA lead-in supplies it.
 // Offsets in hundredths of a second, indexed like the matchup recordings.
 const clubStart=[29,24,23,23,19,22,24,19,19,20,22,24,24,30,22,24,18,17,18,15,16,15,15,22,21,18,
@@ -9,7 +6,7 @@ export const teamClip=t=>'matchup-'+(t.id==='VA'&&t.nickname==='Cardinals'?50:t.
 const line=i=>'pregame-'+i
 const play=i=>'calls-'+i
 const intro=i=>'opening-'+i
-export function opening(opts,cloud,rivalry,variation=0,game){
+export function opening(opts,cloud,rivalry,variation=0,game,station){
   const {away,home,time}=opts
   const weather=cloud>.69?4:time===2?1:cloud>.48?3:time===0?2:0
   const local=away.id==='AK'&&home.id==='VA'&&home.nickname==='Cardinals'
@@ -27,16 +24,13 @@ export function opening(opts,cloud,rivalry,variation=0,game){
     topics.unshift(lead,lead)
   }
   const opener=opts.championship?'leagueOpen-5':rivalry&&variation%2?'leagueOpen-3':openers[variation%openers.length]
-  // Start the throw to the cage and mound just ahead of each camera cut.
-  return [[0,[opener]],[6.92,call],[18.84,[topics[Math.floor(variation/7)%topics.length]]],
-    [27.25,playerCall(game?.offense.roster[0],'cage')],
-    [31.25,[intro(variation%2?18:11)]],
-    [34.26,playerCall(game?.pitcher,'starter')],[38.55,[intro(13)]],
-    [41.04,[intro(14+(variation>>1)%2)]]]
+  const ident=['SLB Sports','Coastline','Night Shift'].indexOf(station)
+  return [[0,[ident>=0&&!opts.championship&&variation%3!==0?'host-'+ident:opener]],[6.92,call],
+    [18.84,[topics[Math.floor(variation/7)%topics.length]]]]
 }
 
 export function createBooth(){
-  let context,last,generation=0,until=0
+  let context,last,generation=0,until=0,echo=.102,gain=.115
   const playing=new Set(),cache=new Map()
   function unlock(){
     if(!window.AudioContext)return
@@ -106,7 +100,7 @@ export function createBooth(){
       }
       if(home){
         const reflection=context.createDelay(),level=context.createGain()
-        reflection.delayTime.value=.102;level.gain.value=.115
+        reflection.delayTime.value=echo;level.gain.value=gain
         volume.connect(reflection).connect(level).connect(context.destination)
       }
       source.connect(volume).connect(context.destination)
@@ -116,13 +110,18 @@ export function createBooth(){
     }
     until=start-.04
   }
-  return {stop,call,preload,unlock,get active(){return !!playing.size}}
+  return {stop,call,preload,unlock,venue(team){
+    echo=.066+team.dims[1]*.0001+.024*Math.sin(team.seed)
+    gain=.085+.058*(team.index%7)/6
+  },get active(){return !!playing.size}}
 }
 
 // Evaluate the play once at contact, again at release and then at the ruling.
 export function liveCall(g){
   const p=g.play
   if(!g.active||!p||p.dash)return
+  if(p.pickup&&p.touches?.length===2&&p.pickup.base==null&&!p.throw)return 'host-19'
+  if(p.holder>=0&&p.runners.some(r=>r.turnUntil>g.age))return 'host-18'
   if(p.throw&&!p.throw.carry){
     if(p.throw.relay)return line(22)
     return play(18-p.throw.base)
@@ -132,12 +131,13 @@ export function liveCall(g){
   if(p.foul)return play(22)
   if(p.broken)return play(25)
   if(p.launch<10){
-    if(g.on[0]&&g.outs<2)return line(18)
+    if(g.on[0]&&g.outs<2)return Math.abs(p.angle)<.14?'host-20':line(18)
     if(Math.abs(p.angle)<.14)return line(17)
     if(Math.abs(p.angle)>.62)return line(19)
     return play(9)
   }
   if(p.air<1.6)return
+  if(p.rangeFeet>383&&g.station==='Night Shift')return 'host-24'
   if(p.rangeFeet>330&&Math.abs(p.angle)>.18&&Math.abs(p.angle)<.47)return line(20)
   return play(p.angle<-.22?10:p.angle>.22?12:11)
 }
@@ -159,8 +159,17 @@ export function situation(g){
   const p=g.play,number=g.score[1-g.half].pitches
   if(g.phase==='result'){
     if(p?.homer)return homerCall(g)
+    if(g.opts.championship&&p?.runs&&g.opts.time===2&&!g.walkoff)return 'host-25'
     if(g.walkoff)return number%2?play(27):line(28)
     if(p?.outs===2)return live(16)
+    if(p?.hit&&g.stat(g.hitter).h>=2&&!p.runs)
+      return g.stat(g.hitter).h===2&&g.hitter.model!=='woman'?'host-10':'host-11'
+    if(g.msg==='Strikeout'&&g.swing&&number%4===0)return 'host-13'
+    if(g.msg==='Strikeout'&&!g.swing&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.86)return 'host-14'
+    if(g.msg==='Strikeout'&&g.station==='Coastline')return 'host-12'
+    if(g.msg==='Walk'&&number%2===0)return 'host-15'
+    if(p?.runs&&g.runs[g.half]-g.runs[1-g.half]>p.runs)return 'host-16'
+    if(p?.runs&&Math.abs(g.runs[0]-g.runs[1])===1)return 'host-17'
     if(g.msg==='Strikeout'&&g.swing&&number%2)return live(14)
     if(g.msg==='Strikeout'&&!g.swing&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.8)return live(15)
     if(p?.hit&&p.runs===1&&!p.caught)return live(17)
@@ -173,17 +182,25 @@ export function situation(g){
     if(g.msg==='Foul ball'&&number%3===0)return line(27)
     if(p?.runs&&!p.homer)return play(28)
   }
+  if(g.phase==='change'&&g.runs[1-g.half]>g.runs[g.half]&&g.inning>=g.opts.innings)return 'host-8'
+  if(g.phase==='ready'&&g.strikes===2&&g.opts.championship&&g.balls!==3)return 'host-22'
   if(g.phase==='change'&&!g.half&&g.inning>g.opts.innings)return play(36)
+  if(g.phase==='change'&&g.perfectFrame)return 'host-26'
   if(g.phase==='ready'&&g.outs===2&&g.balls===3&&g.strikes===2&&g.on[0])return live(13)
   if(g.phase==='ready'&&!g.balls&&!g.strikes){
     if(g.outs===2&&g.on[1]&&g.runs[1-g.half]-g.runs[g.half]===1)return live(11)
     if(g.outs===2&&g.inning>=g.opts.innings&&g.half&&g.runs[0]>g.runs[1])return live(18)
     if(g.inning>=g.opts.innings&&g.half&&g.runs[0]===g.runs[1]&&g.on[1]&&!g.on[2])return line(24)
-    if(g.on.every(Boolean))return play(18)
+    if(g.alignment===1&&!g.hitting&&g.on[2])return 'host-6'
+    if(g.on.every(Boolean))return number%2?'host-5':play(18)
+    if(g.canWalkOff&&g.on[2]&&g.runs[1]===g.runs[0])return 'host-9'
+    if(g.inning>=g.opts.innings&&g.runs[1-g.half]-g.runs[g.half]===g.on.filter(Boolean).length+2)return 'host-7'
+    if(g.outs===2&&number%3===0)return 'host-3'
+    if(!g.on.some(Boolean)&&number%11===6&&g.pitcher.model!=='woman')return 'host-4'
     if(g.outs===2&&g.inning>=g.opts.innings&&g.half)return line(23)
     if(g.outs===2&&(g.on[1]||g.on[2]))return play(20)
   }
-  if(g.phase==='delivery'&&g.steal)return play(g.doubleSteal?33:32)
+  if(g.phase==='delivery'&&g.steal)return !g.doubleSteal&&number%2?'host-21':play(g.doubleSteal?33:32)
 }
 export function cue(g){
   if(g.phase==='final')return 18

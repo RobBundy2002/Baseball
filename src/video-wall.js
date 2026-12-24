@@ -55,7 +55,10 @@ export function towerX(team){
 export function seating(team){
   const screen=boardLayout(team),ads=signLocations(team)
   const open=new Set([11,12,...screen.bays,...ads.flatMap(ad=>ad.bays)])
-  return {screen,ads,open}
+  // Only convert a corner with a full empty bay between it and any sign.
+  const terrace=team.id==='VA'?undefined:[2,21,1,22].find(i=>![i-1,i,i+1].some(j=>open.has(j)))
+  if(terrace!=null)open.add(terrace)
+  return {screen,ads,open,terrace}
 }
 
 export function videoWall(team,layout,plan,{box,beam,put,night}){

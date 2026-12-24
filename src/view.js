@@ -3,7 +3,7 @@ import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
 import {cutAt,retiredBatter,hasFinish,visibleRuns} from './finish.js'
 import {battingCage,bullpenScene,ceremony,onField} from './cutscenes.js'
-import {warmup,inCage} from './pregame.js'
+import {warmup} from './pregame.js'
 import {finishScene} from './celebration.js'
 import {fieldScale,ballRadius,diveExtension,smooth} from './fielding.js'
 import {impactTime,batPhase,boxOffset,boxDepth} from './batting.js'
@@ -50,7 +50,10 @@ export class View {
     const arc=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(81*3),3))
     this.flightLine=new T.Line(arc,new T.LineBasicMaterial({color:0xd1fa3f,depthTest:false,transparent:true,opacity:.87}))
     this.flightLine.renderOrder=5
-    this.scene.add(this.flightLine)
+    this.landingRing=new T.Mesh(new T.RingGeometry(.76,1,48),
+      new T.MeshBasicMaterial({color:0xffd24e,transparent:true,opacity:.91,depthTest:false,depthWrite:false,side:T.DoubleSide}))
+    this.landingRing.renderOrder=6
+    this.scene.add(this.flightLine,this.landingRing)
     this.ghosts=Array.from({length:8},(_,i)=>{
       const ghost=new T.Mesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xffed97,transparent:true,opacity:.38*(1-i/8),depthWrite:false}))
       this.scene.add(ghost);return ghost
@@ -156,13 +159,14 @@ export class View {
       this.slowFrames=dt>.034?(this.slowFrames||0)+1:0
       if(this.slowFrames>=9){this.economy=true;this.resize()}
     }
-    const preview=intro&&this.pregame?this.pregame.source>=27.95&&this.pregame.source<34.94:inCage(intro)
-    this.cage.visible=preview||!!g?.cage&&!g.opts.derby
+    this.cage.visible=!!g?.cage&&!g.opts.derby
     const parkState=intro?Object.assign(Object.create(g),{warming:true,time:this.pregame?.elapsed??t,pregame:this.pregame}):g
     this.park.userData.animate?.(t,g?.active||g?.phase==='result'&&!!g.play?1:0,parkState,this.economy)
     this.effects(g)
     this.routeGuide()
-    this.flightLine.visible=false
+    this.flightLine.visible=this.landingRing.visible=false
+    if(g&&!g.replay)g.wet=this.park.userData.wet||0
+    const breeze=this.park.userData.gust||0
     this.cursor.visible=this.drop.visible=this.baseball.visible=this.shade.visible=false
     this.ghosts.forEach(o=>o.visible=false)
     this.flags.forEach(o=>o.hidden=true)
@@ -234,6 +238,10 @@ export class View {
       const sequence=g.score[1-g.half].pitches
       if(g.phase==='change'&&!g.half){
         this.shot(vec(25-g.age*.87,3.6,-13),vec(19,1.13,-22.96+g.age*1.3),Math.max(25,40/aspect))
+      }else if(g.phase==='change'&&g.half===1&&g.inning%2===0){
+        const {P}=this.park.userData.tour.dugouts.find(d=>d.side&&d.panel===5)
+        const rise=Math.sin(PI*smooth((g.age-.41)/1.81))
+        this.shot(vec(...P(-6,2.29,-7.3)),vec(...P(-1+g.age*.56,1.22+rise*1.42,rise*1.87)),Math.max(43,58/aspect))
       }else if(g.phase==='change'&&this.park.userData.stretch){
         const [eye,focus]=this.park.userData.stretch(g.age)
         this.shot(eye,focus,Math.max(43,51/aspect))
@@ -253,9 +261,11 @@ export class View {
         // Behind and off the catcher's throwing shoulder. Both the throwing
         // hand and the receiving glove stay in frame throughout the exchange.
         this.shot(vec(batSide*3.96,1.92,5.65),vec(-.03*batSide,1.64,-3.7),Math.max(35,52/aspect))
+      }else if(g.contactCam){
+        this.shot(vec(batSide*2.86,1.23,1.72),vec(0,1.027+g.pitch.y*.432,-.15),Math.max(27,39/aspect))
       }else if(g.pitchLab&&!live){
         const f=delivery?clamp((g.age-g.pitch.wind)/g.pitch.travel):1
-        const focus=f>0&&g.ball?vec(...g.ball):vec(-armSide*.36,1.86,-17.22)
+        const focus=f>0&&g.ball?vec(...g.ball):vec(...(g.pitch.origin??[-armSide*.36,1.86,-17.22]))
         const zoom=smooth((g.age-g.pitch.wind+.32)/.32)
         this.shot(focus.clone().add(vec(-armSide*(1.46+(1-zoom)*2.54+f*.88),.46,-.74)),focus,Math.max(34,40/aspect))
       }else if(g.replay&&!live&&g.replayAngle==='Baseline'){
@@ -284,6 +294,12 @@ export class View {
             !th&&p.ruling?bases[p.ruling.base]:p.dash?bases[p.dash.to]:null
           if(g.arc){
             this.flightLine.visible=true
+            if(g.arc.landing){
+              this.landingRing.visible=true
+              this.landingRing.position.set(...g.arc.landing)
+              this.landingRing.scale.setScalar(1.55+.34*Math.cos(t*6))
+              this.landingRing.quaternion.copy(this.camera.quaternion)
+            }
             if(this.previousArc!==g.arc){
               const geom=this.flightLine.geometry,attr=geom.attributes.position
               g.arc.points.forEach((v,i)=>attr.setXYZ(i,...v))
@@ -303,7 +319,7 @@ export class View {
             cut='tag'+g.freeze.side
             nextCam.set(target[0]+g.freeze.side*5.45,2.07,target[1]+3.12)
             nextLook.set(target[0],1.02,target[1])
-          }else if(g.arc&&g.replayAngle==='Director'){
+          }else if(g.arc&&['Director','Contact'].includes(g.replayAngle)){
             cut='arc'
             const d=g.arc.distance*.3048/2,a=p.angle
             const side=p.angle<0?1:-1
@@ -414,6 +430,10 @@ export class View {
             reach=1-smooth(age/p.gather)
             transfer=smooth(age/p.gather)
             if(p.pickup.from)look=face(loc,p.pickup.from)
+            if(p.queue&&bases[p.queue]){
+              const arc=face(loc,bases[p.queue])-look
+              look+=Math.atan2(Math.sin(arc),Math.cos(arc))*smooth(transfer)*.64
+            }
             if(p.ruling?.tag&&p.ruling.at>=p.pickup.at){
               const elapsed=playTime-p.ruling.at
               tag=smooth((elapsed+.05)/.13)*(1-smooth((elapsed-.18)/.29))
@@ -459,10 +479,11 @@ export class View {
           p.throw?.receiver===i&&p.throw.base===1?reach:
           p.holder===i&&p.pickup?.base===1?1-smooth(catchAge/.26):0:0
         const jump=live&&p.jump?.index===i?leap(playTime,p.jump):0
-        const stumble=live&&p.collision?.pair.includes(i)?Math.sin(Math.PI*clamp((playTime-p.collision.at)/.62)):0
+        const shield=live&&p.glare?.index===i?Math.sin(PI*clamp((playTime-p.glare.at)/.55)):0
+        const stumble=live&&p.wallContact?.index===i?Math.sin(PI*clamp((playTime-p.wallContact.at)/.58)):live&&p.collision?.pair.includes(i)?Math.sin(Math.PI*clamp((playTime-p.collision.at)/.62)):0
         obj.position.y+=jump*1.04
         const unmask=i===1&&live&&(p.foul||p.dropped)?smooth(playTime/.37):0
-        o.pose(t,{unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive})
+        o.pose(t,{breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,dive,reach,throwing,transfer,tag,receive})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage
@@ -478,7 +499,9 @@ export class View {
       const target=[g.pitch?.x||0,g.pitch?.y||0]
       const handEye=(g.swing?.onPlane?target:g.swing?.aim||[0,0]).map((v,i)=>clamp(v,-1.68,1.68)*(i===0?batSide:1))
       const emotion=after&&(struck||g.msg==='Strikeout')?-smooth(g.age/.33):0
-      bat.pose(t,{emotion,readyTime:walk?-1:readyTime,sequence,walk,speed:walk*dt*1.87,swing,load,bunt:g.swing?.bunt,power:g.swing?.power,aim:handEye,recover:after?smooth((g.age-.51)/.77):0})
+      const dispute=after&&g.pitch&&!g.swing&&/strike/i.test(g.msg)&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.91?
+        smooth((g.age-.21)/.32)*(1-smooth((g.age-1.04)/.45)):0
+      bat.pose(t,{breeze,dispute,emotion,readyTime:walk?-1:readyTime,sequence,walk,speed:walk*dt*1.87,swing,load,bunt:g.swing?.bunt,power:g.swing?.power,aim:handEye,recover:after?smooth((g.age-.51)/.77):0})
       bat.bat.visible=!(p?.broken&&g.age>.014)
       for(let i=0;i<4;i++){
         const runner=this.runners[i]
@@ -498,6 +521,11 @@ export class View {
         const bag=Math.round(pos)
         const round=bag>0&&bag<4&&run?.velocity>0&&run.goal>bag&&i<bag
         const bank=round?smooth(1-Math.abs(pos-bag)/.16):0
+        if(bank){
+          const arc=.57*Math.sin(PI*bank)
+          runner.root.position.x+=arc*(2-bag)
+          runner.root.position.z-=arc*Number(bag===2)
+        }
         const dir=peel?mix(.52,-.91,smooth((playTime-run.outAt-2.4)/1.2)):slide?(p.dash?.pickoff?face(bases[run.slide.base],bases[run.slide.base-1]):face(bases[run.slide.base-1],bases[run.slide.base])):
           bank?face(runnerPosition(pos-.08),runnerPosition(pos+.08)):
           pace>.01?face(runnerPosition(pos),runnerPosition(clamp(pos+(run?.velocity<0?-.045:.045),0,4))):live?runner.root.rotation.y:face(bases[i],bases[i+1])
@@ -522,7 +550,7 @@ export class View {
         const meters=run?.meters
         const sprint=g.active&&meters!=null&&!peel&&!run.out&&!p.dash
           ?{meters,pace,top:run.rate*27.432,bank,scale:runner.root.scale.y,brake:smooth(1-Math.abs(run.goal-pos)/.096)}:null
-        runner.pose(t,{sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
+        runner.pose(t,{breeze,sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
         if(!following&&!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
           this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))
         }
@@ -546,7 +574,7 @@ export class View {
         // and the physical radius used for catches and bounces independent.
         const span=dist*Math.tan(this.camera.fov*PI/360)
         const batted=!!p&&!p.dash&&!p.throw&&carrier<0
-        const scale=batted?Math.max(ballRadius,span*(following?.0048:.007)):
+        const scale=batted?Math.max(ballRadius,span*(following?.0039:.0053)):
           showReturn?Math.max(.042,dist*.0031):Math.max(.042,span*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)
         const rolling=live&&p.ground&&!p.dash&&!p.throw&&carrier<0

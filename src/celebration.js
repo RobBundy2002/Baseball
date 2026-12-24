@@ -103,8 +103,8 @@ export function finishScene(view,g,t,dt){
   const first=-sign
   const second=homer?1.4:1.11
   const exchange=(i)=>{
-    const side=i===0?first:-first,high=i===0
-    const delta=arrival-(high?.44:second)
+    const side=i===0?first:-first,high=i===hero.number%2
+    const delta=arrival-(i===0?.44:second)
     const weight=smooth((delta+.35)/.3)*(1-smooth((delta-.066)/.29))
     return {side,high,weight,point:center.clone().add(vec(side*.45,high?1.716:1.26,.32))}
   }
@@ -146,7 +146,7 @@ export function finishScene(view,g,t,dt){
     const speed=6*f*(1-f)*origin.distanceTo(center)/sprint
     const cheer=smooth((arrival+.43)/.47)*(1-duck)
     pose(hero,subject,turn*(1-smooth((arrival-second-.12)/.49)),speed,cheer,
-      dump>1.27?1:4,0,duck,exchange(arrival<(second+.44)/2?0:1))
+      dump>1.27?1+hero.number%3:4,0,duck,exchange(arrival<(second+.44)/2?0:1))
   }
 
   const mates=g.offense.roster.filter(person=>person.id!==hero.id)

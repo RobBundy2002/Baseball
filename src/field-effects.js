@@ -86,13 +86,14 @@ function fieldDetail(park){
     const flip=!p.broken&&p.rangeFeet>399&&p.launch>21&&g.swing?.power
     if(!p.broken&&!flip)return
     const side=g.hitter.bats==='L'?1:-1
-    for(let i=0;i<(flip?1:14);i++){
+    const split=(g.hitter.number+Math.round(p.speed))%3
+    for(let i=0;i<(flip?1:8+3*split);i++){
       const speed=i?2.6+i*.38:4.63
-      const dir=i?i*2.35:side*.85
+      const dir=i?i*2.35+split*.96:side*(.54+split*.23)
       const f=Math.min(t,flip?1.13:.87)
       const h=p.initial+(flip?4.53:i?1.72*Math.sin(i):2.03)*f-4.905*f*f
       obj.position.set(p.sourceX+Math.sin(dir)*speed*f,Math.max(.066,h),(flip?1:-1)*Math.cos(dir)*speed*f)
-      obj.scale.set(i?.123:.76,i?.075:flip?.87:.49,i?.124:.79)
+      obj.scale.set(i?.123:.76,i?.075:flip?.87:.36+.086*split,i?.124:.79)
       obj.rotation.set(h<.11?Math.PI/2:1.114+f*9,dir,0)
       obj.updateMatrix();wood.setMatrixAt(wood.count++,obj.matrix)
     }
@@ -129,6 +130,7 @@ export function fieldEffects(park){
     const wet=park.userData.wet||0
     detail(g,wet)
     plane.userData.moisture.value=wet
+    plane.userData.rainTime.value=g?.time||0
     const pitches=g?g.score[0].pitches+g.score[1].pitches:0
     for(const m of marks){
       m.visible=pitches>0

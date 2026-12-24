@@ -1,8 +1,8 @@
 import * as T from 'three'
 
 // One draw for distant moving silhouettes. Keep their paths behind the bowl.
-export function passingScene(root,water,seed){
-  const parts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),50)
+export function passingScene(root,water,seed,id){
+  const parts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),112)
   const obj=new T.Object3D()
   parts.frustumCulled=false;root.add(parts)
   const piece=(color,x,y,z,w,h,d,bank=0)=>{
@@ -37,6 +37,18 @@ export function passingScene(root,water,seed){
         piece(i%3?'#dbe2d9':'#884335',x,7.28,z,4.51,1.19,1.8)
         piece('#304153',x,7.96,z,2.48,.6,1.62)
         piece('#ffe6ad',x+side*2.1,7.21,z+.92,.4,.3,.3)
+      }
+    }
+    if(['IL','PA','OH','CO','GA','NY','MO','IN','AL'].includes(id)){
+      piece('#364457',0,16,-202,422,1.2,5.6)
+      for(let k=-8;k<=8;k++)piece('#526278',k*24,7.7,-202,1.43,16,3.74)
+      for(let k=0;k<7;k++){
+        const car=clock*10%548-208-16.6*k
+        if(Math.abs(car)>201)continue
+        piece(k?'#afbdc2':'#dc743b',car,18.47,-202,16,3.69,3.84)
+        piece('#213345',car,18.97,-200,15,1.25,.16)
+        piece('#ffce74',car,17.51,-200,15.9,.24,.18)
+        for(let n=-2;n<=2;n++)piece('#ffeac2',car+n*2.7,18.97,-199.87,1.96,.83,.12)
       }
     }
     parts.instanceColor.needsUpdate=parts.instanceMatrix.needsUpdate=true

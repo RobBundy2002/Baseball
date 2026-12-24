@@ -19,7 +19,9 @@ test('full presentation announces visitors then clears the booth for the flag an
   assert.ok(!plan.calls.some(([t])=>t>=at&&t<at+anthemLength))
   assert.equal(frameAt(plan,at+1).part,'anthem')
   assert.equal(frameAt(plan,at+anthemLength+1).part,'field')
-  assert.ok(Math.abs(frameAt(plan,plan.duration-1).source-44)<1e-6)
+  assert.equal(frameAt(plan,plan.duration-1).part,'throwdown')
+  assert.equal(plan.segments.at(-2).part,'manager')
+  assert.ok(!plan.segments.some(s=>s.part==='warmup'))
   assert.equal(g.time,0)
 })
 test('short presentation skips the ceremony, instant mode skips all pregame calls',()=>{

@@ -19,8 +19,8 @@ export const athleteChoices={
   batColor:['Maple','Walnut','Ash','Black','Two tone'],
   guards:['None','Elbow','Shin','Elbow + shin'],
   runningStyle:['Balanced','Long stride','Quick feet','Forward lean'],
-  battingStyle:['Classic','Leg kick','Toe tap','Quiet hands'],
-  pitchingStyle:['Classic','High kick','Rock back','Slide step']
+  battingStyle:['Classic','Leg kick','Toe tap','Quiet hands','Wide base','Closed stance'],
+  pitchingStyle:['Classic','High kick','Rock back','Slide step','Overhead','Compact']
 }
 export const athleteFields=[...Object.keys(measurements),...Object.keys(athleteChoices)]
 export const gearFields=['gloveLeather','gloveLaces','battingGloves','armSleeve']
@@ -38,6 +38,6 @@ export function defaultAppearance(id){
     sleeves:select('sleeves',12),cleats:select('cleats',22),gloveColor:select('gloveColor',5),
     gloveLeather:'',gloveLaces:'',battingGloves:'',armSleeve:'',
     batColor:select('batColor',11),guards:select('guards',20),runningStyle:select('runningStyle',6),
-    battingStyle:select('battingStyle',23),pitchingStyle:select('pitchingStyle',25),
+    battingStyle:select('battingStyle',23,4),pitchingStyle:select('pitchingStyle',25,4),
     bats:seed%10<3?'L':'R',throws:(seed>>>8)%5===0?'L':'R',stance:stances[(seed>>>15)%stances.length]}
 }

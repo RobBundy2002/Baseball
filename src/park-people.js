@@ -85,7 +85,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     positions.quaternion.setFromUnitVectors(up,axis.normalize())
     stamp(rod,color)
   }
-  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,rake=false,vendor=false,rest=0,clock=0,live=false,mask=false}={}){
+  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,rake=false,camera=false,vendor=false,rest=0,clock=0,live=false,mask=false}={}){
     origin=xyz;cs=Math.cos(yaw);sn=Math.sin(yaw);scale=live?1.26:1
     const skin=skinTones[n%skinTones.length],action=signal?.action,amt=signal?.weight||0
     const rock=Math.sin(clock*2.37+n)*.018
@@ -103,11 +103,18 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
       dot(0,h-.04,.47,.43,.067,.28,'#cb4833')
       for(const i of [-1,0,1])dot(.186*i,h+.086,.47,.068,.098,.068,'#f7e9be')
     }
+    // The shaft clears the right thigh even on a long stride. Both
+    // hands use the same line as the handle so the grip never floats.
+    const shaft=rake?f=>local(.78-.63*f,.066+1.24*f,-1.48+2.04*f):null
     if(rake){
-      const head=local(0,.066,-1.36)
-      link(head,local(0,1.045,.553),.033,'#c69560')
-      link(local(-.82,.066,-1.36),local(.82,.066,-1.36),.074,'#61747a')
-      for(let i=-4;i<=4;i++)link(local(i*.19,.067,-1.36),local(i*.19,.015,-1.47),.018,'#a9aeb1')
+      link(shaft(0),shaft(1),.031,'#c69560')
+      link(local(-.025,.066,-1.48),local(1.585,.066,-1.48),.059,'#61747a')
+      for(let i=-5;i<=5;i++)link(local(.78+i*.152,.067,-1.48),local(.78+i*.152,.015,-1.59),.017,'#a9aeb1')
+    }
+    if(camera){
+      dot(0,h+.64,lean+.26,.175,.118,.107,'#212b38')
+      link(local(0,h+.64,lean+.29),local(0,h+.64,lean+.67),.095,'#ddd9cd')
+      dot(0,h+.64,lean+.69,.112,.112,.061,black)
     }
     if(mask){
       dot(0,h+.64,lean+.145,.131,.146,.04,black)
@@ -140,7 +147,11 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         elbow.copy(local(s*.254,h+.147,.22))
         hand.copy(local(s*.162,h+.09,.46))
       }
-      if(rake)hand.copy(local(s*.049,.84+s*.083,.153+s*.16))
+      if(rake){
+        hand.copy(shaft(s>0?.72:.895))
+        elbow.copy(local(s>0?.425:-.188,h+.03,s>0?.044:.231))
+      }
+      if(camera)hand.copy(local(s*.106,h+.57,lean+(s>0?.27:.456)))
       if(!rake&&!coach&&!mask&&!signal&&step)hand.addScaledVector(local(0,0,1).sub(local(0,0,0)),-s*step*.26)
       if(s<0&&action==='out'){hand.y+=.156*amt*scale;hand.x+=cs*.22*amt*scale;hand.z-=sn*.22*amt*scale}
       if(s<0&&action==='homer'){hand.x+=cs*.25*Math.cos(clock*10)*amt;hand.z-=sn*.25*Math.cos(clock*10)*amt}
@@ -188,7 +199,28 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
       const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+Math.PI*poseWindow((phase+Math.PI*2)%(2*Math.PI)-1.43,3.44)
       actor(pos,yaw,i%2?arrivals[i%6]:concessions,i,{clock:time,step:Math.sin(time*5+i)*Math.cos(phase),vendor:i%2===0})
     }
+    if(!economy)for(const side of [-1,1]){
+      const x=side*46,z=-31
+      actor([x,.02,z],Math.atan2(-x,-z)+.21*Math.sin(time*.52),ump,4+side,{camera:true,crouch:.88,clock:time})
+      actor([x+side*1.46,.02,z-1.5],Math.atan2(-x,-z),attendants,6+side,{camera:true,crouch:.13,clock:time})
+    }
     const scene=g?.pregame?.part
+    if(g?.phase==='change'&&g.half&&g.inning!==7){
+      // A player returning to the first-base dugout flips the inning
+      // ball to a real lower-bowl seat before greeting the rail.
+      const bay=dugouts.find(d=>d.side&&d.panel===5)
+      if(bay){
+        const {P,rot}=bay
+        const t=g.age,f=clamp((t-.74)/1.13),x=-2.16+t*1.14
+        actor(P(x,.04,-1.21),rot+pi,uniforms[1],3,{clock:time,step:Math.sin(t*7.2)*.62,
+          signal:{action:'homer',weight:poseWindow(t-.18,1.03)+poseWindow(t-2,1.15)}})
+        actor(P(1.04,.04,.29),rot,uniforms[1],7,{clock:time,signal:{action:'homer',weight:poseWindow(t-2,1.15)}})
+        if(f>0&&f<1){
+          positions.position.set(...P(-1.24+f*3.11,1.82+f*3.01+6.28*f*(1-f),-1.08+f*9.64))
+          positions.scale.setScalar(.053);stamp(ball,white)
+        }
+      }
+    }
     const empty=['meeting','anthem','field'].includes(scene)
     const intro=['team','lineup','manager'].includes(scene)
     for(const section of dugouts){

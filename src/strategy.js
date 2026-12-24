@@ -77,7 +77,11 @@ export function loosePitch(g,edge){
   if(!g.on.some(Boolean)||g.steal||g.outs>=3)return
   const missed=g.pitch.y< -1.48||edge>1.66
   const chance=missed?.16+Math.max(0,edge-1.66)*.15:edge>1.15?(100-g.defender(1).field)*.00035:0
-  if(!chance||Math.random()>=chance)return
+  const block=g.pitch.y< -1.48&&Math.abs(g.pitch.x)<1.25
+  if(!chance||Math.random()>=chance*(block?1.28-g.defender(1).field*.009:1)){
+    if(block)g.pitch.blocked=true
+    return
+  }
   g.escape=missed?'Wild pitch':'Passed ball'
   for(let i=2;i>=0;i--){
     const runner=g.on[i]

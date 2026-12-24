@@ -289,7 +289,10 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,city,site}){
     }else if(type==='pyramid'){
       put('spire','#162b4c',x,25,z,91,50,91,Math.PI/4)
       for(const side of [-1,1])beam(gold,[x,50,z],[x+side*32,0,z+32],.71)
-      put('lit','#b9e8ff',x,76,z,.59,54,.59)
+      put('festival','#b9e8ff',x,76,z,1.04,54,1.04)
+      for(const side of [-1,1])for(let j=0;j<15;j++){
+        put('festival',j%2?'#d966ff':'#3cdfff',x+side*j*2.04,50.1-j*3.19,z+j*2.04+.42,.81,1.61,.86)
+      }
     }else if(type==='dome'||type==='clock'||type==='spires'){
       box('#bcaa8d',x,12,z,48,24,16)
       box(cream,x,23,z,50,2,17)

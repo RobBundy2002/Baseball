@@ -298,18 +298,20 @@ export function player(team,home,role,person,detail=true){
   if(facial==='Goatee'||facial==='Beard'){
     faceParts.push([hair,0,-.132,.101,facial==='Goatee'?.042:.079,.041,.027])
   }
+  const eyesOpen=group(face,0,-.009,0)
+  const iris=[]
   if(detail||role==='lineup'){
     faceParts.push([skin,0,-.037,.134,woman?.015:.019,.035,.021,-.35],[skin,0,-.055,.147,woman?.017:.021,.012,.016])
     for(const s of [-1,1]){
       faceParts.push([skin,s*.109,-.024,-.005,.021,.037,.025],
         [haircut==='Shaved'||haircut==='Fade'?skin:hair,s*.108,.012,.018,.008,woman?.031:.043,.026],
         [lip,s*.013,-.059,.149,.006,.004,.005],
-        ['#e6dbca',s*.046,-.009,.119,.018,.006,.008,0,s*.4],
-        [eyes,s*.045,-.009,.125,.008,.007,.005],
-        [ink,s*.045,-.009,.129,.004,.004,.002],
-        [hair,s*.046,-.003,.119,.018,.0014,.006,0,s*.4],
-        [hair,s*.046,woman?.013:.007,.12,.029,woman?.004:.0055,.009,0,s*.43,s*.15],
-        ['#fff6df',s*.044,-.007,.131,.0018,.0018,.0018])
+        [hair,s*.046,woman?.013:.007,.12,.029,woman?.004:.0055,.009,0,s*.43,s*.15])
+      iris.push(['#e6dbca',s*.046,0,.119,.018,.006,.008,0,s*.4],
+        [eyes,s*.045,0,.125,.008,.007,.005],
+        [ink,s*.045,0,.129,.004,.004,.002],
+        [hair,s*.046,.006,.119,.018,.0014,.006,0,s*.4],
+        ['#fff6df',s*.044,.002,.131,.0018,.0018,.0018])
       if(facial==='Mustache'||facial==='Goatee'||facial==='Beard'){
         faceParts.push([hair,.021*s,-.078,.133,.025,.007,.007,0,s*.23,-s*.21])
       }
@@ -357,6 +359,7 @@ export function player(team,home,role,person,detail=true){
     }
   }
   shapes(face,faceParts)
+  if(iris.length)shapes(eyesOpen,iris)
   const mouth=group(face,0,-.091,woman?.126:.132)
   const smile=[],sweat=group(face),chain=group(trunk,0,.488,0)
   if(detail||role==='lineup'){
@@ -562,13 +565,14 @@ export function player(team,home,role,person,detail=true){
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
+    stroll=null,breeze=0,shield=0,dispute=0,seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,recover=0}={}){
     if(slide>.62)wear.stain('slide')
     if(dive>.72)wear.stain('dive')
     wear.sync()
     const dt=prevTime==null?1/60:Math.min(.12,Math.max(0,t-prevTime))
     prevTime=t
-    const pace=kit.runningStyle==='Long stride'?.83:kit.runningStyle==='Quick feet'?1.18:1
+    const pace=(kit.runningStyle==='Long stride'?.83:kit.runningStyle==='Quick feet'?1.18:1)*
+      (1+(.0027*(71-(person.height||71)))+.001*((person.speed||70)-70))
     // Step frequency increases more slowly than speed. At a sprint the
     // extra distance comes mostly from longer strides and flight time.
     const velocity=sprint?sprint.pace:speed/Math.max(.001,dt)
@@ -621,7 +625,15 @@ export function player(team,home,role,person,detail=true){
       feet[0].set(-.31-.02*variant,.069+.052*weight,-.048)
       feet[1].set(.295+.026*variant-.062*coil+.114*weight,.069+.124*coil,.032)
       feet[1].z-=.171*open;footYaw[1]+=.44*open
-      if(kit.battingStyle==='Leg kick'){
+      if(kit.battingStyle==='Wide base'){
+        feet[1].x+=.118*(1-step)
+        hip.y-=.062*(1-step)
+        knees[1].x+=.18*(1-step)
+      }else if(kit.battingStyle==='Closed stance'){
+        feet[1].z+=.14*(1-step)
+        turn-=.16*(1-step)
+        footYaw[1]-=.22*(1-step)
+      }else if(kit.battingStyle==='Leg kick'){
         feet[1].y+=.169*coil
         feet[1].x-=.099*coil
         hip.x-=.037*coil
@@ -762,6 +774,13 @@ export function player(team,home,role,person,detail=true){
         fists[1].lerp(receive,reach)
         glove.rotation.z=-2.39*(1-ease(receive.y,.43,.91))*reach
         nod=(.98-receive.y)*.34*reach
+      }
+      if(receive&&receive.y<.49){
+        const block=reach*clamp((.49-receive.y)*5)
+        hip.y-=.082*block
+        lean+=.22*block
+        fists[0].lerp(point(-.09,.26,.32),block)
+        knees[0].y-=.52*block;knees[1].y-=.52*block
       }
       if(returnThrow>0){
         // Pop up, transfer at the chest and toss back to the mound.
@@ -942,6 +961,19 @@ export function player(team,home,role,person,detail=true){
         glove.rotation.z=-2.44*tag
       }
     }
+    if(stroll!=null){
+      // A walking stride alternates long planted steps with low clearance.
+      const cycle=stroll/1.46
+      lean=.038;turn=.075*Math.sin(2*pi*cycle);hipYaw=-turn
+      hip.y=.946+.021*Math.cos(4*pi*cycle)
+      for(let i=0;i<2;i++){
+        const u=(cycle+.5*i)%1,step=clamp((u-.5)*2),side=i?1:-1
+        const z=.365-1.46*Math.min(u,.5)+.73*step*step*(3-2*step)
+        feet[i].set(.107*side,.069+.11*Math.sin(pi*step),z)
+        roll[i]=.25*Math.sin(2*pi*step)
+        fists[i].set(.264*side,.825-.027*Math.cos(4*pi*u),.055-.25*Math.cos(2*pi*u))
+      }
+    }
     if(slide&&run&&slideStyle==='head'){
       const s=ease(slide,0,.9)
       hip.lerp(point(0,.205,-1.03),s);lean+=(1.46-lean)*s
@@ -1053,11 +1085,22 @@ export function player(team,home,role,person,detail=true){
       }
     }
     const mood=celebrate||emotion
+    const blink=(t+variant*4.6)%(3.2+variant*2)
+    eyesOpen.scale.y=(1-.91*Math.sin(pi*clamp(blink/.135)))*(1-.31*Math.abs(mood))
+    if(shield){
+      fists[1].lerp(point(.12,1.77,.32),shield)
+      nod-=.34*shield
+    }
+    if(dispute){
+      fists[0].lerp(point(-.48,1.19+.09*Math.sin(t*9),.28),dispute)
+      gaze-=1.22*dispute
+      turn-=.32*dispute
+    }
     mouth.scale.set(1+.18*mood,1+.34*Math.abs(mood)+talk*1.35,1)
     for(let i=0;i<smile.length;i++)smile[i].rotation.z=(i?1:-1)*mood*.59
     sweat.visible=sequence>12||jog>.6
     sweat.position.y=-.012*(1+Math.sin(t*2.5))
-    uniform.scale.z=1+.026*motion+.012*Math.sin(t*4.2)*jog
+    uniform.scale.z=1+.017*breeze*Math.sin(t*7.4+variant)+.026*motion+.012*Math.sin(t*4.2)*jog
     chain.rotation.z=.158*motion+.24*tilt
     chain.rotation.x=-.13*jog*(1+Math.cos(stride*2))
     hat.rotation.z=run?.22*slide:0
@@ -1110,7 +1153,7 @@ export function player(team,home,role,person,detail=true){
       const follow=hit?Math.sin(pi*clamp(swing)):pitch&&!live?Math.sin(pi*clamp((wind-.75)/.72)):0
       const bounce=jog*Math.sin(2*stride)
       tail.rotation.x=.1+.2*lean+.112*bounce+.39*follow+.37*dive
-      tail.rotation.z=.13*motion-.2*tilt-.24*follow
+      tail.rotation.z=.17*breeze*Math.sin(t*5.4+variant)+.13*motion-.2*tilt-.24*follow
       tip.rotation.x=.077+.08*jog*Math.sin(2*stride-.83)-.075*follow
       tip.rotation.z=.136*jog*Math.sin(stride-.78)-.18*follow
     }

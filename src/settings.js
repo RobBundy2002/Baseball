@@ -5,6 +5,7 @@ import {gearColors} from './kits.js'
 import {createPortrait} from './portrait.js'
 import {brand,icon,logo} from './art.js'
 import {teams,positionCodes} from './data/teams.js'
+import {pronunciation,setPronunciation} from './pa.js'
 import {skills,originalRoster,rosterFor,savePlayer,hasEdits} from './rosters.js'
 
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
@@ -199,6 +200,13 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
               <p>Use your own audio, up to 25 MB. Preview up to 4.2 seconds. Music fades as the pitch starts. Audio changes save immediately on this browser.</p>
             </div>
           </div>
+          <div class="ed-audio"><div class="ed-row"><h3>Announcer pronunciation</h3></div>
+            <div class="ed-row ed-local">
+              <input type="file" name="pronunciation" accept=".wav,audio/wav" aria-label="Full name recording" hidden>
+              ${button('name-clip',pronunciation(person)?'Replace name clip':'Add name clip')}
+              ${pronunciation(person)?button('clear-name','Clear recording','ed-link'):''}
+              <p>Full name · WAV up to 1.7 seconds and 300 KB. Saved only in this browser, excluded from roster exports.</p>
+            </div></div>
           <p role="status" class="ed-message"></p>
         </form>
       </div>
@@ -325,6 +333,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     else if(input.type==='file'&&input.files[0]){
       const file=input.files[0]
       input.value=''
+      if(input.name==='pronunciation')return updateName(file)
       changeFile(file)
     }
   }
@@ -344,10 +353,21 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
       render(saved.name+' saved.')
     }catch(err){announce(err.message,true)}
   }
+  async function updateName(file){
+    if(busy||dirty)return announce('Save player changes before editing the name clip.',true)
+    busy=true
+    try{
+      await setPronunciation(person,file)
+      render(file?'Name recording saved.':'Name recording removed.')
+    }catch(err){announce(err.message,true)}
+    finally{busy=false}
+  }
   root.onclick=async e=>{
     e.stopPropagation()
     const action=e.target.closest('button')?.dataset.edit
     if(!action||busy)return
+    if(action==='name-clip')return $('input[name=pronunciation]').click()
+    if(action==='clear-name')return updateName(null)
     if(action==='import'&&onImport){
       if(dirty)return announce('Save or undo your player edits before importing a roster.',true)
       stop()

@@ -1,0 +1,20 @@
+.charts,.charts section{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.charts{margin-top:14px}
+.charts section{border-top:1px solid #ffffff44;padding:12px 0;text-align:center}
+.charts b,.match-pair>b{grid-column:1/-1;color:var(--gold);letter-spacing:.15em;text-transform:uppercase;font:700 12px Barlow}
+.charts figure{margin:0;font:600 14px Barlow}
+.charts svg{height:clamp(80px,14vh,157px);width:100%}
+.walkup.pregame.flyover>.match-pair{opacity:1}
+.match-pair{position:absolute;display:grid;grid-template-columns:1fr 1fr;gap:3px;top:17%;left:50%;transform:translateX(-50%);padding:10px;background:#081729ef;width:min(90vw,680px);animation:pair-in .42s ease-out}
+.match-pair>b{padding-bottom:9px}
+.match-pair>div{display:flex;align-items:center;background:linear-gradient(116deg,var(--team),#102747 66%);text-align:left;padding:4px 10px 0}
+.match-pair strong{font:italic 900 clamp(17px,2.7vw,27px)/1 var(--display);display:block;text-transform:uppercase}
+.match-pair span,.match-pair small{font:700 clamp(10px,1.35vw,14px)/1.5 Barlow;color:#ecf4ff}
+.match-pair canvas,.venue-intro canvas{display:block;position:static;height:clamp(69px,13vh,118px);width:auto;animation:headshot .54s ease-out}
+.venue-intro canvas{height:clamp(62px,10vh,90px)}
+.film-wipe{pointer-events:none;position:absolute;inset:0;z-index:8;display:grid;place-items:center;font-size:10vw;background:linear-gradient(105deg,#071529 20%,#183354 80%,var(--gold) 80%);animation:film-cut .52s ease-in-out both}
+@keyframes film-cut{0%{clip-path:polygon(0 0,0 0,-26% 100%,0 100%)}32%,60%{clip-path:polygon(0 0,130% 0,100% 100%,0 100%)}100%{clip-path:polygon(130% 0,130% 0,100% 100%,100% 100%);visibility:hidden}}
+@keyframes pair-in{from{opacity:0;transform:translate(-50%,-15px)}}
+@keyframes headshot{from{opacity:0;transform:translateX(-12px) scale(.88)}}
+@media(max-width:640px){.match-pair canvas{height:47px}.charts{grid-template-columns:1fr}.match-pair>div{padding:4px}.match-pair span{display:none}}
+@media(prefers-reduced-motion:reduce){.film-wipe{display:none}.match-pair,.match-pair canvas,.venue-intro canvas{animation:none}}

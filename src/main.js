@@ -32,6 +32,7 @@ import {transferRoster} from './roster-transfer.js'
 import {createWalkups,trackName} from './walkups.js'
 import {rosterFor} from './rosters.js'
 import {availableGames,discardGame,saveGame} from './checkpoint.js'
+import {broadcastPanel,scouting,contactLabel,story} from './match-report.js'
 import {playerCall} from './pa.js'
 import {planFor,frameAt,ceremonyCard,flyoverAt} from './pregame-plan.js'
 import {chapters,introCard} from './pregame.js'
@@ -90,10 +91,11 @@ function tuneIn(){
   const station=stationFor(opts,config.station)
   ui.dataset.station=station
   network=ident(station)
+  if(game){game.station=station;booth.venue(opts.home)}
 }
 let view,game,overlay='',loading=0,dirty=-1,loaded=false,hs=0
 let scene=null,pitchers=[]
-let interviewTake=Math.floor(Math.random()*2)
+let interviewTake=Math.floor(Math.random()*12)
 let introTake=Math.floor(Math.random()*140)
 let rundown=[],chapter=-1,deliveryCalled,lastAtBat,openTime,plan
 const anthem=new Audio(import.meta.env.BASE_URL+'sounds/service-1918.wav')
@@ -377,7 +379,7 @@ function start(match=exhibition,resume=null){
   if(!opts.practice){
     view.park.userData.animate(0,0,game,view.economy)
     introTake+=7
-    plan=planFor(game,config.presentation,introTake,opening(opts,view.park.userData.cover,isRivalry(opts),introTake,game))
+    plan=planFor(game,config.presentation,introTake,opening(opts,view.park.userData.cover,isRivalry(opts),introTake,game,ui.dataset.station))
     if(!plan.duration)return resumeFromIntro()
     view.pregame=frameAt(plan,0)
     rundown=plan.calls.slice()
@@ -486,13 +488,13 @@ function dugout(){
   const list=g.hitting?club.bench:club.pen
   const current=g.hitting?g.hitter:g.pitcher
   const bullpen=club.pen.map((r,i)=>btn('warm-'+i,(g.warmingArm===r.id?'Sit down ':'Warm up ')+r.name,
-    '<strong>'+r.name+'</strong><span>'+(g.warmingArm===r.id?'Warming · Sit down':'Warm up · '+r.throws+'HP')+'</span>','reserve')).join('')
-  const profile=r=>g.hitting?'Contact '+r.contact+' · Power '+r.power+' · Speed '+r.speed:'Arm '+r.arm+' · Fielding '+r.field
+    '<strong>'+r.name+'</strong><span>'+(Math.round(g.readiness(r.id)*100)+'% · '+(g.warmingArm===r.id?'Sit down':'Warm up · '+r.throws+'HP'))+'</span>','reserve')).join('')
+  const profile=r=>g.hitting?'Contact '+r.contact+' · Power '+r.power+' · Speed '+r.speed:'Arm '+r.arm+' · Fielding '+r.field+(club.pen.includes(r)?' · '+Math.round(g.readiness(r.id)*100)+'% ready':'')
   showOverlay('dugout',`<div class="sheethead"><h2>${g.hitting?'Pinch hitter':'Bullpen'}</h2>${closeButton()}</div>
     <p>Replacing ${current.name} · ${profile(current)}${g.hitting?'':' · '+Math.round(g.energy)+'% energy'}</p>
     <p>Choose a replacement for the rest of this game. Removed players cannot return.</p>
     <div class="reserves">${list.map((r,i)=>btn('sub'+i,'Bring in '+r.name,'<strong>#'+r.number+' '+r.name+'</strong><span>'+profile(r)+'</span>','reserve')).join('')||'<p>No substitutes left</p>'}</div>
-    ${bullpen?'<h3>Warm up a reliever</h3><div class="reserves">'+bullpen+'</div>':''}
+    ${bullpen?'<h3>Warm up a reliever</h3><p>Allow 26 seconds of game time. Cold arms lose speed and command for their first six pitches.</p><div class="reserves">'+bullpen+'</div>':''}
     ${btn('resume','Back to game','Back to game','primary')}`)
 }
 const canReplay=()=>replay.saved&&['result','ready','change','final'].includes(game?.phase)
@@ -506,20 +508,24 @@ function startReplay(highlights=false){
   hide();keys.clear();playClip(reel.shift()||lastReplay)
 }
 function playClip(clip){
+  if(replay.angle==='Contact'&&clip.contact==null)replay.angle='Director'
   replay.start(clip)
+  if(!reelLength&&clip.baseline)announce('host-27')
+  else if(reelLength&&clip.arc)announce(clip.arc.distance>400?'host-23':'host-24')
   const list=(values,current)=>values.map(v=>'<option '+(current===v?'selected':'')+'>'+v+'</option>').join('')
   const pitch=clip.pitch
   ui.innerHTML=`<div class="broadcast">
+    <div class="film-wipe">${network}</div>
     ${replayHeader(clip,reelLength-reel.length,reelLength,network)}
     ${replayTools(clip)}
-    <div class="replay-strip"><strong>${clip.verdict}</strong>
+    <div class="replay-strip"><strong>${clip.verdict}${reelLength?' · '+clip.scoreline:''}</strong>
       <span>${pitch.name}${pitch.mph?' · '+pitch.mph+' MPH':''}${clip.stats?' · '+clip.stats:''}</span>
       ${btn('skip-replay','Return to game','Return '+keycap('R'),'skip')}</div>
     <div class="replay-controls">
       ${btn('prev-frame','Previous frame','− 1f')}${btn('toggle-replay','Play or pause replay','Pause')}${btn('next-frame','Next frame','+ 1f')}
       <input aria-label="Seek replay" id="scrub" type="range" min="0" max="1" step=".001" value="0">
       <label>Speed <select id="speed">${list([.25,.5,.75,1,1.5,2],replay.speed)}</select></label>
-      <label>Camera <select id="camera">${list(['Director','Baseline','Outfield'],replay.angle)}</select></label>
+      <label>Camera <select id="camera">${list(['Director','Baseline','Outfield',...(clip.contact!=null?['Contact']:[])],replay.angle)}</select></label>
     </div></div>`
 }
 function endReplay(){
@@ -540,7 +546,9 @@ function profile(g){
 }
 function appearance(g,order){
   const player=g.offense.roster[order%9]
-  return {key:[g.inning,g.half,order,player.id,g.challenge?.n].join(':'),clips:playerCall(player,'batter',order+g.inning-1)}
+  const clips=playerCall(player,'batter',order+g.inning-1)
+  if(g.half&&order%9===3&&clips.length>1&&g.inning%2===1)clips[0]='host-30'
+  return {key:[g.inning,g.half,order,player.id,g.challenge?.n].join(':'),clips}
 }
 function previewHitter(g){
   if(g.opts.practice||g.walkoff||g.outs>=3||muted||!config.announcer||booth.active)return
@@ -574,7 +582,7 @@ function walkup(g){
   return `<aside class="now-batting" style="${teamStyle(g.offense)}">
     ${logo(g.offense)}
     <div><small>Now batting · #${h.number}</small><strong>${h.name}</strong>
-    <span>${h.hometown}</span>
+    <span>${story(g)||h.hometown}</span>
     <em>${icon('sound')}${trackName(h)}</em></div></aside>`
 }
 function hud(){
@@ -589,6 +597,7 @@ function hud(){
   const callId=[g.phase,g.label,g.score[1-g.half].pitches,g.msg].join('|')
   if(callId!==called&&!replay.playing){
     called=callId
+    if(g.phase==='ready'&&g.half===1&&!g.strikes&&!g.balls&&g.stat(g.hitter).h>=2)view.park.userData.rally()
     if(g.cage&&g.phase==='result'&&p?.homer)announce(cue(g),true)
     if(!opts.practice)announce(situation(g)??cue(g),g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
   }
@@ -613,7 +622,7 @@ function hud(){
   }else if(g.phase==='result'){
     const ms=Math.round(Math.abs(g.feedback?.timing||0)*1000)
     const timing=ms>12?ms+' ms '+(g.feedback.timing>0?'early':'late'):g.feedback?.label
-    const extra=[p?.landmark?.name,p?.broken&&'Broken bat',timing,p&&!p.dash&&Math.round(p.launch)+'° launch',p?.homer&&p.rangeFeet+' ft projected'].filter(Boolean).join(' · ')
+    const extra=[p?.landmark?.name,p?.broken&&'Broken bat',timing,contactLabel(g.feedback),p&&!p.dash&&Math.round(p.launch)+'° launch',p?.homer&&p.rangeFeet+' ft projected'].filter(Boolean).join(' · ')
     center='<div class="verdict"><strong>'+g.msg+'</strong><span>'+g.detail+'</span>'+(extra?'<small>'+extra+'</small>':'')+'</div>'
     action=g.outs>=3?'Side retired':g.done?'Next batter':'Next pitch';sub=keyLabel(' ')+' to skip'
     if(g.cage){action='Next pitch';sub=g.hitter.name}
@@ -693,13 +702,13 @@ function refresh(){
   if(game.phase==='meter')$('.meter b').style.left=(game.meter*100)+'%'
   if(game.active&&!opts.practice){
     const p=game.play
-    const event=p.throw||p
+    const event=p.throw||p.pickup||p
     if(deliveryCalled!==event){
       deliveryCalled=event
       announce(liveCall(game))
     }
     if(!p.throw&&p.holder<0&&p.air>3&&game.age>2.2&&game.age<p.air&&p.rangeFeet>365&&lastAtBat!==p){
-      lastAtBat=p;announce('calls-13')
+      lastAtBat=p;announce(game.station==='Coastline'?'host-24':p.rangeFeet>425?'host-23':'calls-13')
     }
   }
   if(game.active&&game.age>=hs){
@@ -737,7 +746,6 @@ function nextScene(){
   if(!loading||!view.pregame)return
   const {elapsed}=view.pregame
   const stops=[...chapters.filter(t=>t<27.95),...plan.segments.filter(s=>s.part!=='lineup'&&s.part!=='manager').map(s=>s.at)]
-  if(plan.segments.length>1)stops.push(plan.duration-(45-chapters[9]))
   const next=stops.find(t=>t>elapsed+.12&&t<plan.duration)
   if(next==null)return resumeFromIntro()
   booth.stop();stopCeremony()
@@ -803,6 +811,7 @@ document.addEventListener('click',e=>{
     showOverlay('videoBoard',`<div class="sheethead"><h2>${opts.home.stadium}</h2>${closeButton()}</div><div class="stadium-screen"></div>`)
     canvas.setAttribute('aria-label','Stadium scoreboard with both batting orders')
     $('.stadium-screen').append(canvas)
+    $('.stadium-screen').insertAdjacentHTML('afterend',scouting(game))
     return
   }
   if(a==='dugout')return dugout()
@@ -903,7 +912,9 @@ document.addEventListener('change',e=>{
     if(replay.reviewSide)reviewAction(replay,'tag',ui)
     if(replay.baseline)reviewAction(replay,'baseline',ui)
     if(replay.pitchLab)reviewAction(replay,'pitch',ui)
-    replay.angle=e.target.value;view.lastPlay=null;e.target.blur()}
+    replay.angle=e.target.value
+    if(replay.angle==='Contact'){replay.seek(Math.max(0,replay.saved.contact-.63));replay.paused=false;$('[data-action=toggle-replay]').textContent='Pause'}
+    view.lastPlay=null;e.target.blur()}
   if(e.target.tagName==='SELECT'&&e.target.closest('.menu')){opts[e.target.id]=Number(e.target.value);setup()}
 })
 const code=e=>command(config,e.key)
@@ -985,15 +996,26 @@ function frame(now){
     const pre=view.pregame
     const swell=pre?.side===1?(pre.part==='team'?.55:pre.featured?.64*Math.exp(-((pre.age-3.58)**2)/.42):0):0
     const volume=pre?.part==='anthem'?.035:swell+crowdLevel(game,now/1000,music.active)*(booth.active?.55:1)
-    const delta=clamp(volume)-clips.crowd.volume
+    const boost=pre?.part==='anthem'?1:opts.championship?1.42:isRivalry(opts)?1.23:1
+    const delta=clamp(volume*boost)-clips.crowd.volume
     clips.crowd.volume+=delta*(1-Math.exp(-dt*(delta>0?4.5:1.3)))
   }
   if(!game&&now-lastPaint<42)return
   lastPaint=now
   if(replay.playing){
-    const sample=replay.advance(dt)
-    if(!sample){if(reel.length)playClip(reel.shift());else endReplay();return}
+    const focus=replay.angle==='Contact'&&!replay.pitchLab&&!replay.baseline&&!replay.reviewSide
+    const near=focus&&Math.abs(replay.time-replay.saved.contact)<.18
+    const sample=replay.advance(near?dt*.26:dt)
+    if(!sample){
+      if(reel.length)playClip(reel.shift())
+      else{
+        if(reelLength)announce('host-31',true)
+        endReplay()
+      }
+      return
+    }
     reviewFrame(sample,replay,ui)
+    sample.contactCam=focus&&replay.time<replay.saved.contact+.18
     sample.replayAngle=replay.angle
     sample.replaySeek=replay.discontinuity;replay.discontinuity=false
     $('#scrub').value=clamp(replay.time/replay.saved.duration)
@@ -1018,6 +1040,8 @@ function frame(now){
       const [club,kicker,title,caption]=ceremonyCard(game,cue)||introCard(game,next)
       $('.walkup').classList.toggle('flyover',next!==3)
       $('.venue-intro').innerHTML=logo(club)+'<div><small>'+kicker+'</small><h2>'+title+'</h2><strong>'+caption+'</strong></div>'
+      if(next===2&&!opts.records)$('.venue-intro strong').textContent=view.park.userData.tour.site.name+' · '+opts.home.city
+      broadcastPanel($('.walkup'),game,cue,next)
     }
     if(cue.part==='anthem'||prior?.part==='anthem'){
       $('.venue-intro').style.opacity=cue.part==='anthem'&&cue.age>=flyoverAt-.4&&cue.age<flyoverAt+9?'0':''
@@ -1031,9 +1055,9 @@ function frame(now){
       const [at,sequence]=rundown.shift()
       if(elapsed-at<1.2)announce(sequence,true)
     }
-    for(const i of [7,8,9,10]){
-      const contact=chapters[i]+1.94
-      if((prior?.source??0)<contact&&cue.source>=contact&&cue.source-contact<.21)sound(i<9?'bat':'mitt')
+    if(cue.side===1&&prior?.at===cue.at){
+      const catches=cue.part==='throwdown'?[1.62,3.64]:[1.62,3.28]
+      if(catches.some(at=>prior.age<at&&cue.age>=at&&cue.age-at<.23))sound('mitt')
     }
     $('.progress b').style.width=loading*100+'%'
     if(loading>=1)resumeFromIntro()
