@@ -343,8 +343,8 @@ export function downtown(team,time){
     const wide=t<4,k=wide?t/4:(t-4)/5.5
     walk(t)
     if(wide&&coast){
-      camera.position.set(-41+k*29,19-k*6,-50)
-      camera.lookAt(3,site.top*.42,-86)
+      camera.position.set(-32+k*24,17-k*4,-58.5)
+      camera.lookAt(1,site.top*.39,-86)
     }else if(wide){
       camera.position.set(-19+k*18,36+height*.38-k*10,54-k*21)
       camera.lookAt(0,mall?5:site.top*.26,-50)
@@ -352,7 +352,7 @@ export function downtown(team,time){
       camera.position.set(mall?-.8:-2+k*3,5.4-2.3*k,24-(mall?6:10)*k)
       camera.lookAt(mall?5.3:0,mall?7.35:Math.min(15,site.top*.31),mall?-4:-44)
     }
-    const field=wide?(coast?71:47):mall?60:56
+    const field=wide?(coast?80:47):mall?60:56
     camera.fov=Math.min(90,Math.max(field,field*1.35/camera.aspect))
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     sky.position.copy(camera.position)
