@@ -571,7 +571,7 @@ export function player(team,home,role,person,detail=true){
   let staining=''
   const signature=((seed>>>8)%997)/997
   function pose(t,{wind=0,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
+    calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
     const stain=slide>.62?'slide':dive>.72?'dive':''
     if(stain&&stain!==staining)wear.stain(stain)
     staining=stain
@@ -1032,6 +1032,7 @@ export function player(team,home,role,person,detail=true){
         if(gesture===1)goal=i?point(.28,1.75+.12*beat,.31):point(-.32,1.08,.21)
         if(gesture===2)goal=point(side*(.047+.128*(1+Math.cos(phase*2.88))),1.38+.043*sway,.44)
         if(gesture===3)goal=point(side*.49,1.49+side*.061*sway,.30)
+        if(gesture===5)goal=i?point(.24,.92,.15):point(-.095,1.71,.209)
         if(gesture===4)goal=point(side*.265,1.04+.042*beat,.265)
         fists[i].lerp(goal,celebrate)
         poles[i].set(side,-.55,-.31)
@@ -1106,8 +1107,19 @@ export function player(team,home,role,person,detail=true){
       fists[1].lerp(point(.12,1.77,.32),shield)
       nod-=.34*shield
     }
+    if(frustrated){
+      nod+=frustrated*(.38+.13*Math.cos(t*3.2))
+      gaze+=frustrated*.45*Math.sin(8*t);lean+=.15*frustrated
+      fists[0].lerp(point(-.12,1.63,.24),ease(frustrated,.36,.92)*ease(t,.16,.66))
+      fists[1].lerp(point(.25,.81,.08),frustrated)
+    }
+    if(calm){
+      fists[0].lerp(point(-.27,1.26+.1*Math.sin(t*6),.37),calm)
+      fists[1].lerp(point(.1,1.39,.36),calm)
+    }
     if(dispute){
       fists[0].lerp(point(-.48,1.19+.09*Math.sin(t*9),.28),dispute)
+      fists[1].lerp(point(.43,1.01,.21),dispute*.65)
       gaze-=1.22*dispute
       turn-=.32*dispute
     }

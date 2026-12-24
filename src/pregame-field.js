@@ -22,10 +22,10 @@ function lineup(view,g,side,i,featured){
   }
   return view.models.get(key)
 }
-function bay(view,side){
+export function bay(view,side){
   return view.park.userData.tour.dugouts.find(d=>d.side===side&&d.panel===(side?5:2))
 }
-function manager(view,g,side){
+export function manager(view,g,side){
   const key='finish|plate-'+side
   if(!view.models.has(key)){
     const ump=side===2,team=g.teams[side%2]

@@ -41,7 +41,7 @@ export function attendance(g){
   const interest=g.opts?.championship?1:played?.73+.27*record.w/played:.943
   const away=g.opts?.records?.[0]
   const draw=away?.w+away?.l?away.w/(away.w+away.l):.5
-  const rivalry=g.teams?.[0]?.region&&g.teams[0].region===g.teams[1]?.region
+  const rivalry=g.rivalry
   const seats=g.opts?.championship?1:Math.min(1,interest+.13*(draw-.5)+(rivalry?.035:0))
   return seats*(1-departures(g))*(g.warming?.63+.37*Math.min(1,(g.time||0)/45):1)
 }

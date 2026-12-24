@@ -7,6 +7,7 @@ import {battingCage,bullpenScene,ceremony,onField} from './cutscenes.js'
 import {boardSponsor} from './stadium-graphics.js'
 import {downtown} from './downtown.js'
 import {warmup} from './pregame.js'
+import {insert} from './broadcast-scenes.js'
 import {finishScene} from './celebration.js'
 import {fieldScale,ballRadius,diveExtension,smooth} from './fielding.js'
 import {impactTime,batPhase,boxOffset,boxDepth} from './batting.js'
@@ -73,6 +74,10 @@ export class View {
     document.querySelector('#app').append(this.labels)
     this.labels.innerHTML='<div class="zone"><i></i><i></i><i></i><i></i><b></b><span></span></div>'+[1,2,3,4].map(i=>'<div class="base-flag">'+i+'</div>').join('')
     this.zone=this.labels.querySelector('.zone')
+    for(const [key,name] of [['sceneTag','scene-tag'],['landingLabel','landing-readout']]){
+      const node=this[key]=document.createElement('div')
+      node.className=name;node.hidden=true;this.labels.append(node)
+    }
     this.flags=[...this.labels.querySelectorAll('.base-flag')]
     this.routeGuide=basepathGuide(this.labels)
     this.resize()
@@ -141,17 +146,17 @@ export class View {
   strikeZone(g){
     const a=this.project(-.284,1.459,0),b=this.project(.284,.595,0)
     const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,w=Math.abs(a.x-b.x),h=b.y-a.y
-    this.screen={cx,cy,w,h,dir:g.hitting?1:-1}
+    this.screen={cx,cy,w,h,dir:g.hitting||g.replayAngle==='Zone'||this.angle==='Behind plate'?1:-1}
     Object.assign(this.zone.style,{left:cx+'px',top:cy+'px',width:w+'px',height:h+'px'})
     const marker=(el,x,y)=>{
       el.style.left=(50+50*x*this.screen.dir)+'%';el.style.top=(50-50*y)+'%'
     }
     const aim=this.zone.querySelector('b')
-    aim.hidden=g.phase==='result'
+    aim.hidden=g.phase==='result'||g.replay
     marker(aim,...(g.swing&&g.hitting?g.swing.aim:g.aim))
     const loc=this.zone.querySelector('span')
     const assist=g.hitting&&g.opts.level===0&&g.phase==='delivery'&&g.age>g.pitch.wind
-    loc.hidden=!assist&&g.phase!=='result'
+    loc.hidden=!assist&&g.phase!=='result'&&!(g.replay&&g.replayAngle==='Zone'&&(g.play||g.age>g.pitch.wind+g.pitch.travel-.04))
     loc.classList.toggle('forecast',assist)
     if(assist){
       const left=g.pitch.travel+g.pitch.wind-g.age
@@ -165,6 +170,7 @@ export class View {
     return [2*(x-cx)/w*dir,2*(cy-y)/h]
   }
   render(g,t,dt,intro=0){
+    this.sceneTag.hidden=this.landingLabel.hidden=true
     // Leave the simulation rate alone. On slow GPUs reduce pixel work before the first pitch.
     if(g&&!this.economy&&dt>0&&(!this.quality||this.quality==='Auto')){
       this.slowFrames=dt>.034?(this.slowFrames||0)+1:0
@@ -217,6 +223,7 @@ export class View {
         this.park.userData.board(scorebug,message)
         this.lastBoard=boardKey;this.boardGame=g.cameraId
       }
+      if(!intro&&insert(this,g,dt))return
       if(intro||g.interview||g.reliefEntry!=null||g.ceremony||hasFinish(g)&&g.age>=cutAt(g)){
         if(g.interview)onField(this,g)
         else if(g.reliefEntry!=null)bullpenScene(this,g,g.reliefEntry,dt)
@@ -262,12 +269,17 @@ export class View {
       const toss=returning?clamp((g.age-.18)/.94):0
       const returnFlight=returning?clamp((g.age-.697)/.79):0
       const showReturn=returning&&g.age>=.105
+      const zoneCam=g.replayAngle==='Zone'&&!g.pitchLab&&!live&&!g.baseline&&!g.reviewSide
+      const plateView=zoneCam||!g.replay&&this.angle==='Behind plate'&&!showReturn&&!live
       if(g.replaySeek){this.trace=[];this.lastPlay=null}
       const replaySnap=g.replay&&(g.replaySeek||this.lastReplayAngle!==g.replayAngle)
       this.lastReplayAngle=g.replayAngle
       const readyTime=g.phase==='ready'&&!intro?g.age:-1
       const sequence=g.score[1-g.half].pitches
-      if(g.phase==='change'&&g.rainDelay){
+      if(zoneCam){
+        this.shot(vec(0,1.077,1.07),vec(0,1.01,-.31),Math.max(66,56/aspect))
+        this.strikeZone(g);this.zone.hidden=false
+      }else if(g.phase==='change'&&g.rainDelay){
         this.shot(vec(36-g.age*2.3,42,25),vec(0,0,-18),Math.max(52,57/aspect))
       }else if(g.phase==='change'&&!g.half){
         this.shot(vec(25-g.age*.87,3.6,-13),vec(19,1.13,-22.96+g.age*1.3),Math.max(25,40/aspect))
@@ -298,7 +310,9 @@ export class View {
         // hand and the receiving glove stay in frame throughout the exchange.
         this.shot(vec(batSide*3.96,1.92,5.65),vec(-.03*batSide,1.64,-3.7),Math.max(35,52/aspect))
       }else if(g.contactCam){
-        this.shot(vec(batSide*2.86,1.23,1.72),vec(0,1.027+g.pitch.y*.432,-.15),Math.max(27,39/aspect))
+        const focus=vec(.284*g.pitch.x,1.027+g.pitch.y*.432,0)
+        const zoom=smooth(1-Math.abs(g.impactOffset)/.197)
+        this.shot(focus.clone().add(vec(batSide*(2.31-1.51*zoom),.34-.19*zoom,1.53-1.06*zoom)),focus,Math.max(31-10*zoom,23/aspect))
       }else if(g.pitchLab&&!live){
         const f=delivery?clamp((g.age-g.pitch.wind)/g.pitch.travel):1
         const focus=f>0&&g.ball?vec(...g.ball):vec(...(g.pitch.origin??[-armSide*.36,1.86,-17.22]))
@@ -417,6 +431,7 @@ export class View {
         }
       }else{
         if(g.replay)this.shot(vec(-1,2.4,-25),vec(0,1,0),14)
+        else if(plateView)this.shot(vec(0,1.41,1.08),vec(0,.81,-1.24),Math.max(68,57/aspect))
         else if(this.angle==='Wide')this.shot(g.hitting?vec(.012,1.71,3.86):vec(-3.8*armSide,3.1,-32),g.hitting?vec(0,1.11,-5.6):vec(1.48*armSide,1,0),g.hitting?Math.max(39,35/aspect):Math.max(18,23/aspect))
         else if(this.angle==='Tight')this.shot(g.hitting?vec(0,1.44,2.78):vec(-2.1*armSide,2.49,-28),g.hitting?vec(0,1.14,-5.6):vec(1.48*armSide,1,0),g.hitting?Math.max(33,30/aspect):Math.max(14.6,19/aspect))
         else if(g.station==='Coastline')this.shot(g.hitting?vec(.08*batSide,1.62,3.47):vec(-3.72*armSide,2.98,-32.3),g.hitting?vec(0,1.1,-5.6):vec(1.48*armSide,1.04,0),g.hitting?Math.max(37,33/aspect):Math.max(16,21/aspect))
@@ -442,7 +457,7 @@ export class View {
           obj.position.x-=Math.cos(this.shoulder.yaw)*.66*overlap
           obj.position.z-=Math.sin(this.shoulder.yaw)*.66*overlap
         }
-        obj.visible=g.cage?i===0:i!==1||!g.hitting||live&&!followThrough||!!g.replay||showReturn
+        obj.visible=g.cage?i===0:plateView&&i===1?false:i!==1||!g.hitting||live&&!followThrough||!!g.replay||showReturn
         if(!obj.visible&&g.cage)continue
         obj.scale.setScalar(live&&!following&&!g.cage?fieldScale:1)
         // Shorten the set with runners on. Follow-through and recovery use
@@ -534,7 +549,9 @@ export class View {
         const bare=live&&(p.holder===i?p.pickup?.bare:p.selected===i&&i<6&&i!==1&&p.ground&&p.speed<17&&!p.throw)
         const sliding=dive&&p.dive.low&&!p.dive.backhand
         if(pivot)obj.position.y+=pivot*.19
-        o.pose(t,{pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
+        const chat=!live&&readyTime>=0&&i>=2&&i<=4&&!!g.on[i-2]&&g.balls+g.strikes>0
+        if(chat)obj.rotation.y=face(loc,bases[i-1])
+        o.pose(t,{talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage
@@ -552,7 +569,7 @@ export class View {
       const emotion=after&&(struck||g.msg==='Strikeout')?-smooth(g.age/.33):0
       const dispute=after&&g.pitch&&!g.swing&&/strike/i.test(g.msg)&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.91?
         smooth((g.age-.21)/.32)*(1-smooth((g.age-1.04)/.45)):0
-      bat.pose(t,{breeze,dispute,emotion,readyTime:walk?-1:readyTime,sequence,walk,speed:walk*dt*1.87,swing,load,bunt:g.swing?.bunt,power:g.swing?.power,aim:handEye,recover:after?smooth((g.age-.51)/.77):0})
+      bat.pose(t,{talk:dispute*.91,breeze,dispute,emotion,readyTime:walk?-1:readyTime,sequence,walk,speed:walk*dt*1.87,swing,load,bunt:g.swing?.bunt,power:g.swing?.power,aim:handEye,recover:after?smooth((g.age-.51)/.77):0})
       bat.bat.visible=!(p?.broken&&g.age>.014)
       for(let i=0;i<4;i++){
         const runner=this.runners[i]
@@ -602,7 +619,8 @@ export class View {
         const meters=run?.meters
         const sprint=g.active&&meters!=null&&!peel&&!run.out&&!p.dash
           ?{meters,pace,top:run.rate*27.432,bank,scale:runner.root.scale.y,brake:smooth(1-Math.abs(run.goal-pos)/.096)}:null
-        runner.pose(t,{talk:!live&&!delivery&&i>0?.65:0,breeze,sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
+        if(!live&&readyTime>=0&&i>0&&g.balls+g.strikes>0)runner.root.rotation.y=face(bases[i],g.fielders[i+1])
+        runner.pose(t,{talk:readyTime>=0&&i>0&&g.balls+g.strikes>0?.65:0,breeze,sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
         if(!following&&!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
           this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))
         }
@@ -633,6 +651,10 @@ export class View {
           showReturn?Math.max(.042,dist*.0027):live&&p.throw?
             Math.max(.042,span*.006):Math.max(.042,span*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)
+        if(g.contactCam){
+          const crush=.22*smooth(1-Math.abs(g.impactOffset)/.026)
+          o.scale.set(ballRadius*(1+crush*.53),ballRadius*(1+crush*.53),ballRadius*(1-crush))
+        }
         const rolling=live&&p.ground&&!p.dash&&!p.throw&&carrier<0
         if(rolling){
           // Keep the enlarged broadcast ball sitting on the turf and rotate
@@ -655,6 +677,16 @@ export class View {
           o.rotation.set(0,0,slot,'ZXY')
           o.rotateX(spin*Math.max(0,pitchTime-pitch.wind)*(g.pitchLab?23:pitch.name==='Splitter'?32:62))
         }else o.rotation.set(t*25,0,0,'XYZ')
+        if(g.contactCam&&Math.abs(g.impactOffset)<.026)o.rotation.set(0,0,t*24)
+        if(p?.homer&&p.landing?.point&&(after||g.arc)&&(!g.replay||g.arc)){
+          const [x,y,z]=p.landing.point
+          const point=this.project(x,y,z)
+          if(point.visible&&point.y>48&&point.y<innerHeight-70){
+            const el=this.landingLabel
+            el.hidden=false;el.style.left=clamp(point.x,84,innerWidth-84)+'px';el.style.top=point.y+'px'
+            el.textContent=`${p.landing.kind} · ${Math.round(Math.hypot(x,z)/.3048)} ft${x< -15?' LF':x>15?' RF':' CF'}`
+          }
+        }
         this.shade.visible=live&&carrier<0;this.shade.position.set(g.ball[0],.046,g.ball[2])
         this.shade.scale.setScalar(scale*.91)
         if(!after&&!rolling&&carrier<0&&(!g.replay||dt>0)){

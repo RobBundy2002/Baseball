@@ -130,7 +130,7 @@ export function finishScene(view,g,t,dt){
   const lap=(person,f)=>{
     const pos=roundBases(f),ahead=roundBases(f+.007).sub(pos)
     const fist=smooth((f-2.99)/.52)
-    pose(person,pos,angle(ahead),ahead.length()/(.007*4.5),fist*.82,person.number%2?1:3)
+    pose(person,pos,angle(ahead),ahead.length()/(.007*4.5),fist*.91,({'Point skyward':1,'Fist pump':4,'Salute':5,'Bat toss':3})[person.celebration]||1)
     return pos
   }
   const follow=homer&&arrival<0

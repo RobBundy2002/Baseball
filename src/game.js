@@ -112,6 +112,7 @@ export class Game {
     this.phase=phase;this.age=0;this.revision++
   }
   prepare(){
+    this.moundVisit=false
     this.rainDelay=false
     this.score[this.half].byInning[this.inning-1]??=0
     this.pitch=null;this.ball=null;this.play=null;this.aim=[0,0]
@@ -339,7 +340,7 @@ export class Game {
           return
         }
         this.outs++;this.sound('cheer')
-        return this.finishPitch('Strikeout',info+'  ·  '+(this.swing?'Swinging':'Looking'),true)
+        return this.finishPitch('Strikeout',info+'  ·  '+(this.swing||chased?'Swinging':'Looking'),true)
       }
     }else{
       this.balls++;verdict='Ball'
@@ -391,6 +392,16 @@ export class Game {
     this.done=done
     this.msg=msg;this.detail=detail
     this.walkoff=this.canWalkOff&&this.runs[1]>this.runs[0]
+    if(done&&!this.opts.practice){
+      const line=this.stat(this.hitter),career=this.careers?.[this.hitter.id]
+      if(this.play?.homer&&career&&!career.hr&&line.hr===1&&career.ab+line.ab<=130)this.play.firstHomer=true
+      const staff=this.score[1-this.half]
+      const reaches=this.play?.hit||msg==='Walk'||msg==='Hit by pitch'
+      staff.traffic=reaches?(staff.traffic||0)+1:0
+      if(staff.traffic>=3&&!this.walkoff&&!this.play?.homer&&!this.play?.insideHomer&&staff.visited!==this.pitcher.id){
+        this.moundVisit=true;staff.visited=this.pitcher.id
+      }
+    }
     if(this.walkoff&&!this.play?.homer)this.sound('cheer')
     if(done){
       this.atBats??=[]
@@ -423,6 +434,7 @@ export class Game {
     if(this.outs>=3){
       const staff=this.score[1-this.half]
       this.perfectFrame=staff.frameStart!=null?staff.frameStart+3===this.score[this.half].order:this.score[this.half].order===3
+      staff.traffic=0
       staff.frameStart=this.score[this.half].order
       this.balls=0;this.strikes=0
       if(late&&this.half===1&&away>home)return this.set('final')

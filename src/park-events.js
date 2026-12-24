@@ -18,7 +18,7 @@ export function parkEvents(root,fans){
   const cloth=tarp.geometry.attributes.position
   for(let i=0;i<cloth.count;i++){
     const x=cloth.getX(i),y=cloth.getY(i)
-    cloth.setZ(i,.042*Math.sin(x*41+y*.48)+.014*Math.cos(y*8)+.22*Math.exp(-x*x*126-y*y*.13))
+    cloth.setZ(i,.042*Math.sin(x*41+y*.48)+.014*Math.cos(y*8)+.32*Math.exp(-y*y*.083))
   }
   tarp.geometry.computeVertexNormals()
   tarp.rotation.x=-Math.PI/2
@@ -50,7 +50,7 @@ export function parkEvents(root,fans){
     tarp.visible=edge.visible=g?.phase==='change'&&!!g.rainDelay
     if(tarp.visible){
       const x=tarpFront(g.age)
-      tarp.position.set((x-25)/2,.104,-19);tarp.scale.x=Math.max(.01,x+25)
+      tarp.position.set((x-25)/2,.18,-19);tarp.scale.x=Math.max(.01,x+25)
       edge.position.set(x,.16,-19)
     }
     const beat=(g?.time??t)%52
