@@ -4,7 +4,7 @@ import * as T from 'three'
 import {teams} from '../src/data/teams.js'
 import {approach} from '../src/park-arrival.js'
 import {breeze,nightLights} from '../src/park-lights.js'
-import {homeRunWave,responseAt} from '../src/crowd.js'
+import {homeRunWave,responseAt,standFor} from '../src/crowd.js'
 import {showers} from '../src/park-venue.js'
 import {roofMascot} from '../src/park-mascot.js'
 
@@ -65,4 +65,14 @@ test('night shadows track visible actors without extra shadow cameras and rain e
   assert.equal(rain(10,1,false),1)
   assert.equal(rain(10,1,true),1)
   assert.ok(breeze(10,46,.9).strength>breeze(10,46,.1).strength)
+})
+
+test('the crowd gets up for late close counts, ceremonies and mascot prompts',()=>{
+  const g={phase:'ready',inning:9,opts:{innings:9},runs:[2,3],strikes:2}
+  assert.ok(standFor(g))
+  assert.ok(!standFor({...g,inning:6}))
+  assert.ok(!standFor({...g,runs:[3,7]}))
+  assert.ok(standFor({...g,phase:'change',half:1,inning:3}))
+  assert.ok(standFor({...g,warming:true,pregame:{part:'anthem'}}))
+  assert.ok(!standFor({...g,cage:true}))
 })

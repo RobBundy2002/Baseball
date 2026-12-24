@@ -34,7 +34,7 @@ export function newsItems(opts){
     if(trade)news.push(teams[season.club].nickname+' have made '+season.trades.length+' trade'+(season.trades.length>1?'s':'')+' this season')
   }
   for(const club of [opts.away,opts.home]){
-    const stars=(club.roster??rosterFor(club)).slice(0,9)
+    const stars=(club.bench?club.roster:rosterFor(club)).slice(0,9)
     const slugger=stars.reduce((p,q)=>p.power>q.power?p:q)
     news.push(club.id+'   /   '+slugger.name+' leads the lineup with '+slugger.power+' power')
   }

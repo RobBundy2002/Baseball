@@ -996,7 +996,7 @@ export function player(team,home,role,person,detail=true){
         .lerp(point(-.065,hip.y+.907,.265),lift).lerp(point(.04,hip.y+.275,.294),rest)
       fists[1].set(.25,.84,.106)
       poles[0].set(-1,-.87,.22)
-      if(waveHello)fists[0].lerp(point(-.44+.14*Math.sin(10*t),1.91,.34),waveHello)
+      if(waveHello)fists[0].lerp(point(-.42+.105*Math.sin(10*t),1.805,.265),waveHello)
     }
     if(reporter||guest){
       const side=reporter?1:-1

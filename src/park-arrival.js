@@ -6,8 +6,8 @@ export function approach(team,t){
   const plan=blueprint(team)
   const p=Math.max(0,Math.min(1,t))
   const turn=plan.side*(13-p*17)
-  return [new T.Vector3(turn,10.5-6*p,92-13*p),
-    new T.Vector3(turn*.17,9.15-.48*p,43),37+3*p]
+  return [new T.Vector3(turn,7.2-4.3*p,86-14*p),
+    new T.Vector3(turn*.17,7.2-.69*p,43),37+3*p]
 }
 
 // Street level is behind home plate. Each gate echoes the corresponding
@@ -33,6 +33,7 @@ export function entrance(team,{root,box,beam,cylinder,put,sign,night}){
   box(primary,0,15.45,40.2,68,.66,7.6)
   box(ivory,0,15.84,40.2,68,.16,7.6)
   const n=bays+2,pitch=29/n
+  root.userData.gates=[]
   for(let i=0;i<=n;i++){
     const x=(i-n/2)*pitch
     box(brick,x,4.21,44.3,.75,6.77,2.67)
@@ -40,11 +41,14 @@ export function entrance(team,{root,box,beam,cylinder,put,sign,night}){
     box(ivory,x,7.51,44.32,1.08,.34,2.73)
     if(i===n)continue
     const mid=x+pitch*.5
+    root.userData.gates.push(mid)
+    box('#0c1424',mid,2.51,43.45,3.5,3.65,.17)
+    lit('#91e7c0',mid,4.46,43.66,.83,.16,.29)
     for(const s of [-1,1]){
-      const dx=mid+.82*s
-      box(steel,dx,2.46,43.59,1.59,3.2,.23)
-      box(glass,dx,2.48,43.73,1.37,2.88,.06)
-      box(ivory,mid+.18*s,2.12,43.82,.056,.67,.073)
+      const dx=mid+1.51*s
+      box(steel,dx,2.46,44.22,.17,3.2,1.66)
+      box(glass,dx-s*.102,2.48,44.22,.06,2.88,1.37)
+      box(ivory,dx-s*.166,2.12,44.72,.056,.67,.073)
     }
     if(arch){
       const v=j=>[mid+pitch*.47*Math.cos(j*Math.PI/10),4.78+2.1*Math.sin(j*Math.PI/10),45.64]

@@ -1,3 +1,4 @@
+import {RepeatWrapping} from "three"
 import {canvasTex} from './ground.js'
 import {logo} from './art.js'
 import {kitColors} from './kits.js'
@@ -183,9 +184,11 @@ export function scoreboard(team) {
         rect(14,367,261,6,teams[half].primary)
         text('#'+hitter.number,144,409,66,235,white,true)
         rect(1168,114,258,326,'#0c1a2c')
-        text('AT BAT',1297,155,58,238,gold,true)
-        text(line.h+' FOR '+line.ab,1297,232,75,230,white,true)
-        text(line.hr+' HR   '+line.bb+' BB',1297,312,52,231)
+        const season=hitter.season
+        const year=season?.pa&&pitches%2===0
+        text(year?'SEASON':'AT BAT',1297,155,58,238,gold,true)
+        text(year?(season.avg??0).toFixed(3).replace(/^0/,'')+' AVG':line.h+' FOR '+line.ab,1297,232,75,230,white,true)
+        text(year?season.hr+' HR   '+season.rbi+' RBI':line.hr+' HR   '+line.bb+' BB',1297,312,52,231)
         rect(1184,345,226,4,teams[half].primary)
         text(pitches+(pitches===1?' PITCH':' PITCHES'),1297,389,50,232,gold)
       }else{
@@ -233,4 +236,40 @@ export function scoreboard(team) {
   }
   update()
   return {texture,update,ready:()=>Promise.all([...badges.values()].map(img=>img.decode()))}
+}
+
+// One shared LED texture per side. Only refresh the graphics when the
+// message changes, and scroll with UV offsets between updates.
+export function ribbonFeed(team,plan){
+  const colors=['#071931',team.primary,'#201945','#113e40']
+  const sponsors=['NORTHLINE   /   EQUIPMENT','JETSTREAM   /   REGIONAL AIR','NIGHT OWL   /   COFFEE','HIGH TIDE   /   OUTFITTERS']
+  const maps=[0,1].map(()=>canvasTex(1024,96,()=>{}))
+  for(const map of maps)map.wrapS=RepeatWrapping
+  let last=''
+  const update=(t,g)=>{
+    const homer=g?.half===1&&g.phase==='result'&&(g.play?.homer||g.play?.insideHomer)
+    const rally=g?.half===1&&g.on?.[2]&&g.phase!=='change'
+    const step=Math.floor(Math.abs(t)/7)
+    const key=[homer,rally,step,g?.phase==='change'].join('/')
+    for(const [i,map] of maps.entries()){
+      map.offset.x=t*(homer?.44:.088)
+      if(key===last)continue
+      const sponsor=(step+team.index+i)%4
+      const title=homer?(i?team.nickname+'  •  HOME RUN':plan.show+'  /  '+team.id+'  •  HOME RUN'):
+        rally?'MAKE SOME NOISE   •   '+team.id:g?.phase==='change'?team.city+'  •  '+team.nickname:
+        (step+i)%3?sponsors[sponsor]:team.stadium
+      const c=map.image.getContext('2d')
+      c.fillStyle=homer||rally?team.primary:colors[sponsor];c.fillRect(0,0,1024,96)
+      c.fillStyle='#ffd77b'
+      for(let x=24;x<63;x+=19){
+        c.beginPath();c.moveTo(x,13);c.lineTo(x+12,13);c.lineTo(x+28,48);c.lineTo(x+12,83);c.lineTo(x,83);c.lineTo(x+16,48);c.fill()
+      }
+      c.fillStyle='#ffffff';c.font='italic 900 77px "Barlow Condensed"';c.textAlign='center'
+      c.fillText(title.toUpperCase(),557,74,892)
+      map.needsUpdate=true
+    }
+    last=key
+  }
+  update(0)
+  return {maps,update}
 }

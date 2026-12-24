@@ -167,7 +167,7 @@ export class View {
     this.ghosts.forEach(o=>o.visible=false)
     this.flags.forEach(o=>o.hidden=true)
     this.zone.hidden=true
-    this.crew.visible=!!g
+    this.crew.visible=!!g&&g.phase!=='change'
     if(!g){
       if(this.boardGame){this.park.userData.board();this.boardGame=null}
       const sway=Math.sin(t*.118)*7.4
@@ -239,8 +239,11 @@ export class View {
       this.lastReplayAngle=g.replayAngle
       const readyTime=g.phase==='ready'&&!intro?g.age:-1
       const sequence=g.score[1-g.half].pitches
-      if(g.phase==='change'&&g.inning===7&&g.half===1&&this.park.userData.stretch){
-        this.shot(...this.park.userData.stretch(g.age))
+      if(g.phase==='change'&&!g.half){
+        this.shot(vec(25-g.age*.87,3.6,-13),vec(19,1.13,-22.96+g.age*1.3),Math.max(25,40/aspect))
+      }else if(g.phase==='change'&&this.park.userData.stretch){
+        const [eye,focus]=this.park.userData.stretch(g.age)
+        this.shot(eye,focus,Math.max(43,51/aspect))
       }else if(atRail){
         this.shot(feet.clone().add(vec(-dir.x*3.2,1.38,2.6)),feet.clone().add(vec(0,1.09,0)),34)
       }else if(intro||g.phase==='change'||g.phase==='final'){

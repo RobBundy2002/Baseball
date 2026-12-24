@@ -23,7 +23,15 @@ const easeFoul=t=>Math.max(0,Math.sin(Math.min(1,t/1.45)*Math.PI))
 
 // The lower terrace behind home gets seated figures with jointed arms.
 // Grouping the rest by section keeps the cost to nine instanced draws.
+export function standFor(g){
+  if(!g||g.cage)return false
+  if(g.pregame?.part==='anthem')return true
+  if(g.warming)return false
+  const close=g.runs&&Math.abs(g.runs[0]-g.runs[1])<=1
+  return !!(g.walkoff||g.phase==='change'&&g.half===1||close&&g.inning>=g.opts?.innings&&(g.strikes===2||g.on?.[2]||g.outs===2))
+}
 export function populate(root,fans,tint,hue,id='SLB'){
+  const standing={value:0},chant={value:0}
   const clock={value:0},cheers={value:0}
   const target={value:new T.Vector3()},contact={value:0}
   const crowd=[],impact={value:new T.Vector3(0,0,-1)}
@@ -51,6 +59,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
     for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
     clock.value=t
+    standing.value+=(Number(standFor(g))-standing.value)*(1-Math.exp(-dt*4.7))
+    chant.value=g?.phase==='change'&&g.half===1?g.age:0
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
     // The nearest sections stand and track the ball over the railing.
     const play=g?.play,ball=g?.ball,hit=homeRunWave(g)
@@ -82,6 +92,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
   material.onBeforeCompile=shader=>{
     shader.uniforms.stadiumTime=clock
     shader.uniforms.cheers=cheers
+    shader.uniforms.standing=standing;shader.uniforms.chant=chant
     shader.uniforms.hitPoint=target
     shader.uniforms.contactStrength=contact
     shader.uniforms.homerImpact=impact
@@ -89,12 +100,18 @@ export function populate(root,fans,tint,hue,id='SLB'){
       attribute vec3 skinTone;
       attribute vec4 headwear;
       attribute vec2 part;
-      uniform float stadiumTime, cheers, contactStrength;
+      uniform float stadiumTime, cheers, contactStrength, standing, chant;
       uniform vec3 hitPoint,homerImpact;
     `+shader.vertexShader
       .replace('#include <color_vertex>',`
         vec3 accent=part.y>0.5 ? headwear.rgb : vec3(.019,.033,.065);
         vColor=vec4(instanceColor*color.r + skinTone*color.g + accent*color.b,1.);
+        float style=fract(dot(instanceMatrix[3].xz,vec2(.3127,.7241)));
+        if(color.r>.92&&part.y<.5){
+          if(style<.19&&fract(position.y*13.)<.31)vColor.rgb=mix(vColor.rgb,vec3(.94),.5);
+          if(style>.7&&part.x!=0.)vColor.rgb=mix(vColor.rgb,headwear.rgb,.75);
+          if(style>.36&&style<.6&&abs(position.x)<.06)vColor.rgb*=.61;
+        }
         if(part.y>2.5)vColor.rgb=color;
         if(part.y>3.5)vColor.rgb=mix(vec3(.94,.88,.66),vec3(.015,.025,.047),step(.39,instanceColor.g));
       `)
@@ -113,6 +130,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
         }
         float ordinary=cheers*smoothstep(.1,.78,fract(phase*.47));
         float energy=max(reach,max(surge,ordinary*(homerImpact.z>=0.?.34:1.)));
+        float stand=standing*smoothstep(.05,.64,fract(phase*.314));
+        if(chant>0.){
+          float call=sin(chant*6.25-1.1-instanceMatrix[3].x*.087)*.5+.5;
+          energy=max(energy,stand*(.26+.74*call));
+        }
         if(part.y>1.5&&part.y<2.5&&headwear.a<.5)transformed=vec3(0.,.951,.036);
         if(part.y>2.5&&part.y<3.5&&fract(phase*.66)<.64)transformed=vec3(.132,.418,.22);
         if(part.x!=0.){
@@ -128,6 +150,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
           transformed=shoulder+arm;
         }
         float lift=smoothstep(.15,.74,position.y);
+        transformed.y+=stand*.375*smoothstep(.04,.39,position.y);
+        transformed.z-=stand*.166*(1.-lift);
         transformed.y+=(wave*.017+energy*(.19+.16*impulse))*lift;
         transformed.x+=wave*(.033+energy*.034)*lift;
         float gapX=homerImpact.x-instanceMatrix[3].x;

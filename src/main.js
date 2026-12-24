@@ -584,7 +584,7 @@ function hud(){
     <div class="outs" aria-label="${g.outs} outs">${[1,2,3].map(i=>'<i class="'+(i<=g.outs?'occupied':'')+'"></i>').join('')}</div></div>`
   let action='',sub='',guide='',control='',center=''
   if(g.phase==='change'){
-    center=`<div class="change ${g.inning===7&&g.half===1?'seventh':''}" style="${teamStyle(g.offense)}"><div class="inning-sponsor">${network} Northline inning break</div>${logo(g.offense)}<span>${g.label} · ${g.offense.state} at bat</span><h2>${g.hitting?'Your turn to bat':'Take the mound'}</h2>
+    center=`<div class="change ${g.inning===7&&g.half===1?'seventh':''}" style="${teamStyle(g.offense)}"><div class="inning-sponsor">${network} ${g.half?(g.inning===7?'Seventh-inning stretch':g.offense.mascot+' · Inning break'):'Northline grounds crew'}</div>${logo(g.offense)}<span>${g.label} · ${g.offense.state} at bat</span><h2>${g.hitting?'Your turn to bat':'Take the mound'}</h2>
       ${lineScore()}${btn('action','Continue','Continue '+keycap('Space'),'primary')}</div>${ticker({away:g.teams[0],home:g.teams[1]})}`
   }else if(g.phase==='result'){
     const ms=Math.round(Math.abs(g.feedback?.timing||0)*1000)

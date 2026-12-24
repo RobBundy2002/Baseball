@@ -93,16 +93,22 @@ export function roofMascot(root,team,dugouts){
   root.userData.stretch=t=>[new T.Vector3(...P(x+Math.sin(t*.75)*1.5,4.15,-4.18)),new T.Vector3(...P(x,4.08,1.43)),38]
   return (time,g)=>{
     const stretch=g?.inning===7&&g.half===1&&g.phase==='change'
-    const dance=!g||stretch||g.half===1&&(g.play?.homer||g.walkoff)
-    const t=stretch?g.age:time,beat=t*(dance?6.25:2.3),bounce=Math.abs(Math.sin(beat))
+    const intermission=g?.phase==='change'&&g.half===1
+    const rally=g?.half===1&&(g?.play?.homer||g?.play?.runs||g?.walkoff)
+    const dance=!g||intermission||g?.warming||rally
+    const faceFans=intermission&&!stretch&&g.inning%2===1
+    const call=faceFans?Math.sin(Math.PI*Math.min(1,g.age/3.4))**2:0
+    const t=intermission?g.age:time,beat=t*(dance?6.25:2.3),bounce=Math.abs(Math.sin(beat))
     suit.position.y=(dance?.118:.029)*bounce
     suit.rotation.z=Math.cos(beat)*(dance?.154:.03)
+    stage.rotation.y=rot+call*Math.PI*.82
     suit.rotation.y=Math.sin(beat*.5)*.32
+    suit.position.x=dance?.17*Math.sin(beat*.5):0
     head.rotation.y=Math.sin(beat*.5)*.33
     head.rotation.x=.114*Math.cos(beat*2)
     for(let i=0;i<2;i++){
       const s=i*2-1
-      arms[i].rotation.z=s*(dance?1.72+.67*Math.cos(beat*s+t):i?.23:1.52+.47*Math.sin(beat))
+      arms[i].rotation.z=s*(dance?1.78+.74*Math.cos(beat*(rally?1.4:1)+s*(stretch?1.2:call)):i?.23:1.52+.47*Math.sin(beat))
       arms[i].rotation.x=-.31
       const step=dance?Math.max(0,s*Math.sin(beat)):0
       legs[i].position.set(s*(.23+.135*step),step*.302,.214*step)

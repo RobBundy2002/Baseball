@@ -9,7 +9,7 @@ import {populate} from './crowd.js'
 import {parkPeople} from './park-people.js'
 import {nationalColors} from './colors.js'
 import {blueprint,pavilion,celebration,sunCycle,showers} from './park-venue.js'
-import {scoreboard,sponsorPanels,parkSponsors} from './stadium-graphics.js'
+import {scoreboard,sponsorPanels,parkSponsors,ribbonFeed} from './stadium-graphics.js'
 import { fence } from './data/teams.js'
 import { bases,canvasTex,field,direction,random,backstopRadius } from './ground.js'
 
@@ -122,7 +122,7 @@ export function ballpark(team,time){
   const seats=['#234363','#294057','#20304b','#266568','#335270'][seed%5]
   const people=['#fff5e5','#aa3142','#e1a349','#aabbc9','#4b6491','#253548',hue,hue,'#f2f4ee','#263c56','#809a9d',hue,'#324467','#ddd7c9']
   const skin=['#9b6341','#ddb084','#864834','#f3c3a0','#643c31','#bb7954','#df9970']
-  const banners=sponsorPanels(team)
+  const banners=sponsorPanels(team),ribbon=ribbonFeed(team,plan)
   // A single closed wall runs from the left pole to the right, around the
   // bullpens, along the dugouts and through the arc behind home plate.
   const wall=[],aisles=[],fans=[],dugouts=[],pens=[]
@@ -304,10 +304,10 @@ export function ballpark(team,time){
       strip(hue,top+2.95,lip,top+3.14,lip)
       strip(dark,top+3.14,lip,top+3.82,lip)
       strip('#b6cfd1',top+3.82,lip,top+3.91,lip)
-      if(i%2===0){
+      {
         const L=seat(a,top+3.47,lip-.06),R=seat(b,top+3.47,lip-.06)
         const [sx,sy,sz]=along(L,R,.5)
-        sign(sx,sy,sz,Math.min(9,distance(L,R)*.94),.64,facing(L,R),banners[(i/2+seed)%8],true)
+        sign(sx,sy,sz,distance(L,R)*.985,.65,facing(L,R),ribbon.maps[i%2],true)
       }
       const [y,r]=tier(plan.roof==='step'?8+(i%5):8+plan.bays%4,lip,top+4.28,true)
       const reach=plan.roof==='cantilever'?10:7.3
@@ -413,6 +413,7 @@ export function ballpark(team,time){
     staff(t,game,economy);fireworks(game);mascot(t,game)
     const gust=breeze(t,team.seed,cloud)
     wind.value.set(gust.phase,gust.strength)
+    ribbon.update(game?.warming?game.time:t,game)
     flyColors(gust);streamers(gust)
     pennants.forEach((pos,j)=>{
       for(let k=0;k<pos.count;k++){

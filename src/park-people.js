@@ -47,8 +47,8 @@ export function signals(game){
 // batched here, including the two warmup lanes on each side.
 export function parkPeople(root,home,dugouts,pens,aisles=[]){
   const mat=new T.MeshLambertMaterial()
-  const ball=new T.InstancedMesh(new T.SphereGeometry(1,8,5),mat,1850)
-  const rod=new T.InstancedMesh(new T.CylinderGeometry(.87,1,1,7),mat,1600)
+  const ball=new T.InstancedMesh(new T.SphereGeometry(1,8,5),mat,2700)
+  const rod=new T.InstancedMesh(new T.CylinderGeometry(.87,1,1,7),mat,2200)
   for(const mesh of [ball,rod]){
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.frustumCulled=false
@@ -58,6 +58,9 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
   const palette=new Map()
   const black='#101b2b',glove='#814324',white='#fff9ed'
   const ump={jersey:'#192736',trim:'#f7f3db',cap:'#0a1321',pants:'#79818a'}
+  const attendants={jersey:'#5d886b',trim:'#d0e1c7',cap:'#e2c393',pants:'#bb9c75'}
+  const concessions={jersey:'#d74129',trim:'#fff0be',cap:'#e8462e',pants:'#1b2b48'}
+  const arrivals=[home.primary,home.secondary,'#597dae','#f1ede3','#425453','#9b3748'].map((jersey,i)=>({jersey,trim:white,cap:i%2?home.primary:black,pants:i%3?'#273c54':'#9c774a'}))
   const uniforms=[{jersey:'#19314c',trim:'#ec6137',cap:'#ec6137',pants:'#bcc6d1'},
                   {jersey:white,trim:home.primary,cap:'#132337',pants:white}]
   let origin,cs,sn,scale
@@ -82,7 +85,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     positions.quaternion.setFromUnitVectors(up,axis.normalize())
     stamp(rod,color)
   }
-  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,vendor=false,rest=0,clock=0,live=false,mask=false}={}){
+  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,rake=false,vendor=false,rest=0,clock=0,live=false,mask=false}={}){
     origin=xyz;cs=Math.cos(yaw);sn=Math.sin(yaw);scale=live?1.26:1
     const skin=skinTones[n%skinTones.length],action=signal?.action,amt=signal?.weight||0
     const rock=Math.sin(clock*2.37+n)*.018
@@ -99,6 +102,12 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     if(vendor){
       dot(0,h-.04,.47,.43,.067,.28,'#cb4833')
       for(const i of [-1,0,1])dot(.186*i,h+.086,.47,.068,.098,.068,'#f7e9be')
+    }
+    if(rake){
+      const head=local(0,.066,-1.36)
+      link(head,local(0,1.045,.553),.033,'#c69560')
+      link(local(-.82,.066,-1.36),local(.82,.066,-1.36),.074,'#61747a')
+      for(let i=-4;i<=4;i++)link(local(i*.19,.067,-1.36),local(i*.19,.015,-1.47),.018,'#a9aeb1')
     }
     if(mask){
       dot(0,h+.64,lean+.145,.131,.146,.04,black)
@@ -127,6 +136,8 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
       if(receive&&s>0){lift+=.47*receive;reach+=.11*receive}
       const elbow=local(s*(.2+.285*Math.cos(lift)),h+.386+.31*Math.sin(lift),lean+.038+.22*wind)
       const hand=local(s*(.188+.51*Math.cos(lift)),h+.405+.555*Math.sin(lift),lean+reach)
+      if(rake)hand.copy(local(s*.049,.84+s*.083,.153+s*.16))
+      if(!rake&&!coach&&!mask&&!signal&&step)hand.addScaledVector(local(0,0,1).sub(local(0,0,0)),-s*step*.26)
       if(s<0&&action==='out'){hand.y+=.156*amt*scale;hand.x+=cs*.22*amt*scale;hand.z-=sn*.22*amt*scale}
       if(s<0&&action==='homer'){hand.x+=cs*.25*Math.cos(clock*10)*amt;hand.z-=sn*.25*Math.cos(clock*10)*amt}
       link(shoulder,elbow,.079,jersey)
@@ -145,15 +156,33 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     previous=t;priorPhase=phase;lastSide=g?.cameraId
     ball.count=rod.count=0
     const time=g?.time??t
+    if(!g||g.warming){
+      for(const [i,x] of (root.userData.gates||[]).entries()){
+        for(let j=0;j<(economy?3:5);j++){
+          const id=i*5+j
+          const f=((time*.054+id*.417)%1+1)%1,z=70.5-27.7*f
+          const height=.06+.84*ease((49-z)/2.86)
+          const offset=(j%2?.64:-.64)+.18*Math.sin(i+time*.5)
+          actor([x+offset,height,z],pi,arrivals[(id+i)%6],id,{step:.88*Math.sin(time*6.8+id),clock:time})
+        }
+      }
+    }
+    if(g?.phase==='change'&&!g.half){
+      for(let j=0;j<4;j++){
+        const x=16.89+j*1.67,z=-23+g.age*1.34+(j%2)*.55
+        actor([x,.012,z],0,attendants,j,{step:.81*Math.sin(g.age*6.3+j),rake:true,clock:time})
+      }
+    }
     if(g?.teams?.[0]){
       uniforms[0].trim=uniforms[0].cap=g.teams[0].primary
     }
-    if(!economy)for(const [i,[a,b]] of aisles.entries()){
+    for(const [i,[a,b]] of aisles.entries()){
+      if(economy&&i%2)continue
       const phase=time*.29+i*2.44
       const f=.5+.47*Math.sin(phase)
       const pos=a.map((x,j)=>x+(b[j]-x)*f)
       const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+Math.PI*poseWindow((phase+Math.PI*2)%(2*Math.PI)-1.43,3.44)
-      actor(pos,yaw,uniforms[i%2],i,{clock:time,step:Math.sin(time*5+i)*Math.cos(phase),vendor:i%3===0})
+      actor(pos,yaw,i%2?arrivals[i%6]:concessions,i,{clock:time,step:Math.sin(time*5+i)*Math.cos(phase),vendor:i%2===0})
     }
     for(const section of dugouts){
       const {P,rot,side,panel}=section
@@ -196,7 +225,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         }
       }
     }
-    if(g&&!g.cage&&!g.warming&&!(hasFinish(g)&&g.age>=cutAt(g))){
+    if(g&&g.phase!=='change'&&!g.cage&&!g.warming&&!(hasFinish(g)&&g.age>=cutAt(g))){
       const calls=signals(g)
       for(const s of [-1,1]){
         const runner=coachAt(g,s===1?1:3)

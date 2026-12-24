@@ -64,3 +64,15 @@
 
 .walkup .skip.advance-scene{position:absolute;right:4vw;bottom:calc(4vh + 43px);padding:9px 14px;background:#061326ad;border:1px solid var(--line);border-radius:4px}
 @media(max-width:780px){.walkup .skip.advance-scene{bottom:auto;top:12vh;font-size:.82rem}}
+
+.hud .change{display:grid;grid-template-columns:auto auto;justify-content:start;align-content:end;justify-items:start;gap:7px 16px;padding:0 3vw max(8vh,44px);background:linear-gradient(0deg,#06152efc,transparent 49%),linear-gradient(64deg,#06112291,transparent 50%)}
+.hud .change .mascot{display:none}
+.hud .change .inning-sponsor{grid-column:1/-1;font-size:11px}
+.hud .change>span{grid-column:1;align-self:end;text-shadow:0 2px 4px #050a14}
+.hud .change h2{grid-column:1;font-size:clamp(22px,4.6vh,46px);text-shadow:0 2px 4px #020819}
+.hud .change .scroll{display:block;grid-column:2;grid-row:2/4;max-width:44vw;background:#08172afa;border-top:2px solid var(--gold)}
+.hud .change .scroll :is(td,th){padding:4px 7px;font-size:.89rem}
+.hud .change .primary{position:absolute;bottom:max(8vh,44px);right:3vw;height:40px;font-size:1.05rem}
+@media(max-width:1000px){.hud .change .scroll{display:none}}
+@media(max-height:540px){.hud .change{padding-bottom:15px}.hud .change .primary{bottom:15px}.hud .change .inning-sponsor{display:none}}
+@media(max-width:510px){.hud .change .primary{position:static;height:34px;grid-column:1}}
