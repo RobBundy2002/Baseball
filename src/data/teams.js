@@ -1,6 +1,6 @@
 import {design} from './parks.js'
 export {fence} from './parks.js'
-import {defaultAppearance,skinTones} from '../appearance.js'
+import {defaultAppearance,skinTones,hairColors,athleteChoices} from '../appearance.js'
 
 const rows = [
   ['Alabama','Birmingham','Iron Hammers','Forge Hound','Foundry Field','forest'],
@@ -133,6 +133,8 @@ export function clubRoster(team,count=10) {
     person.name = entry.name.trim()
     if (['man','woman'].includes(entry.model)) person.model = entry.model
     if (Number.isInteger(entry.skinTone) && entry.skinTone>=0 && entry.skinTone<skinTones.length) person.skinTone = entry.skinTone
+    if(Number.isInteger(entry.hairColor)&&hairColors[entry.hairColor])person.hairColor=entry.hairColor
+    if(athleteChoices.hairStyle.includes(entry.hairStyle))person.hairStyle=entry.hairStyle
     if (validLabel(entry.race)) person.race = entry.race
     for(const key of ['bats','throws'])if(['R','L'].includes(entry[key]))person[key]=entry[key]
     for(const skill of ['contact','power','speed','field','arm']){
