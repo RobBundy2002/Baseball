@@ -79,6 +79,7 @@ function sound(key){
 }
 let view,game,overlay='',loading=0,dirty=-1,loaded=false,hs=0
 let scene=null,pitchers=[]
+let interviewTake=Math.floor(Math.random()*2)
 let introTake=Math.floor(Math.random()*140)
 let rundown=[],chapter=-1,deliveryCalled,lastAtBat,openTime
 let last=performance.now(),lastPaint=0,steps=0
@@ -373,7 +374,7 @@ function beginScene(type){
     ${btn('skip','Skip entrance','Skip '+keycap('Space'),'skip')}</div>`
 }
 function beginInterview(){
-  const data=interview(game)
+  const data=interview(game,interviewTake++%12)
   const club=game.teams[data.side]
   keys.clear();steps=0;music.stop();booth.stop()
   scene={type:'interview',start:performance.now(),...data,index:-1}

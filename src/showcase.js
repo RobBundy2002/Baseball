@@ -118,17 +118,21 @@ const exchanges=[["Take me back to that home run. What were you looking for?","S
   ["You found a way to get on base today. How'd you approach those at-bats?","I was chasing a little in warm-ups. I told myself, pick a spot and stick to it."],
   ["One run was the difference. How'd you handle the pressure?","Honestly, I was nervous. Then I looked over at our bench. Everybody was up on that top step."],
   ["Quite a scene down here. What stands out about this win?","The little things. You know, backing each other up, talking out there. We did that all game."]]
-export function interview(g){
+const alternate=["You drove one out of here. When did you know it was gone?","You looked comfortable on the mound. How much of that was your catcher?","You brought a run home. How did you keep it simple there?","You got on base today. Did anything click for you in warm-ups?","One run between you. What did it feel like down the stretch?","Who deserves a little more credit for this win?","We're on the field now, and we've got a minute with the star of this one.","That was fun. Congratulations on the win.","The whole dugout's smiling. What was the key today?"]
+export function interview(g,take=0){
   const {player,summary}=starOfGame(g),s=g.stat(player)
   const side=Number(g.runs[1]>g.runs[0]),close=Math.abs(g.runs[1]-g.runs[0])===1
-  const i=s.hr?0:s.pitches?1:s.rbi?2:s.h||s.bb?3:close?4:5
+  const choices=[s.hr&&0,s.pitches&&1,s.rbi&&2,(s.h||s.bb)&&3,close&&4,5]
+    .filter((v,i)=>i===0?!!s.hr:v>0)
+  const i=choices[Math.floor(take/2)%choices.length]
+  const alt=take%2===1,q=i===5?8:i
   const [question,answer]=exchanges[i]
   const woman=player.model==='woman'
   const end=8.6+(woman?[4.59,5.01,4.72,5.41,5.57,5.37]:[4.07,5.73,4.72,6.25,6.52,6.07])[i]
   return {player,summary,side,duration:end+3,lines:[
-    [0,'field-7',"We're down on the field with our player of the game."],
-    [3.8,'field-'+i,question],
+    alt?[0,'sideline-6',alternate[6]]:[0,'field-7',"We're down on the field with our player of the game."],
+    alt?[4.19,'sideline-'+q,alternate[q]]:[3.8,'field-'+i,question],
     [8.32,(woman?'reply-woman-':'reply-man-')+i,answer],
-    [end,'field-6',"Thanks for the time. Enjoy this one."]
+    alt?[end,'sideline-7',alternate[7]]:[end,'field-6',"Thanks for the time. Enjoy this one."]
   ]}
 }
