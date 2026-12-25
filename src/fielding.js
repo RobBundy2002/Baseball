@@ -31,7 +31,9 @@ export function throwPath(start,target,side,first=false){
 export function thrownBall(th){
   const flight=th.duration-th.setup
   const t=clamp((th.elapsed-th.setup)/flight)
-  const out=th.release.map((v,i)=>v+(th.pocket[i]-v)*t)
+  // Carry a little extra speed out of the hand, easing into the pocket.
+  const u=t+.065*t*(1-t)
+  const out=th.release.map((v,i)=>v+(th.pocket[i]-v)*u)
   // A spinning throw carries above a gravity-only arc. A short feed
   // receives little lift. The release and receiving pocket stay fixed.
   const length=Math.hypot(th.release[0]-th.pocket[0],th.release[2]-th.pocket[2])

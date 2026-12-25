@@ -17,7 +17,7 @@ let heritage=''
 import {teams} from './data/teams.js'
 import {showClips,closeLibrary,prepareHighlights} from './highlights.js'
 import {auth,net,restoreAccount,offline,hub,formats,networkActions,overlayNet,setPlayer,directory,note,privateMenu,gameOver,remember} from './online.js'
-import {recovery,connectLobby,sendRoom,closeRoom,holdKeys,onlineGame,updateGame} from './multiplayer.js'
+import {recovery,connectLobby,sendRoom,closeRoom,holdKeys,onlineGame,updateGame,fieldFrame} from './multiplayer.js'
 import './multiplayer.css'
 import {arrange,positionAt} from './lineup.js'
 import {editLineup} from './lineup-editor.js'
@@ -118,7 +118,7 @@ function tuneIn(){
   if(game){game.station=station;booth.venue(opts.home)}
 }
 let view,game,overlay='',loading=0,dirty=-1,loaded=false,hs=0
-let scene=null,pitchers=[],cut=null,postgame=false,autoCut=false
+let reviewing,scene=null,pitchers=[],cut=null,postgame=false,autoCut=false
 const interviewed=new WeakSet()
 function beginOnlineIntro(){
   scene={type:'online',start:performance.now(),duration:10.2,stage:-1}
@@ -297,6 +297,7 @@ function roomMessage(m){
     net.spectating=m.side<0;net.result=null
     fullPending=!m.resume&&m.options.fullIntro&&config.presentation!=='Instant'
     if(scene||replay.playing){booth.stop();fieldMic.stop();stopCut(true);reel=[];reelLength=0;replay.playing=false}
+    m.deskSeed??=parseInt(roomCode,36)||0
     game=onlineGame(m,sound);opts=game.opts
     roomBusy=true;pointerAim=null;steps=loading=0;dirty=-1;hs=0;scene=null
     keys.clear()
@@ -826,7 +827,17 @@ function playClip(clip){
     </div></div>`
 }
 function endReplay(){
-  if(net.review&&net.review===game){game.reviewPitch();net.review=null}
+  if(reviewing&&reviewing.game===game){
+    const changed=game.reviewPitch()
+    replay.baseline=false;replay.speed=reviewing.speed;replay.angle=reviewing.angle;reviewing=null
+    if(changed){
+      replay.saved.verdict=game.msg
+      replay.saved.scoreline=game.teams.map((team,i)=>team.id+' '+game.runs[i]).join(' · ')
+      replay.saved.walkoff=!!game.walkoff
+      replay.saved.deciding=!!game.walkoff
+    }
+    called='';lastSave=''
+  }
   stopCut(true);autoCut=false
   replay.saved=lastReplay||replay.saved;reel=[];reelLength=0
   replay.playing=false;dirty=-1;keys.clear();last=performance.now()
@@ -913,10 +924,14 @@ function hud(){
       }
       if(g.phase!=='change'||config.presentation!=='Full'){
         const lead=situation(g)??cue(g)
-        const useColor=color&&color!==replay.lastColor&&(p||g.score[1-g.half].pitches%2===1)
-        if(useColor)replay.lastColor=color
-        const call=useColor?[lead,color].flat().filter(c=>c!=null):analyst??lead
-        announce(call,g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
+        const fresh=(id)=>!replay.recentCalls?.includes(id)
+        const useColor=color&&fresh(color)&&(p||color.startsWith('spots-')||g.score[1-g.half].pitches%2===1)
+        const primary=analyst&&fresh(analyst)?analyst:lead
+        const call=g.reviewResult?color:useColor?[lead,color].flat().filter(c=>c!=null):primary
+        if(call!=null){
+          replay.recentCalls=[...(replay.recentCalls||[]),...[call].flat()].slice(-8)
+          announce(call,!!g.reviewResult||g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
+        }
       }
     }
   }
@@ -957,7 +972,7 @@ function hud(){
       action=g.walkoff?'Walk-off win':label
       center='<div class="victory-call" style="'+teamStyle(g.offense)+'">'+logo(g.offense)+'<div><small>'+finishHero(g).name+' · '+label+'</small><strong>'+(g.walkoff?g.offense.nickname+' win':p.insideHomer?'Home run':p.rangeFeet+' FT · '+Math.round(p.speed*2.237)+' MPH')+'</strong></div></div>'
     }
-    control=(g.canReview&&canReplay()?btn('challenge-zone','Challenge pitch','Challenge · '+(g.reviews??2),'primary'):'')+replayButton()
+    control=(g.canReview&&canReplay()?btn('challenge-zone','Challenge ruling',(g.play?'Review first · ':'Challenge · ')+(g.reviews??2),'primary'):'')+replayButton()
   }else if(g.active&&g.cage){
     action=Math.round(p.speed*2.237)+' MPH'
     sub=Math.round(p.launch)+'° launch'
@@ -1211,7 +1226,12 @@ document.addEventListener('click',e=>{
   }
   if(a?.startsWith('visit-')){game.visit(a.slice(6));hide();return}
   if(a==='challenge-zone'&&game.canReview&&canReplay()){
-    replay.angle='Zone';replay.speed=.5;net.review=game;startReplay();return
+    reviewing={game,angle:replay.angle,speed:replay.speed}
+    replay.angle=game.play?'Director':'Zone';replay.speed=.5;startReplay()
+    if(game.play&&replay.saved.baseline){reviewAction(replay,'baseline',ui);announce('spots-1',true)}
+    else replay.seek(Math.max(0,replay.saved.duration-1.55))
+    $('.replay-strip strong').textContent=game.play?'Manager challenge · First base':'Manager challenge · Strike zone'
+    return
   }
   if(a==='dugout')return dugout()
   if(a==='resume')return hide()
@@ -1514,7 +1534,8 @@ function frame(now){
     if(game.pitchStarted){music.fadeOut(420);game.pitchStarted=false}
     refresh()
     if(scene||replay.playing)return
-    view.render(game,game.time,dt)
+    const frame=fieldFrame(game)
+    view.render(frame,frame.time,dt)
     return
   }
   if(game&&!loading){

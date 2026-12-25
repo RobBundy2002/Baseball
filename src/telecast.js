@@ -37,8 +37,24 @@ export function desk(g,network){
     <footer>${matchup(g.teams)}</footer>
   </section>`
 }
+let priorAnswer
+const answers=new WeakMap()
 export function deskCue(g,i){
-  return ['studio-0',g.teams[1].roster[9].throws==='L'?'analyst-7':'analyst-4','studio-1'][i]
+  if(i!==1)return i===0?'studio-0':'studio-1'
+  if(!answers.has(g)){
+    const [away,home]=g.teams
+    const topics=[2,3,7]
+    if(home.roster[9].throws==='L')topics.push(0)
+    if([away,home].every(t=>t.roster.slice(0,9).filter(p=>p.speed>=78).length>=4))topics.push(1)
+    if(home.dims[0]<=325&&home.dims.at(-1)<=325)topics.push(4)
+    if([away,home].every(t=>t.roster[9].arm>=80))topics.push(5)
+    if(g.opts.innings>=5)topics.push(6)
+    const seed=g.opts.deskSeed
+    const choices=seed==null?topics.filter(n=>n!==priorAnswer):topics
+    priorAnswer=choices[seed==null?Math.floor(Math.random()*choices.length):seed%choices.length]
+    answers.set(g,'previewDesk-'+priorAnswer)
+  }
+  return answers.get(g)
 }
 function fieldReport(g){
   const home=g.teams[1],ev=g.events[0]

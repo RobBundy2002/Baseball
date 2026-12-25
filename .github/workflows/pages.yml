@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:games
       - run: npm run build
         env:
           VITE_MULTIPLAYER_URL: wss://state-league-baseball.onrender.com/multiplayer

@@ -15,7 +15,7 @@ export function plateTime(g){
   return cutAt(g)+(4-trot(g,cutAt(g)))*secondsPerBase
 }
 export function resultTime(g){
-  if(g.canReview||g.pitch?.reviewed)return 4.5
+  if(!g.walkoff&&(g.canReview||g.reviewResult||g.pitch?.reviewed))return 4.5
   if(g.moundVisit)return 7.3
   if(hasFinish(g)){
     if(g.play?.homer)return plateTime(g)+(g.walkoff?5.65:g.play.firstHomer?4.98:1.95)

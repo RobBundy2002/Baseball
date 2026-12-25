@@ -73,8 +73,20 @@ export function coachBreak(g){
 }
 
 export function colorCall(g,clip){
+  if(g.phase==='result'&&g.reviewResult){
+    const {change,bag}=g.reviewResult
+    return 'spots-'+(!change?3:bag?0:2)
+  }
   if(g.phase!=='result'||g.walkoff||g.outs>=3||g.opts.practice||g.moundVisit)return
   const p=g.play
+  if(p?.outs===2&&p.pivot)return 'spots-10'
+  if(p?.ruling?.tag)return 'spots-4'
+  if(p?.wallHit&&p.hit)return 'spots-5'
+  if(p?.log?.some(x=>x.startsWith('Wide throw'))&&p.pickup?.base===1)return 'spots-9'
+  if(g.stealResult?.startsWith('Stole'))return 'spots-11'
+  if(p?.outs&&g.runs[1-g.half]-g.runs[g.half]===1&&g.on.some(Boolean))return 'spots-8'
+  if(g.balls===3&&!g.strikes&&!g.done)return 'spots-7'
+  if(g.strikes===2&&!g.done&&g.score?.[1-g.half]?.pitches>0&&g.score[1-g.half].pitches%3===0)return 'spots-6'
   if(p?.homer)return 'color-'+(p.air>4.6?7:15)
   if(p?.caught)return 'color-'+(p.air>4?7:5)
   if(p?.hit&&!p.dash)return 'color-'+(p.ground&&p.speed>40?1:p.runs?13:0)

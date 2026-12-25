@@ -77,7 +77,8 @@ export function ballpark(team,time){
   key.castShadow=true
   key.shadow.mapSize.set(2048,2048)
   Object.assign(key.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:.5,far:165})
-  key.shadow.normalBias=.012
+  key.shadow.radius=1.65
+  key.shadow.normalBias=.009
   key.shadow.bias=-.0002
   root.add(key)
   const rim=new T.DirectionalLight(sunset?0xffb267:0xc5deff,1.3)

@@ -144,7 +144,11 @@ export function field(team){
         float grainValue=texture2D(grain,vMapUv*vec2(74.,56.)).r;
         float clay=smoothstep(.03,.105,diffuseColor.r-diffuseColor.g);
         float damp=moisture*clay;
-        diffuseColor.rgb *= mix(1.,grainValue,.46)*(1.-damp*.39);`)
+        float grass=smoothstep(.018,.09,diffuseColor.g-diffuseColor.r);
+        float nearMask=1.-smoothstep(6.,24.,length(vViewPosition));
+        float blade=texture2D(grain,vMapUv*vec2(146.,62.)+vec2(.12,.51)).r;
+        diffuseColor.rgb *= mix(1.,grainValue,.46)*(1.-damp*.39);
+        diffuseColor.rgb *= 1.+grass*nearMask*(blade-.94)*.30;`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.13+.18*grainValue,damp);`)
       .replace('#include <opaque_fragment>',`

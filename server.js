@@ -3,6 +3,7 @@ import {createReadStream} from 'node:fs'
 import {stat} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {extname,resolve,sep} from 'node:path'
+import {standings} from './server/standings.js'
 import {attachLobby} from './server/lobby.js'
 
 const root=fileURLToPath(new URL('./dist/',import.meta.url))
@@ -25,7 +26,14 @@ const server=createServer(async(req,res)=>{
     createReadStream(file).on('error',()=>res.destroy()).pipe(res)
   }catch{res.writeHead(404).end()}
 })
-attachLobby(server)
+const store=standings(process.env.SLB_SUPABASE_REF,process.env.SLB_SUPABASE_SECRET)
+const rankings=store?await store.load():[]
+attachLobby(server,undefined,store,rankings)
+if(store)process.once('SIGTERM',async()=>{
+  server.close()
+  await store.flush()
+  process.exit(0)
+})
 server.listen(Number(process.env.PORT)||3001,process.env.HOST||'0.0.0.0',()=>{
   console.log('State League Baseball at http://localhost:'+server.address().port+'/Baseball/')
 })

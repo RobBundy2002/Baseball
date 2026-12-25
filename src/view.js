@@ -88,12 +88,12 @@ export class View {
     this.angle=camera
     this.renderer.shadowMap.enabled=quality!=='Performance'
     this.economy=quality==='Performance'
-    this.slowFrames=0
+    this.slowFrames=this.quickFrames=0;this.frameCost=.02;this.autoScale=1
     this.resize()
   }
   resize(){
     const w=innerWidth,h=innerHeight
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt((this.economy?950000:this.quality==='High'?3900000:2450000)/(w*h))))
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt((this.economy?950000:this.quality==='High'?3900000:2450000)/(w*h))*(this.autoScale||1)))
     this.renderer.setSize(w,h,false)
     this.camera.aspect=w/h
     this.camera.updateProjectionMatrix()
@@ -106,6 +106,8 @@ export class View {
     this.host=team;this.light=time
     if(this.park)dispose(this.park)
     this.park=ballpark(team,time)
+    const turf=this.park.getObjectByName('turf')?.material?.map
+    if(turf)turf.anisotropy=Math.min(this.renderer.capabilities.getMaxAnisotropy(),this.quality==='Performance'?4:16)
     this.effects=fieldEffects(this.park)
     this.scene.fog=this.park.userData.fog;this.scene.add(this.park)
   }
@@ -179,9 +181,17 @@ export class View {
   render(g,t,dt,intro=0){
     this.sceneTag.hidden=this.landingLabel.hidden=true
     // Leave the simulation rate alone. On slow GPUs reduce pixel work before the first pitch.
-    if(g&&!this.economy&&dt>0&&(!this.quality||this.quality==='Auto')){
-      this.slowFrames=dt>.034?(this.slowFrames||0)+1:0
-      if(this.slowFrames>=9){this.economy=true;this.resize()}
+    if(g&&!g.replay&&dt>0&&this.quality==='Auto'){
+      this.frameCost+=(dt-this.frameCost)*.09
+      this.slowFrames=this.frameCost>.033?this.slowFrames+1:0
+      this.quickFrames=this.frameCost<.020?this.quickFrames+1:0
+      if(this.slowFrames>=16&&!this.economy){
+        if(this.autoScale>.9)this.autoScale=.82
+        else {this.economy=true;this.autoScale=1}
+        this.slowFrames=0;this.resize()
+      }else if(this.quickFrames>=220&&(this.economy||this.autoScale<1)&&g.phase==='ready'){
+        this.autoScale=this.economy?.82:1;this.economy=false;this.quickFrames=0;this.resize()
+      }
     }
     const age=intro?this.pregame?.source:null
     const tour=!g&&this.downtownTour
@@ -473,7 +483,11 @@ export class View {
         // A defender who has planted on a base must stay planted on every view.
         const prior=o.lastPlay===(p?.token||p)&&o.location?o.location:loc
         const moved=Math.hypot(prior[0]-loc[0],prior[1]-loc[1])
-        const vel=live&&g.active&&!replaySnap&&moved>.004?Math.min(.49,moved):0
+        const step=live&&g.active&&!replaySnap&&moved>.002?Math.min(.67,moved):0
+        // A held network sample must not stop a stride between server frames.
+        if(step){o.lastStep=performance.now();o.strideSpeed=step/Math.max(.008,dt)}
+        const coasting=g.opts.multiplayer&&!g.replay&&g.active&&p?.holder!==i&&performance.now()-o.lastStep<48
+        const vel=coasting?Math.min(.48,(o.strideSpeed||0)*dt,dt*9.7):step
         o.lastPlay=p?.token||p;o.location=loc.slice()
         obj.position.copy(flat(loc,i===0&&!live?moundHeight:.01))
         // Leave room on the bag for the runner's feet in the shoulder view.
@@ -497,7 +511,7 @@ export class View {
           const th=p.throw
           const distance=Math.hypot(loc[0]-g.ball[0],loc[1]-g.ball[2])
           const holding=p.holder===i
-          let look=vel>.001?face(prior,loc):obj.rotation.y
+          let look=step>.001?face(prior,loc):obj.rotation.y
           if(!th&&!p.pickup&&p.selected===i){
             reach=smooth((4.7-distance)/3.3)*(1-smooth((g.ball[1]-2.55)/1.45))
             if(reach>.15&&distance>.08)look=face(loc,[g.ball[0],g.ball[2]])

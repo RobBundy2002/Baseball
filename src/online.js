@@ -31,7 +31,7 @@ export function hub(){
       <button data-net="backup">Download private key</button>
       <label>Restore account <input type="file" id="restore-profile" accept=".json"></label>
     </details>
-    <small>Profile key and recent games are saved on this browser. Season ratings reset if the free server loses its data.</small>
+    <small id="net-storage">Profile key and recent games are saved on this browser.</small>
     </details>`
 }
 export function formats(){
@@ -50,13 +50,16 @@ function renderList(m){
   const merged=[...new Map([...history,...p.history].map(row=>[row.at,row])).values()].sort((a,b)=>b.at-a.at).slice(0,50)
   if(merged[0]?.at!==history[0]?.at||merged.length!==history.length)save('results',merged)
   $('#my-record').textContent='ID '+p.id+' · '+p.w+' W / '+p.l+' L · '+p.rating+' Elo'
+  $('#net-storage').textContent=m.storage==='synced'?'Results sync to the league database. Back up your private key to restore access.':m.storage==='pending'?'Standings sync delayed. Retrying automatically.':'Server storage is local. Ratings may reset on redeployment.'
+  const t=p.totals||{}
+  const summary='<strong>Career</strong><p>'+(t.games||0)+' games · '+(t.runs||0)+' runs · '+(t.hits||0)+' hits · '+(t.hr||0)+' HR · '+(t.sb||0)+' steals · '+(t.so||0)+' strikeouts pitched</p><p>'+(t.derbies||0)+' derbies · '+(t.derbyHR||0)+' derby HR</p>'
   const rows=m.friends.map(f=>{
-    const games=history.filter(g=>g.id===f.id)
+    const games=merged.filter(g=>g.id===f.id)
     return '<p>'+escape(f.name||f.id)+' · '+(f.online?'Online':'Offline')+' · '+games.filter(g=>g.win).length+'–'+games.filter(g=>!g.win).length+' <button data-remove="'+escape(f.id)+'">Remove</button></p>'
   }).join('')
-  $('#online-list').innerHTML='<strong>Friends</strong>'+(rows||'<p>Add a friend by ID or after a game.</p>')+
+  $('#online-list').innerHTML=summary+'<strong>Friends</strong>'+(rows||'<p>Add a friend by ID or after a game.</p>')+
     '<strong>Ranked standings</strong>'+m.leaders.map((u,i)=>'<p>'+(i+1)+' · '+teams[u.avatar].id+' / '+escape(u.name)+' · '+u.rating+'</p>').join('')+
-    '<details><summary>Last '+history.length+' games</summary>'+history.map(g=>'<p>'+new Date(g.at).toLocaleDateString()+' · '+escape(g.vs)+' · '+escape(g.clubs.join(' / '))+' '+escape(g.score.join('–'))+' · '+(g.win?'W':'L')+(g.ranked?' · '+g.change+' Elo':'')+'</p>').join('')+'</details>'
+    '<details><summary>Last '+merged.length+' games</summary>'+merged.map(g=>'<p>'+new Date(g.at).toLocaleDateString()+' · '+escape(g.vs)+' · '+escape(g.clubs.join(' / '))+' '+escape(g.score.join('–'))+' · '+(g.win?'W':'L')+(g.ranked?' · '+g.change+' Elo':'')+'</p>').join('')+'</details>'
 }
 export function remember(m){
   if(!m.player?.history?.length)return

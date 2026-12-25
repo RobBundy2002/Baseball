@@ -19,6 +19,38 @@ export function repertoire(player){
   })
 }
 
+// Sequence off the last pitches to this hitter. Stay away from a recently
+// punished location, mix speeds and look for a grounder with a force at second.
+export function pitchPlan(g,random=Math.random){
+  const arsenal=g.arsenal
+  const history=g.heat.slice(-48).filter(p=>p.id===g.hitter.id&&p.pitcherId===g.pitcher.id)
+  const last=history.at(-1),contact=history.findLast(p=>p.hit)
+  const behind=g.balls>g.strikes,finish=g.strikes===2&&!behind
+  const doublePlay=!!g.on[0]&&g.outs<2
+  const weights=arsenal.map((p,i)=>{
+    let score=i===0?(behind?6:finish?1:3):1.35
+    if(doublePlay&&['Sinker','Splitter','Changeup'].includes(p.name))score*=1.74
+    if(finish&&p.dy>.3)score*=1.44
+    if(last?.type===p.name)score*=history.at(-2)?.type===p.name?.12:.45
+    if(last?.mph>92&&p.speed<85)score*=1.4
+    if(g.pitcher.throws===g.hitter.bats&&['Slider','Sweeper'].includes(p.name))score*=1.31
+    return score
+  })
+  let draw=random()*weights.reduce((sum,v)=>sum+v,0)
+  const index=Math.max(0,weights.findIndex(w=>(draw-=w)<=0))
+  const pitch=arsenal[index],away=g.hitter.bats==='L'?-1:1
+  const low=doublePlay||pitch.dy>.18
+  const zone=contact&&Math.abs(contact.x)>.32?-Math.sign(contact.x):random()<.65?away:-away
+  return {pitch,zone,low,finish,behind}
+}
+export function stealChance(g){
+  if(g.opts.multiplayer||!g.stealBase||g.opts.practice)return 0
+  const runner=g.on[g.stealBase-1],catcher=g.defender(1)
+  const diff=g.runs[g.half]-g.runs[1-g.half]
+  if(runner.speed<72||diff>=4||diff< -2||g.on[2]||g.balls===3&&g.strikes<2)return 0
+  const margin=runner.speed-catcher.arm+(g.pitcher.throws==='L'?-9:3)
+  return Math.max(.004,Math.min(.23,.055+margin*.004))*(g.stealBase===2?.38:1)
+}
 export function manageCPU(g){
   if(g.balls+g.strikes||g.opts.practice)return
   const late=g.inning>=Math.max(2,g.opts.innings-1), diff=g.runs[g.half]-g.runs[1-g.half]
@@ -28,11 +60,12 @@ export function manageCPU(g){
     const pressure=g.on.filter(Boolean).length>=2&&Math.abs(diff)<4
     const threshold=protect?55:pressure?41:25
     if(staff.length&&g.energy<threshold){
-      const arm=staff.reduce((a,b)=>a.arm>b.arm?a:b)
+      const matchup=arm=>arm.arm+(arm.throws===g.hitter.bats?4:0)+.095*arm.field
+      const arm=staff.reduce((a,b)=>matchup(a)>matchup(b)?a:b)
       const selected=protect||pressure?arm:staff[0]
       staff.splice(staff.indexOf(selected),1)
       g.defense.roster[9]={...selected,relief:true}
-      g.score[1-g.half].stint=0;g.confidence=64
+      g.score[1-g.half].stint=0;g.score[1-g.half].exposure=0;g.confidence=64
       g.events.unshift({name:selected.name,inning:g.label,what:'New pitcher'})
     }
   }else if(late&&diff<=0&&g.offense.bench.length){

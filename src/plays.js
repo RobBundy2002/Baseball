@@ -45,7 +45,7 @@ export function avoidCollision(g,dt){
       g.fielders[i]=[b[0]-v*step,b[1]+u*step]
       continue
     }
-    if(d<.83&&!p.collision){
+    if(d<.83&&(!p.collision||g.age-p.collision.at>.92)){
       p.collision={at:g.age,pair:[p.selected,i]}
       const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0
       const impulse=(1.42-d)*.5

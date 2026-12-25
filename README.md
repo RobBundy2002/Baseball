@@ -118,7 +118,17 @@ Open **Replay studio**, enter start and end times in seconds, then **Preview** o
 
 [Open the hosted game](https://state-league-baseball.onrender.com/Baseball/). In **Play Now**, choose **Play with a friend**, then **Host lobby** and **Copy invite**. The visitor opens the link and selects **Join lobby**. The host starts the game.
 
-**Online Play** opens the player profile, ranked standings, matchmaking, friends and recent games. Names and badges are visible to other players. Use your public ID for friends. Keep the downloaded private key secret. It signs you in on another browser. Without this key, clearing browser storage loses access. Friends and the last 50 games are cached per browser. The server stores ratings and match records under `SLB_DATA_DIR` (default `~/.local/share/slb-online`). Use persistent storage to retain standings across deployments. The free Render service can lose that data on restart.
+**Online Play** opens the player profile, ranked standings, matchmaking, friends and recent games. Names and badges are visible to other players. Use your public ID for friends. Keep the downloaded private key secret. It signs you in on another browser. Without this key, clearing browser storage loses access. Friends and the last 50 games are cached per browser. The server stores ratings and match records under `SLB_DATA_DIR` (default `~/.local/share/slb-online`). The free Render service can lose local records on restart.
+
+### Keeping online standings across deployments
+
+1. Run [server/standings.sql](server/standings.sql) in the SQL Editor of the dedicated Baseball Supabase project.
+2. In the Render web service environment set `SLB_SUPABASE_REF` to the Baseball project reference and `SLB_SUPABASE_SECRET` to its server secret key. Keep both out of Vite variables, GitHub Pages and source control.
+3. Deploy a single multiplayer server. Check the storage indicator in Online Play and confirm a completed game's record survives a server restart.
+
+The server loads standings before accepting players. It saves public profile IDs, display names, badges, ratings, career totals and the last 50 results. Recovery credentials and custom lineups stay out of the database. A failed sync retries while the process is running. Without either setting the server uses local storage.
+
+Run `npm test` for unit and integration checks and `npm run test:games` to play a scripted game in each of the 50 parks.
 
 - **Find opponent** and **Ranked** pair players for three innings. Ranked games use Elo with a starting rating of 1200. Pick your club in Play Now before joining either queue.
 - **Host a 4-player cup** uses one code for two one-inning semifinals. Winners stay connected for the final.
@@ -126,7 +136,7 @@ Open **Replay studio**, enter start and end times in seconds, then **Preview** o
 - **Host lobby** supports a pitch clock, mercy rule, full ceremony and team changes. Spectators can watch by code. The host and guest can request a rematch on the final screen. Quick chat offers preset messages. Rejoin after refreshing from Online Play in the original tab.
 - **Optional private lineup** requires consent from both players and a separate send action. A shared game blocks spectators. The server relays ten names, models, handedness and ratings to the opponent. Neither ratings history nor the leaderboard stores those lineups. Only share with someone you trust.
 
-In solo exhibition games, a close nonterminal called pitch can be challenged from the result screen. Watch the zone replay and return to see the ruling. Two unsuccessful challenges are allowed. On defense, open Subs for three mound visits. Choose a command boost, short rest or extra bullpen time. With a runner on base, Q switches the pickoff motion and K throws over.
+In solo exhibitions, challenge a close called pitch against your team, including ball four and strike three. When batting with nobody on, you can also challenge a close force out at first. Watch the replay and return to see the ruling. An overturned call updates the count, runners, scores and player stats. Two unsuccessful challenges are allowed. On defense, open Subs for three mound visits. Choose a command boost, short rest or extra bullpen time. With a runner on base, Q switches the pickoff motion and K throws over.
 
 In **Stadium Explorer**, choose Free roam. Move with WASD, use Q and E for height, drag or use arrow keys to look around and hold Shift to fly faster.
 

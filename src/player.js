@@ -299,14 +299,18 @@ export function player(team,home,role,person,detail=true){
     faceParts.push([hair,0,-.132,.101,facial==='Goatee'?.042:.079,.041,.027])
   }
   const eyesOpen=group(face,0,-.009,0)
-  const iris=[]
+  const iris=[],brows=group(face,0,0,0),arches=[]
+  const contour='#'+new T.Color(skin).lerp(new T.Color('#562721'),.13).getHexString()
   if(detail||role==='lineup'){
     faceParts.push([skin,0,-.037,.134,woman?.015:.019,.035,.021,-.35],[skin,0,-.055,.147,woman?.017:.021,.012,.016])
     for(const s of [-1,1]){
       faceParts.push([skin,s*.109,-.024,-.005,.021,.037,.025],
         [haircut==='Shaved'||haircut==='Fade'?skin:hair,s*.108,.012,.018,.008,woman?.031:.043,.026],
         [lip,s*.013,-.059,.149,.006,.004,.005],
-        [hair,s*.046,woman?.013:.007,.12,.029,woman?.004:.0055,.009,0,s*.43,s*.15])
+        [contour,s*.046,-.019,.117,.020,.002,.005,0,s*.42,-s*.09],
+        [contour,s*.109,-.021,.013,.009,.02,.012],
+        [skin,s*.028,-.041,.128,.010,.011,.007])
+      arches.push([hair,s*.046,woman?.013:.007,.12,.029,woman?.004:.0055,.009,0,s*.43,s*(.055+.19*variant)])
       iris.push(['#e6dbca',s*.046,0,.119,.018,.006,.008,0,s*.4],
         [eyes,s*.045,0,.125,.008,.007,.005],
         [ink,s*.045,0,.129,.004,.004,.002],
@@ -359,7 +363,7 @@ export function player(team,home,role,person,detail=true){
     }
   }
   shapes(face,faceParts)
-  if(iris.length)shapes(eyesOpen,iris)
+  if(iris.length){shapes(eyesOpen,iris);shapes(brows,arches)}
   const mouth=group(face,0,-.091,woman?.126:.132)
   const smile=[],sweat=group(face),chain=group(trunk,0,.488,0)
   if(detail||role==='lineup'){
@@ -949,7 +953,10 @@ export function player(team,home,role,person,detail=true){
       if(throwing>0){
         const motion=fieldThrow(throwing,distance)
         const {hop,drive,stride,effort,scale,step,cross,rearLift}=motion
+        const settle=1-ease(throwing,0,.29)
         hip.x+=motion.weight
+        hip.y-=.05*settle*(1-hop)
+        nod+=.066*scale*drive*effort
         hip.z+=(.216*drive+.079*cross-.062*ease(throwing,.14,.55)*(1-drive))*scale*effort
         hip.y+=.117*hop-.079*effort*ease(throwing,0,.52)+.058*drive*effort
         hipYaw+=motion.hipYaw
@@ -985,8 +992,12 @@ export function player(team,home,role,person,detail=true){
         close=.79*(1-ease(throwing,0,.46))
       }
       if(tag){
-        lean+=.523*tag
-        hip.y-=.319*tag
+        const lowTag=tagPoint?1-ease(tagPoint.y,.27,1.06):1
+        lean+=(.24+.283*lowTag)*tag
+        hip.y-=(.13+.189*lowTag)*tag
+        hip.x+=.11*tag
+        knees[1].x+=.25*tag;feet[1].z+=.09*tag
+        nod-=.17*tag*lowTag
         if(tagPoint){
           hip.z+=.19*tag
           hip.y-=Math.max(0,.34-tagPoint.y)*tag
@@ -1113,6 +1124,11 @@ export function player(team,home,role,person,detail=true){
     const mood=celebrate||emotion
     const blink=(t+variant*4.6)%(3.2+variant*2)
     eyesOpen.scale.y=(1-.91*Math.sin(pi*clamp(blink/.135)))*(1-.31*Math.abs(mood))
+    const focusEyes=Math.max(reach,Math.min(1,wind||0),load||0)
+    brows.position.y=.0045*mood+.0028*talk-.0037*focusEyes
+    brows.rotation.z=.023*Math.sin(t*4+variant*7)*(talk+.3*dispute)
+    eyesOpen.position.x=.0026*Math.sin(gaze)+.0008*Math.sin(2.7*t+variant*3)
+    eyesOpen.scale.y*=1-.15*focusEyes
     if(shield){
       fists[1].lerp(point(.12,1.77,.32),shield)
       nod-=.34*shield
@@ -1137,7 +1153,9 @@ export function player(team,home,role,person,detail=true){
       gaze-=1.22*dispute
       turn-=.32*dispute
     }
-    mouth.scale.set(1+.18*mood,1+.34*Math.abs(mood)+talk*1.35,1)
+    const syllable=talk*(.62+.24*Math.sin(t*25)+.14*Math.sin(t*13.7))
+    mouth.position.y=-.091-.004*syllable+.002*mood
+    mouth.scale.set(1+.18*mood-.09*syllable,1+.34*Math.abs(mood)+syllable*1.6,1)
     for(let i=0;i<smile.length;i++)smile[i].rotation.z=(i?1:-1)*mood*.59
     sweat.visible=sequence>9||jog>.51
     sweat.scale.y=1+Math.min(.42,sequence*.012)

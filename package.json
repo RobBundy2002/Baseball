@@ -8,6 +8,7 @@
     "dev:lan": "vite --host 0.0.0.0",
     "build": "vite build",
     "test": "node --test",
+    "test:games": "node scripts/full-games.mjs",
     "test:visual": "node scripts/browser-check.mjs visual",
     "benchmark": "node scripts/browser-check.mjs benchmark",
     "preview": "vite preview --host 127.0.0.1",

@@ -8,7 +8,11 @@ import {teams} from '../src/data/teams.js'
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const code=()=>Array.from({length:5},()=>alphabet[randomInt(alphabet.length)]).join('')
 const token=()=>randomBytes(24).toString('hex')
-const send=(ws,m)=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))}
+const send=(ws,m)=>{
+  if(ws?.readyState!==1)return
+  if(ws.bufferedAmount>1_000_000)return ws.terminate()
+  ws.send(JSON.stringify(m))
+}
 const all=r=>[...r.peers,...r.watch]
 const both=(r,m)=>all(r).forEach(ws=>send(ws,m))
 const error=(ws,message)=>send(ws,{type:'error',message})
@@ -17,7 +21,12 @@ const club=id=>teams.some(t=>t.id===id)
 const standard={away:'AK',home:'VA',user:0,level:1,time:0,innings:3,clock:15}
 function broadcast(r){
   const frame=r.match.frame()
-  r.peers.forEach((ws,i)=>send(ws,{...frame,aim:r.match.aims[i]}))
+  r.peers.forEach((ws,i)=>{
+    // Routine intermediate frames can be skipped on a slow connection.
+    // Always deliver scoring, transitions and audio events to both players.
+    if(!ws||ws.bufferedAmount>96000&&!frame.stats&&!frame.sounds.length&&ws.turn===frame.turn)return
+    ws.turn=frame.turn;send(ws,{...frame,aim:r.match.aims[i]})
+  })
   for(const w of r.watch)if(w.bufferedAmount<192000)send(w,{...frame,aim:[0,0]})
 }
 function status(r){
@@ -26,8 +35,8 @@ function status(r){
   r.last=performance.now()
 }
 
-export function attachLobby(server,dir){
-  const rooms=new Map(),cups=new Map(),queue=new Set(),db=league(dir)
+export function attachLobby(server,dir,store,rankings){
+  const rooms=new Map(),cups=new Map(),queue=new Set(),db=league(dir,store,rankings)
   const wss=new WebSocketServer({server,path:'/multiplayer',maxPayload:8192})
   function unique(){
     let id
@@ -58,10 +67,11 @@ export function attachLobby(server,dir){
   }
   function launch(r,w,resume=false){
     send(w,{type:'start',side:w.side,teams:r.match.game.teams,options:r.options,players:r.players.map(db.badge),
-      ranked:r.ranked,round:r.round,resume})
+      ranked:r.ranked,round:r.round,resume,deskSeed:r.deskSeed})
     r.match.sent=null
   }
   function start(r){
+    r.deskSeed=randomInt(65536)
     r.match=new Match(r.options,r.custom)
     r.expires=Date.now()+10800000;r.ready=[false,false];r.rematch.clear();r.paused.clear();r.scored=false
     all(r).forEach(w=>launch(r,w))
@@ -260,7 +270,7 @@ export function attachLobby(server,dir){
       if(r.paused.size&&Date.now()-r.pauseAt>60000){r.paused.clear();status(r)}
       if(!r.match||blocked(r)||r.scored)continue
       const now=performance.now()
-      if(r.peers.some(ws=>ws.bufferedAmount>256000)){r.last=now;continue}
+      if(r.peers.every(ws=>ws.bufferedAmount>256000)){r.last=now;continue}
       if(now-r.last>250)r.last=now-250
       try{
         while(now-r.last>=1000/120&&r.match.game.phase!=='final'){

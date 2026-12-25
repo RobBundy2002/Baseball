@@ -1,4 +1,4 @@
-import {Game} from './game.js'
+import {Game,clamp,mix} from './game.js'
 
 export function recovery(){
   try{const r=JSON.parse(sessionStorage.getItem('slb:room'));if(r?.server===endpoint())return r}catch{}
@@ -75,9 +75,9 @@ export function holdKeys(keys){
   sendRoom({type:'keys',keys:[...keys]})
 }
 
-export function onlineGame({teams,side,options,ranked,round},sound){
+export function onlineGame({teams,side,options,ranked,round,deskSeed},sound){
   const players=teams.map(t=>[...t.roster,...t.bench,...t.pen])
-  const opts={...options,away:teams[0],home:teams[1],user:Math.max(side,0),multiplayer:true,ranked,round,derby:options.onlineDerby?{}:undefined}
+  const opts={...options,away:teams[0],home:teams[1],user:Math.max(side,0),multiplayer:true,ranked,round,deskSeed,derby:options.onlineDerby?{}:undefined}
   const byId=new Map(players.flat().map(p=>[p.id,p]))
   return Object.assign(Object.create(Game.prototype),{opts,teams,players,sound,byId,cameraId:{},stats:new Map(),
     events:[],heat:[],atBats:[],phase:'loading'})
@@ -85,7 +85,37 @@ export function onlineGame({teams,side,options,ranked,round},sound){
 
 // Keep the same play and runner objects between frames for the follow camera,
 // commentary triggers and player animation. Player data comes from the server.
+const motion=new WeakMap()
+const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t))
+function previousFrame(g,next){
+  const gap=next.time-g.time,p=g.play,q=next.play
+  if(!g.active||next.phase!=='live'||!p||!q||gap<=0||gap>.115||p.holder!==q.holder||
+     p.throw?.from!==q.throw?.from||p.throw?.base!==q.throw?.base||p.runners.length!==q.runners.length){
+    motion.delete(g);return
+  }
+  const previous=motion.get(g)
+  motion.set(g,{start:performance.now(),gap,fielders:g.fielders,ball:g.ball,time:g.time,age:g.age,
+    flight:p.throw?.elapsed,positions:p.runners.map(r=>[r.pos,r.meters??0]),
+    actors:previous?.actors||p.runners.map(()=>({}))})
+}
+// Only smooth fielding. Keep pitch timing and input on the newest server clock.
+export function fieldFrame(g,now=performance.now()){
+  const a=motion.get(g)
+  if(!a||!g.active)return g
+  const t=clamp((now-a.start)/(1000*Math.min(.045,a.gap)))
+  const frame=Object.create(g),p=g.play
+  frame.time=mix(a.time,g.time,t);frame.age=mix(a.age,g.age,t)
+  frame.fielders=a.fielders.map((x,i)=>blend(x,g.fielders[i],t))
+  if(a.ball&&g.ball)frame.ball=blend(a.ball,g.ball,t)
+  frame.play=Object.create(p);frame.play.token=p
+  if(p.throw)frame.play.throw={...p.throw,elapsed:mix(a.flight,p.throw.elapsed,t)}
+  frame.play.runners=p.runners.map((r,i)=>Object.assign(a.actors[i],r,{
+    pos:mix(a.positions[i][0],r.pos,t),meters:mix(a.positions[i][1],r.meters??0,t)}))
+  return frame
+}
+
 export function updateGame(g,m){
+  previousFrame(g,m.state)
   const {state,stats,sounds,events,atBats}=m
   if(stats){g.stats=new Map(stats);g.events=events;g.atBats=atBats}
   const athlete=id=>g.byId.get(id)||null
