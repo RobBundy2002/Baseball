@@ -10,7 +10,7 @@ export const measurements={height:[60,82],weight:[105,300]}
 export const athleteChoices={
   faceShape:['Oval','Angular','Rounded','Long'],
   eyeColor:['Brown','Hazel','Green','Blue','Gray'],
-  hairStyle:['Auto','Shaved','Fade','Cropped','Curls','Bun','Ponytail','Braid'],
+  hairStyle:['Auto','Shaved','Fade','Cropped','Curls','Bun','Ponytail','Braid','Long curls','Silver streaks'],
   facialHair:['Auto','Clean shave','Stubble','Mustache','Goatee','Beard'],
   chain:['None','Silver','Gold'],armSlot:['Three-quarter','Overhand','Sidearm'],
   celebration:['Point skyward','Bat toss','Salute','Fist pump'],

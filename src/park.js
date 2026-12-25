@@ -1,3 +1,4 @@
+import {chugach} from './alaska.js'
 import {volcano,newYork} from './state-skylines.js'
 import {cap,deck,design,harbor} from './data/parks.js'
 import {seating,videoWall,rearRail,towerX} from './video-wall.js'
@@ -14,7 +15,11 @@ import {populate} from './crowd.js'
 import {parkPeople} from './park-people.js'
 import {cityView,cityModel} from './city.js'
 import {nationalColors} from './colors.js'
-import {blueprint,pavilion,celebration,sunCycle,showers} from './park-venue.js'
+import {chapel} from './chapel.js'
+import {ridgelines,blueRidgeSky} from './ridgelines.js'
+import {streetscape} from './streetscape.js'
+import {waterfront} from './riverfront.js'
+import {blueprint,celebration,sunCycle,showers} from './park-venue.js'
 import {scoreboard,sponsorPanels,parkSponsors,ribbonFeed} from './stadium-graphics.js'
 import { fence } from './data/teams.js'
 import { bases,canvasTex,field,direction,random,backstopRadius } from './ground.js'
@@ -28,8 +33,8 @@ export function ballpark(team,time){
   const {biome:b,seed,id}=team
   const sunset=time===0
   const plan=blueprint(team)
-  const {region,alpine,dry,city,relief}=landscape(team)
-  const water=region==='water'||region==='river'
+  const {alpine,dry}=landscape(team)
+  const water=waterfront(id)
   const scene=panorama(team)
   const skyTop=[scene.sky[0],'#168be0','#030b24'][time]
   const horizon=[scene.sky[1],scene.sky[2],scene.palette==='neon'?'#842963':'#324975'][time]
@@ -65,6 +70,7 @@ export function ballpark(team,time){
             c+=mix(vec3(.025,.75,.39),vec3(.33,.062,.55),smoothstep(.01,.21,v))*sheet*filaments;
           }
         }
+        ${id==='VA'?blueRidgeSky:''}
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -491,7 +497,7 @@ export function ballpark(team,time){
   const autumn=new T.Color('#ee8230')
   const deciduous=[]
   const glows=[],events=parkEvents(root,fans)
-  const passing=passingScene(root,water,seed,id)
+  const passing=passingScene(root,water,seed,id,site)
   const crowdMotion=root.userData.animate
   root.userData.animate=(t,cheer,game,economy)=>{
     crowdMotion(t,cheer,game,economy)
@@ -501,7 +507,8 @@ export function ballpark(team,time){
     const fall=game?.opts?.championship?.82:Math.max(0,Math.min(.7,(games-32)/24))
     for(const mat of deciduous)mat.color.set(0xffffff).lerp(autumn,fall)
     const cloud=root.userData.cover=daylight(t,game)
-    passing(t,economy)
+    root.userData.tram?.(game?.time??t)
+    passing(game?.time??t,economy)
     events(t,game,economy)
     glows.forEach((glow,i)=>{
       const fade=Math.max(0,Math.min(1,(sky.material.uniforms.night.value-.045-i*.042)*7))
@@ -557,60 +564,19 @@ export function ballpark(team,time){
     }
   }
   box(water?'#3d849e':dry?'#b47c52':'#45643c',0,-2,-100,610,2,530)
-  // Contiguous ridges with broken snowlines and foothills behind the outfield.
-  if(dry&&id==='SD')for(let i=0;i<30;i++){
-    const h=12+rng()*32
-    put('mesa',['#a96143','#c27956','#994c3f'][i%3],(rng()-.5)*620,h*.45-4,-205-rng()*92,35+rng()*84,h,66,rng()*3)
-  }
-  const slope=relief??({AZ:24,NV:22,NM:27})[id]
-  if(slope){
-    // Broad overlapping woodlands. The far range is bluer, the closer one
-    // lower and greener. Only the western alpine parks get steep snowcaps.
-    const phase=rng()*6.28
-    for(let layer=0;layer<3;layer++){
-      const geo=new T.BufferGeometry(),xyz=[],indices=[]
-      for(let i=0;i<=256;i++){
-        const x=(i-128)*3,z=-260+layer*34
-        const u=x*.026+phase+layer*3.5
-        const y=slope*(1.14-layer*.22+.095*Math.sin(u)+.062*Math.cos(u*2.37)+.028*Math.cos(u*3.82))+rng()*.53
-        xyz.push(x,-3,z,x,y,z)
-        const a=i*2
-        if(i)indices.push(a-2,a,a-1,a-1,a,a+1)
-      }
-      geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-      geo.setIndex(indices)
-      const tone=(dry?['#68577a','#864e46','#b87653']:['#354f75','#295565','#244c38'])[layer]
-      root.add(new T.Mesh(geo,new T.MeshBasicMaterial({color:tone,side:T.DoubleSide})))
-    }
-  }
-  if(alpine){
-    const geo=new T.BufferGeometry(),xyz=[],colors=[],indices=[]
-    const phase=rng()*6.28,cols=260,rows=34
-    const base=new T.Color(b==='island'?'#1f604c':'#2b3e60'),ice=new T.Color('#dfe6ee')
-    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-      const x=(i-cols/2)*2.8,z=-173-j*4.4
-      const crest=19+3*Math.sin(x*.056+phase)+1.4*Math.cos(x*.113)
-      const u=x+Math.cos(j*.34+phase)*3+j*.58
-      const slope=1-Math.abs(j-crest)/14
-      const ridge=52+10*Math.sin(u*.055+phase)+6*Math.sin(u*.13)+4*Math.sin(u*.32+phase)
-      const y=(ridge*Math.max(0,slope)+rng()*3+3*Math.sin(u*.25+j*.3))-3
-      xyz.push(x,y,z)
-      const snow=Math.max(0,Math.min(1,(y-48-5*Math.sin(x*.37)-rng()*5)*.18))
-      colors.push(...base.clone().lerp(ice,snow).toArray())
-      const n=j*(cols+1)+i
-      if(i&&j)indices.push(n-cols-2,n-cols-1,n-1,n-1,n-cols-1,n)
-    }
-    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    geo.setIndex(indices)
-    root.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})))
+  if(id==='AK')chugach(root,sky,time,{put,box,beam})
+  else{
+    ridgelines(root,team,sky)
+    streetscape(root,team,site,sky,{box,beam,cylinder,put})
+    buildSkyline(team,{box,beam,cylinder,put,night,sunset})
   }
   if(id==='HI')volcano(root,night)
   if(id==='NY')newYork(root,{box,put,cylinder,beam,night})
-  buildSkyline(team,{box,beam,cylinder,put,night,sunset,city,site})
   for(let i=0;i<185;i++){
     const a=rng()*2.2-1.1,[x,z]=direction(a,143+rng()*23)
     const h=5+rng()*13
+    if(water&&z< -140)continue
+    if(id==='AK'&&z<-113&&x>26&&x<61)continue
     if(id==='VA'&&z<-113&&x>-74&&x<65)continue
     if(site.width&&Math.abs(x-site.x)<site.width*.44&&z< -109)continue
     if([screen,...ads].some(({point,w,y})=>{
@@ -644,18 +610,20 @@ export function ballpark(team,time){
       if(!row)put('leaf',j%2?'#426a37':'#315431',x,12.86+grove(),z+4,4,3.8,4,grove()*3)
     }
   }
-  pavilion(team,id==='VA'?cf:cf+17,{box,cylinder,beam,put,night})
+  if(id==='VA')chapel(cf,{box,beam,put,night})
   function ridge(profile,palette,snow){
     const points=[],tints=[],triangles=[],rng=random(team.seed+873)
-    const rows=15,cols=104
+    const rows=30,cols=208
     for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-      const u=i/8,k=Math.min(profile.length-2,Math.floor(u)),f=u-k
+      const u=i/16,k=Math.min(profile.length-2,Math.floor(u)),f=u-k
       const peak=profile[k]+(profile[k+1]-profile[k])*f
-      const v=j/rows,fold=Math.sin(i*.9+.6*v)+Math.sin(i*.31+v)*2
-      const h=peak*(1-v**1.18)+fold*(.65+v)+rng()*.85-1
-      points.push(site.x+(i-cols/2)*.72*(1+v*.19),h,site.z-13+v*22+fold)
-      const tone=new T.Color(palette[Math.min(2,Math.floor(v*3))])
-      if(snow)tone.lerp(new T.Color('#ecf4ff'),Math.max(0,Math.min(1,(h-32+fold)*.114)))
+      const v=j/rows,r=i+v*7*Math.sin(i*.078),fold=Math.sin(r*.46+v)+Math.sin(r*.155+v)*2
+      const h=peak*(1-v**1.3)+fold*(.44+v)+rng()*.8-1
+      points.push(site.x+(i-cols/2)*.383*(1+v*.32),h,site.z-19+v*26+fold)
+      const strata=.5+.5*Math.sin(h*1.2+Math.sin(i*.16))
+      const tone=new T.Color(palette[0]).lerp(new T.Color(palette[1]),strata*.52)
+      tone.lerp(new T.Color(palette[2]),v**1.5)
+      if(snow)tone.lerp(new T.Color('#ecf4ff'),Math.max(0,Math.min(1,(h-33+fold+rng()*4)*.146)))
       tints.push(...tone.multiplyScalar(.94+rng()*.14).toArray())
       const a=j*(cols+1)+i
       if(i&&j)triangles.push(a-1,a-cols-2,a,a,a-cols-2,a-cols-1)
@@ -666,12 +634,19 @@ export function ballpark(team,time){
     mesh.setIndex(triangles);mesh.computeVertexNormals()
     root.add(new T.Mesh(mesh,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true,flatShading:true})))
   }
-  cityModel(site,{box,beam,cylinder,put,night,ridge,sign:(x,y,z,w,h,canvas)=>{
+  // Fit tall silhouettes to the upper edge of the plate camera. Apply one
+  // uniform transform to the whole model including its signs and trim.
+  const fit=site.fit??1
+  const anchored=new T.Matrix4().makeScale(fit,fit,fit)
+  anchored.setPosition(site.x*(1-fit),0,site.z*(1-fit))
+  const offsets=new Map(Array.from(batches,([key,items])=>[key,items.length]))
+  if(id!=='AK')cityModel(site,{box,beam,cylinder,put,night,ridge,sign:(x,y,z,w,h,canvas)=>{
     const texture=new T.CanvasTexture(canvas)
     texture.colorSpace=T.SRGBColorSpace
-    sign(x,y,z,w,h,0,texture,true)
+    sign(site.x+(x-site.x)*fit,y*fit,site.z+(z-site.z)*fit,w*fit,h*fit,0,texture,true)
   }})
   for(const [shape,batch] of batches){
+    if(fit<1)for(let i=offsets.get(shape)??0;i<batch.length;i++)batch[i][0].premultiply(anchored)
     const leaves=shape==='leaf'||shape==='needle'
     const lamps=shape==='festival'
     const mesh=new T.InstancedMesh(lamps?shapes.lit:shapes[shape],leaves?foliage(wind):shape==='lit'||lamps?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)

@@ -1,61 +1,66 @@
+import {crossings} from './riverfront.js'
+
 // Landmark studies sized for the outfield sightline, not geographic scale.
-// name, high point, framing width, companion across the scoreboard.
+// Name, high point and framing width.
 const places={
-  AL:['Sloss Furnaces',41,47,'tank'],
+  AL:['Sloss Furnaces',41,47],
   AK:['Chugach Mountains',44,65],
-  AZ:['Camelback Mountain',38,68,'balloons'],
-  AR:['Junction Bridge',41,58,'mill'],
+  AZ:['Camelback Mountain',38,68],
+  AR:['Junction Bridge',41,58],
   CA:['California Tower · Balboa Park',44,38],
   CO:['Colorado State Capitol',43,48],
-  CT:['Connecticut State Capitol',43,46,'mill'],
-  DE:['Rockford Tower',36,32,'cranes'],
-  FL:['Plant Hall',43,58,'span'],
-  GA:['Bank of America Plaza',58,36,'wheel'],
-  HI:['Diamond Head',37,72,'sails'],
-  ID:['Boise Depot',38,50,'grove'],
-  IL:['Willis Tower',64,42,'wheel'],
-  IN:['Soldiers and Sailors Monument',46,34,'pylon'],
-  IA:['Iowa State Capitol',42,55,'grain'],
-  KS:['Exploration Place',31,56,'mills'],
-  KY:['Churchill Downs · Twin Spires',42,53,'truss'],
-  LA:['St. Louis Cathedral',44,44,'steamer'],
-  ME:['Portland Head Light',35,44,'sails'],
-  MD:['Inner Harbor Power Plant',43,54,'cranes'],
-  MA:['Custom House Tower',49,35,'span'],
-  MI:['Renaissance Center',54,48,'span'],
-  MN:['Foshay Tower',48,33,'span'],
-  MS:['Mississippi State Capitol',41,49,'grove'],
-  MO:['Gateway Arch',52,61,'steps'],
-  MT:['Bridger Range',47,68,'grove'],
-  NE:['Bob Kerrey Pedestrian Bridge',42,58,'grain'],
-  NV:['Sphere · Las Vegas',43,49,'pyramid'],
-  NH:['Amoskeag Millyard',38,54,'grove'],
-  NJ:['Cathedral Basilica of the Sacred Heart',42,39,'cranes'],
-  NM:['Sandia Mountains · Balloon Fiesta',48,63,'mesa'],
+  CT:['Connecticut State Capitol',43,46],
+  DE:['Rockford Tower',36,32],
+  FL:['Plant Hall',43,58],
+  GA:['Bank of America Plaza',58,36],
+  HI:['Diamond Head',37,72],
+  ID:['Boise Depot',38,50],
+  IL:['Willis Tower',64,42],
+  IN:['Soldiers and Sailors Monument',46,34],
+  IA:['Iowa State Capitol',42,55],
+  KS:['Exploration Place',31,56],
+  KY:['Churchill Downs · Twin Spires',42,53],
+  LA:['St. Louis Cathedral',44,44],
+  ME:['Portland Head Light',35,44],
+  MD:['Inner Harbor Power Plant',43,54],
+  MA:['Custom House Tower',49,35],
+  MI:['Renaissance Center',54,48],
+  MN:['Foshay Tower',48,33],
+  MS:['Mississippi State Capitol',41,49],
+  MO:['Gateway Arch',52,61],
+  MT:['Bridger Range',47,68],
+  NE:['Bob Kerrey Pedestrian Bridge',42,58],
+  NV:['Sphere · Las Vegas',43,49],
+  NH:['Amoskeag Millyard',38,54],
+  NJ:['Cathedral Basilica of the Sacred Heart',42,39],
+  NM:['Sandia Mountains · Balloon Fiesta',48,63],
   NY:['Buffalo City Hall',49,39],
-  NC:['Bank of America Corporate Center',57,39,'grove'],
-  ND:['Fargo Theatre',36,40,'grain'],
-  OH:['Roebling Suspension Bridge',42,62,'steamer'],
-  OK:['Boston Avenue Church',46,40,'derrick'],
-  OR:['St. Johns Bridge',43,59,'peak'],
-  PA:['Roberto Clemente Bridge',38,63,'steps'],
-  RI:['Rhode Island State House',42,49,'sails'],
-  SC:['Arthur Ravenel Jr. Bridge',46,65,'sails'],
-  SD:['Hotel Alex Johnson',37,44,'grove'],
-  TN:['AT&T Building · Nashville',55,42,'truss'],
-  TX:['Texas State Capitol',44,48,'glass'],
-  UT:['Utah State Capitol',43,47,'peak'],
-  VT:['Burlington Breakwater North Light',31,40,'grove'],
-  WA:['Space Needle',54,42,'peak'],
-  WV:['West Virginia State Capitol',43,52,'grove'],
-  WI:['Quadracci Pavilion · Milwaukee Art Museum',40,62,'mill'],
-  WY:['Cheyenne Depot',39,49,'grain']
+  NC:['Bank of America Corporate Center',57,39],
+  ND:['Fargo Theatre',36,40],
+  OH:['Roebling Suspension Bridge',42,62],
+  OK:['Boston Avenue Church',46,40],
+  OR:['St. Johns Bridge',43,59],
+  PA:['Roberto Clemente Bridge',38,63],
+  RI:['Rhode Island State House',42,49],
+  SC:['Arthur Ravenel Jr. Bridge',46,65],
+  SD:['Hotel Alex Johnson',37,44],
+  TN:['AT&T Building · Nashville',55,42],
+  TX:['Texas State Capitol',44,48],
+  UT:['Utah State Capitol',43,47],
+  VT:['Burlington Breakwater North Light',31,40],
+  WA:['Space Needle',54,42],
+  WV:['West Virginia State Capitol',43,52],
+  WI:['Quadracci Pavilion · Milwaukee Art Museum',40,62],
+  WY:['Cheyenne Depot',39,49]
 }
 export function cityView(team,cf,side){
   if(team.id==='VA')return {name:'University Grounds',style:'grounds',x:0,z:-145,top:43}
-  const [name,top,width,companion]=places[team.id]
-  const x=-side*(companion?43:78)
-  return {id:team.id,name,top,width,companion,x,z:-cf-32,style:'landmark'}
+  const [name,top,width]=places[team.id]
+  const x=-side*(team.id==='NY'?78:team.id==='CA'?48:43)
+  const bridge=crossings.has(team.id)
+  const depth=cf+(bridge?41:32)
+  const fit=bridge||['AK','AZ','MT','NM','HI'].includes(team.id)?1:Math.min(1,depth*.244/top)
+  return {id:team.id,name,top,width,x,z:-depth,fit,style:'landmark'}
 }
 export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
   if(site.style==='grounds')return
@@ -146,21 +151,51 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       }else if(id==='TX'||id==='CO')block(facade,k*15,h+2.3,7,10,1,3)
     }
     cupola(0,h+.87,w,top-h-1,cap)
+    if(night){
+      for(let j=-6;j<=6;j++){
+        const a=j*.215
+        light(w*.48*Math.sin(a),h+4.6,.62,2,w*.48*Math.cos(a),'#ffe2a0')
+      }
+    }
     if(id==='MS')for(const k of pair)L(gold,0,top,k*1.7,top+.67,.48)
     if(id==='WV')for(let i=0;i<9;i++)R(i%2?blue:gold,0,h+3+i*.5,14.05,.27)
     return
   }
-  if(['AR','NE','OH','OR','PA','SC'].includes(id)){
-    const color=({AR:'#4b6059',NE:marble,OH:'#98a2ae',OR:'#41826c',PA:'#f3bd28',SC:'#dfe4e7'})[id]
+  if(crossings.has(id)){
+    const color=({AR:'#4b6059',NE:marble,OH:'#7991a5',OR:'#187457',PA:'#f3bd28',SC:'#a6b6c0'})[id]
+    const lamps=({AR:'#ffc165',NE:'#88eafa',OH:'#9ccfff',OR:'#69e5bb',PA:'#ffd660',SC:'#d8ecff'})[id]
     const deck=19,span=id==='SC'?15:13
+    const curve=a=>id==='NE'?Math.sin(a*.12)*4:0
     for(let j=-30;j<30;j++){
-      const curve=a=>id==='NE'?Math.sin(a*.12)*4:0
       B(slate,j+.5,deck,1.06,1.14,4,curve(j))
-      light(j+.5,deck+.59,1,.18,curve(j)+2.1,night?gold:color)
+      light(j+.5,deck+.59,1,.18,curve(j)+2.1,night?lamps:color)
     }
     for(const s of pair){
       const u=span*s
-      B(steel,u,9,3.7,18.9,6)
+      if(night)light(u,top+.24,.77,.64,1,lamps)
+      const landing=curve(30*s)
+      B(steel,u,9,3.7,18.9,6,curve(u))
+      for(const k of pair){
+        L(color,30*s,19,50*s,12.8,1.12,landing+1.65*k)
+        L(steel,30*s,20.5,50*s,14.3,.22,landing+1.88*k)
+      }
+      box(slate,x+40*s,15.9,z+landing,21.1,1.12,4,0,0,-s*.301)
+      B(stone,51*s,6.36,6,12.72,6,landing)
+      B(steel,35*s,8.7,2.4,17.4,5,landing)
+      for(let j=0;j<=48;j+=4){
+        const y=19.5-.31*Math.max(0,j-30)
+        const v=curve(Math.min(30,j)*s)+1.93
+        R(steel,j*s,y+.61,.16,1.27,v)
+        if(j%8===0){
+          R(ink,j*s,y+1.66,.17,3.32,v)
+          light(j*s,y+3.39,.66,.48,v,night?'#ffcf81':marble)
+        }
+      }
+      if(id==='AR'){
+        B(ink,u,35,3.4,5,4)
+        B(steel,u,41.4,5,.79,5)
+        for(const k of pair)R(steel,u+k*1.85,40.7,1.12,2.7)
+      }
       if(id==='SC'){
         for(const k of pair){
           L(color,u-4,31,u,top,1.12,k*1.8)
@@ -173,7 +208,7 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
         for(let j=0;j<5;j++)for(const k of pair)L(steel,u+2*k,19+j*4,u-2*k,23+j*4,.43,2.62)
         B(color,u,40,6,2,6)
       }else if(id==='NE'){
-        L(steel,u,18,u-s,top,1.4,4*s,-3*s)
+        L(steel,u,18,u-s,top,1.4,curve(u),-3*s)
       }else{
         for(const k of pair){
           B(color,u+k*1.52,top/2,1.5,top,5)
@@ -186,7 +221,10 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       for(let j=1;j<=12;j++){
         const f=j/13
         if(id==='NE'||id==='SC'){
-          for(const k of pair)L(color,u-(id==='NE'?s:0),top-j*.41,u+k*f*span,19.5,.14,id==='NE'?-2*s:1,1)
+          for(const k of pair){
+            const end=u+k*f*span
+            L(color,u-(id==='NE'?s:0),top-j*.41,end,19.5,.17,id==='NE'?(-3+.124*j)*s:1,curve(end)+1)
+          }
         }else if(id!=='AR'){
           for(const k of pair){
             const cable=t=>21+(top-22)*(1-t)**2
@@ -224,12 +262,12 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       for(let j=0;j<3;j++)L(shade[(i+j)%3],u,h*.91,u-4+j*3,10,.58,-3,6)
     }
     if(red)for(let i=-2;i<=2;i++){
-      const u=i*9,h=15+i%2
+      const u=i*9,h=18+i%2
       R('#4c7449',u,h/2,1.1,h,9)
-      for(const k of pair){L('#4c7449',u,9,u+k*1.8,10,.76,9);R('#4c7449',u+k*1.8,11,.82,2.65,9)}
+      for(const k of pair){L('#4c7449',u,13,u+k*1.8,14,.76,9);R('#4c7449',u+k*1.8,15,.82,2.65,9)}
     }
     if(fiesta)for(let i=0;i<4;i++){
-      const u=(i-1.5)*11,y=[36,45,39,42][i],color=[brick,gold,copper,blue][i]
+      const u=(i-1.5)*11,y=[35,37,33,36][i],color=[brick,gold,copper,blue][i]
       O(color,u,y,8,9,8);R(stone,u,y,8.1,.98,8);B(brick,u,y-6,2,1.4,2,8)
       for(const k of pair)L(ink,u+k,y-6,u+2*k,y-3.4,.16,8)
     }
@@ -240,6 +278,11 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       for(const i of [0,-2,2,-1,1]){
         const u=i*8,h=i?37:53,v=i===0?0:Math.abs(i)===1?8:-7
         R('#244968',u,h/2,i?10:14,h,v)
+        if(night)for(let k=-4;k<=4;k++){
+          const a=k*.314,r=i?5.12:7.12
+          for(let j=15;j<h-2;j+=2.6)if(Math.sin(j*3+k*2+i)>.2)
+            light(u+r*Math.sin(a),j,.73,1.4,v+r*Math.cos(a),'#98dfff')
+        }
         for(let j=12;j<h;j+=2.6)R(steel,u,j,i?10.1:14.1,.41,v)
         R(marble,u,h,i?10:14,.58,v)
         R(blue,u,h-1.6,i?10.2:14.2,2,v)
@@ -319,6 +362,11 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
     const height=hotel?29:theater?24:depot?17:20
     block(material,0,height,site.width-8,12,0,13)
     if(theater){
+      for(const k of pair){
+        block(k===1?brick:'#a37e5b',k*24,20,16,12,-1,5)
+        B(ink,k*24,15.3,16,.55,3,6)
+        light(k*24,15.12,15,.4,7.6,k===1?'#eca747':'#7bdcdb')
+      }
       for(let u=-12;u<=12;u+=6)arc(stone,u,20,2.2,2.8,.47,6.26)
       B('#953022',0,26,5,21,3,8)
       for(const k of pair)light(k*2.34,26,.2,20.8,9.64,gold)
@@ -356,7 +404,15 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       O('#437492',-10,21,11,10);R(gold,-10,26,.3,3)
     }else S(roof,0,body+8.73,12,4.14)
     if(id==='WY')for(let j=-7;j<=7;j++)arc(stone,j*2.8,13,1.22,2,.34,6.15)
-    if(id==='NH')R(brick,-17,17,3.2,34)
+    if(id==='NH'){
+      R(brick,-17,17,3.2,34)
+      for(const k of pair){
+        block('#944934',k*35,19,25,10,-3,10,8)
+        B(ink,k*35,19.5,27,.68,11,-3)
+        block(brick,k*42,22,5,6,-2,2)
+      }
+    }
+    if(id==='ID')for(let i=-6;i<=6;i++)arc(stone,i*3,12.5,1.28,2.16,.45,6.27)
     return
   }
   if(['KY','FL','LA','NJ'].includes(id)){
@@ -370,10 +426,16 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       const height=florid?28+4*(i%2):church?(i===1?31:26):28
       if(florid){
         R(brick,u,height/2,3.62,height,2)
-        R(stone,u,height-1,4.54,2,2)
-        O('#aabcc7',u,height+2.3,5.9,5.33,2)
-        S(steel,u,height+5.42,2.86,4,2)
-        R(gold,u,height+8,.17,2.75,2)
+        R(stone,u,height-1,4.32,1.12,2)
+        for(let j=0;j<6;j++){
+          const a=j*Math.PI/3
+          R(stone,u+1.39*Math.sin(a),height+1, .22,3,2+1.39*Math.cos(a))
+        }
+        R('#aec3cd',u,height+2.58,3.98,.52,2)
+        O('#90a7af',u,height+3.67,4.35,3.3,2)
+        S(steel,u,height+5.74,2.96,4.4,2)
+        R(gold,u,height+8.4,.16,2.82,2)
+        arc(gold,u,height+10,.54,.57,.19,2)
       }else if(id==='NJ'&&i!==1){
         block('#928c82',u,38,8,10,3,3)
         for(const k of pair){
@@ -393,6 +455,17 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       put('pediment',stone,x,21,z+7.6,19,13,6)
       put('round',blue,x,24,z+7.8,10,.61,10,0,Math.PI/2)
       for(let i=0;i<12;i++)L(stone,0,24,5*Math.sin(i*.524),24+5*Math.cos(i*.524),.24,8.2)
+    }
+    if(florid){
+      for(let j=-9;j<=9;j++){
+        R(stone,j*2.58,16,.28,5,6.65)
+        if(j!==9)arc(stone,j*2.58+1.29,18.5,1.23,1.35,.28,6.65)
+      }
+      for(let j=-2;j<2;j++){
+        const u=5.5+j*11
+        O('#8c9da7',u,21.42,9.8,8)
+        R(stone,u,21,10.42,.72)
+      }
     }
     if(id==='LA')clock(0,27,2.48,7.2)
     if(id==='KY')for(let j=-11;j<=11;j++)R(marble,j*2,19,.45,7,7)
@@ -430,6 +503,7 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       }
     }
     if(wings)L(marble,0,13,0,43,1.17,7,-8)
+    if(night)light(0,16,38,.62,7.04,wings?'#89e4ff':'#ffb663')
   }else if(id==='NV'){
     O('#37347c',0,26,35,35)
     for(let i=-14;i<=14;i++){
@@ -447,8 +521,31 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
     B(stone,0,40,7,.88,7)
     R(copper,0,43,1.4,6);O(copper,0,46,1.5,1.56)
     L(copper,0,43,2.4,45,.56)
+    S(copper,0,42.5,3.5,4.7)
+    L(copper,0,44,-1.87,47,.6)
+    R(copper,-1.87,47,.27,2)
+    O(gold,-1.87,48.4,.83,1.31)
+    for(const k of pair){
+      B(steel,k*3.7,21,1.8,5.6,2,2.5)
+      O(steel,k*3.7,24,1.73,2,2.5)
+      L(steel,k*3.7,23,k*6,21,.73,2.5)
+      B(stone,k*6,18,3.2,3.1,5)
+      L(ink,k*2.6,19,k*2.2,39,.21,3.5,2.34)
+    }
   }else if(id==='DE'){
-    R('#908a7e',0,16,15,32)
+    R('#756e62',0,16,15,32)
+    for(let j=0;j<12;j++){
+      const a=j*.13
+      R(j%2?'#908775':'#877c70',0,11.7+j,15.22,.93)
+      for(let n=-3;n<=3;n++){
+        const t=n*.39+a%.39
+        B((n+j)%3?'#9f9583':'#756f67',7.48*Math.sin(t),11.7+j,2.92,.95,.55,7.48*Math.cos(t),t)
+      }
+    }
+    for(const k of pair){
+      B(ink,k*2.6,20,1.48,4,.5,7.33,k*.27)
+      arc(stone,k*2.6,22,.81,.84,.29,7.33)
+    }
     for(let i=0;i<15;i++){
       const a=i*Math.PI/7.5
       R(stone,7.36*Math.sin(a),28,1.26,6,7.36*Math.cos(a))
@@ -466,6 +563,19 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
     for(const k of pair)R(ink,k*2,y+2,.26,3.45,.53)
     S(ink,0,y+4.62,6.43,3.19)
     light(0,y+2,2.8,1.84,2.2,'#fff9c7')
-    if(coast){block(marble,11,16,13,8,0,4);S(brick,11,18,17,4)}
+    for(let i=0;i<15;i++){
+      const a=i*.419
+      R(ink,3.31*Math.sin(a),y+.68,.127,1.36,3.31*Math.cos(a))
+    }
+    R(ink,0,y+1.21,7,.18)
+    if(coast){
+      block(marble,12,16,15,8,0,5)
+      for(const k of pair){
+        put('box',brick,x+12,17.5,z+2.15*k,16,.46,5.44,0,k*.62)
+        B(brick,12+k*4.8,19,1.16,4,1.2)
+        put('pediment',marble,x+12+k*3.36,16,z+4.35,4.3,3,4)
+        B(slate,12+k*3.36,17,1.3,1.35,.1,4.44)
+      }
+    }
   }
 }

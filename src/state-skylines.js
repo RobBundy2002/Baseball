@@ -5,7 +5,7 @@ import * as T from 'three'
 export function volcano(root,night){
   const core=root.userData.caldera=new T.Mesh(new T.SphereGeometry(1,32,12),
     new T.MeshBasicMaterial({color:0xff5610,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
-  core.scale.set(24,7,16);core.position.set(23,75,-268);core.visible=false;root.add(core)
+  core.scale.set(24,7,16);core.position.set(23,65,-268);core.visible=false;root.add(core)
   const xyz=[],colors=[],indices=[],n=144
   const rings=[[146,-6,0x204e42],[119,8,0x275843],[88,22,0x294e3e],
     [65,36,0x3a5043],[46,51,0x524947],[32,66,0x514140],[23,76,0x493536],
@@ -15,7 +15,7 @@ export function volcano(root,night){
     const ridge=Math.cos(17*b)*.45+Math.cos(33*b)*.35+Math.sin(7*b)
     const radius=r*(1+.043*ridge+.061*Math.sin(a*3))
     const height=h+Math.min(1,r/16)*(ridge*1.52+Math.sin(4*a)*1.1)
-    xyz.push(23+radius*Math.sin(a),height,-268+.64*radius*Math.cos(a))
+    xyz.push(23+radius*Math.sin(a),height*.86,-268+.64*radius*Math.cos(a))
     const color=new T.Color(tint).multiplyScalar(.91+ridge*.125)
     if(j>=3&&j<=7&&Math.cos(17*b)>.91&&Math.sin(a*5+.9)>.48)
       color.lerp(new T.Color('#ff661d'),(night?1:.64)*(j-2)/5)
@@ -33,23 +33,25 @@ export function volcano(root,night){
 // Buffalo City Hall stays in left. The two downstate silhouettes form a
 // statewide panorama in the gaps on either side of the main board.
 export function newYork(root,{box,put,beam,cylinder,night}){
-  const x=48,z=-181
+  const x=54,z=-175
+  // The pedestal and lower stories sit behind the seating bowl.
+  const lower=16
   const stone='#cabda5',steel='#5c6977',glass=night?'#ffdb91':'#334e66'
-  for(const [base,top,w] of [[0,25,27],[25,33,21],[33,58,15],[58,65,12],[65,68,9]]){
-    const y=(base+top)/2,h=top-base
+  for(const [base,top,w] of [[0,16,27],[16,21,21],[21,39,15],[39,44,12],[44,47,9]]){
+    const y=(base+top)/2-lower,h=top-base
     box(stone,x,y,z,w,h,w*.8)
     for(let i=-Math.floor(w/3.5);i<=Math.floor(w/3.5);i++){
       box(steel,x+i*1.44,y,z+w*.4+.04,.91,h-.4,.16)
       for(let j=base+1;j<top;j+=1.86){
-        if(!night||Math.cos(i*5+j*4)<.35)put('lit',glass,x+i*1.44,j,z+w*.4+.17,.67,1.12,.18)
+        if(!night||Math.cos(i*5+j*4)<.35)put('lit',glass,x+i*1.44,j-lower,z+w*.4+.17,.67,1.12,.18)
       }
     }
-    box(steel,x,top,z,w+.48,.5,w*.84)
+    box(steel,x,top-lower,z,w+.48,.5,w*.84)
   }
-  for(const [y,h,w] of [[70,5,6],[75,6,3.2],[81,7,1.5],[87,6,.48]])cylinder(stone,x,y,z,w,h)
-  put('globe','#ed503b',x,90,z,.87,.87,.87)
-  const X=-36,Z=-160,patina='#60ad99',dark='#357970',pale='#a1d1b1'
-  const P=(x,y,z=0)=>[X+x,y,Z+z]
+  for(const [y,h,w] of [[48,3,6],[51,4,3.2],[54,4,1.5],[57,4,.48]])cylinder(stone,x,y-lower,z,w,h)
+  put('globe','#ed503b',x,59-lower,z,.87,.87,.87)
+  const X=-40,Z=-173,patina='#60ad99',dark='#357970',pale='#a1d1b1'
+  const P=(x,y,z=0)=>[X+x,y-19,Z+z]
   for(const [base,h,w] of [[0,14,21],[14,2,17],[16,7,14],[23,1.5,16],[24.5,2,12]]){
     box('#b79e7b',...P(0,base+h/2),w,h,w)
     box('#dfcbaa',...P(0,base+h),w+.5,.42,w+.5)

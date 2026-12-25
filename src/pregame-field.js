@@ -13,11 +13,11 @@ function onLine(side,i){
   const lane=4.32+i*.93
   return v((side?1:-1)*(lane+.48),.012,-lane+.48)
 }
-function lineup(view,g,side,i,featured){
-  if(side&&i<10)featured=true
-  const key='finish|anthem'+side+'-'+i+(featured?'star':'')
+// Keep each uniform and face consistent as the anthem camera pans.
+function lineup(view,g,side,i){
+  const key='finish|anthem'+side+'-'+i
   if(!view.models.has(key)){
-    const model=player(g.teams[side],!!side,'lineup',g.players[side][i],featured)
+    const model=player(g.teams[side],!!side,'lineup',g.players[side][i],true)
     view.models.set(key,model);view.crew.add(model.root)
   }
   return view.models.get(key)
@@ -48,7 +48,7 @@ function introductions(view,g,c){
   for(let j=0;j<=10;j++){
     const coach=j===10,star=coach?part==='manager':j===i
     if(side&&!coach&&positionAt(g.teams[side],j)!=='DH')continue
-    const actor=coach?manager(view,g,side):lineup(view,g,side,j,star)
+    const actor=coach?manager(view,g,side):lineup(view,g,side,j)
     const {root}=actor
     root.visible=true
     const offset=side?(coach?-.85:1.14):(j-5)*1.36
@@ -79,7 +79,7 @@ function clearLines(view,g,t){
       const speed=5.9*Math.min(1,age/.45)
       const meters=age<.45?age*speed/2:5.9*(age-.225)
       if(meters>d+2.92)continue
-      const actor=lineup(view,g,side,i,false)
+      const actor=lineup(view,g,side,i)
       const pos=actor.root.position
       actor.root.visible=true
       if(meters<=d)pos.copy(start).lerp(door,meters/d)
@@ -154,7 +154,7 @@ export function pregameField(view,g,c){
   if(anthem&&t>=flyoverAt&&t<flyoverAt+9)return flyover(view,t-flyoverAt)
   const slot=anthem?2+1.6*(t%6):c.i??0
   for(let club=0;club<2;club++)for(let i=0;i<g.players[club].length;i++){
-    const model=lineup(view,g,club,i,side===club&&Math.abs(slot-i)<(anthem?1.55:.5)),root=model.root
+    const model=lineup(view,g,club,i),root=model.root
     root.visible=true;root.scale.setScalar(1)
     root.position.copy(onLine(club,i))
     const salute=anthem?smooth((t-i*.024-club*.12)/2)*(1-smooth((t-anthemLength+1.52)/1.36)):0

@@ -1580,7 +1580,10 @@ async function boot(){
       $('#lobby-status').textContent='Select Join lobby to accept this invite.'
     }else if(club){
       clearTimeout(parkTimer);overlay='tour'
-      openTour(ui,view,club,opts.time,mainMenu,search.get('view')==='downtown'?13:club.id==='VA'?6:0)
+      const angle=new Map([['downtown',13],['skyline',1],['landmark',11]]).get(search.get('view'))
+      const light=['golden','day','night'].indexOf(search.get('light'))
+      const aurora=club.id==='AK'&&angle!==13
+      openTour(ui,view,club,light>=0?light:aurora?2:opts.time,mainMenu,angle??(aurora?1:club.id==='VA'?6:0))
     }else mainMenu(true)
     view.render(null,performance.now()*.001,0)
     requestAnimationFrame(frame)

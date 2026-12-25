@@ -1,3 +1,4 @@
+import {waterfront} from './riverfront.js'
 import {district} from './data/districts.js'
 import {design,classic,harbor,fence} from './data/parks.js'
 import {flagShot} from './colors.js'
@@ -27,9 +28,13 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
     const {w,y,point}=screen
     return frame(point(slide*10,y-3,63),point(0,y),45,62)
   }
-  if(angle===1&&site?.id==='NY')return frame([slide*6,13,3],[0,32,-139],39,54)
+  if(angle===1&&team.id==='AK')return frame([slide*6,13,3],[0,25,-133],38,54)
+  if(angle===11&&team.id==='AK')return frame([slide*14,42,-134],[31+slide*16,50,-274],33,49)
+  if(angle===1&&site?.id==='NY')return frame([slide*6,24,3],[0,21,-139],35,55)
   if(angle===1&&site?.id==='HI')return frame([slide*6,16,1],[0,21,-138],35,54)
-  if(angle===1)return frame([slide*6,12,-4],[0,17,-126],31,42)
+  if(angle===1&&waterfront(team.id))return frame([slide*9,48,6],[0,16,-159],36,55)
+  if(angle===1&&team.id==='VA')return frame([slide*5,16,-4],[0,21,-133],31,45)
+  if(angle===1)return frame([slide*7,24,4],[0,21,-145],35,54)
   if(angle===2){
     const {P}=dugouts.find(b=>b.side===1&&b.panel===5)
     return frame(P(-10+slide*2,1.8,-6.9),P(-2,1.48,1.45),34)
@@ -40,9 +45,9 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
   }
   if(angle===11&&site?.style==='grounds')return frame([slide*3,22,-18],[0,21,-150],34,56)
   if(angle===11&&site){
-    const y=(site.top+12)*.5
+    const y=(site.top*(site.fit??1)+12)*.5
     const range=52+site.width*.21
-    const fov=2*Math.atan(Math.max((site.top-5)*.6,site.width*.61/aspect)/range)*180/Math.PI
+    const fov=2*Math.atan(Math.max((site.top*(site.fit??1)-5)*.6,site.width*.61/aspect)/range)*180/Math.PI
     return frame([site.x*1.06+slide*8,y+11,site.z+range],[site.x,y,site.z],fov,fov)
   }
   if(angle===10)return flagShot(screen,t,aspect)

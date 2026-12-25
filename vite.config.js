@@ -12,6 +12,7 @@ const privateRoster = {
     const {base, server: {host}} = server.config
     const files = new Map([
       [base + 'local-roster.json', 'roster.json'],
+      [base + 'local-models.json', 'models.json'],
       [base + 'local-announcer.json', 'announcer.json']
     ])
     server.middlewares.use(async (req, res, next) => {

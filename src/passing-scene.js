@@ -1,14 +1,23 @@
 import * as T from 'three'
+import {streetZ,roadLevel} from './riverfront.js'
 
 // One draw for distant moving silhouettes. Keep their paths behind the bowl.
-export function passingScene(root,water,seed,id){
-  const parts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),112)
+export function passingScene(root,water,seed,id,site){
+  const parts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),128)
   const obj=new T.Object3D()
   parts.frustumCulled=false;root.add(parts)
   const piece=(color,x,y,z,w,h,d,bank=0)=>{
     obj.position.set(x,y,z);obj.rotation.z=bank;obj.scale.set(w,h,d);obj.updateMatrix()
     parts.setColorAt(parts.count,new T.Color(color))
     parts.setMatrixAt(parts.count++,obj.matrix)
+  }
+  const rail=['CO','GA','IN','AL','WY','ID','ND','IA','NJ'].includes(id)
+  const bridge=['OH','OR','PA','SC'].includes(id)
+  const car=(x,y,z,side,i,grade=0)=>{
+    piece(['#9d4430','#dae0da','#386584','#e6bd53'][i%4],x,y+.63,z,4.3,1.06,1.65,grade)
+    piece('#304153',x,y+1.37,z,2.41,.56,1.53,grade)
+    piece('#ffe6ad',x+side*2.1,y+.65+side*grade*2,z+.83,.4,.32,.23)
+    piece('#d53123',x-side*2.1,y+.65-side*grade*2,z+.83,.35,.31,.22)
   }
   return (t,economy)=>{
     parts.visible=!economy
@@ -24,31 +33,52 @@ export function passingScene(root,water,seed,id){
       const a=.46*Math.sin(clock*5.4+i)
       for(const side of [-1,1])piece('#343d45',((clock*4.3)%555-272)-i*2+side*.38,y,-198+(i%2)*i,.84,.105,.25,a*side)
     }
-    if(!water)piece('#485564',0,6,-208,440,1,11)
-    for(let i=0;i<(water?3:7);i++){
-      const side=i%2?1:-1
-      const x=side*((clock*(water?2.2:11)+i*53)%394-197),z=-208+side*2
-      if(water){
-        piece('#d9e7f1',x,0,z,10,1.8,4)
-        piece('#536575',x,1.6,z,4,1.44,3)
-        piece('#f5efeb',x,5.2,z,.27,10,.23)
-        piece('#eff1df',x+side*1.54,6,z,2.92,6,.23)
-      }else{
-        piece(i%3?'#dbe2d9':'#884335',x,7.28,z,4.51,1.19,1.8)
-        piece('#304153',x,7.96,z,2.48,.6,1.62)
-        piece('#ffe6ad',x+side*2.1,7.21,z+.92,.4,.3,.3)
+    if(water){
+      for(let i=0;i<3;i++){
+        const side=i%2?1:-1,x=side*((clock*2.2+i*129)%394-197),z=-197-i*10
+        piece('#d9e7f1',x,.68,z,10,1.8,4)
+        piece('#536575',x,1.98,z,4,1.44,3)
+        if(i===1&&['LA','MO','OH','TN'].includes(id)){
+          // White galleries, paired stacks and a red stern wheel.
+          piece('#ac4430',x,1.3,z,20,1.5,5)
+          for(let j=0;j<2;j++){
+            piece('#fff1cc',x,j*2.72+2,z,19-j*2,.52,5)
+            piece('#f5e6cd',x,j*2.72+3.36,z,16-j*2,2.36,4)
+            for(let k=-3;k<=3;k++)piece('#344759',x+k*2,j*2.72+3.41,z+2.1,1.28,1.33,.2)
+          }
+          piece('#933731',x,6.92,z,16,.44,5)
+          for(const k of [-1,1])piece('#263240',x+k*4,9.24,z,.87,5.4,1)
+          for(let j=0;j<5;j++)piece('#c64227',x-side*10,2,z,.34,4.3,3,j*.628+t)
+        }else if(i===1){
+          piece('#f5efeb',x,5.54,z,.27,10,.23)
+          piece('#eff1df',x+side*1.54,6.42,z,2.92,6,.23)
+        }else{
+          piece('#ecddc4',x,2.84,z,6,.43,3.2)
+          piece('#fcba54',x,3.31,z,.35,.58,.32)
+        }
+        piece('#c1d8df',x-side*8,.31,z,6,.09,2)
+      }
+      if(bridge)for(let i=0;i<4;i++){
+        const side=i%2?1:-1,u=side*((clock*7+i*23)%98-49)
+        const slope=Math.abs(u)>30?-.31*Math.sign(u):0
+        car(site.x+u,19.57-.31*Math.max(0,Math.abs(u)-30),site.z+side*.88,side,i,slope)
+      }
+    }else if(id!=='AK'){
+      for(let i=0;i<8;i++){
+        const side=i%2?1:-1,x=side*((clock*11+i*53)%394-197)
+        car(x,(id==='VA'?4:roadLevel)+.26,streetZ+side*2,side,i)
       }
     }
-    if(['IL','PA','OH','CO','GA','NY','MO','IN','AL'].includes(id)){
+    if(rail){
       piece('#364457',0,16,-202,422,1.2,5.6)
       for(let k=-8;k<=8;k++)piece('#526278',k*24,7.7,-202,1.43,16,3.74)
-      for(let k=0;k<7;k++){
-        const car=clock*10%548-208-16.6*k
-        if(Math.abs(car)>201)continue
-        piece(k?'#afbdc2':'#dc743b',car,18.47,-202,16,3.69,3.84)
-        piece('#213345',car,18.97,-200,15,1.25,.16)
-        piece('#ffce74',car,17.51,-200,15.9,.24,.18)
-        for(let n=-2;n<=2;n++)piece('#ffeac2',car+n*2.7,18.97,-199.87,1.96,.83,.12)
+      for(let k=0;k<6;k++){
+        const x=clock*10%548-208-16.6*k
+        if(Math.abs(x)>201)continue
+        piece(k?'#afbdc2':'#dc743b',x,18.47,-202,16,3.69,3.84)
+        piece('#213345',x,18.97,-200,15,1.25,.16)
+        piece('#ffce74',x,17.51,-200,15.9,.24,.18)
+        for(let n=-2;n<=2;n++)piece('#ffeac2',x+n*2.7,18.97,-199.87,1.96,.83,.12)
       }
     }
     parts.instanceColor.needsUpdate=parts.instanceMatrix.needsUpdate=true

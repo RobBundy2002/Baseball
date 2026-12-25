@@ -1,4 +1,3 @@
-import {chapel} from './chapel.js'
 import * as T from 'three'
 import {random} from './ground.js'
 
@@ -34,100 +33,6 @@ const plans={
 export function blueprint(team){
   const [style,side,bays,height,roof,show]=plans[team.id]
   return {style,side,bays,height,roof,show}
-}
-
-// Buildings are inserted into the existing static stadium batches. No
-// per-window material, extra shadow render or scene graph needed.
-export function pavilion(team,cf,{box,cylinder,beam,put,night}){
-  const {style,side,bays,height,roof}=blueprint(team)
-  if(team.id==='VA')return chapel(cf,{box,beam,put,night})
-  const x=side*(team.id==='NV'?102:team.id==='WV'?10:39),z=-cf-15
-  const steel='#20364b',sand='#e3c99c',brick='#913f34',wood='#805035'
-  const ink=team.primary,glass=night?'#ffd889':'#7ca7c0',cream='#e8e0ce'
-  const width=24/bays
-  const roofColor=style==='lodge'||style==='barn'?wood:style==='mission'?brick:steel
-  const arch=(x,y,rx,ry,tone,weight)=>{
-    const pt=i=>[x+Math.cos(i*Math.PI/14)*rx,y+Math.sin(i*Math.PI/14)*ry,z+3]
-    for(let i=0;i<14;i++)beam(tone,pt(i),pt(i+1),weight)
-  }
-  for(let i=0;i<bays;i++){
-    const center=x+(i-(bays-1)/2)*width,offset=Math.abs(i-(bays-1)/2)
-    const h=height-1.5*offset
-    const left=center-width/2,right=center+width/2
-    if(style==='sail'){
-      cylinder(cream,left,h/2,z,.28,h+4)
-      const base=h-8
-      for(let k=0;k<11;k++){
-        const f=k/11,len=width*(1-f*f)
-        box(k%4?cream:ink,left+len/2,base+f*10,z,len,.98,.33)
-      }
-      beam(steel,[left,h+2,z],[right,base,z],.19)
-    }else if(style==='bridge'){
-      for(const dx of [-width/2,width/2])box(steel,center+dx,12,z,.63,24,4)
-      arch(center,18,width/2,h-18,ink,.49)
-      for(let k=1;k<9;k++){
-        const angle=Math.PI*k/9
-        const y=(h-18)*Math.sin(angle)
-        box(cream,center+width*.5*Math.cos(angle),18+y/2,z+3,.12,y,.12)
-      }
-      box(steel,center,17.8,z,width,.62,6.6)
-    }else if(style==='silo'){
-      cylinder('#aeb8b9',center,h*.45,z,width*.9,h*.9)
-      for(const j of [10,13,16,h*.9])cylinder(steel,center,j,z,width*.93,.25)
-      put('spire',roofColor,center,h*.9+1.6,z,width,3.2,width)
-    }else{
-      const frame=style==='mission'||style==='arcade'?sand:style==='lodge'?wood:style==='spire'?steel:brick
-      box(frame,center,h/2-1,z,width,h-2,5.6)
-      const trim=style==='arcade'||style==='clock'?cream:steel
-      box(trim,left,h/2,z+2.9,.42,h,.54)
-      if(style==='mission'||style==='arcade'){
-        box(steel,center,14,z+2.85,width*.69,7,.2)
-        arch(center,17.5,width*.36,h-18,cream,.6)
-      }else{
-        for(let k=0;k<3;k++)for(let j=13;j<h-2;j+=2.3){
-          put('lit',glass,center+(k-1)*width*.24,j,z+2.83,width*.167,1.34,.12)
-        }
-      }
-      box(trim,center,h-2,z,width+.34,.5,6.3)
-      if(style==='clock'&&i===Math.floor(bays/2)){
-        box(brick,center,h,z,width*.9,7,5.6)
-        put('round',cream,center,h,z+2.94,4.35,.2,4.35,0,Math.PI/2)
-        for(const [dx,dy] of [[-.8,.9],[1.5,.73]])beam(steel,[center,h,z+3.12],[center+dx,h+dy,z+3.12],.23)
-      }
-      if(style==='forge'){
-        cylinder(brick,center,h*.55,z-2,1.4,h*1.16)
-        for(let j=0;j<3;j++)cylinder(cream,center,h*1.1-j,z-2,1.44,.35)
-      }
-      if(style==='spire'||style==='clock'){
-        const cap=h+(style==='clock'&&i===Math.floor(bays/2)?3.6:0)
-        put('spire',steel,center,cap+1,z,width*.9,6,width*.9)
-        cylinder(cream,center,cap+4,z,.15,4)
-      }
-      if(style==='brick'){
-        // A shallow slate roof with a cream cornice and dormer windows.
-        box(cream,center,h-2.16,z,width+.39,.45,6.74)
-        for(const side of [-1,1])box(steel,center,h-1.21,z+1.58*side,width+.18,.41,3.95,0,side*.42)
-        box(cream,center,h-1.26,z+2.58,1.66,1.22,.85)
-        box(steel,center,h-1.26,z+3.02,1.22,.89,.08)
-      }
-      if(style==='barn'||style==='lodge'){
-        for(const s of [-1,1]){
-          const dy=style==='barn'?3:5
-          beam(cream,[center,h+dy-2,z+3],[center+s*width/2,h-2,z+3],.54)
-          box(roofColor,center+s*width/4,h-2+dy/2,z,Math.hypot(width/2,dy),.58,6.45,0,0,-s*Math.atan2(dy,width/2))
-          beam(cream,[center-width*.38*s,12,z+3],[center+width*.38*s,h-3,z+3],.32)
-        }
-      }
-      if(style==='garage'){
-        for(let j=0;j<10;j++)for(let k=0;k<2;k++){
-          box((j+k)%2?cream:steel,left+width*(j+.5)/10,h-2.65-k*.58,z+3,width/10,.58,.1)
-        }
-      }
-    }
-    if(roof==='truss')beam(ink,[left,12,z+3.25],[right,17,z+3.25],.2)
-  }
-  box(steel,x,11.2,z+3.7,25,2,1.1)
-  for(let i=-10;i<=10;i++)put('lit',i%3===0?cream:ink,x+i,11.4,z+4.35,.81,.42,.08)
 }
 
 export function sunCycle(sky,key,fill,rim,fog,team,time){

@@ -1,6 +1,6 @@
 import {design} from './parks.js'
 export {fence} from './parks.js'
-import {defaultAppearance,skinTones,hairColors,athleteChoices} from '../appearance.js'
+import {defaultAppearance,skinTones,hairColors,athleteChoices,measurements} from '../appearance.js'
 
 const rows = [
   ['Alabama','Birmingham','Iron Hammers','Forge Hound','Foundry Field','forest'],
@@ -113,6 +113,10 @@ if (typeof window !== 'undefined' && import.meta.env.DEV && ['localhost','127.0.
       headers: {'X-Local-Roster':'1'}, mode:'same-origin', cache:'no-store'
     })
     if(response.ok) localClubs = await response.json() ?? {}
+    if(Object.keys(localClubs).length){
+      const {loadLikenesses}=await import('../local-likeness.js')
+      await loadLikenesses(localClubs,positionCodes)
+    }
   } catch {
     console.warn('Local roster unavailable. Using the league roster.')
   }
@@ -135,6 +139,10 @@ export function clubRoster(team,count=10) {
     if (Number.isInteger(entry.skinTone) && entry.skinTone>=0 && entry.skinTone<skinTones.length) person.skinTone = entry.skinTone
     if(Number.isInteger(entry.hairColor)&&hairColors[entry.hairColor])person.hairColor=entry.hairColor
     if(athleteChoices.hairStyle.includes(entry.hairStyle))person.hairStyle=entry.hairStyle
+    for(const key of ['eyeWear','facialHair'])if(athleteChoices[key].includes(entry[key]))person[key]=entry[key]
+    for(const [key,[min,max]] of Object.entries(measurements)){
+      if(Number.isInteger(entry[key])&&entry[key]>=min&&entry[key]<=max)person[key]=entry[key]
+    }
     if (validLabel(entry.race)) person.race = entry.race
     for(const key of ['bats','throws'])if(['R','L'].includes(entry[key]))person[key]=entry[key]
     for(const skill of ['contact','power','speed','field','arm']){

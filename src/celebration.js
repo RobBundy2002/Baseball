@@ -36,30 +36,67 @@ function cooler(){
   const handle=new T.Mesh(new T.CylinderGeometry(.032,.032,1,14),new T.MeshStandardMaterial({color:'#e7edf5'}))
   handle.rotation.z=Math.PI/2
   tub.add(handle)
-  const count=540,rng=random(9874)
-  const splash=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({
-    transparent:true,opacity:.83,roughness:.18,depthWrite:false}),count)
+  // A continuous rippling sheet joins the rotating rim to the helmet.
+  // Each row follows the water emitted at a particular instant in the pour.
+  const sheet=new T.Mesh(new T.PlaneGeometry(1,1,28,20),new T.MeshPhysicalMaterial({
+    color:'#a6e4ec',transparent:true,opacity:.54,roughness:.09,clearcoat:1,
+    side:T.DoubleSide,depthWrite:false,vertexColors:true
+  }))
+  const flow=sheet.geometry.attributes.position
+  flow.setUsage(T.DynamicDrawUsage)
+  const gleam=new T.BufferAttribute(new Float32Array(flow.count*3),3)
+  sheet.geometry.setAttribute('color',gleam)
+  sheet.frustumCulled=false
+  root.add(sheet)
+  const tilt=t=>1.73*smooth((t+.46)/.55)*(1-smooth((t-1.05)/.58))
+  const count=620,rng=random(9874)
+  const splash=new T.InstancedMesh(new T.SphereGeometry(1,7,5),new T.MeshStandardMaterial({
+    transparent:true,opacity:.69,roughness:.08,depthWrite:false}),count)
   const seeds=Array.from({length:count},(_,i)=>{
-    splash.setColorAt(i,new T.Color(['#57d9ff','#c4fcff','#20aafc','#ffffff'][i%4]))
-    return [rng()*.94,(rng()-.5)*.42,rng(),rng()*Math.PI*2,.013+.029*rng()]
+    splash.setColorAt(i,new T.Color(['#89cdd8','#d8faff','#bbdfe8','#ffffff'][i%4]))
+    return [rng()*.94,(rng()-.5)*.42,rng(),rng()*Math.PI*2,.003+.010*rng()]
   })
   splash.frustumCulled=false
-  const drop=new T.Object3D()
+  const drop=new T.Object3D(),vertical=vec(0,1,0),velocity=vec(0,0,0)
   root.add(splash)
-  return {root,show(age,lift){
-    tub.position.set(0,1.3+.87*lift,-.73)
-    tub.rotation.x=1.99*smooth((age+.46)/.55)*(1-smooth((age-1.05)/.58))
+  return {root,show(age,lift,hit){
+    tub.position.set(0,1.3+.90*lift,-.73+.15*lift)
+    tub.rotation.x=tilt(age)
+    const duration=.26
+    sheet.visible=age>0&&age<.96+duration
+    if(sheet.visible){
+      for(let j=0;j<=20;j++){
+        const t=Math.max(0,age-.96)+(Math.min(age,duration)-Math.max(0,age-.96))*j/20
+        const emitted=age-t,angle=tilt(emitted),u=t/duration
+        const volume=Math.sqrt(Math.max(0,Math.sin(Math.PI*emitted/.96)))
+        for(let i=0;i<=28;i++){
+          const k=j*29+i,f=i/14-1
+          const x=f*(.11+.13*volume)
+          const rim=Math.sqrt(.31**2-x*x)
+          const top=2.2+.314*Math.cos(angle)-rim*Math.sin(angle)
+          const start=-.58+.314*Math.sin(angle)+rim*Math.cos(angle)
+          const ripple=Math.sin(f*19+emitted*21)+.46*Math.sin(f*39-emitted*36)
+          const y=top+(hit.y-top)*u+4.905*t*(duration-t)
+          flow.setXYZ(k,x*(1-.32*u)+u*hit.x+.011*ripple*u,y,
+            start+(hit.z-start)*u+.017*ripple*u)
+          const reflection=.79+.16*ripple+.7*Math.abs(f)**12
+          gleam.setXYZ(k,reflection,reflection,reflection)
+        }
+      }
+      flow.needsUpdate=gleam.needsUpdate=true
+      sheet.geometry.computeVertexNormals()
+    }
     splash.count=0
     for(const [start,x,f,angle,r] of seeds){
       const t=age-start
-      if(t<0||t>1.15)continue
-      // Sheet from the lip onto the helmet, then a fan of smaller droplets.
-      const h=Math.max(0,t-.255),radius=h*(1.35+f*2.25)
-      const y=t<.255?2.17-1.08*t-4.905*t*t:1.575+f*2.58*h-4.905*h*h
-      if(y<.06)continue
-      drop.position.set(x+radius*Math.cos(angle),y,-.41+Math.min(t,.255)*(1.38+f*.46)+radius*Math.sin(angle))
-      drop.scale.set(r,r*(t<.255?2.9:1.42),r)
-      drop.rotation.x=t<.255?-.62:angle
+      if(t<duration||t>1.46)continue
+      const h=t-duration,speed=.4+f*2.3,up=1.65*Math.sin(angle*7)-.1
+      const y=hit.y+up*h-4.905*h*h
+      if(y<.025)continue
+      const vx=Math.cos(angle)*speed,vz=Math.sin(angle)*speed+.59
+      drop.position.set(hit.x+x*.68+vx*h,y,hit.z+vz*h)
+      drop.scale.set(r,r*(1.15+Math.abs(up-9.81*h)*.54),r)
+      drop.quaternion.setFromUnitVectors(vertical,velocity.set(vx,up-9.81*h,vz).normalize())
       drop.updateMatrix()
       splash.setMatrixAt(splash.count++,drop.matrix)
     }
@@ -172,7 +209,9 @@ export function finishScene(view,g,t,dt){
       anchor.x+=sign*Math.sin(Math.PI*f)*1.8
       bucket.root.visible=true;bucket.root.position.copy(anchor)
       bucket.root.rotation.y=yaw
-      bucket.show(dump,lift)
+      const hitter=view.models.get('finish|'+hero.id)
+      const crown=hitter.head.localToWorld(vec(0,.182,.015))
+      bucket.show(dump,lift,bucket.root.worldToLocal(crown))
       for(let i=0;i<2;i++){
         const side=i?1:-1
         const offset=vec(side*.66,0,-.85).applyAxisAngle(vec(0,1,0),yaw)
@@ -199,7 +238,7 @@ export function finishScene(view,g,t,dt){
     const radius=(i<4?1.58:2.16)+rng()*.23
     const goal=center.clone().add(greeter?vec(side*.9,0,.30):vec(Math.sin(a)*radius,0,-Math.cos(a)*radius))
     const duration=Math.max(.42,start.distanceTo(goal)/(6.8+rng()*1.85))
-    const wait=.06+rng()*.44
+    const wait=.04+rng()*.61
     const arrive=greeter?rally-.07+i*.44:rally-.4+wait*2.6
     const launch=Math.max(runIn?rally-r.start*4.5:0,arrive-duration)
     const f=sat((age-launch)/Math.max(.35,arrive-launch))
@@ -214,8 +253,17 @@ export function finishScene(view,g,t,dt){
     const tangent=goal.clone().sub(start).addScaledVector(vec(lane.z,0,-lane.x),Math.cos(u*Math.PI)*Math.PI*bend)
     const facing=heading(angle(tangent),angle(center.clone().sub(goal)),smooth((f-.67)/.33))
     const pace=f>0&&f<1?start.distanceTo(goal)/Math.max(.35,arrive-launch)*Math.min(1.1,(1-f)*6):0
-    const shout=smooth((f-.62)/.38)
-    pose(person,spot,facing,pace,shout,greeter?4:[2,1,2,3][(person.number+i)%4],0,0,greeter?exchange(i):null)
+    const since=age-arrive,phase=since*(3.1+rng()*2)+person.number
+    const settle=smooth(since/.49)
+    const recoil=smooth((dump-.14)/.29)*(1-smooth((dump-.74)/.72))
+    const release=greeter?smooth((arrival-(i?second:.44)-.28)/.47):settle
+    const crowdIn=release*(.23+.11*Math.sin(phase*.75)-recoil*.37)
+    spot.addScaledVector(forward(facing),crowdIn)
+    const shout=smooth((f-.62)/.38)*(.78+.22*Math.sin(phase))
+    const greeting=greeter?exchange(i):null
+    const reaction=greeter&&release<.5?4:[2,1,2,3][(person.number+i)%4]
+    pose(person,spot,facing+.1*release*Math.sin(phase),pace,shout,reaction,0,
+      recoil*(greeter?.37:.11),greeting)
   }
   const aspect=view.camera.aspect
   if(homer&&arrival< -1.72){
