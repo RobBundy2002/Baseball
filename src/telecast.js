@@ -1,3 +1,4 @@
+import {matchup} from './coverage.js'
 import {logo} from './art.js'
 import {teams} from './data/teams.js'
 import {read} from './franchise-saves.js'
@@ -33,11 +34,11 @@ export function desk(g,network){
     <header>${network}<span>Game day &nbsp; / &nbsp; ${g.opts.home.city}</span></header>
     <div class="tv-wall">${g.teams.map(t=>`<div style="--club:${t.primary}">${logo(t)}<b>${t.nickname}</b><span>${t.roster[9].throws}HP &nbsp; ${t.roster[9].name}</span></div>`).join('')}</div>
     <div class="tv-people">${portrait(0)}${portrait(1)}</div>
-    <footer><b>The starting nine</b><span>${g.opts.home.stadium} &nbsp; / &nbsp; Starting pitchers</span></footer>
+    <footer>${matchup(g.teams)}</footer>
   </section>`
 }
 export function deskCue(g,i){
-  return ['studio-0',g.pitcher.throws==='L'?'analyst-7':'analyst-4','studio-1'][i]
+  return ['studio-0',g.teams[1].roster[9].throws==='L'?'analyst-7':'analyst-4','studio-1'][i]
 }
 function fieldReport(g){
   const home=g.teams[1],ev=g.events[0]

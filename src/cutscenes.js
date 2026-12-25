@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {manager,bay} from './pregame-field.js'
 import {player} from './player.js'
 import {smooth} from './fielding.js'
 import {moundHeight} from './pitching.js'
@@ -74,11 +75,19 @@ export function onField(view,g){
   const {age:t,player:star,side,lines}=g.interview
   const host=actor(view,g,{id:'broadcast',model:'man',number:0,skinTone:2,hairColor:1,
     facialHair:'Stubble',height:72,weight:175,eyeWear:'None',sleeves:'Short'},side,'reporter')
-  const guest=actor(view,g,star,side,'guest')
-  const reach=smooth((t-7.89)/.45)*(1-smooth((t-lines[3][0]+.27)/.4))
+  const coach=g.interview.manager
+  const guest=coach?manager(view,g,side):actor(view,g,star,side,'guest')
+  guest.root.visible=true
+  const begin=coach?lines[1][0]:lines[2][0],end=coach?g.interview.duration:lines[3][0]
+  const reach=smooth((t-begin+.43)/.45)*(1-smooth((t-end+.27)/.4))
   const x=side?5:-5,z=-12
   host.root.position.set(x-.55,.015,z);host.root.rotation.y=.78
   guest.root.position.set(x+.55,.015,z);guest.root.rotation.y=-.82
+  if(coach){
+    const {P,rot}=bay(view,side)
+    host.root.position.set(...P(-.55,.04,-2.25));host.root.rotation.y+=rot
+    guest.root.position.set(...P(.55,.04,-2.25));guest.root.rotation.y+=rot
+  }
   const speaking=.48+.33*Math.sin(t*26)+.18*Math.cos(t*41)
   host.pose(t,{emotion:.44,talk:speaking*(1-reach),mic:reach})
   guest.pose(t,{emotion:.65,talk:speaking*reach})
@@ -97,7 +106,13 @@ export function onField(view,g){
   mic.root.visible=true
   mic.hand.getWorldPosition(mic.root.position)
   mic.root.rotation.set(-.48,-.05,.39-.97*reach)
-  const close=smooth((t-8)/.89)*(1-smooth((t-lines[3][0]+.42)/.64))
+  mic.root.rotateOnWorldAxis(v(0,1,0),coach?bay(view,side).rot:0)
+  const close=smooth((t-begin+.3)/.89)*(1-smooth((t-end+.42)/.64))
+  if(coach){
+    const {P}=bay(view,side)
+    view.shot(v(...P(.08,1.6,-5.62+.78*close)),v(...P(.4*close,1.38,-2.25)),Math.max(26,39/view.camera.aspect))
+    return
+  }
   const aspect=view.camera.aspect
   view.shot(v(x+.16-.31*close,1.58,z+3.35-.78*close),
     v(x+.43*close,1.36+.087*close,z),Math.max(25,39/aspect))

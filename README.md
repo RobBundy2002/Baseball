@@ -1,6 +1,6 @@
 # State League Baseball
 
-[Play in a desktop browser](https://robbundy2002.github.io/Baseball/)
+[Play online or against the CPU](https://state-league-baseball.onrender.com/Baseball/) · [GitHub Pages edition](https://robbundy2002.github.io/Baseball/)
 
 Choose from 50 fictional state clubs and play an exhibition or manage a franchise against the CPU. The away club bats first and the home club hosts. Select a logo to browse teams, then choose your side, difficulty, 1–9 innings and a day, sunset or night game.
 
@@ -106,13 +106,23 @@ npm run dev
 
 Open [the local game](http://127.0.0.1:5173/Baseball/) or use the address Vite prints if that port is taken. See [visual tests and performance benchmarks](scripts/README.md) for optional Playwright checks. Run `npm test` for rules and simulated game checks. Run `npm run build` and `npm run preview` to try the production bundle. A push to main runs the same tests and builds the GitHub Pages site. The base path is set in `vite.config.js`.
 
+### Broadcast and replay studio
+
+Choose **Full** presentation for studio projections, situational analysis, a midgame interview with the home manager in solo games, and a postgame interview followed by the highlight reel. The forecast uses the current lineups, starting arms and home advantage. The simulated score feed advances with each half inning independently of franchise results.
+
+After a play press **R** or open **SLB Tonight** on the final screen. Compare the current and prior pitch from the same pitcher with **Pitch tunnel**. Select **Walk-off** for automatic camera cuts on a winning play, or pick a camera and speed yourself.
+
+Open **Replay studio**, enter start and end times in seconds, then **Preview** or **Export clip**. Keep the tab visible. Recording takes place in real time and saves a silent MP4 or WebM with the score and player label, depending on browser support. Clips stay in memory until you leave the game. Check the player names before sharing a recording made with a personal lineup.
+
 ### Play with a friend
+
+[Open the hosted game](https://state-league-baseball.onrender.com/Baseball/). In **Play Now**, choose **Play with a friend**, then **Host lobby** and **Copy invite**. The visitor opens the link and selects **Join lobby**. The host starts the game.
 
 Run `npm run dev:multiplayer` after installing dependencies. Open [the multiplayer game](http://localhost:3001/Baseball/), choose **Play Now**, select both teams, innings and your side, then choose **Play with a friend → Host lobby**. Share the invite link or give your friend the server URL and five-character code. They choose **Join lobby** and the host selects **Start game**. On the same Wi-Fi, use the server computer's LAN address on the second device.
 
 The home side pitches first. Aim with the mouse or WASD. Press Space to start the meter and again to release. The other player swings with Space, X or B and controls runners after contact. Both players can pause with P. Keep the tab open through a brief disconnect. The server holds the game for 45 seconds and the browser retries automatically. Closing the game or restarting the server ends the room.
 
-The Node server runs one simulation per room using league rosters. Private matches start at the plate and skip the pregame, substitutions, instant replays and single-player saves. For internet play, run a single Node 24 instance with `npm ci`, `npm run build` and `npm start`. Route HTTPS and WebSocket upgrades for `/multiplayer` to the same port (default 3001 or `PORT`). Serve the game at `/Baseball/`. GitHub Pages only serves static files. To connect a separate static site to a hosted server, set `VITE_MULTIPLAYER_URL` to its full secure WebSocket URL before building.
+The Node server runs one simulation per room using league rosters. Private matches have a short studio opening. Both players must finish or skip it before the first pitch. Replays are available after the game. Substitutions and single-player saves are disabled. For internet play, run a single Node 24 instance with `npm ci`, `npm run build` and `npm start`. Route HTTPS and WebSocket upgrades for `/multiplayer` to the same port (default 3001 or `PORT`). Serve the game at `/Baseball/`. GitHub Pages only serves static files. To connect a separate static site to a hosted server, set `VITE_MULTIPLAYER_URL` to its full secure WebSocket URL before building.
 
 ### Private local defaults
 

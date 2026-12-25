@@ -215,7 +215,7 @@ export class View {
     this.ghosts.forEach(o=>o.visible=false)
     this.flags.forEach(o=>o.hidden=true)
     this.zone.hidden=true
-    this.crew.visible=!!g&&g.phase!=='change'
+    this.crew.visible=!!g&&(g.phase!=='change'||!!g.interview)
     if(!g){
       if(this.boardGame){this.park.userData.board();this.boardGame=null}
       const sway=Math.sin(t*.118)*7.4
@@ -366,7 +366,11 @@ export class View {
               this.previousArc=g.arc
             }
           }
-          if(g.lineCam){
+          if(g.replayAngle==='Plate'&&!g.lineCam&&!g.freeze){
+            cut='home-plate'
+            nextCam.set(6.7,2.85,4.2)
+            nextLook.set(-2.5,.92,-2.4)
+          }else if(g.lineCam){
             const n=g.lineCam.base,[x,z]=bases[n],[u,w]=bases[n-1]
             const dx=(x-u)/27.432,dz=(z-w)/27.432
             cut='line'+n

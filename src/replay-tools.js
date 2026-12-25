@@ -1,3 +1,4 @@
+import {pitchOverlay} from './coverage.js'
 import {clamp} from './game.js'
 
 const grips={
@@ -29,14 +30,28 @@ export function replayTools(clip){
   const pitch=clip.pitch.mph
   return `<div class="film-tools">
     ${pitch?'<button data-film="pitch" aria-pressed="false">Grip & break</button>':''}
+    ${clip.previous?'<button data-film="tunnel" aria-pressed="false">Pitch tunnel</button>':''}
     ${clip.arc?`<button data-film="arc" aria-pressed="true">Flight arc</button><span>${clip.arc.height} ft apex · ${clip.arc.distance} ft projected</span>`:''}
     ${clip.baseline?'<button data-film="baseline" aria-pressed="false">Line cam · ¼×</button>':''}
     ${clip.review?'<button data-film="tag">Freeze tag</button><button data-film="reverse" hidden>Opposite angle</button>':''}
-    </div>${pitch?pitchDiagram(clip.pitch):''}`
+    </div>${pitchOverlay(clip)}${pitch?pitchDiagram(clip.pitch):''}`
 }
 
 export function reviewAction(r,action,ui){
   const clip=r.saved
+  const tunnel=ui.querySelector('.slb-tunnel')
+  if(tunnel&&action!=='arc'){
+    const show=action==='tunnel'&&tunnel.hidden
+    tunnel.hidden=!show
+    ui.querySelector('[data-film=tunnel]').setAttribute('aria-pressed',show)
+    if(action==='tunnel'){
+      r.pitchLab=false
+      ui.querySelector('[data-film=pitch]').setAttribute('aria-pressed',false)
+      r.paused=show
+      ui.querySelector('[data-action=toggle-replay]').textContent=show?'Play':'Pause'
+      return
+    }
+  }
   if(action==='arc'){
     r.showArc=!r.showArc
     ui.querySelector('[data-film=arc]').setAttribute('aria-pressed',r.showArc)

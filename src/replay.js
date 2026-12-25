@@ -1,5 +1,6 @@
 // Record the last pitch as a sequence of immutable view samples. Replay never
 // runs the AI, scoring, sound triggers, or franchise persistence a second time.
+import {hitNumbers} from './coverage.js'
 import {homerPosition} from './flight.js'
 import {thrownBall} from './fielding.js'
 import {Game,clamp,mix} from './game.js'
@@ -43,7 +44,7 @@ export class Replay {
       this.current={token:{},featured:new Set(),pitch:{name:'Pickoff',wind:0,travel:0},start:g.time,on:g.on.slice(),frames:[],
         teams:g.teams.map(team=>({...team,roster:team.roster.slice()}))}
     }
-    if(g.phase==='delivery'&&this.current?.pitch!==g.pitch){
+    if(g.phase==='delivery'&&(!this.current||!g.opts.multiplayer&&this.current.pitch!==g.pitch)){
       this.current={
         token:{},featured:new Set(),pitch:g.pitch,start:g.time,on:g.on.slice(),frames:[],
         teams:g.teams.map(team=>({...team,roster:team.roster.slice()}))
@@ -60,6 +61,12 @@ export class Replay {
     if(!last||last.phase!==g.phase||g.time-last.time>=(g.active?.032:.015))clip.frames.push(capture(g,clip))
     if(g.phase==='result'){
       clip.duration=g.time-clip.start
+      clip.walkoff=!!g.walkoff
+      if(clip.pitch.mph){
+        clip.previous=this.lastPitches?.get(g.pitcher.id)
+        this.lastPitches??=new Map()
+        this.lastPitches.set(g.pitcher.id,{...clip.pitch})
+      }
       const decision=clip.frames.find(f=>f.play?.ruling?.tag)
       if(decision)clip.review={at:decision.time-clip.start,base:decision.play.ruling.base}
       else{
@@ -89,7 +96,8 @@ export class Replay {
       if(contact)clip.contact=contact.time-clip.start
       clip.verdict=g.escape||g.stealResult||g.msg
       const p=g.play
-      clip.stats=p&&!p.dash?[Math.round(p.speed*2.237)+' MPH',Math.round(p.launch)+'°',p.rangeFeet+' FT projected'].join(' · '):''
+      const n=hitNumbers(p)
+      clip.stats=n?[n.exit+' MPH exit',n.angle+'° launch',n.hang.toFixed(2)+' s hang'].join(' · '):''
       clip.spectacular=!!(p?.robbed||p?.caught&&(p.dive&&p.dive.index===p.catchIndex||p.jump&&p.jump.index===p.catchIndex)||p?.outs>1||p?.pickup?.scoop&&p.outs)
       clip.recap=p?.outs>1?'roundup-5':p?.caught?'roundup-6':p?.homer?'roundup-7':null
       clip.rank=g.walkoff?15:p?.homer||p?.insideHomer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:clip.spectacular?7:p?.dive?5:g.msg==='Strikeout'?3:1
