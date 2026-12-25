@@ -18,7 +18,8 @@ export function startDash(g,from,pickoff,msg='',detail='',done=false){
     return [{start:k+1,player,pos,goal:moving?k+2:k+1,rate:runnerRate(player),min:k+1}]
   }).reverse()
   const start=g.fielders[starter],dest=bases[to]
-  const setup=pickoff?.24:.43+(95-fielder.field)*.002+Math.abs(g.pitch.x)*.105+Math.abs(g.pitch.y)*.08
+  const disguise=pickoff&&g.deception
+  const setup=pickoff?(disguise?.38:.24):.43+(95-fielder.field)*.002+Math.abs(g.pitch.x)*.105+Math.abs(g.pitch.y)*.08
   const flight=gap(start,dest)/(26+fielder.arm*.112)
   const th={start,base:to,receiver,elapsed:0,from:starter,destination:dest,setup,duration:setup+flight,
     ...throwPath(start,dest,fielder.throws==='L'?-1:1)}
@@ -26,9 +27,9 @@ export function startDash(g,from,pickoff,msg='',detail='',done=false){
   const distance=gap(g.fielders[receiver],dest)
   const fraction=Math.max(0,1-(th.duration*7.4)/Math.max(.001,distance))
   const initial=g.fielders[receiver].map((v,i)=>v+(dest[i]-v)*fraction)
-  const reaction=pickoff?.18+(100-runner.speed)*.001+Math.random()*.17:0
+  const reaction=pickoff?.18+(disguise?(Math.random()<.68?.25:.03):0)+(100-runner.speed)*.001+Math.random()*.17:0
   g.play={dash:{pickoff,from,to,msg,detail,done,initial,reaction,th},runners,throw:th,
-    delivery:{index:starter,at:0,setup,destination:dest},selected:receiver,holder:-1,queue:0,
+    delivery:{index:starter,at:disguise?.14:0,setup:disguise?setup-.14:setup,destination:dest},selected:receiver,holder:-1,queue:0,
     focus:-1,ground:true,caught:false,outs:0,runs:0,log:[],dest,target:dest,elapsed:0}
   g.ball=[start[0],1.32,start[1]]
   g.set('live')

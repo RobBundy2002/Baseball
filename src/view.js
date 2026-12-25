@@ -248,6 +248,14 @@ export class View {
       const live=!!p&&!followThrough
       const following=live&&runnerToWatch(g)
       let tracked=g.ball
+      if(after&&p?.homer&&p.landing?.kind==='stands'){
+        const hand=this.park.userData.souvenir(g)
+        const u=g.age+p.elapsed-p.landing.time
+        if(hand&&tracked){
+          tracked=tracked.map((x,i)=>mix(x,hand[i],smooth((u+.23)/.23)))
+          tracked[1]+=.18*smooth(u/.27)
+        }
+      }
       if(after&&p?.foul){
         const point=this.park.userData.souvenir(g)
         if(point){
@@ -560,7 +568,7 @@ export class View {
           p.holder===i&&p.pickup?.base===1?1-smooth(catchAge/.26):0:0
         const jump=live&&p.jump?.index===i?leap(playTime,p.jump):0
         const shield=live&&p.glare?.index===i?Math.sin(PI*clamp((playTime-p.glare.at)/.55)):0
-        const stumble=live&&p.wallContact?.index===i?Math.sin(PI*clamp((playTime-p.wallContact.at)/.58)):live&&p.collision?.pair.includes(i)?Math.sin(Math.PI*clamp((playTime-p.collision.at)/.62)):0
+        const stumble=live&&p.wallContact?.index===i?(.48+.61*(p.wallContact.impact??.86))*Math.sin(PI*clamp((playTime-p.wallContact.at)/.58)):live&&p.collision?.pair.includes(i)?Math.sin(Math.PI*clamp((playTime-p.collision.at)/.62)):0
         if(jump)obj.position.y+=wallReach(playTime,p.jump)
         const unmask=i===1&&live&&(p.foul||p.dropped)?smooth(playTime/.37):0
         const pivot=live&&p.pivot?.index===i?Math.sin(PI*clamp((playTime-p.pivot.at)/.41)):0

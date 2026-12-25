@@ -129,7 +129,9 @@ export function finishScene(view,g,t,dt){
   }
   const lap=(person,f)=>{
     const pos=roundBases(f),ahead=roundBases(f+.007).sub(pos)
-    const fist=smooth((f-2.99)/.52)
+    const salute=(person.number+g.offense.index)%3
+    const beat=Math.sin(Math.PI*sat((f-(salute===0?1.02:salute===1?1.84:2.73))/.46))
+    const fist=Math.max(beat*.8,smooth((f-2.99)/.52))
     pose(person,pos,angle(ahead),ahead.length()/(.007*4.5),fist*.91,({'Point skyward':1,'Fist pump':4,'Salute':5,'Bat toss':3})[person.celebration]||1)
     return pos
   }

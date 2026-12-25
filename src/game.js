@@ -54,6 +54,7 @@ export class Game {
     this.half=opts.practice==='pitch'?1-opts.user:opts.practice==='bat'?opts.user:0;this.inning=1;this.outs=0
     this.balls=0;this.strikes=0;this.on=[null,null,null]
     this.aim=[0,0];this.pitchId=0
+    this.plateChief=(opts.home.index*7+opts.away.index*11+(opts.time||0))%5
     this.wet=0;this.heat=[];this.bullpen={};this.time=0;this.events=[];this.atBats=[];this.revision=0
     enterShowcase(this)
     this.prepare()
@@ -63,12 +64,48 @@ export class Game {
   get hitting(){return this.half===this.opts.user}
   get hitter(){return this.offense.roster[this.score[this.half].order%9]}
   get pitcher(){return this.defense.roster[9]}
-  get energy(){return Math.max(0,100-this.score[1-this.half].stint*(this.pitcher.relief?3.25:1.12))}
+  get energy(){
+    const staff=this.score[1-this.half]
+    return Math.max(0,100-staff.stint*(this.pitcher.relief?3.25:1.12)-(staff.exposure||0))
+  }
+  get zoneName(){return ['True','High','Wide','Tight','Low'][this.plateChief]||'True'}
+  get canReview(){
+    if(this.opts.multiplayer||this.opts.practice||this.phase!=='result'||this.done||this.play||this.escape||
+      this.pitch?.reviewed||this.checkedSwing||!this.pitch||!['Ball','Called strike'].includes(this.msg))return false
+    const edge=Math.max(Math.abs(this.pitch.x),Math.abs(this.pitch.y))
+    return Math.abs(edge-1)<.085&&(this.reviews??2)>0&&
+      (this.hitting?this.msg==='Called strike'&&this.balls<3:this.msg==='Ball'&&this.strikes<2)
+  }
+  reviewPitch(){
+    if(!this.canReview)return
+    const strike=Math.max(Math.abs(this.pitch.x),Math.abs(this.pitch.y))<=1
+    const change=strike!==(this.msg==='Called strike')
+    this.pitch.reviewed=true
+    if(change){
+      this.strikes+=strike?1:-1;this.balls+=strike?-1:1
+      this.msg=strike?'Called strike':'Ball'
+      this.events[0].what=this.msg+' · Overturned'
+      this.pitch.framed=false
+      this.confidence=clamp(this.confidence+(strike?2:-2),10,99)
+    }else this.reviews=(this.reviews??2)-1
+    this.detail=(change?'Overturned':'Call stands')+' · '+(this.reviews??2)+' challenges left'
+    this.age=0;this.revision++
+    return change
+  }
+  visit(plan){
+    if(!this.canSub||this.hitting||this.opts.practice||(this.visits??3)<=0||!['command','rest','pen'].includes(plan))return
+    this.visits=(this.visits??3)-1
+    const staff=this.score[this.opts.user]
+    if(plan==='command')this.confidence=Math.min(94,Math.max(66,this.confidence+12))
+    if(plan==='rest')staff.exposure=Math.max(-Math.min(staff.stint,5), (staff.exposure||0)-5)
+    if(plan==='pen'&&this.warmingArm)this.bullpen[this.warmingArm]=Math.min(1,this.readiness(this.warmingArm)+.46)
+    this.moundVisit=true;staff.traffic=0;this.set('visit')
+  }
   get confidence(){return this.score[1-this.half].confidence??64}
   set confidence(value){this.score[1-this.half].confidence=value}
   get arsenal(){return repertoire(this.pitcher)}
   get stealBase(){return this.on[1]&&!this.on[2]?2:this.on[0]&&!this.on[1]?1:0}
-  get cage(){return this.opts.practice==='bat'&&!this.opts.pro&&!this.opts.tutorial}
+  get cage(){return !!this.opts.onlineDerby||this.opts.practice==='bat'&&!this.opts.pro&&!this.opts.tutorial}
   get canSub(){return !this.opts.multiplayer&&this.phase==='ready'&&!this.cage&&!this.opts.pro}
   stat(player){
     if(!this.stats.has(player.id))this.stats.set(player.id,newStatLine())
@@ -85,7 +122,7 @@ export class Game {
     const replacement=list.splice(index,1)[0]
     if(this.hitting)roster[this.score[this.half].order%9]=replacement
     else {
-      this.score[this.opts.user].stint=0;this.confidence=64
+      this.score[this.opts.user].stint=0;this.score[this.opts.user].exposure=0;this.confidence=64
       this.score[this.opts.user].cold=1-this.readiness(replacement.id)
       if(this.warmingArm===replacement.id)this.warmingArm=null
       roster[9]={...replacement,relief:true}
@@ -112,7 +149,7 @@ export class Game {
     this.phase=phase;this.age=0;this.revision++
   }
   prepare(){
-    this.moundVisit=false
+    this.moundVisit=false;this.deception=false
     this.rainDelay=false
     this.score[this.half].byInning[this.inning-1]??=0
     this.pitch=null;this.ball=null;this.play=null;this.aim=[0,0]
@@ -147,7 +184,8 @@ export class Game {
     }
     if(this.hitting&&this.phase==='delivery'&&k==='c'&&this.swing&&!this.swing.bunt){
       const sweep=batPhase(this.swing,this.age)
-      this.appeal=sweep<.288?'Held up':'Went around'
+      this.appeal=sweep<.288+(this.plateChief-2)*.006?'Held up':'Went around'
+      this.appealBase=this.hitter.bats==='L'?'3B':'1B'
       this.checkedSwing={...this.swing,until:this.age}
       this.swing=null
       this.revision++;return
@@ -159,10 +197,12 @@ export class Game {
       if(this.hitting&&(k==='z'||k==='c')){
         this.lead=clamp(this.lead+(k==='c'?.75:-.75),.45,5.7);this.revision++;return
       }
+      if(!this.hitting&&k==='q'){this.deception=!this.deception;this.revision++;return}
       if(!this.hitting&&k==='k')return startDash(this,this.stealBase,true)
     }
+    if(this.phase==='visit'&&k===' ')return this.prepare()
     if(this.phase==='result'&&k===' '&&this.age>.27)return this.advance()
-    if(this.phase==='change'&&k===' ')return this.prepare()
+    if(this.phase==='change'&&!this.opts.multiplayer&&k===' ')return this.prepare()
     if(!this.hitting&&this.phase==='ready'&&k==='f'){
       this.alignment=(this.alignment+1)%alignments.length;this.positionDefense();this.revision++;return
     }
@@ -213,6 +253,8 @@ export class Game {
     const hand=releaseFor(this.pitcher.armSlot)
     const origin=[positions[0][0]+hand[0]*side,moundHeight+hand[1],positions[0][1]+hand[2]]
     this.pitch={...pitch,origin,stretch:this.on.some(Boolean),side,dx:pitch.dx*side,x,y,mph,wind,travel:this.opts.derby?.995:(cpu?[.88,.766,.647][level]:.64)*93/mph,miss}
+    const hot=this.opts.time===1&&['desert','tropical','island','bayou','badlands'].includes(this.opts.home.biome)
+    staff.exposure=(staff.exposure||0)+(hot?.16:0)+(this.wet||0)*.11
     this.score[1-this.half].pitches++;this.score[1-this.half].stint++
     this.set('delivery')
   }
@@ -275,6 +317,12 @@ export class Game {
     const skill=(this.hitter.contact-70)/210
     if(this.swing){
       const timing=p.wind+p.travel-this.swing.at-impactTime
+      if(!this.opts.practice&&!this.cage&&!this.swing.bunt&&timing<-.045&&timing>-.115&&edge<1.19&&
+         Math.random()<(110-this.defender(1).field)*.00027){
+        this.score[1-this.half].errors++
+        this.sound('mitt')
+        return this.awardFirst('Catcher interference',info+' · E2 · First base awarded')
+      }
       const power=this.swing.power
       const aim=this.swing.aim
       let aimErr=Math.hypot(aim[0]-p.x,aim[1]-p.y)
@@ -323,8 +371,10 @@ export class Game {
     let verdict
     const chased=this.appeal==='Went around'
     const frame=clamp(((this.defender(1).field||65)-62)*.0011,0,.038)
-    p.framed=!chased&&!this.swing&&edge>1&&edge<=1+frame&&Math.min(Math.abs(p.x),Math.abs(p.y))<.9
-    if(this.swing||chased||edge<=1||p.framed){
+    const bias=this.opts.practice?0:[0,.036,0,0,-.034][this.plateChief]||0
+    const zone=Math.max(Math.abs(p.x)/(this.opts.practice?1:this.plateChief===2?1.042:this.plateChief===3?.97:1),Math.abs(p.y-bias))
+    p.framed=!chased&&!this.swing&&zone>1&&zone<=1+frame&&Math.min(Math.abs(p.x),Math.abs(p.y))<.9
+    if(this.swing||chased||zone<=1||p.framed){
       this.strikes++
       verdict=this.swing||chased?'Swinging strike':'Called strike'
       if(this.hitting&&this.swing){
@@ -359,6 +409,7 @@ export class Game {
   result(msg,detail,done){
     if(this.cage){
       const s=this.challenge
+      if(s&&this.opts.onlineDerby){if(this.play?.homer)this.score[this.half].runs++;else if(!this.swing)s.outs++}
       if(s&&this.swing){
         s.n++
         if(this.play?.homer){s.hr++;s.best=Math.max(s.best,this.play.rangeFeet)}
@@ -381,7 +432,7 @@ export class Game {
     recordResult(this,msg,done)
     updateConfidence(this,msg)
     if(this.pitch?.framed)detail+=' · Framed the edge'
-    if(this.appeal)detail+=' · Appeal · '+this.appeal
+    if(this.appeal)detail+=' · '+this.appealBase+' umpire · '+this.appeal
     if(this.play?.broken)detail+=' · Broken bat'
     if(this.escape)detail+=' · '+this.escape
     if(this.opts.practice){
@@ -415,7 +466,22 @@ export class Game {
     if(this.events.length>60)this.events.pop()
     this.set('result')
   }
+  startRound(){
+    this.prepare()
+    this.drill={success:0,pitches:0}
+    this.challenge={outs:0,hr:0,n:0,best:0}
+    this.set('ready')
+  }
   advance(){
+    if(this.opts.onlineDerby){
+      if(this.challenge.outs>=(this.inning===1?10:1)){
+        if(this.half&&this.runs[0]!==this.runs[1])return this.set('final')
+        if(this.half)this.inning++
+        this.half=1-this.half
+        return this.startRound()
+      }
+      return this.prepare()
+    }
     if(this.opts.practice){
       if(countAppearance(this))return this.set('showcase')
       if(this.done&&!this.challenge)this.score[this.half].order++
@@ -431,6 +497,7 @@ export class Game {
       this.score[this.half].order++
       this.balls=0;this.strikes=0
     }
+    if(this.opts.mercy&&this.outs>=3&&this.half&&Math.abs(home-away)>=this.opts.mercy)return this.set('final')
     if(this.outs>=3){
       const staff=this.score[1-this.half]
       this.perfectFrame=staff.frameStart!=null?staff.frameStart+3===this.score[this.half].order:this.score[this.half].order===3
@@ -464,7 +531,8 @@ export class Game {
     if(!this.active&&(move[0]||move[1])){
       this.aimAt(this.aim[0]+dt*move[0]*2.65*(this.hitting?1:-1),this.aim[1]-dt*move[1]*2.65)
     }
-    if(this.phase==='change'&&this.age>=(this.rainDelay?8:3.4))this.prepare()
+    if(this.phase==='visit'){if(this.age>6)this.prepare();return}
+    if(this.phase==='change'&&this.age>=(this.rainDelay?8:this.opts.multiplayer&&this.half&&this.inning===Math.ceil(this.opts.innings/2)?9.5:3.4))this.prepare()
     else if(!this.opts.multiplayer&&this.phase==='ready'&&this.hitting&&this.age>=this.autoDelay){
       if(this.stealBase&&this.lead>3.2&&Math.random()<(this.lead-3.1)*.22)startDash(this,this.stealBase,true)
       else this.deliver()
@@ -498,6 +566,7 @@ export class Game {
     const foul=Math.abs(angle)>Math.PI/4
     const wall=foul?foulLimit(angle,fence(this.opts.home,Math.sign(angle)*Math.PI/4)):fence(this.opts.home,angle)
     const env=conditions(this.opts.home,angle,this.opts.derby?0:this.time,this.wet||0)
+    env.spin=clamp((degrees-6)*69+q*310,-1750,2700)
     const {flight,elev,range,distance,air}=this.trajectory(speed,degrees,this.ball[1],wall,env)
     const dest=direction(angle,Math.min(wall-1,distance))
     const runners=[]
@@ -769,10 +838,14 @@ export class Game {
         const limit=(p.foul?p.wall:fence(this.opts.home,clamp(angle,-.7854,.7854)))-.42
         const againstWall=Math.hypot(...proposed)>limit
         if(againstWall&&!p.wallContact&&i>=6&&gap(prior,target)>.24){
-          p.wallContact={at:t,index:i}
+          const impact=clamp((Math.hypot(...proposed)-limit)/Math.max(.001,this.reachSpeed(i)*dt))
+          p.wallContact={at:t,index:i,impact,angle}
+          this.revision++
           this.sound('mitt')
         }
-        this.fielders[i]=againstWall?direction(angle,limit):proposed
+        const hit=p.wallContact
+        const recoil=hit?.index===i?Math.sin(Math.PI*clamp((t-hit.at)/.47))*hit.impact*.64:0
+        this.fielders[i]=Math.hypot(...proposed)>limit-recoil?direction(angle,limit-recoil):proposed
       }
       if(!this.hitting&&t>8&&!p.rescue){
         p.rescue=true
@@ -807,7 +880,7 @@ export class Game {
           this.fielders[j]=toward(this.fielders[j],bases[target],dt*7)
         }else if(j>=6){
           if(!p.callOff&&i>=6&&!p.ground&&p.air-t<1.7&&gap(this.fielders[j],p.target)<16&&gap(prior,p.target)<11){
-            p.callOff={index:i,other:j,at:t};this.revision++
+            p.callOff={index:i,other:j,at:t,word:i===7?'I got it!':p.wall-gap(prior,[0,0])<8?'Wall!':'Mine!'};this.revision++
           }
           const backup=between(positions[j],p.target,p.callOff?.other===j?.34:.68)
           this.fielders[j]=toward(this.fielders[j],backup,dt*this.reachSpeed(j)*.71)
@@ -955,7 +1028,8 @@ export class Game {
     p.holder=p.selected=i;p.holdTime=0;p.settled=0
     const recovery=p.dive?.index===i?p.dive.start+.86-this.age:0
     const bare=!th&&p.ground&&i<6&&i!==1&&this.ball[1]<.32&&(p.rollSpeed??p.speed)<10.5
-    p.gather=Math.max(bare?.087:gatherTime,recovery,p.wallContact?.index===i?p.wallContact.at+.52-this.age:0)
+    const pivot=th&&!th.relay&&th.base===2&&[3,5].includes(i)&&!th.scoop
+    p.gather=Math.max(bare?.087:pivot?.102:gatherTime,recovery,p.wallContact?.index===i?p.wallContact.at+.52-this.age:0)
     p.pickup={bare,scoop:th?.scoop,index:i,at:this.age,ball:this.ball.slice(),from:th?.start,base:th&&!th.relay?th.base:null}
     this.revision++
     if(!th?.carry)this.sound('mitt')
@@ -965,7 +1039,7 @@ export class Game {
     const distance=gap(start,target),player=this.defender(i)
     const receiver=this.fielders.map((loc,k)=>({k,d:gap(loc,target)}))
       .filter(o=>o.k!==i).sort((a,b)=>a.d-b.d)[0]
-    const setup=throwSetup(distance,player.arm)
+    const setup=throwSetup(distance,player.arm)*(base===1&&this.play.pickup?.base===2&&[3,5].includes(i)?.84:1)
     const speed=26+player.arm*.112
     if(i>=6&&this.play.route!=='direct'&&distance>(this.play.route==='cutoff'?28:66)){
       // A middle infielder already in the throwing lane can cut off a long

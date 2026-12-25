@@ -339,7 +339,7 @@ export function ribbonFeed(team,plan){
     const step=g?.score&&!g.warming?g.score[0].order+g.score[1].order+g.inning:Math.floor(Math.abs(t)/7)
     const key=[homer,rally,step,g?.phase==='change'].join('/')
     for(const [i,map] of maps.entries()){
-      map.offset.x=t*(homer?.44:.088)
+      map.offset.x=(i?-1:1)*t*(homer?.44:rally?.19:.088)
       if(key===last)continue
       const sponsor=(step+team.index+i)%4
       const title=g?.phase==='change'&&g.half&&g.inning===7?tradition(team).name+'  •  '+team.nickname:homer?(i?team.nickname+'  •  HOME RUN':plan.show+'  /  '+team.id+'  •  HOME RUN'):
@@ -353,6 +353,10 @@ export function ribbonFeed(team,plan){
       }
       c.fillStyle='#ffffff';c.font='italic 900 77px "Barlow Condensed"';c.textAlign='center'
       c.fillText(title.toUpperCase(),557,74,892)
+      c.fillStyle='#040f2150'
+      for(let y=3;y<96;y+=5)c.fillRect(0,y,1024,1)
+      c.fillStyle=homer?'#ffc555':rally?'#dbff8d':team.secondary
+      c.fillRect(0,0,1024,4);c.fillRect(0,92,1024,4)
       map.needsUpdate=true
     }
     last=key

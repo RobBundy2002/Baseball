@@ -37,12 +37,14 @@ export function trajectory(speed,degrees,initial,wall,env={}){
 
   const rad=degrees*Math.PI/180
   const vy=speed*Math.sin(rad),vx=speed*Math.cos(rad)
-  const gravity=10.6,air=(vy+Math.sqrt(vy*vy+2*gravity*(initial-ballRadius)))/gravity
+  // Backspin provides lift. Topspin shortens the flight and carries into the first skip.
+  const lift=(env.spin||0)*clamp(speed/45,0,1.1)*.000094
+  const gravity=10.6-lift,air=(vy+Math.sqrt(vy*vy+2*gravity*(initial-ballRadius)))/gravity
   const drag=.162+.038*clamp((speed-34)/12,0,1)
   const breeze=env.wind||0
   const travel=t=>breeze*t-(vx-breeze)*Math.expm1(-drag*t)/drag
   const distance=travel(air)
-  const roll=clamp((breeze+(vx-breeze)*Math.exp(-drag*air))*.74,0,27)
+  const roll=clamp((breeze+(vx-breeze)*Math.exp(-drag*air))*(.74-lift*.13),0,27)
   // Blend the two surfaces around the infield cutout.
   const grass=env.grass??1,dirt=env.dirt??1
   const mix=clamp((distance-22)/19,0,1)

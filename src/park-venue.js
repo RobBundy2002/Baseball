@@ -139,10 +139,15 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
   const seed=team.seed%231
   const dry=['desert','badlands'].includes(team.biome)
   const stormy=['forest','bay','bayou','lake','arctic','coast','tropical','island'].includes(team.biome)
+  let previous=-1,sunTime=0
   return function update(t,g){
     const elapsed=g?.time??t
     const progress=g?((g.inning-1)+g.half*.5+(g.outs||0)/6)/(g.opts?.innings||9):0
-    const clock=g?Math.min(1,Math.max(elapsed/650,progress*1.24)):0
+    const target=g?Math.min(1,Math.max(elapsed/650,progress*1.24)):0
+    if(previous<0||elapsed<previous||!g)sunTime=target
+    else sunTime+=Math.max(0,Math.min(target-sunTime,(elapsed-previous)*.012))
+    previous=elapsed
+    const clock=sunTime
     const front=.5+.3*Math.sin(elapsed*.037+seed)+.2*Math.cos(elapsed*.097+seed)
     const cloud=front*(dry?.28:stormy?.94:.68)
     const dusk=time===0?clock:time===1?clock*.23:0
@@ -314,10 +319,30 @@ export function showers(root,team){
       void main(){gl_FragColor=vec4(.78,.85,.98,fade*strength);}`
   }))
   root.add(rain)
+  const pools=new T.InstancedMesh(new T.CircleGeometry(1,24),new T.MeshStandardMaterial({
+    transparent:true,depthWrite:false,roughness:.09,metalness:.27,color:'#82a4b4'
+  }),12)
+  const shape=new T.Object3D()
+  for(let i=0;i<12;i++){
+    const side=i%2?1:-1,depth=2+Math.floor(i/2)*4.1
+    shape.rotation.set(-Math.PI/2,0,side*.77+.18*Math.sin(i*43))
+    shape.scale.set(.52+.33*Math.cos(i*32),.18+.12*Math.sin(i*25),1)
+    shape.position.set(side*(depth+2.1+.6*Math.sin(i*13)),.018,-depth)
+    shape.updateMatrix();pools.setMatrixAt(i,shape.matrix)
+  }
+  root.add(pools)
+  let previous=0,water=0
   return (t,cloud,economy)=>{
     rain.visible=cloud>.69&&!economy
     time.value=t
     strength.value=Math.min(.36,Math.max(0,cloud-.69)*1.5)
-    return strength.value/.36
+    const rate=strength.value/.36
+    if(t<previous)water=0
+    const dt=Math.max(0,Math.min(t-previous,.25))
+    water=Math.max(0,Math.min(1,water+dt*(rate*.105-.008)))
+    previous=t
+    pools.visible=!economy&&water>.06
+    pools.material.opacity=water*(.42+.035*Math.sin(t*8))
+    return Math.max(rate,water*.77)
   }
 }

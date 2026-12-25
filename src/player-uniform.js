@@ -38,6 +38,7 @@ export function uniformWear(person,seed){
           if(region==='thigh')scuff=Math.max(scuff,.67*front*streak(.77,.38))
           if(region==='shin')scuff=Math.max(scuff,.84*streak(.15,.26))
         }
+        if(mask&&region==='shin')scuff+=.23*streak(.33+.04*side,.23)*Math.max(0,2.3*fleck-1.55)
         const blend=Math.min(.89,scuff*(.67+.48*fleck)*(.68+.16*(mask>>2)))
         const base=panel.base,k=i*3
         color.setXYZ(i+offset,

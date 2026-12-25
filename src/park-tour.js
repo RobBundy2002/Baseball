@@ -10,7 +10,7 @@ import {turfCut} from './turf.js'
 import {times} from './park.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam']
 const vector=a=>new Vector3(...a)
 export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
   const slide=Math.sin(t*.16)
@@ -77,7 +77,36 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   </div>`
   const select=root.querySelector('[name=park]'),light=root.querySelector('[name=light]')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-  view.tourShot=(t,aspect)=>parkCamera(view.park.userData.tour,angle,reduced?0:t,aspect)
+  const camera=new Vector3(0,3.3,4),pressed=new Set()
+  let yaw=0,pitch=.03,last=0,drag
+  const keyUp=e=>pressed.delete(e.key.toLowerCase()),clear=()=>{pressed.clear();drag=null}
+  window.addEventListener('keyup',keyUp);window.addEventListener('blur',clear)
+  const limit=(x,v)=>Math.min(v,Math.max(-v,x))
+  root.onpointerdown=e=>{
+    if(angle!==20||e.target.closest('button,select,.tour-nav'))return
+    root.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]
+  }
+  root.onpointermove=e=>{
+    if(angle!==20||!drag)return
+    yaw-=(e.clientX-drag[0])*.004
+    pitch=limit(pitch+(e.clientY-drag[1])*.004,1.49)
+    drag=[e.clientX,e.clientY]
+  }
+  root.onlostpointercapture=()=>{drag=null}
+  view.tourShot=(t,aspect)=>{
+    if(angle!==20)return parkCamera(view.park.userData.tour,angle,reduced?0:t,aspect)
+    const now=performance.now(),dt=Math.min(.07,(now-last)/1000);last=now
+    const axis=(a,b)=>Number(pressed.has(a))-Number(pressed.has(b))
+    yaw+=dt*1.53*axis('arrowright','arrowleft')
+    pitch=limit(pitch+dt*1.1*axis('arrowup','arrowdown'),1.49)
+    const speed=dt*(pressed.has('shift')?40:13)
+    const dir=new Vector3(Math.sin(yaw),0,-Math.cos(yaw))
+    camera.addScaledVector(dir,speed*axis('w','s')).addScaledVector(new Vector3(-dir.z,0,dir.x),speed*axis('d','a'))
+    camera.x=limit(camera.x,146);camera.z=Math.max(-201,Math.min(115,camera.z))
+    camera.y=Math.max(1.5,Math.min(129,camera.y+speed*axis('e','q')))
+    dir.multiplyScalar(Math.cos(pitch));dir.y=Math.sin(pitch)
+    return [camera.clone(),camera.clone().addScaledVector(dir,12),64]
+  }
   function change(i){
     club=teams[(i+teams.length)%teams.length]
     const archive=root.querySelector('[data-tour="classic"]')
@@ -104,12 +133,14 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     cut(angle)
   }
   function cut(index){
+    clear()
     angle=index
+    root.classList.toggle('free-roam',angle===20)
     view.downtownTour=angle===13||angle===14?{fly:angle===14,start:performance.now()*.001,reduced}:null
     root.classList.toggle('tour-city',angle===13)
     root.querySelector('.tour-caption h1').textContent=angle===13?district(club).name:club.stadium
     const label=root.querySelector('.tour-caption small')
-    if(label)label.textContent=club.city+', '+club.id+'   /   '+(index===13?'Downtown':index===11?view.park.userData.tour.site.name:panorama(club).name)
+    if(label)label.textContent=club.city+', '+club.id+'   /   '+(index===20?'WASD move · Drag or arrows to look · Q/E altitude · Shift sprint':index===13?'Downtown':index===11?view.park.userData.tour.site.name:panorama(club).name)
     root.querySelector('[data-tour="rally"]').hidden=angle!==8||reduced
     root.classList.toggle('tour-landmark',angle>=6)
     for(const b of root.querySelectorAll('.tour-nav div button'))b.setAttribute('aria-pressed',+b.dataset.tour===angle)
@@ -118,7 +149,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     if(action==='classic'){old=!old;return change(club.index)}
     if(action==='rally')return view.park.userData.rally()
     if(action==='exit'){
-      window.removeEventListener('keydown',keydown)
+      window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',clear)
       view.tourShot=null;view.downtownTour=null
       return onExit()
     }
@@ -127,6 +158,9 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   }
   function keydown(e){
     if(e.target.tagName==='SELECT'&&e.key!=='Escape')return
+    if(angle===20&&['w','a','s','d','q','e','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(e.key.toLowerCase())){
+      pressed.add(e.key.toLowerCase());e.preventDefault();return
+    }
     if(e.key==='Escape')act('exit')
     else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       const actions=angles.map((_,i)=>i).filter(i=>!root.querySelector('[data-tour="'+i+'"]').hidden)

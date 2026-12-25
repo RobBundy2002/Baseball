@@ -1,5 +1,21 @@
+dialog.library{width:min(780px,94vw)}
+.library .sheet{padding:22px}
+#saved-highlights article{margin:24px 0;padding-top:12px;border-top:1px solid #fff3}
+#saved-highlights video{width:100%;display:block;margin:14px 0;border-radius:8px}
+#saved-highlights a{color:var(--lime);margin-right:22px}
 .mode-picker .friend-mode{color:var(--lime);border:1px solid currentColor}
-dialog.multiplayer{width:min(540px,94vw)}
+dialog.multiplayer{width:min(600px,94vw)}
+.player-hub,#room-extra:not(:empty){margin:12px 0;padding:13px;border:1px solid #afcce635;border-radius:12px;background:#0c1c30}
+.player-hub summary,.net-bar summary{cursor:pointer;font-weight:750;color:var(--lime)}
+.player-hub label,#room-extra label,.add-friend{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:12px 0}
+.player-hub input,.multiplayer select{min-width:0;max-width:60%;padding:9px;border-radius:7px;background:#061322;color:white;border:1px solid #ffffff40}
+.player-hub small,#room-extra small{display:block;color:#b7d0ea;margin:9px 0}
+.online-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.online-tiles button{justify-content:center;white-space:normal}
+.room-join [data-net]{grid-column:1/-1;justify-content:center}
+.net-bar,.net-message{position:fixed;z-index:12;top:13%;right:2%;display:flex;align-items:baseline;gap:12px;color:white;background:#051427eb;padding:10px 14px;border-radius:10px;pointer-events:auto;font-size:13px}
+.net-bar details[open] button{display:block;padding:6px 9px;margin-top:5px}
+.net-message{top:22%;right:50%;transform:translateX(50%);pointer-events:none;border-left:4px solid var(--lime);z-index:50}
 .multiplayer .sheet,.roomPause .sheet{padding:clamp(18px,4vw,34px)}
 .room-teams{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#071625;padding:18px 12px;border:1px solid #ffffff24;border-radius:12px;text-align:center;margin:12px 0}
 .room-teams .mascot{width:clamp(42px,8vw,72px);height:auto}

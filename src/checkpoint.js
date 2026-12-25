@@ -13,7 +13,7 @@ export function restore(raw,sound){
     if(key==='__proto__'||typeof value==='string'&&/[<>"]/.test(value))throw Error('Invalid save data')
     return value
   })
-  if(version!==1||!Number.isSafeInteger(state.inning)||state.inning<1||state.inning>999||!['ready','meter','delivery','live','result','change'].includes(state.phase)||
+  if(version!==1||!Number.isSafeInteger(state.inning)||state.inning<1||state.inning>999||!['ready','meter','delivery','live','result','change','visit'].includes(state.phase)||
     state.teams.length!==2||!state.teams.every(t=>t.roster.length===10)||!state.opts||state.opts.practice)throw Error('Invalid game save')
   const g=Object.assign(Object.create(Game.prototype),state,{cameraId:{},sound,stats:new Map(stats)})
   const byId=new Map(g.teams.flatMap(t=>[...t.roster,...t.bench,...t.pen]).map(p=>[p.id,p]))

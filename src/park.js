@@ -52,6 +52,7 @@ export function ballpark(team,time){
         vec3 moisture=mix(vec3(1.,.89,.8),vec3(.55,.64,.72),cover);
         c=mix(c,mix(moisture,vec3(.13,.18,.34),night),smoothstep(.45,.72,cloud+cover*.135)*.68*smoothstep(.01,.08,y));
         c+=vec3(1.,.71,.4)*(pow(s,18.)*.44+pow(s,290.)*.75+smoothstep(.99973,.99985,s)*3.)*(1.-night);
+        c+=vec3(.37,.106,.032)*pow(s,12.)*exp(-abs(d.y)*8.)*(1.-cover)*(1.-night)*exp(-abs(sun.y)*12.);
         if(night>.02){
           vec2 skyUV=d.xy/(.2+abs(d.z));
           float star=hash(floor(skyUV*340.+offset));

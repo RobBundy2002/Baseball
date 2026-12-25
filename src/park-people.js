@@ -101,8 +101,13 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     dot(0,h+.766,lean,.143,.121,.155,cap)
     dot(0,h+.719,lean+.131,.14,.019,.117,cap)
     if(vendor){
-      dot(0,h-.04,.47,.43,.067,.28,'#cb4833')
-      for(const i of [-1,0,1])dot(.186*i,h+.086,.47,.068,.098,.068,'#f7e9be')
+      const drinks=n%4===0
+      dot(0,h-.04,.47,.43,.067,.28,drinks?'#478abb':'#cb4833')
+      for(const i of [-1,0,1]){
+        const y=h+.086+(i===1?sale*.34:0),x=.186*i+(i===1?sale*.19:0)
+        dot(x,y,.47,.068,.098,.068,drinks?'#fdf9ee':'#ef3933')
+        dot(x,y+.093,.47,.077,.035,.078,drinks?'#aac2dd':'#ffdf99')
+      }
     }
     // The shaft clears the right thigh even on a long stride. Both
     // hands use the same line as the handle so the grip never floats.

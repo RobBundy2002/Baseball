@@ -143,7 +143,8 @@ function souvenir(view,g,t){
 // Each insert runs off the existing result clock. Skipping it never advances
 // a runner, publishes a second score or alters the replay samples.
 export function insert(view,g,dt){
-  if(g.phase!=='result'||g.replay||g.opts.practice||g.interview||g.ceremony||g.reliefEntry!=null)return false
+  if(g.phase==='visit'){clear(view);mound(view,g,g.age,dt,true);return true}
+  if(g.opts.onlineDerby||g.phase!=='result'||g.replay||g.opts.practice||g.interview||g.ceremony||g.reliefEntry!=null)return false
   const p=g.play,t=g.age-cutAt(g)
   const visit=g.moundVisit&&g.age>1.3
   const big=p?.outs>1||p?.robbed||p?.runs>=2

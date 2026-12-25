@@ -157,13 +157,15 @@ export function homerCall(g){
   const direction=p.angle<-.24?0:p.angle>.24?2:1
   if(g.walkoff)return live(4)
   if(count===4)return live(3)
-  if(g.cage)return live(p.rangeFeet>=450?7:direction)
+  if(g.cage)return live(p.rangeFeet>=450?7:g.drill?.success%3===2?8:direction)
   const margin=g.runs[g.half]-g.runs[1-g.half]
   if(g.stat(g.hitter).hr===2)return live(19)
   if(margin===0)return live(5)
   if(margin>0&&margin<count)return live(6)
   if(p.rangeFeet>=450)return live(7)
-  return live((g.score[1-g.half].pitches+g.inning)%2?direction:7+count)
+  // Rotate the directional and scoring calls without changing a walk-off or grand slam.
+  const choice=(g.score[1-g.half].pitches+g.inning+g.hitter.number+g.offense.index)%4
+  return choice===0&&p.air>4.6?'color-7':live(choice===1||choice===2?direction:7+count)
 }
 export function situation(g){
   const p=g.play,number=g.score[1-g.half].pitches

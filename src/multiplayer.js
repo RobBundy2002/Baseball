@@ -1,18 +1,22 @@
 import {Game} from './game.js'
 
-function endpoint(){
+export function recovery(){
+  try{const r=JSON.parse(sessionStorage.getItem('slb:room'));if(r?.server===endpoint())return r}catch{}
+}
+export function endpoint(){
   if(import.meta.env.VITE_MULTIPLAYER_URL)return import.meta.env.VITE_MULTIPLAYER_URL
   const url=new URL('/multiplayer',location.href)
   url.protocol=location.protocol==='https:'?'wss:':'ws:'
   if(import.meta.env.DEV)url.port='3001'
   return url.href
 }
-let socket,room,timer,turn,held='',retryUntil=0
+let probe,socket,room,timer,turn,held='',retryUntil=0
 export function sendRoom(m){
   if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({...m,turn}))
 }
 export function closeRoom(){
-  clearTimeout(timer)
+  clearTimeout(timer);clearInterval(probe)
+  if(room)try{sessionStorage.removeItem('slb:room')}catch{}
   sendRoom({type:'leave'})
   const old=socket
   room=socket=null;held='';turn=undefined;retryUntil=0
@@ -24,11 +28,12 @@ export function connectLobby(request,receive){
     let ws
     try{ws=socket=new WebSocket(endpoint())}
     catch{return receive({type:'error',message:'This site needs a secure lobby server.'})}
-    ws.onopen=()=>{if(ws===socket)sendRoom(room?{type:'resume',code:room.code,token:room.token}:request)}
+    ws.onopen=()=>{if(ws===socket)sendRoom(room?{type:'resume',code:room.code,token:room.token,auth:request.auth}:request)}
     ws.onmessage=e=>{
       if(ws!==socket)return
       const m=JSON.parse(e.data)
-      if(m.type==='joined'){room=m;retryUntil=0}
+      if(m.type==='joined'){room=m;retryUntil=0;clearInterval(probe)
+        probe=setInterval(()=>sendRoom({type:'ping',at:Date.now()}),3000)}
       if(m.type==='state'){
         if(turn!==m.turn)held=''
         turn=m.turn
@@ -39,14 +44,18 @@ export function connectLobby(request,receive){
         closeRoom()
         if(playing)m.type='ended'
       }
-      if(m.type==='start')room.playing=true
+      if(m.type==='start'){
+        room.playing=true
+        if(room.token)try{sessionStorage.setItem('slb:room',JSON.stringify({server:endpoint(),code:room.code,token:room.token}))}catch{}
+      }
+      if(m.type==='ended'||m.type==='record'||m.type==='error')try{sessionStorage.removeItem('slb:room')}catch{}
       receive(m)
     }
     ws.onclose=()=>{
       if(ws!==socket)return
       socket=null
-      if(room?.playing){
-        retryUntil||=Date.now()+42000
+      if(room?.playing&&room.token){
+        retryUntil||=Date.now()+87000
         if(Date.now()<retryUntil){
           receive({type:'status',missing:true,paused:[],reconnecting:true})
           timer=setTimeout(open,1200)
@@ -66,9 +75,9 @@ export function holdKeys(keys){
   sendRoom({type:'keys',keys:[...keys]})
 }
 
-export function onlineGame({teams,side,options},sound){
+export function onlineGame({teams,side,options,ranked,round},sound){
   const players=teams.map(t=>[...t.roster,...t.bench,...t.pen])
-  const opts={...options,away:teams[0],home:teams[1],user:side,multiplayer:true}
+  const opts={...options,away:teams[0],home:teams[1],user:Math.max(side,0),multiplayer:true,ranked,round,derby:options.onlineDerby?{}:undefined}
   const byId=new Map(players.flat().map(p=>[p.id,p]))
   return Object.assign(Object.create(Game.prototype),{opts,teams,players,sound,byId,cameraId:{},stats:new Map(),
     events:[],heat:[],atBats:[],phase:'loading'})

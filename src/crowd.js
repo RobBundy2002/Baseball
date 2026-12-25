@@ -59,14 +59,15 @@ export function populate(root,fans,tint,hue,id='SLB'){
   root.userData.souvenir=g=>{
     const p=g.play
     const foul=p.foul&&g.msg==='Foul ball'&&g.ball?.[1]>1.8&&p.elapsed<p.air
-    if(!foul)return null
+    const catchable=p.homer&&p.landing?.kind==='stands'
+    if(!foul&&!catchable)return null
     if(last!==(p.token||p)){
       last=p.token||p
-      const x=g.ball[0]+Math.sign(g.ball[0])*5,z=g.ball[2]+3
-      let distance=12
+      const x=catchable?p.landing.point[0]:g.ball[0]+Math.sign(g.ball[0])*5,z=catchable?p.landing.point[2]:g.ball[2]+3
+      let distance=catchable?1.65:12
       landing=null
       for(const [[a,b,c],,size] of fans){
-        const d=Math.hypot(x-a,z-c)
+        const d=Math.hypot(x-a,z-c,catchable?p.landing.point[1]-b-1.43*size:0)
         if(d<distance){landing=[a+.22,b+1.43*size,c];distance=d}
       }
     }
@@ -84,7 +85,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
     // The nearest sections stand and track the ball over the railing.
     const play=g?.play,ball=g?.ball,hit=homeRunWave(g)
-    if(play?.foul&&g.phase==='result'&&root.userData.souvenir(g)){
+    if((play?.foul||play?.homer&&g.age+play.elapsed>play.landing?.time-.29)&&g.phase==='result'&&root.userData.souvenir(g)){
       target.value.set(...landing)
       contact.value=1
       impact.value.set(landing[0],landing[2],g.age)

@@ -1,3 +1,6 @@
+.park-tour.free-roam{cursor:grab;touch-action:none}
+.park-tour.free-roam:active{cursor:grabbing}
+.park-tour.free-roam .tour-nav{touch-action:pan-x}
 button.groundname{width:100%;display:flex;font-weight:500}
 button.groundname small{margin-left:5px;color:var(--lime);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 button.groundname:hover{background:#152941}

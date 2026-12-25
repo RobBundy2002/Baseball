@@ -372,6 +372,9 @@ export function player(team,home,role,person,detail=true){
     shapes(sweat,[[white,.085,.028,.091,.0025,.007,.003],[white,-.077,-.038,.102,.003,.006,.002]])
     if(person.number%3===0&&kit.eyeWear!=='Eye black')
       shapes(face,[[-1,1].map(s=>[white,s*.049,-.035,.119,.024,.004,.004,0,s*.46])].flat())
+    if(!catcher&&kit.chain!=='None'&&seed%4===1){
+      shapes(chain,[['#ddb958',0,-.188,.179,.024,.031,.008],[trim,0,-.187,.188,.013,.016,.005]])
+    }
     if(!catcher&&kit.chain!=='None')shapes(chain,Array.from({length:19},(_,j)=>{
       const u=(j-9)/9
       return [kit.chain==='Silver'?(j%2?'#afbccc':'#f7ffff'):j%2?'#d3a550':'#ffe69a',.12*u,-.158+.147*u*u,.167-.085*u*u,.009,.009,.006]
@@ -500,6 +503,7 @@ export function player(team,home,role,person,detail=true){
     const cuff=armSleeve??skin
     const brace=hit&&s>0&&kit.guards.includes('Elbow')
     const fore=bone([[-.09,.032,.032,sleeve],[0,.053,.054,sleeve],[.21,.062,.061,sleeve],
+      [.22,.063,.06,seed%5===2?trim:sleeve],[.26,.061,.059,seed%5===2?ink:sleeve],
       [.31,.058,.057,sleeve],[.324,.058,.057,brace?trim:cuff],[.54,.049,.05,brace?ink:cuff],
       [.73,.038,.039,brace?ink:cuff],[.748,.043,.046,hit?trim:ink],[.84,.043,.045,hit?trim:ink],
       [.85,.038,.038,hit||run?battingGloves:skin],[1,.037,.037,hit||run?battingGloves:skin]],sleeveWidth)
@@ -624,7 +628,9 @@ export function player(team,home,role,person,detail=true){
       const pull=ease(s,.03,.735)*(1-square)*active
       const weight=step*(1-square)
       hip.set(-.023-.057*coil+.129*weight,.926+breathe-.028*coil+.029*weight,-.021)
-      hip.x+=.066*(signature-.5)*stance
+      const rock=Math.sin(t*(2.35+signature)+seed%13)*stance*(1-cock)
+      hip.z+=.043*rock
+      hip.x+=.066*(signature-.5)*stance+.018*rock
       hip.y+=.043*(signature-.5)*stance+.029*upright-.068*compact
       hipYaw=.28*open-.18-.22*coil+1.27*ease(s,0,.54)*(1-square)*active+.65*square
       lean=.159+.105*compact-.094*upright+.049*coil-.078*finish-.061*strike*aim[1]
@@ -671,7 +677,7 @@ export function player(team,home,role,person,detail=true){
       const arc=2.13+.15*Number(power)*ease(s,0,.27)
       const sweep=arc*(2*ease(s,.087,impactPhase*2-.087)-1)
       let angle=mix(sweep,2*pi-2.13,recover)+(1.24+.38*Number(power))*finish
-      const rest=.965+.35*(signature-.5)*stance+.123*variant-.31*finish+.083*upright+(kit.battingStyle==='Quiet hands'?.004:.054)*Math.sin((3.1+2.4*signature)*t+signature*6)*(1-cock)
+      const rest=.965+.11*rock*(signature>.55?1:-.55)+.35*(signature-.5)*stance+.123*variant-.31*finish+.083*upright+(kit.battingStyle==='Quiet hands'?.004:.054)*Math.sin((3.1+2.4*signature)*t+signature*6)*(1-cock)
       let raise=mix(rest,plane.angle+.28*(s-impactPhase),strike)+.49*Math.sin(pi*recover)
       let tug=0
       if(walk)walkedIn=true
@@ -898,7 +904,11 @@ export function player(team,home,role,person,detail=true){
         glove.rotation.z=-2.5*down-1.16*sprawl
         glove.rotation.y=backhand?-1.85*reach:-.22*reach
         if(backhand){turn-=.45*reach;glove.rotation.z-=.78*reach}
-        if(bare)fists[1].lerp(point(.36,.69,.14),reach)
+        if(bare){
+          fists[1].lerp(point(.42,.89,.04),reach)
+          hip.y-=.082*down*reach;turn+=.26*reach
+          glove.rotation.z=-.42*reach
+        }
       }
       if(firstStretch){
         // Anchor the back cleat on the bag and split the stance to the
@@ -1129,7 +1139,8 @@ export function player(team,home,role,person,detail=true){
     }
     mouth.scale.set(1+.18*mood,1+.34*Math.abs(mood)+talk*1.35,1)
     for(let i=0;i<smile.length;i++)smile[i].rotation.z=(i?1:-1)*mood*.59
-    sweat.visible=sequence>12||jog>.6
+    sweat.visible=sequence>9||jog>.51
+    sweat.scale.y=1+Math.min(.42,sequence*.012)
     sweat.position.y=-.012*(1+Math.sin(t*2.5))
     uniform.scale.z=1+.017*breeze*Math.sin(t*7.4+variant)+.026*motion+.012*Math.sin(t*4.2)*jog
     chain.rotation.z=.158*motion+.24*tilt

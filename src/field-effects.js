@@ -90,8 +90,11 @@ function fieldDetail(park){
     for(let i=0;i<(flip?1:8+3*split);i++){
       const speed=i?2.6+i*.38:4.63
       const dir=i?i*2.35+split*.96:side*(.54+split*.23)
-      const f=Math.min(t,flip?1.13:.87)
-      const h=p.initial+(flip?4.53:i?1.72*Math.sin(i):2.03)*f-4.905*f*f
+      const vy=flip?4.53:i?1.72*Math.sin(i):2.03
+      const impact=(vy+Math.sqrt(vy*vy+19.62*Math.max(0,p.initial-.066)))/9.81
+      const bounce=Math.max(0,t-impact)
+      const f=Math.min(t,impact)+.31*(1-Math.exp(-bounce*3))
+      const h=t<impact?p.initial+vy*t-4.905*t*t:.066+Math.max(0,bounce*((9.81*impact-vy)*.24-4.905*bounce))
       obj.position.set(p.sourceX+Math.sin(dir)*speed*f,Math.max(.066,h),(flip?1:-1)*Math.cos(dir)*speed*f)
       obj.scale.set(i?.123:.76,i?.075:flip?.87:.36+.086*split,i?.124:.79)
       obj.rotation.set(h<.11?Math.PI/2:1.114+f*9,dir,0)

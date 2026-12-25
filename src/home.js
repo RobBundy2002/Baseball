@@ -19,6 +19,8 @@ const modes=[
   ['training','Practice','controls','Take swings, work on pitches or run the tutorial.'],
   ['leaders','League Central','cpu','Compare player ratings, season stats and career leaders.'],
   ['settings','Rosters','swap','Edit players, equipment and walk-up music.'],
+  ['multiplayer','Online Play','ball','Find an opponent, compete for Elo or host a private game.'],
+  ['highlights','Replay Library','replay','Watch your last 12 exported clips on this device.'],
   ['tour-1','Stadium Explorer','pin','Tour all 50 ballparks at your own pace.'],
   ['options','Settings','settings','Adjust graphics, commentary and controls.']
 ]

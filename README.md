@@ -112,17 +112,29 @@ Choose **Full** presentation for studio projections, situational analysis, a mid
 
 After a play press **R** or open **SLB Tonight** on the final screen. Compare the current and prior pitch from the same pitcher with **Pitch tunnel**. Select **Walk-off** for automatic camera cuts on a winning play, or pick a camera and speed yourself.
 
-Open **Replay studio**, enter start and end times in seconds, then **Preview** or **Export clip**. Keep the tab visible. Recording takes place in real time and saves a silent MP4 or WebM with the score and player label, depending on browser support. Clips stay in memory until you leave the game. Check the player names before sharing a recording made with a personal lineup.
+Open **Replay studio**, enter start and end times in seconds, then **Preview** or **Export clip**. Keep the tab visible. Recording takes place in real time and saves an MP4 or WebM with the score and player label. Supported browsers include the stadium crowd, play effects and selected recap calls once loaded. No microphone or music is recorded. Replay Library stores the last 12 exports in this browser, subject to available storage. Check the player names before sharing a recording made with a personal lineup.
 
 ### Play with a friend
 
 [Open the hosted game](https://state-league-baseball.onrender.com/Baseball/). In **Play Now**, choose **Play with a friend**, then **Host lobby** and **Copy invite**. The visitor opens the link and selects **Join lobby**. The host starts the game.
 
+**Online Play** opens the player profile, ranked standings, matchmaking, friends and recent games. Names and badges are visible to other players. Use your public ID for friends. Keep the downloaded private key secret. It signs you in on another browser. Without this key, clearing browser storage loses access. Friends and the last 50 games are cached per browser. The server stores ratings and match records under `SLB_DATA_DIR` (default `~/.local/share/slb-online`). Use persistent storage to retain standings across deployments. The free Render service can lose that data on restart.
+
+- **Find opponent** and **Ranked** pair players for three innings. Ranked games use Elo with a starting rating of 1200. Pick your club in Play Now before joining either queue.
+- **Host a 4-player cup** uses one code for two one-inning semifinals. Winners stay connected for the final.
+- **Host a derby** gives each side ten outs with its highest-power starter. A take costs an out. Ties go to one-out rounds.
+- **Host lobby** supports a pitch clock, mercy rule, full ceremony and team changes. Spectators can watch by code. The host and guest can request a rematch on the final screen. Quick chat offers preset messages. Rejoin after refreshing from Online Play in the original tab.
+- **Optional private lineup** requires consent from both players and a separate send action. A shared game blocks spectators. The server relays ten names, models, handedness and ratings to the opponent. Neither ratings history nor the leaderboard stores those lineups. Only share with someone you trust.
+
+In solo exhibition games, a close nonterminal called pitch can be challenged from the result screen. Watch the zone replay and return to see the ruling. Two unsuccessful challenges are allowed. On defense, open Subs for three mound visits. Choose a command boost, short rest or extra bullpen time. With a runner on base, Q switches the pickoff motion and K throws over.
+
+In **Stadium Explorer**, choose Free roam. Move with WASD, use Q and E for height, drag or use arrow keys to look around and hold Shift to fly faster.
+
 Run `npm run dev:multiplayer` after installing dependencies. Open [the multiplayer game](http://localhost:3001/Baseball/), choose **Play Now**, select both teams, innings and your side, then choose **Play with a friend → Host lobby**. Share the invite link or give your friend the server URL and five-character code. They choose **Join lobby** and the host selects **Start game**. On the same Wi-Fi, use the server computer's LAN address on the second device.
 
-The home side pitches first. Aim with the mouse or WASD. Press Space to start the meter and again to release. The other player swings with Space, X or B and controls runners after contact. Both players can pause with P. Keep the tab open through a brief disconnect. The server holds the game for 45 seconds and the browser retries automatically. Closing the game or restarting the server ends the room.
+The home side pitches first. Aim with the mouse or WASD. Press Space to start the meter and again to release. The other player swings with Space, X or B and controls runners after contact. Both players can pause with P. Keep the tab open through a brief disconnect. The server holds the game for 90 seconds and the browser retries automatically. Closing the game or restarting the server ends the room.
 
-The Node server runs one simulation per room using league rosters. Private matches have a short studio opening. Both players must finish or skip it before the first pitch. Replays are available after the game. Substitutions and single-player saves are disabled. For internet play, run a single Node 24 instance with `npm ci`, `npm run build` and `npm start`. Route HTTPS and WebSocket upgrades for `/multiplayer` to the same port (default 3001 or `PORT`). Serve the game at `/Baseball/`. The GitHub Pages workflow connects to the same Render server, so both sites share rooms. To connect another static site, set `VITE_MULTIPLAYER_URL` to its full secure WebSocket URL before building.
+The Node server runs one simulation per room using league rosters. Private matches have a studio opening and an option for full pregame ceremonies. Both players must finish or skip it before the first pitch. Replays are available after the game. Substitutions and single-player saves are disabled. For internet play, run a single Node 24 instance with `npm ci`, `npm run build` and `npm start`. Route HTTPS and WebSocket upgrades for `/multiplayer` to the same port (default 3001 or `PORT`). Serve the game at `/Baseball/`. The GitHub Pages workflow connects to the same Render server, so both sites share rooms. To connect another static site, set `VITE_MULTIPLAYER_URL` to its full secure WebSocket URL before building.
 
 ### Private local defaults
 

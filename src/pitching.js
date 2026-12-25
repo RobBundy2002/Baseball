@@ -115,6 +115,13 @@ export function pitchingPose(t,stretch=false,style='Classic',signature=.5,slot){
   const high=style==='High kick',quick=style==='Slide step',rock=style==='Rock back'
   const gather=cycle(t,.105,.37)*(1-cycle(t,.41,.795))
   const weight=stretch?.55:1
+  // Individual balance point and knee path converge before foot plant.
+  const rhythm=(signature-.5)*gather*weight
+  lead[2]+=.23*rhythm
+  lead[0]-=.14*rhythm
+  x-=.046*rhythm
+  turn+=.24*rhythm
+  pocket[0]+=.13*rhythm
   if(high){
     lead[1]+=.147*gather*weight
     lead[0]-=.078*gather*weight

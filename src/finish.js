@@ -6,7 +6,7 @@ import {smooth} from './fielding.js'
 export const cutTime=.92
 export const cutAt=g=>g.play?.homer?(g.play.followTime??cutTime):0
 const secondsPerBase=4.5
-export const hasFinish=g=>g.phase==='result'&&!g.replay&&!g.opts?.practice&&(g.walkoff||g.play?.homer||g.play?.insideHomer)
+export const hasFinish=g=>g.phase==='result'&&!g.replay&&!g.opts?.practice&&!g.opts?.onlineDerby&&(g.walkoff||g.play?.homer||g.play?.insideHomer)
 export function trot(g,age=g.age){
   const progress=Math.min(.78,g.play.runners.at(-1).pos)
   return progress+(age-cutAt(g))/secondsPerBase
@@ -15,6 +15,7 @@ export function plateTime(g){
   return cutAt(g)+(4-trot(g,cutAt(g)))*secondsPerBase
 }
 export function resultTime(g){
+  if(g.canReview||g.pitch?.reviewed)return 4.5
   if(g.moundVisit)return 7.3
   if(hasFinish(g)){
     if(g.play?.homer)return plateTime(g)+(g.walkoff?5.65:g.play.firstHomer?4.98:1.95)

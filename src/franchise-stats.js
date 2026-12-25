@@ -25,6 +25,11 @@ export function recordResult(game,msg,done){
     out([first,defender(base.includes('1B')?2:base.includes('3B')?4:5)])
   }
   if(!done)return
+  if(msg==='Catcher interference'){
+    add(stat(catcher),'errors')
+    if(game.walkRun)add(pitcher,'ra')
+    return
+  }
   if(msg==='Walk'||msg==='Hit by pitch'){
     add(hitter,msg==='Walk'?'bb':'hbp');add(pitcher,msg==='Walk'?'bba':'hb')
     if(game.on[0]?.id===game.hitter.id&&game.walkRun){

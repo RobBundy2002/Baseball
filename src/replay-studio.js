@@ -1,3 +1,4 @@
+import {fieldTrack,keepClip} from './highlights.js'
 // Record only the game canvas and our score strap. No microphone, screen
 // capture, music, or network upload is involved.
 export function exportFormat(){
@@ -14,7 +15,7 @@ export function studioControls(c){
       <label>End <input type="number" id="clip-out" min="0" max="${c.duration}" step="0.01" value="${(Math.floor(c.duration*100)/100).toFixed(2)}"></label>
       <div><button data-action="preview-cut">Preview</button>
       <button data-action="export-cut" ${enabled?'':'disabled'}>Export clip</button></div>
-      <small role="status">${enabled?'Seconds · Exports silent video at the selected speed.':'Video export is unavailable in this browser.'}</small>
+      <small role="status">${enabled?'Seconds · Exports to your device and local library. Stadium sound when available.':'Video export is unavailable in this browser.'}</small>
     </section></div>`
 }
 export function trimRange(from,to,duration){
@@ -23,14 +24,18 @@ export function trimRange(from,to,duration){
 }
 
 export function newRecording(clip,source,status){
-  const mimeType=exportFormat(),ext=mimeType.includes('mp4')?'mp4':'webm'
+  let mimeType=exportFormat()
   const out=document.createElement('canvas')
   const ratio=Math.min(1,1920/source.width,1080/source.height)
   out.width=Math.floor(source.width*ratio/2)*2
   out.height=Math.floor(source.height*ratio/2)*2
   const c=out.getContext('2d',{alpha:false}),stream=out.captureStream(30)
   let recorder,discard=false
-  const release=()=>stream.getTracks().forEach(track=>track.stop())
+  const withSound=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus'].find(f=>MediaRecorder.isTypeSupported(f))
+  const track=withSound&&fieldTrack(stream,clip)
+  if(track)mimeType=withSound
+  const ext=mimeType.includes('mp4')?'mp4':'webm'
+  const release=()=>{track?.close();stream.getTracks().forEach(track=>track.stop())}
   const parts=[]
   try{
     recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:7000000})
@@ -40,17 +45,19 @@ export function newRecording(clip,source,status){
       release()
       if(discard)return
       if(!parts.length){status.textContent='No frames captured. Try a longer cut.';return}
-      const url=URL.createObjectURL(new Blob(parts,{type:mimeType}))
+      const blob=new Blob(parts,{type:mimeType}),url=URL.createObjectURL(blob)
       const a=document.createElement('a')
       a.href=url;a.download='SLB-'+clip.teams.map(t=>t.id).join('-')+'-'+Date.now()+'.'+ext
       a.textContent='Save '+ext.toUpperCase()+' again'
       status.replaceChildren(a);a.click()
+      keepClip(clip,a.download,blob).catch(()=>status.append(' · Browser storage full or unavailable'))
       setTimeout(()=>{URL.revokeObjectURL(url);if(a.isConnected)status.textContent='Video exported.'},120000)
     }
     recorder.start()
   }catch(err){release();throw err}
   return {
-    draw(){
+    draw(time){
+      track?.update(time)
       c.drawImage(source,0,0,out.width,out.height)
       const s=out.width/1280
       c.save();c.scale(s,s)
