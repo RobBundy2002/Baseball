@@ -554,7 +554,7 @@ export class Game {
   }
   startPlay(angle,speed,degrees,q){
     const foul=Math.abs(angle)>Math.PI/4
-    const wall=foul?foulLimit(angle,fence(this.opts.home,Math.sign(angle)*Math.PI/4)):fence(this.opts.home,angle)
+    const wall=foul?foulLimit(angle,fence(this.opts.home,Math.sign(angle)*Math.PI/4),this.opts.home):fence(this.opts.home,angle)
     const env=conditions(this.opts.home,angle,this.opts.derby?0:this.time,this.wet||0)
     env.spin=clamp((degrees-6)*69+q*310,-1750,2700)
     const {flight,elev,range,distance,air}=this.trajectory(speed,degrees,this.ball[1],wall,env)

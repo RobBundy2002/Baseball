@@ -51,6 +51,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
   const occupied={value:1},standing={value:0},chant={value:0},rally={value:-1}
   const clock={value:0},cheers={value:0}
   const target={value:new T.Vector3()},contact={value:0}
+  const visitors={value:new T.Color(hue)},awaySection={value:0},awayPlay={value:0}
   const crowd=[],impact={value:new T.Vector3(0,0,-1)}
   const showSigns=supporters(root,fans,hue,id)
   let last,landing
@@ -77,6 +78,10 @@ export function populate(root,fans,tint,hue,id='SLB'){
     for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
     clock.value=t;occupied.value+=(attendance(g)-occupied.value)*(g?.warming||!g?1:1-Math.exp(-dt*.21))
+    const rival=g?.teams?.[0]
+    if(rival)visitors.value.set(rival.primary)
+    awaySection.value=rival?(g.rivalry?.72:.35):0
+    awayPlay.value=g?.half===0?1:0
     const lineup=g?.teams?.[1]?.roster
     if(lineup)numbers.value.set(lineup[0].number,lineup[3].number,lineup[9].number)
     standing.value+=(Number(standFor(g))-standing.value)*(1-Math.exp(-dt*4.7))
@@ -93,7 +98,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     }
     if(hit)impact.value.set(hit.x,hit.z,hit.age)
     else impact.value.z=-1
-    showSigns(t,cheers.value,hit)
+    showSigns(t,cheers.value,hit,occupied.value)
     if(play&&ball&&!play.throw&&play.holder<0&&ball[1]>1.7){
       target.value.set(...ball)
       contact.value=1
@@ -111,6 +116,9 @@ export function populate(root,fans,tint,hue,id='SLB'){
   }
   const material=new T.MeshLambertMaterial({vertexColors:true})
   material.onBeforeCompile=shader=>{
+    shader.uniforms.visitors=visitors
+    shader.uniforms.awaySection=awaySection
+    shader.uniforms.awayPlay=awayPlay
     shader.uniforms.favorites=numbers
     shader.uniforms.occupied=occupied
     shader.uniforms.stadiumTime=clock
@@ -124,12 +132,17 @@ export function populate(root,fans,tint,hue,id='SLB'){
       attribute vec4 headwear;
       attribute vec2 part;
       uniform float occupied, stadiumTime, cheers, contactStrength, standing, chant, rallyTime;
-      uniform vec3 hitPoint,homerImpact,favorites;
+      uniform vec3 hitPoint,homerImpact,favorites,visitors;
+      uniform float awaySection,awayPlay;
     `+shader.vertexShader
       .replace('#include <color_vertex>',`
         vec3 accent=part.y>0.5 ? headwear.rgb : vec3(.019,.033,.065);
         vColor=vec4(instanceColor*color.r + skinTone*color.g + accent*color.b,1.);
         float style=fract(dot(instanceMatrix[3].xz,vec2(.3127,.7241)));
+        // The visitors cluster behind the third-base dugout. A nearby
+        // rivalry fills a larger portion of the section with away colors.
+        float visitor=step(style,awaySection)*step(6.,-instanceMatrix[3].x)*step(-36.,instanceMatrix[3].z);
+        if(visitor>.5&&(color.r>.92||(part.y>.5&&part.y<2.5&&headwear.a>.5)))vColor.rgb=visitors;
         if(color.r>.92&&part.y<.5){
           if(style<.19&&fract(position.y*13.)<.31)vColor.rgb=mix(vColor.rgb,vec3(.94),.5);
           if(style>.7&&part.x!=0.)vColor.rgb=mix(vColor.rgb,headwear.rgb,.75);
@@ -158,7 +171,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
           float lag=homerImpact.z-delay;
           surge=smoothstep(0.,.32,lag)*(1.-smoothstep(1.09,1.95,lag));
         }
-        float ordinary=cheers*smoothstep(.1,.78,fract(phase*.47));
+        float backing=abs(visitor-awayPlay);
+        float ordinary=cheers*smoothstep(.1,.78,fract(phase*.47))*(1.-.56*backing);
         float energy=max(reach,max(surge,ordinary*(homerImpact.z>=0.?.34:1.)));
         float stand=standing*smoothstep(.05,.64,fract(phase*.314));
         if(rallyTime>=0.&&rallyTime<6.){
@@ -179,7 +193,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
           // Pivot around the shoulder. Some fans clap, others reach overhead.
           vec3 shoulder=vec3(part.x*.198,.73,.01);
           vec3 arm=transformed-shoulder;
-          float clap=sin(phase+stadiumTime*8.)*.5+.5;
+          float clap=sin(phase+stadiumTime*(6.8+2.6*style))*.5+.5;
           float rise=mix(energy*(2.08+impulse*.45),1.13+clamp(toward.y*.16,-.45,1.12),reach);
           float bend=.15+clap*.22+rise;
           arm.yz=mat2(cos(bend),-sin(bend),sin(bend),cos(bend))*arm.yz;
@@ -370,8 +384,10 @@ function supporters(root,fans,hue,id){
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const temp=new T.Object3D()
   root.add(mesh)
-  return (t,cheer,wave)=>{
+  return (t,cheer,wave,attendance)=>{
     rows.forEach(([[x,y,z],rot,size],j)=>{
+      const rank=(x*8.21+z*17.91)*13.738
+      temp.scale.setScalar(rank-Math.floor(rank)>attendance?0:1)
       const phase=t*2.63+j*.74
       const lift=wave?responseAt(wave,x,z):cheer*(.68+.32*Math.cos(phase))
       temp.rotation.set(-.053,rot,Math.sin(phase)*.121,'YXZ')

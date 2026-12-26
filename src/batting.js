@@ -24,15 +24,17 @@ export function batPhase(swing,time){
   const elapsed=time-swing.at
   const duration=swing.duration??impactTime
   if(swing.bunt)return impactPhase*clamp(elapsed/duration)
-  const finish=swing.power?.307:.254
+  const finish=swing.power?.416:.386
   // Match slope on both sides of contact even on a shortened swing.
-  const speed=Math.min(impactPhase/duration,(1-impactPhase)/finish)*1.12
+  const speed=Math.min(impactPhase/duration,(1-impactPhase)/(swing.power?.307:.254))*1.12
   if(elapsed<=duration){
     const u=elapsed/duration
     return u*impactPhase+u*u*(u-1)*(duration*speed-impactPhase)
   }
   const u=clamp((elapsed-duration)/finish)
-  return impactPhase+u*(1-impactPhase)+u*(1-u)*(1-u)*(finish*speed-(1-impactPhase))
+  // Cubic Hermite coast. Preserve the incoming speed at contact,
+  // then decelerate continuously to zero at the end of the wrap.
+  return impactPhase+(1-impactPhase)*u*u*(3-2*u)+u*(1-u)**2*finish*speed
 }
 
 // Local X points toward the pitcher and +Z reaches across the plate.

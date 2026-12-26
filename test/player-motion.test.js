@@ -5,7 +5,7 @@ import {player} from '../src/player.js'
 import {teams} from '../src/data/teams.js'
 import {defaultAppearance,athleteChoices} from '../src/appearance.js'
 import {throwRelease} from '../src/fielding.js'
-import {batterySigns,fieldThrow} from '../src/player-motion.js'
+import {batterySigns,fieldThrow,throwPhase} from '../src/player-motion.js'
 import {pitchingPose,release,ballOffset} from '../src/pitching.js'
 
 function actor(role,hand='R',options={}){
@@ -66,9 +66,9 @@ test('turning a double play keeps the pivot foot in world space',()=>{
   }
 })
 
-test('short flips, sidearms and crow hops all leave from the physics origin',()=>{
+test('quick overhand throws, infield throws and crow hops all leave from the physics origin',()=>{
   for(const hand of ['L','R']){
-    const [flip,side,long]=[9,25,59].map(distance=>{
+    const [quick,side,long]=[9,25,59].map(distance=>{
       const f=actor('glove',hand)
       const pose=throwing=>f.pose(throwing,{live:true,throwing,distance})
       pose(.27)
@@ -81,8 +81,8 @@ test('short flips, sidearms and crow hops all leave from the physics origin',()=
       check(f.ballPosition(),expected)
       return {height,wrist}
     })
-    assert.ok(flip.wrist.y<side.wrist.y&&side.wrist.y<long.wrist.y)
-    assert.ok(flip.height<.001&&side.height<.001&&long.height>.1)
+    assert.ok(quick.wrist.y>1.46&&side.wrist.y<long.wrist.y)
+    assert.ok(quick.height<.001&&side.height<.001&&long.height>.1)
   }
 })
 
@@ -190,5 +190,41 @@ test('glove turns toward the incoming ball and folds into the transfer on both s
     assert.ok(face()<0)
     f.pose(.9,{live:true,throwing:1})
     assert.ok(face()<0)
+  }
+})
+
+test('throw tempo preserves release and gives fast relays time to recover',()=>{
+  for(const setup of [.11,.24,.43]){
+    assert.equal(throwPhase(-.1,setup),0)
+    assert.equal(throwPhase(setup,setup),1)
+    assert.ok(throwPhase(setup+.42,setup)>1)
+    let last=1
+    for(let i=1;i<=120;i++){
+      const p=throwPhase(setup+i*.01,setup)
+      if(!p)break
+      assert.ok(p>last&&p<=2.57)
+      last=p
+    }
+    assert.ok(last>2.52)
+    assert.equal(throwPhase(setup+1.2,setup),0)
+  }
+})
+
+test('both arms settle without a jump and the mitt relaxes before the next pitch',()=>{
+  for(const side of ['R','L']){
+    const a=actor('glove',side)
+    const mitt=joint(a,'mitt'),hand=joint(a,'rearHand')
+    for(const distance of [9,25,59]){
+      a.pose(1,{live:true,distance,throwing:2.569})
+      const end=[hand.position.clone(),mitt.position.clone(),mitt.quaternion.clone()]
+      a.pose(1,{live:true})
+      assert.ok(end[0].distanceTo(hand.position)<.002)
+      assert.ok(end[1].distanceTo(mitt.position)<.002)
+      assert.ok(end[2].angleTo(mitt.quaternion)<.005)
+      assert.ok(vec(0,1,0).applyQuaternion(mitt.quaternion).y<-.7)
+      const rest=mitt.position.clone()
+      a.pose(1,{anticipation:1})
+      assert.ok(mitt.position.z>rest.z+.11)
+    }
   }
 })

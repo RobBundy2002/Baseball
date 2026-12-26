@@ -93,7 +93,7 @@ const companions={
   GA:['wheel',32],IL:['wheel',-77],MD:['cranes',25],
   NV:['pyramid',-27],OK:['derrick',32]
 }
-export function horizon(team,{box,beam,cylinder,put,night,sunset}){
+export function horizon(team,{box,beam,cylinder,put,night,sunset,animated=false}){
   if(team.id==='VA')return rotunda({box,beam,put,night})
   const feature=companions[team.id]
   if(!feature)return
@@ -131,7 +131,7 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset}){
     box(iron,x,1,z,32,6,16)
     for(const side of [-1,1])beam(iron,[x,31,z],[x+side*11,0,z],1.13)
     torus(cream,x,31,z,17,.65);torus(color,x,31,z,15,.49)
-    for(let i=0;i<20;i++){
+    if(!animated)for(let i=0;i<20;i++){
       const a=i*Math.PI/10,X=x+17*Math.cos(a),Y=31+17*Math.sin(a)
       beam(cream,[x,31,z],[X,Y,z],.19)
       box(i%2?color:gold,X,Y,z+1,2.15,1.95,1.84);light(X,Y+.3,z+2,1.76,.65)
@@ -142,8 +142,10 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset}){
     for(const [i,pt] of [l,r].entries()){
       pole(...pt,1.51);box(iron,pt[0],pt[1],z,5,.75,6)
     }
-    beam(iron,l,r,.22)
-    for(let j=1;j<6;j++){
+    if(animated){
+      for(const d of [-2,2])beam(iron,[l[0],l[1],z+d],[r[0],r[1],z+d],.22)
+    }else beam(iron,l,r,.22)
+    if(!animated)for(let j=1;j<6;j++){
       const dx=x-42+14*j,h=29+26*j/6
       cylinder(iron,dx,h-2,z,.3,4)
       box(j%2?color:brick,dx,h-5,z,5.8,4.16,4)
@@ -165,6 +167,7 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset}){
       box(gold,a,top/2,z,2.2,top,2.2)
       box(gold,a+s*5,top-5,z,26,1.4,2)
       beam(iron,[a,top,z],[a+s*18,top-5,z],.35)
+      if(animated)continue
       cylinder(iron,a+s*16,top-11,z,.2,12)
       box(brick,a+s*16,top-18,z,7,3,4)
     }
@@ -181,5 +184,38 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset}){
       for(let i=0;i<8;i++)beam(iron,[x+(10-i)*d,i*6,z],[x-(9-i)*d,i*6+6,z],.57)
     }
     box(color,x,47,z,6,5,7)
+  }
+}
+
+// Share the traffic draw with the small moving parts of each city model.
+// Keep the wheel cars upright and let the return lift travel on a second cable.
+export function landmarkMotion(id,hue){
+  const [type,x]=companions[id]||[]
+  const iron='#233044',cream='#faf0d2',gold='#edb74d'
+  if(type==='wheel')return (piece,t,cheer)=>{
+    for(let i=0;i<20;i++){
+      const a=i*Math.PI/10+t*.092,dx=17*Math.cos(a),dy=17*Math.sin(a)
+      piece(cream,x+dx/2,31+dy/2,-182,17,.19,.19,a)
+      piece(i%2?hue:gold,x+dx,31+dy,-181,2.15,1.95,1.84)
+      piece(cheer&&Math.sin(t*7+i)>0?'#ff7a5f':'#ffebbe',x+dx,31.3+dy,-180,1.76,.65,.28)
+    }
+  }
+  if(type==='lift')return (piece,t)=>{
+    for(let i=0;i<10;i++){
+      const phase=(i*.2+t*.033)%2,u=1-Math.abs(phase-1)
+      const X=x-42+84*u,Y=29+26*u,z=phase<1?-195:-199
+      piece(iron,X,Y-2,z,.25,4,.25)
+      piece(i%2?hue:'#9b493b',X,Y-5,z,5.8,4.16,4)
+      piece(iron,X,Y-4.35,z+2.01,5.54,1.75,.21)
+      piece(cream,X,Y-2.86,z,6,.25,4.4)
+    }
+  }
+  if(type==='cranes')return (piece,t)=>{
+    for(let i=-1;i<=1;i++){
+      const lift=10+5*Math.sin(t*.41+i*1.48),u=x+i*17+10+6*Math.cos(t*.22+i)
+      const y=31+(i+1)*5
+      piece(iron,u,y-lift/2,-182,.23,lift,.23)
+      piece('#9b493b',u,y-lift-1,-182,7,3,4)
+    }
   }
 }

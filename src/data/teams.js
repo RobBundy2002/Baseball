@@ -1,3 +1,4 @@
+import {initialDesign} from '../club-design.js'
 import {design} from './parks.js'
 export {fence} from './parks.js'
 import {defaultAppearance,skinTones,hairColors,athleteChoices,measurements} from '../appearance.js'
@@ -139,7 +140,7 @@ export function clubRoster(team,count=10) {
     if (Number.isInteger(entry.skinTone) && entry.skinTone>=0 && entry.skinTone<skinTones.length) person.skinTone = entry.skinTone
     if(Number.isInteger(entry.hairColor)&&hairColors[entry.hairColor])person.hairColor=entry.hairColor
     if(athleteChoices.hairStyle.includes(entry.hairStyle))person.hairStyle=entry.hairStyle
-    for(const key of ['eyeWear','facialHair'])if(athleteChoices[key].includes(entry[key]))person[key]=entry[key]
+    for(const key of ['eyeWear','facialHair','battingStyle'])if(athleteChoices[key].includes(entry[key]))person[key]=entry[key]
     for(const [key,[min,max]] of Object.entries(measurements)){
       if(Number.isInteger(entry[key])&&entry[key]>=min&&entry[key]<=max)person[key]=entry[key]
     }
@@ -187,6 +188,6 @@ export const teams = rows.map(([state, city, nickname, mascot, stadium, biome], 
   const avg = trait => Math.round(roster.slice(0,9).reduce((a,b)=>a+b[trait],0)/9)
   const {stakes,caps}=design(id)
   const dims=[stakes[0],stakes[4],stakes[8]]
-  return { id, manager:managers[index], rosterSeed:key, index, state, city, nickname, mascot, stadium, biome, primary, secondary, seed, roster,
-    dims, wall: caps[2]*.3048, ratings: [avg('contact'),avg('power'),roster[9].arm,avg('speed')] }
+  return initialDesign({ id, manager:managers[index], rosterSeed:key, index, state, city, nickname, mascot, stadium, biome, primary, secondary, seed, roster,
+    dims, wall: caps[2]*.3048, ratings: [avg('contact'),avg('power'),roster[9].arm,avg('speed')] })
 });

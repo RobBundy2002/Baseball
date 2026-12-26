@@ -1,6 +1,7 @@
 import {Vector3} from 'three'
 import {catcherRelease,player} from './player.js'
 import {moundHeight,releaseFor} from './pitching.js'
+import {throwPhase} from './player-motion.js'
 import {throwRelease,smooth} from './fielding.js'
 import {bases} from './ground.js'
 import {defensiveSlot} from './lineup.js'
@@ -88,11 +89,9 @@ export function homeDrills(view,g,c){
         yaw[i]=face(loc[i],loc[j])
         const age=t-(i===a?back:1.91)
         const reach=smooth((age+.48)/.41)*(1-smooth(age/.33))
-        pose[i]={live:true,throwing:Math.max(0,(t-start+.4)/.4),distance:ground?18:distance,
+        pose[i]={live:true,throwing:throwPhase(t-start+.4,.4),distance:ground?18:distance,
           receive:v(.05,i===b&&low?.17:1.34,.53),reach,catchAge:age>=-.5?age:-1,
-          transfer:i===a&&t<first?1:age<0?0:smooth(age/.32)}
-        // Finish the first throw before returning to the receiving stance.
-        if(pose[i].throwing>2.57)pose[i].throwing=0
+          transfer:i===a&&t<first-.4?1:age<0||i===b&&t>=start-.4?0:smooth(age/.30)}
         const hand=v(...throwRelease)
         hand.x*=actors[i].body.scale.x
         hand.applyAxisAngle(v(0,1,0),yaw[i]).add(loc[i])

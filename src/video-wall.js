@@ -87,6 +87,15 @@ export function videoWall(team,layout,plan,{box,beam,put,night}){
     const x=k*(w/2+.68)
     B(c,x,top/2,-.42,stone?2.48:1.16,top+1.55,2.12)
     B(trim,x,y,.85,.24,h+.93,.2)
+    // Signature light banks sit on the existing jambs, clear of the video
+    // image, the flags and the Virginia skyline. The park drives them in
+    // sync with the home-run fireworks.
+    for(let j=0;j<plan.bays*2;j++){
+      const u=(j+.5)/(plan.bays*2)
+      const width=dock?.32:stone?.86:timber?.52:.42
+      const col=j%2?trim:night?'#ffe5a0':'#fff0d7'
+      put('festival',col,...point(x,y+(u-.5)*h,1.02),width,h/(plan.bays*2)*.71,.15,-a)
+    }
     B('#637182',0,y+k*(h/2+.57),.7,w+.93,.43,.31)
     if(dock){
       B(c,x,top+3,0,.46,7.3,.52)

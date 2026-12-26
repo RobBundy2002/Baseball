@@ -16,7 +16,11 @@ test('only complete, bounded private model grids can be rendered',()=>{
   const pose=sculptedFace(root,decodeLikeness(data))
   pose(1.1,-.5)
   const head=root.children[0]
-  assert.deepEqual(head.morphTargetInfluences,[1,0])
+  assert.deepEqual(head.morphTargetInfluences,[1,0,0,0,0])
+  pose(.2,.4,.1,.25,.8)
+  assert.deepEqual(head.morphTargetInfluences,[.2,.4,.8,.25,.06])
+  pose(0,0)
+  assert.deepEqual(head.morphTargetInfluences,[0,0,0,0,0])
   assert.equal(head.geometry.index.count,8*8*6)
   assert.ok(head.geometry.index.array.every(i=>i<81))
   assert.equal(likenessFor({id:'AK'},{id:'club-9',name:'Example Name'}),undefined)

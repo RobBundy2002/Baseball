@@ -94,10 +94,27 @@ export function cleat(shoe,mesh,upper,ink,white,trim,detail=true){
   finish().name='Laced cleat'
 }
 
-export function capStitching(hat,mesh,cap,trim,ink){
+export function capStitching(hat,mesh,cap,trim,ink,helmet=false){
   const {add,cord,finish}=trimBatch(hat,mesh)
   const thread='#'+new T.Color(cap).lerp(new T.Color('#95acbf'),.081).getHexString()
-  for(let j=0;j<6;j++){
+  if(helmet){
+    // Recessed ear vent, a raised impact ridge and the line of the liner.
+    const dark='#080e19'
+    for(const side of [-1,1]){
+      const at=(x,y,z)=>[x*side,y,z]
+      const rim=new T.TorusGeometry(.020,.0033,8,32).rotateY(PI/2).translate(...at(.142,-.012,.017))
+      add(rim,thread)
+      add(new T.CylinderGeometry(.019,.019,.002,32).rotateZ(PI/2).translate(...at(.142,-.012,.017)),dark)
+      for(let j=-1;j<=1;j++)add(new T.SphereGeometry(.0038,10,6).translate(...at(.141,-.01+.009*j,.017)),ink)
+      cord(thread,.0028,at(.113,.036,-.088),at(.132,.048,-.045),at(.14,.048,.012),at(.119,.048,.08))
+      cord(cap,.0042,at(.086,.153,.073),at(.079,.169,.036),at(.066,.182,-.014),at(.056,.17,-.079),at(.063,.139,-.118))
+      for(const sign of [-1,1]){
+        add(new T.SphereGeometry(1,18,10).scale(.0065,.0035,.024)
+          .rotateX(.34*sign).rotateZ(-side*.56).translate(...at(.063,.178,sign*.048)),dark)
+      }
+      cord(ink,.0025,at(.119,.037,-.074),at(.094,.036,-.113),at(.051,.036,-.147),at(0,.036,-.157))
+    }
+  }else for(let j=0;j<6;j++){
     const a=j*PI/3
     cord(thread,.0013,...[[.128,.044,.158],[.125,.108,.155],[.112,.149,.132],
       [.079,.176,.096],[.043,.191,.05],[0,.195,0]].map(([w,y,d])=>[sin(a)*w,y,cos(a)*d]))
@@ -109,7 +126,7 @@ export function capStitching(hat,mesh,cap,trim,ink){
   // The underside and top have opposite winding so both faces are visible.
   const path=(u,v)=>{
     const x=u*.12
-    const z0=.151*Math.sqrt(1-(x/.127)**2)
+    const z0=.151*Math.sqrt(1-(x/(helmet?.137:.127))**2)
     const z1=.245-.102*u*u-.028*u**8
     return [x,.043-.004*u*u-(.014+.015*u*u)*v,z0+(z1-z0)*v]
   }
@@ -134,8 +151,9 @@ export function capStitching(hat,mesh,cap,trim,ink){
   }
   const edge=v=>Array.from({length:33},(_,i)=>path(i/16-1,v))
   cord(trim,.004,...edge(1))
-  for(const v of [.81,.9])cord('#efb399',.00058,...edge(v).map(([x,y,z])=>[x,y+.004,z]))
-  finish()
+  if(!helmet)for(const v of [.81,.9])cord('#efb399',.00058,...edge(v).map(([x,y,z])=>[x,y+.004,z]))
+  const panel=finish()
+  if(helmet)panel.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.36})
 }
 
 export function leatherwork(pocket,web,thumb,mesh,leather,laces){
@@ -181,4 +199,32 @@ export function leatherwork(pocket,web,thumb,mesh,leather,laces){
   const heel=trimBatch(thumb,mesh)
   heel.cord(edge,.005,[-.026,-.047,-.04],[-.065,.046,-.048],[-.087,.137,-.027])
   heel.finish()
+}
+
+export function shinGuard(body,mesh,ink,trim){
+  const batch=trimBatch(body,mesh)
+  const dark='#111826'
+  const surface=(u,t)=>{
+    const a=1.31*u+.25
+    const r=.049+.032*t+.007*(1-u*u)
+    const y=(t-.5)*(.297-.041*u**4)
+    return [r*cos(a),y,r*sin(a)-.017*t]
+  }
+  const shell=new T.PlaneGeometry(1,1,24,12)
+  const {position,uv}=shell.attributes
+  for(let i=0;i<position.count;i++)position.setXYZ(i,...surface(1-uv.getX(i)*2,uv.getY(i)))
+  shell.computeVertexNormals()
+  batch.add(shell,ink)
+  for(const sign of [-1,1]){
+    batch.cord(trim,.0025,...Array.from({length:14},(_,i)=>surface(2*i/13-1,sign>0?1:0)))
+    batch.cord(dark,.004,...[0,.35,.68,1].map(t=>surface(sign,t)))
+    batch.cord(trim,.0015,...[.12,.31,.65,.92].map(t=>surface(sign*.58,t)))
+    const strap=new T.CylinderGeometry(.072+.011*sign,.070+.011*sign,.023,32,1,true)
+    batch.add(strap.translate(0,.085*sign,-.011-.006*sign),dark)
+  }
+  for(const t of [.33,.38,.43])batch.cord(trim,.002,surface(-.21,t),surface(0,t+.04),surface(.21,t))
+  const result=batch.finish()
+  result.material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.53})
+  result.name='Molded shin guard'
+  return result
 }

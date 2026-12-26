@@ -1,7 +1,7 @@
 // Field-view athletes are scaled up slightly for readability at a distance.
 // Use the same scale for their glove reach, ball transfer and release.
 export const fieldScale=1.4
-export const throwRelease=[-.29,1.476,.586]
+export const throwRelease=[-.32,1.424,.89]
 export const gatherTime=.146
 const clamp=x=>Math.min(1,Math.max(0,x))
 export const smooth=t=>{const x=clamp(t);return x*x*(3-2*x)}

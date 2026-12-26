@@ -166,3 +166,25 @@ dialog.derby-draw{width:min(94vw,980px)}
   .derby-draw .actions button{height:36px}
   .derby-draw .sheet p{margin:0;font-size:.87rem}
 }
+
+.preview-angles{display:flex;align-items:center;align-self:flex-end;gap:6px;margin-bottom:7px;pointer-events:auto}
+.preview-angles small,.preview-angles button{background:#061423e8;color:white;padding:6px 11px;border-radius:5px;font-size:.86rem}
+.preview-angles small{color:var(--lime);text-transform:uppercase;letter-spacing:.09em}
+.preview-angles button:is(:hover,:focus-visible){background:var(--lime);color:#0a1724}
+@media(max-height:550px),(max-width:600px){.preview-angles{display:none}}
+.play-options>section{border-top:1px solid #c9def627;margin-top:18px}
+.play-options>section>h3:first-child{font:italic 800 24px var(--display);margin:14px 0 9px}
+.play-options .mixers{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.play-options .mixers label{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:7px;background:#132c44}
+.play-options .mixers input[type=range]{min-width:45px;width:30%;flex:1}
+.play-options input{accent-color:var(--lime)}
+.play-options output{font-variant-numeric:tabular-nums;min-width:45px;text-align:right}
+.play-options details{margin:12px 0}
+.play-options summary{cursor:pointer;padding:9px 0;color:#d7e5f8}
+html[data-contrast]{--lime:#e4ff54;--mist:#fff;--line:#c3d6ed}
+html[data-contrast] :is(dialog,.sheet,.play-options label,.game-list button,.ed-card,.ed-side,.kit-club,.home-star,.home-hint,.bug){background:#031020;color:white;border-color:#daefff}
+html[data-contrast] :is(button,input,select):focus-visible{outline:3px solid #ffe75b;outline-offset:2px}
+html[data-largetext]{font-size:118%}
+html[data-largetext] :is(.sheet p,.sheet label,.sheet button,.ed-card label,.ed-card select,.ed-card input,.home-hint){font-size:1rem}
+html[data-quiet] :is(.league-home,.title-game,.menu,.kit-room,.settings,dialog) *{animation:none!important;transition:none!important}
+@media(max-width:680px){.play-options .mixers{grid-template-columns:1fr}}

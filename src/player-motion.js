@@ -1,3 +1,4 @@
+import {meshThrow} from './meshy-motion.js'
 import {Vector3} from 'three'
 import {smooth,throwRelease} from './fielding.js'
 
@@ -49,13 +50,14 @@ export function batterRoutine(time,sequence,variant,walkedIn=false){
 // the tangent on either side of each key, especially the instant of release.
 const gather=[0,.043,1.112,.371],release=[1,...throwRelease]
 const feeds=[
-  [gather,[.29,-.19,.84,.18],[.54,-.355,.76,.05],[.76,-.404,.98,.21],
-    [.93,-.34,1.345,.446],release,[1.1,-.231,1.615,.704],[1.32,-.085,1.67,.679],[1.72,.056,1.291,.421]],
+  [gather,[.23,-.18,1.21,.218],[.46,-.324,1.473,.057],[.66,-.386,1.638,.003],
+    [.82,-.417,1.683,.158],[.94,-.407,1.576,.722],release,[1.089,-.081,1.24,.956],
+    [1.31,.165,1.027,.459],[1.72,.221,.919,.226]],
   [gather,[.29,-.296,1.117,.032],[.54,-.514,1.26,-.179],[.71,-.688,1.41,-.08],
-    [.85,-.636,1.504,.149],[.945,-.449,1.49,.391],release,[1.086,-.046,1.371,.736],
+    [.85,-.636,1.504,.149],[.945,-.486,1.49,.714],release,[1.086,-.046,1.32,.952],
     [1.29,.296,1.092,.516],[1.72,.346,.935,.241]],
   [gather,[.26,-.28,.977,.037],[.445,-.423,1.183,-.248],[.64,-.486,1.58,-.139],
-    [.79,-.598,1.721,.069],[.914,-.494,1.647,.297],release,[1.078,-.083,1.246,.722],
+    [.79,-.598,1.721,.069],[.914,-.527,1.647,.594],release,[1.078,-.083,1.246,.946],
     [1.23,.208,.942,.591],[1.44,.361,.795,.352],[1.72,.336,.82,.233]]
 ]
 // The catcher turns while rising. Let the hand trail a raised elbow, then
@@ -80,28 +82,42 @@ function handPath(keys,t){
   return point(axis(1),axis(2),axis(3))
 }
 
-// Three motions share the same outgoing ball origin. A short feed scoops
-// underneath; a turn at second sweeps the hand wide; an outfield throw
+// Keep the release on the simulation clock. Once the ball is away, even
+// an expedited relay needs time for the arm to slow and the feet to reset.
+export function throwPhase(elapsed,setup){
+  if(elapsed<=setup)return Math.max(0,elapsed/setup)
+  const seconds=elapsed-setup
+  const duration=.54+.86*setup
+  if(seconds>=duration)return 0
+  const x=seconds/duration
+  const rate=Math.min(2.65,duration/setup)
+  return 1+x*(1.57+(rate-1.57)*(1-x)**2)
+}
+
+// Three motions share the same outgoing ball origin. A quick throw stays
+// above the shoulder, a turn at second uses a wider arm slot, an outfield throw
 // coils over the back leg and hops into the stride.
 export function fieldThrow(t,distance){
-  const flip=distance<15,side=!flip&&distance<35,long=!flip&&!side
-  const scale=flip?.31:side?.73:1
+  const quick=distance<15,side=!quick&&distance<35,long=!quick&&!side
+  const scale=quick?.53:side?.73:1
   const effort=1-ease(t,1.64,2.57)
   const coil=ease(t,.025,.56),drive=ease(t,.54,1.115)
   const follow=ease(t,.964,1.47)
   const hop=long?arc(ease(t,.015,.532)):0
   const stride=ease(t,long?.34:.12,.848)
-  const step=arc(stride)+arc(1-effort)
+  const recoverStep=ease(t,1.86,2.51)
+  const step=arc(stride)+.65*arc(recoverStep)
   const cross=long?beat(t,.035,.498,.83,1.46):0
-  const rearLift=arc(ease(t,1.045,1.82))
-  const wrist=handPath(feeds[flip?0:side?1:2],t)
+  const rearLift=arc(ease(t,1.045,1.82))**2
+  const wrist=handPath(feeds[quick?0:side?1:2],t)
+  const clip=meshThrow(t,scale,throwRelease)
   const pocket=point(.124,1.116,.356).lerp(point(.04,1.225,.606),coil*scale)
     .lerp(point(.237,1.061,.097),ease(t,.59,1.056))
   // Settle over the lead foot as the arm crosses the chest.
   const weight=scale*effort*(.094*ease(t,.37,1.25)-.045*coil)
-  return {wrist,pocket,weight,flip,side,effort,hop,scale,cross,step,stride,drive,rearLift,
+  return {clip,wrist,pocket,weight,quick,side,effort,hop,scale,cross,step,stride,drive,rearLift,recoverStep,
     hipYaw:(-.77*coil+1.34*ease(t,.37,.962))*scale*effort,
     turn:(-1.06*coil+1.54*drive+.46*follow)*scale*effort,
-    lean:((flip?.29:-.19)*coil+(flip?-.27:.21)*drive+.384*scale*follow)*effort,
+    lean:(-.19*coil+.21*drive+.384*scale*follow)*effort,
     tilt:((side?.116:-.225)*drive+.086*coil)*effort*scale}
 }

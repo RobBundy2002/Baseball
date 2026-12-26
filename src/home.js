@@ -8,6 +8,8 @@ import {rosterFor} from './rosters.js'
 import {read} from './franchise-saves.js'
 import {standings} from './franchise-engine.js'
 import {weeklyMatch} from './network.js'
+import {previewOdds} from './matchup.js'
+import {career,rank} from './showcase.js'
 import './home.css'
 
 const v=(...p)=>new Vector3(...p)
@@ -24,7 +26,7 @@ const modes=[
   ['tour-1','Stadium Explorer','pin','Tour all 50 ballparks at your own pace.'],
   ['options','Settings','settings','Adjust graphics, commentary and controls.']
 ]
-const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.hasAttribute('data-quiet')
 export function newsItems(opts){
   const season=read(),news=[]
   if(season?.days.length){
@@ -58,6 +60,10 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     list.unshift(['continue','Continue','replay',g.teams[0].id+' '+g.runs[0]+' – '+g.runs[1]+' '+g.teams[1].id+'  ·  '+g.label])
   }
   const weekly=weeklyMatch()
+  const pro=career(),season=read()
+  const clubProfile=season?teams[season.club]:pro?teams[pro.club]:opts.user?opts.home:opts.away
+  const record=season&&standings(season).find(r=>r.club===season.club)
+  const profile=record?clubProfile.id+' · '+record.w+'–'+record.l:pro?rank(pro)+' · '+pro.xp+' XP':clubProfile.id+' · Club guide'
   const seed=Math.floor(Math.random()*teams.length)
   const pool=teams.map((_,i)=>teams[(seed+17*i)%teams.length])
     .filter(t=>t.id!==weekly[1].id&&t.id!==opts.home.id)
@@ -78,7 +84,10 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     const buttons=ui.querySelectorAll('.game-list button')
     if(!buttons.length)return
     selected=(n+buttons.length)%buttons.length
-    buttons.forEach((b,i)=>b.classList.toggle('current',i===selected))
+    buttons.forEach((b,i)=>{
+      b.classList.toggle('current',i===selected)
+      b.setAttribute('aria-current',i===selected)
+    })
     const [key,,,hint]=list[selected]
     ui.querySelector('.home-hint').textContent=hint
     if(focus)buttons[selected].focus({preventScroll:true})
@@ -90,7 +99,11 @@ export function launchMenu(ui,view,opts,saves,first,tools){
       lift=((person.height??72)-72)*.0254
       actor=player(club,true,next,person,true)
       view.scene.add(actor.root)
-      ui.querySelector('.home-star').innerHTML=logo(club)+'<div><small>'+club.nickname+' &nbsp; / &nbsp; #'+person.number+'</small><strong>'+person.name+'</strong></div>'
+      const stats=next==='pitch'?[['Arm',person.arm],['Fielding',person.field],['Throws',person.throws]]:[['Contact',person.contact],['Power',person.power],['Speed',person.speed]]
+      const card=ui.querySelector('.home-star')
+      card.style.setProperty('--club',club.primary)
+      card.innerHTML=logo(club)+`<div><small>${club.nickname} &nbsp; / &nbsp; #${person.number}</small>
+        <strong>${person.name}</strong><div class="star-stats">${stats.map(([k,v])=>'<span>'+k+' <b>'+v+'</b></span>').join('')}</div></div>`
     }
     actor.root.visible=key!=='tour-1'
     ui.querySelector('.home-star').style.display=actor.root.visible?'':'none'
@@ -98,7 +111,7 @@ export function launchMenu(ui,view,opts,saves,first,tools){
   function hub(){
     title=false
     ui.innerHTML=`<div class="league-home">
-      <header>${brand}<div class="toolbar"><button class="weekly-button" data-action="weekly">SLB Weekly</button>${tools()}</div></header>
+      <header>${brand}<div class="toolbar"><button class="home-profile" data-action="club-guide" data-guide-club="${clubProfile.id}" aria-label="Club guide · ${profile}">${logo(clubProfile)}<span>${profile}</span></button><button class="weekly-button" data-action="weekly">SLB Weekly</button>${tools()}</div></header>
       <div class="home-body">
         <div class="home-nav"><div class="home-eyebrow">Main menu</div>
         <nav class="game-list" aria-label="Game modes">${list.map(([a,name,glyph])=>`<button data-action="${a}">${icon(glyph)}<span>${name}</span>${icon('next')}</button>`).join('')}</nav>
@@ -106,20 +119,29 @@ export function launchMenu(ui,view,opts,saves,first,tools){
         <div class="home-star"></div>
       </div>
       <footer><div class="home-help"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select</div>
-      <button class="home-match" data-action="featured"></button></footer>
+      <div class="featured-controls"><button data-cycle="-1" aria-label="Previous featured matchup">${icon('prev')}</button>
+        <button class="home-match" data-action="featured"></button>
+        <button data-cycle="1" aria-label="Next featured matchup">${icon('next')}</button></div></footer>
       ${ticker(opts)}
     </div>`
     for(const [i,b] of ui.querySelectorAll('.game-list button').entries()){
       b.onpointerenter=e=>{if(e.pointerType==='mouse')pick(i)}
       b.onfocus=()=>pick(i)
     }
+    for(const b of ui.querySelectorAll('[data-cycle]'))b.onclick=()=>cycle(+b.dataset.cycle)
     showMatch(feature)
+  }
+  let manualUntil=0
+  function cycle(delta){
+    manualUntil=performance.now()+12000
+    showMatch((feature+delta+features.length)%features.length)
   }
   function showMatch(i){
     if(i!==feature)host(i)
     pick(selected)
     const [a,h]=features[i]
-    ui.querySelector('.home-match').innerHTML=`<small>${i===0?'Game of the Week':i===1?'Your matchup':'Featured matchup'}</small>${logo(a)} ${a.id} <em>AT</em> ${h.id} ${logo(h)} ${icon('next')}`
+    const pair=[{...a,roster:rosterFor(a)},{...h,roster}]
+    ui.querySelector('.home-match').innerHTML=`<small>${i===0?'Game of the Week':i===1?'Your matchup':'Featured matchup'}<br>${h.stadium}</small>${logo(a)} ${previewOdds(pair)} ${logo(h)}`
   }
   if(title){
     ui.innerHTML=`<button class="title-game" data-action="enter-home" aria-label="Enter State League Baseball">
@@ -134,8 +156,8 @@ export function launchMenu(ui,view,opts,saves,first,tools){
       if(feature!==index)host(index)
       return parkCamera(view.park.userData.tour,stages[Math.floor(t/6)%stages.length],t,aspect)
     }
-    const target=ui.querySelector('.home-match')
-    if(target&&!target.matches(':hover,:focus')&&!document.querySelector('dialog[open]')&&feature!==index)showMatch(index)
+    const target=ui.querySelector('.featured-controls')
+    if(target&&performance.now()>manualUntil&&!target.matches(':hover,:focus-within')&&!document.querySelector('dialog[open]')&&feature!==index)showMatch(index)
     if(!actor.root.visible)return parkCamera(view.park.userData.tour,1,t,aspect)
     const yaw=.13*Math.sin(t*.17)+.08*(selected-3)
     const right=v(Math.cos(yaw),0,Math.sin(yaw)),forward=v(Math.sin(yaw),0,-Math.cos(yaw))
@@ -145,13 +167,14 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     actor.root.position.copy(eye).addScaledVector(forward,3).addScaledVector(right,aspect*height*(narrow?.355:.19))
     actor.root.position.y=0
     actor.root.rotation.y=-yaw-(narrow?.15:.25)+(role==='bat'?-batSide*.14:role==='pitch'?-.22:-.12)+.056*Math.sin(t*.75)
-    actor.pose(t,role==='pitch'?{wind:.22+.09*Math.sin(t*.85)}:{load:.22+.12*Math.sin(t*1.33),emotion:.15})
+    actor.pose(t,role==='pitch'?{wind:.22+.09*Math.sin(t*.85)}:{showcase:true,load:.22+.12*Math.sin(t*1.33),emotion:.15})
     return [eye,focus,2*Math.atan(height/6)*180/Math.PI]
   }
   return {
     get title(){return title},
     get feature(){return features[feature]},
     enter:hub,
+    cycle,
     move(delta){pick(selected+delta,true)},
     select(){if(title)hub();else ui.querySelector('.game-list .current').click()},
     close(){view.tourShot=null;if(actor)dispose(actor.root)}

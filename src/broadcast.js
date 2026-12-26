@@ -30,11 +30,16 @@ export function opening(opts,cloud,rivalry,variation=0,game,station){
 }
 
 export function createBooth(mix=1){
-  let context,last,generation=0,until=0,echo=.102,gain=.115
+  let context,master,last,level=1,generation=0,until=0,echo=.102,gain=.115
   const playing=new Set(),cache=new Map()
   function unlock(){
     if(!window.AudioContext)return
-    context??=new AudioContext()
+    if(!context){
+      context=new AudioContext()
+      master=context.createGain()
+      master.gain.value=level
+      master.connect(context.destination)
+    }
     if(context.state!=='running')context.resume().catch(()=>{})
   }
   function stop(){
@@ -101,16 +106,19 @@ export function createBooth(mix=1){
       if(home){
         const reflection=context.createDelay(),level=context.createGain()
         reflection.delayTime.value=echo;level.gain.value=gain
-        volume.connect(reflection).connect(level).connect(context.destination)
+        volume.connect(reflection).connect(level).connect(master)
       }
-      source.connect(volume).connect(context.destination)
+      source.connect(volume).connect(master)
       source.onended=()=>playing.delete(source)
       source.start(start,offset,duration)
       start+=duration/(name?.9:rate)+(typeof key==='string'&&key.startsWith('venues-')?.23:.008)
     }
     until=start-.04
   }
-  return {stop,call,preload,unlock,venue(team){
+  return {stop,call,preload,unlock,set volume(value){
+    level=Math.max(0,Math.min(1,value))
+    if(master)master.gain.setTargetAtTime(level,context.currentTime,.02)
+  },venue(team){
     echo=.066+team.dims[1]*.0001+.024*Math.sin(team.seed)
     gain=.085+.058*(team.index%7)/6
   },get active(){return !!playing.size}}

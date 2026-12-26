@@ -62,7 +62,7 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
   return frame([slide*4,12.2,6.8],[0,3,-43],53,71)
 }
 
-export function openTour(ui,view,initial,time,onExit,opening=0){
+export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
   const root=document.createElement('section')
   root.className='park-tour'
   ui.replaceChildren(root)
@@ -70,6 +70,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   root.innerHTML=`<div class="tour-top">
     <button type="button" data-tour="exit">${icon('prev')}Back</button>
     <select aria-label="Choose ballpark" name="park">${teams.map(t=>`<option value="${t.index}">${t.state} · ${t.stadium}</option>`).join('')}</select>
+    ${host?'<button type="button" data-tour="host"></button>':''}
     <button type="button" data-tour="classic" hidden>Historic</button>
     <button type="button" data-tour="rally" hidden>Start the wave</button>
     <select name="light" aria-label="Lighting">${times.map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select>
@@ -81,7 +82,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
     <button type="button" data-tour="next" aria-label="Next park">${icon('next')}</button></div>
   </div>`
   const select=root.querySelector('[name=park]'),light=root.querySelector('[name=light]')
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.hasAttribute('data-quiet')
   const camera=new Vector3(0,3.3,4),pressed=new Set()
   let yaw=0,pitch=.03,last=0,drag
   const keyUp=e=>pressed.delete(e.key.toLowerCase()),clear=()=>{pressed.clear();drag=null}
@@ -127,6 +128,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
       const item=Number(option.value)===club.index?club:teams[+option.value]
       option.textContent=item.state+' · '+item.stadium
     }
+    if(host)root.querySelector('[data-tour="host"]').textContent='Host with '+club.id
     select.value=club.index
     light.value=time
     view.setPark(club,time)
@@ -153,10 +155,10 @@ export function openTour(ui,view,initial,time,onExit,opening=0){
   function act(action){
     if(action==='classic'){old=!old;return change(club.index)}
     if(action==='rally')return view.park.userData.rally()
-    if(action==='exit'){
+    if(action==='exit'||action==='host'&&host){
       window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',clear)
       view.tourShot=null;view.downtownTour=null
-      return onExit()
+      return action==='host'?host(club,time):onExit()
     }
     if(action==='prev'||action==='next')return change(club.index+(action==='prev'?-1:1))
     if(angles[+action])cut(+action)

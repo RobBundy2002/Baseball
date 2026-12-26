@@ -9,6 +9,7 @@ import {downtown} from './downtown.js'
 import {warmup} from './pregame.js'
 import {insert} from './broadcast-scenes.js'
 import {finishScene} from './celebration.js'
+import {throwPhase} from './player-motion.js'
 import {fieldScale,ballRadius,diveExtension,smooth} from './fielding.js'
 import {impactTime,batPhase,boxOffset,boxDepth} from './batting.js'
 import * as T from 'three'
@@ -99,7 +100,7 @@ export class View {
     this.camera.updateProjectionMatrix()
   }
   setPark(team,time){
-    const key=team.id+time+!!team.historic
+    const key=[team.id,time,!!team.historic,team.turfCut,team.primary,team.secondary].join('|')
     if(key===this.currentPark)return
     this.currentPark=key
     if(this.city){dispose(this.city.scene);this.city=null}
@@ -543,9 +544,8 @@ export class View {
           }
           if(p.delivery?.index===i&&!holding){
             if(playTime<p.delivery.at)transfer=1
-            throwing=Math.max(0,(playTime-p.delivery.at)/p.delivery.setup)
-            if(throwing<2.57)look=face(loc,p.delivery.destination)
-            else throwing=0
+            throwing=throwPhase(playTime-p.delivery.at,p.delivery.setup)
+            if(throwing||transfer)look=face(loc,p.delivery.destination)
           }
           // Turn through the shortest arc while pursuing the ball. Complete
           // the pivot by release so the flight starts in the throwing hand.
@@ -592,7 +592,9 @@ export class View {
         if(pivot)obj.position.y+=pivot*.19
         const chat=!live&&readyTime>=0&&i>=2&&i<=4&&!!g.on[i-2]&&g.balls+g.strikes>0
         if(chat)obj.rotation.y=face(loc,bases[i-1])
-        o.pose(t,{replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
+        const anticipation=i>=2&&g.pitch?.wind>0&&!live
+          ?smooth((pitchTime/g.pitch.wind-.42)/.56)*(1-smooth((pitchTime-g.pitch.wind-g.pitch.travel)/.59)):0
+        o.pose(t,{anticipation,replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage

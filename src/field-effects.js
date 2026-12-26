@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {bases,random,canvasTex} from './ground.js'
+import {rakePass} from './park-events.js'
 
 // Stamp a small reusable map onto each patch of clay. Rebuild from the
 // pitch count when scrubbing so replays never add wear to the live game.
@@ -49,6 +50,9 @@ function fieldDetail(park){
     patch(pools,i,(i%2?1:-1)*(d+5+rng()*4),.012,-d,.34+rng()*.93,.143+rng()*.23,rng()*2)
   }
   const clay=batch(new T.CircleGeometry(1,12),new T.MeshBasicMaterial({color:'#703920',transparent:true,depthWrite:false,opacity:.29}),48)
+  clay.name='Infield scuffs'
+  const footprint=new WeakMap()
+  const scraped=new T.Matrix4().makeScale(0,0,0)
   let track=0,frame=-1,match,feet,scuffs=0,slides=new WeakSet()
   return (g,wet)=>{
     pools.visible=wet>.06
@@ -57,8 +61,26 @@ function fieldDetail(park){
     if(!g){grass.count=clay.count=0;return}
     const p=g.play,t=g.active?g.age:(p?.elapsed||0)+g.age
     if(!g.replay){
-      if(match!==g.cameraId){grass.count=0;match=g.cameraId;frame=-1;feet=null;scuffs=clay.count=0;slides=new WeakSet()}
+      if(match!==g.cameraId){track=grass.count=0;match=g.cameraId;frame=-1;feet=null;scuffs=clay.count=0;slides=new WeakSet()}
+      const rake=rakePass(g)
+      if(rake)for(let i=0;i<clay.count;i++){
+        const data=clay.instanceMatrix.array,offset=i*16
+        if(data[offset+15]&&Math.abs(data[offset+12]-rake.x)<3.22&&data[offset+14]<=rake.z&&data[offset+14]>rake.z-6.6){
+          clay.setMatrixAt(i,scraped)
+          clay.instanceMatrix.needsUpdate=true
+        }
+      }
       for(const runner of p?.runners||[]){
+        // Space alternating cleats by distance run, independent of frame rate.
+        if(!runner.slide&&g.active&&runner.pos>=0&&runner.pos<4){
+          const step=Math.floor(runner.pos*24)
+          if(step!==footprint.get(runner)&&Math.abs(runner.pos-Math.round(runner.pos))<.102){
+            const i=Math.floor(runner.pos),[x,z]=bases[i],[X,Z]=bases[i+1]
+            const angle=Math.atan2(Z-z,X-x),u=runner.pos-i,d=step%2?.105:-.105
+            patch(clay,scuffs++%48,x+(X-x)*u-d*Math.sin(angle),.013,z+(Z-z)*u+d*Math.cos(angle),.139,.05,-angle)
+            footprint.set(runner,step)
+          }
+        }
         const slide=runner.slide
         if(!slide||slides.has(slide)||t<slide.start+slide.duration*.68)continue
         slides.add(slide)
@@ -135,6 +157,10 @@ export function fieldEffects(park){
     plane.userData.moisture.value=wet
     plane.userData.rainTime.value=g?.time||0
     const pitches=g?g.score[0].pitches+g.score[1].pitches:0
+    const record=g?.opts?.records?.[1]
+    const angle=(record?record.w+record.l:0)%6*Math.PI/6
+    plane.userData.cut.value.set(Math.cos(angle),Math.sin(angle))
+    plane.userData.wear.value=Math.min(.87,Math.sqrt(pitches/180))
     for(const m of marks){
       m.visible=pitches>0
       m.material.opacity=Math.min(.95,.06+.052*Math.sqrt(pitches))

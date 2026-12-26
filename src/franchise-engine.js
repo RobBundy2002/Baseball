@@ -1,3 +1,4 @@
+import {heritage} from './data/heritage.js'
 import {teams} from './data/teams.js'
 import {customize} from './rosters.js'
 import {simulateGame,unpack,rates} from './franchise-stats.js'
@@ -64,6 +65,7 @@ export function parseSeason(raw){
 
 export function teamFor(s,club,active=false){
   const used=new Set(club===s.club?s.retired:[])
+  used.add(heritage[teams[club].id].number)
   const lineup=activeLineup(s,club)
   const build=id=>{
     const p=athlete(id)
@@ -76,7 +78,7 @@ export function teamFor(s,club,active=false){
   const roster=(active?lineup.roster:s.players[club]).map(build)
   const reserves=lineup.reserves.map(id=>({...build(id),relief:(id-500)%6>=3}))
   const avg=k=>Math.round(roster.slice(0,9).reduce((v,p)=>v+p[k],0)/9)
-  return {...teams[club],roster,reserves,ratings:[avg('contact'),avg('power'),roster[9].arm,avg('speed')]}
+  return {...teams[club],roster,reserves,defendingChampion:s.history.some(([year,id])=>year===s.year-1&&id===club),ratings:[avg('contact'),avg('power'),roster[9].arm,avg('speed')]}
 }
 
 export function standings(s){

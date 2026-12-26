@@ -1,10 +1,16 @@
 import {boardLayout,signLocations,rearRail,towerX} from './video-wall.js'
 import {rotundaCenter} from './rotunda.js'
-import {bases,backstopRadius} from './ground.js'
+import {bases,foulTerritory} from './ground.js'
 import {clamp} from './game.js'
-export function foulLimit(angle,pole){
+export function foulLimit(angle,pole,team){
+  const backstopRadius=foulTerritory(team)
   const gap=Math.abs(angle)-Math.PI/4
-  return gap>=Math.PI/2?backstopRadius:Math.min(pole,backstopRadius/Math.sin(gap))
+  if(gap>=Math.PI/2)return backstopRadius
+  // The pole blends into the side wall along a quarter circle.
+  const center=pole-backstopRadius
+  if(Math.tan(gap)*center>=backstopRadius)return backstopRadius/Math.sin(gap)
+  const across=center*Math.sin(gap)
+  return center*Math.cos(gap)+Math.sqrt(Math.max(0,backstopRadius**2-across**2))
 }
 export const leap=(t,jump)=>jump?Math.sin(Math.PI*clamp((t-jump.at)/.76)):0
 export function slideRadius(r){

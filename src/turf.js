@@ -9,7 +9,8 @@ const patterns={
   'North star':'MN', 'Tree line':'OR', 'Bull’s-eye':'OH'
 }
 const cuts=new Map(Object.entries(patterns).flatMap(([name,list])=>list.split(' ').map(code=>[code,name])))
-export const turfCut=team=>cuts.get(team.id)||'Diamonds'
+export const turfCuts=Object.freeze(Object.keys(patterns))
+export const turfCut=team=>turfCuts.includes(team.turfCut)?team.turfCut:cuts.get(team.id)||'Diamonds'
 
 export function mowOutfield(c,team){
   const style=turfCut(team),width=5.8+(team.seed%7)*.28

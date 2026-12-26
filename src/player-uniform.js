@@ -9,7 +9,7 @@ export function uniformWear(person,seed){
   const panels=[]
   let current=0
   function add(geometry,region,side=1,mappedCloth=null){
-    const panel={uv:geometry.attributes.uv,buffer:geometry.attributes.color,region,side,offset:0,
+    const panel={limb:geometry.userData.limb,uv:geometry.attributes.uv,buffer:geometry.attributes.color,region,side,offset:0,
       cloth:mappedCloth?new Color(mappedCloth):null}
     geometry.userData.panel=panel
     panels.push(panel)
@@ -17,9 +17,13 @@ export function uniformWear(person,seed){
   function repaint(mask){
     if(current===mask)return
     for(const panel of panels){
-      const {uv,region,side,offset,cloth,buffer:color}=panel
+      const {uv,offset,buffer:color}=panel
       if(!panel.base)panel.base=color.array.slice(offset*3,(offset+uv.count)*3)
       for(let i=0;i<uv.count;i++){
+        const part=panel.limb?.[i]
+        const side=part?Math.sign(part):panel.side
+        const region=part?Math.abs(part)===2?'arm':'thigh':panel.region
+        const cloth=region==='arm'?null:panel.cloth
         const u=uv.getX(i),v=uv.getY(i)
         const a=2*Math.PI*u
         const front=(1+Math.sin(a))*.5

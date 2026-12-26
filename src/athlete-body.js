@@ -1,6 +1,8 @@
+import {riggedJersey} from './jersey.js'
 import {anatomy,backPanel} from './athlete-rig.js'
 import {trimBatch} from './athlete-gear.js'
 import * as T from 'three'
+import {equipmentMaterial} from './equipment-surface.js'
 import {canvasTex} from './ground.js'
 import {uniformArt} from './uniform-art.js'
 
@@ -52,7 +54,8 @@ function section(table,t){
   return a.slice(1).map((n,k)=>lerp(n,b[k+1],f))
 }
 
-export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,skin,pants,woman,detail=true}){
+export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,skin,pants,woman,detail=true,shoulderWidth,fit}){
+  const rig=detail&&shirt?.map&&shoulderWidth?riggedJersey({trunk,pelvis,shirt,wear,cloth,woman,shoulderWidth,fit}):null
   const width=woman?.955:1.055,measure=anatomy(woman)
   const outline=[
     [.03,.158,.124,0],[.066,.166,.131,0],[.091,.174,.133,.001],
@@ -63,7 +66,7 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
   ]
   const neckline=c=>.51-.059*pow(Math.max(0,c),4)
   const rows=detail?70:14,sides=detail?96:12,neckSides=detail?48:8
-  const jersey=surface(rows,sides,(j,a,s,c)=>{
+  const jersey=rig?null:surface(rows,sides,(j,a,s,c)=>{
     const t=j/(rows-1),y=.03+t*.482-(.512-neckline(c))*pow(t,9),[w,d,offset]=section(outline,y)
     const underarm=bell(y-.364,.099)*pow(abs(s),5)
     const tuck=bell(y-.105,.064)
@@ -91,9 +94,9 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
     return [(w*lerp(1,width,smoothstep(y,.065,.26))+fold)*s+strain*sin(angle),
       y+fold*.35+sweep,(d+fold)*c+offset+strain*cos(angle)+placket,detail?'#ffffff':cloth,shade,(y-.03)/.482]
   })
-  const uniform=mesh(trunk,jersey,shirt)
+  const uniform=rig?.mesh??mesh(trunk,jersey,shirt)
   uniform.name='Tailored jersey'
-  wear.add(jersey,'chest',1,detail?cloth:null)
+  if(!rig)wear.add(jersey,'chest',1,detail?cloth:null)
 
   // A fitted undershirt, bound edge and overlapping jersey meet at the
   // collarbone. Both the V and its piping follow the curved chest panel.
@@ -102,7 +105,12 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
     [.73,ink,.45],[.75,cloth,.67],[.78,cloth,.85],[.81,trim,.84],[.89,trim,.92],
     [.908,cloth,.91],[.99,cloth,.91],[1,cloth,.7]
   ]
-  const collar=surface(binding.length,sides,(j,a,s,c)=>{
+  // Ribbed crew neck under the opening of the button jersey.
+  const collar=rig?surface(6,64,(i,a,s,c)=>{
+    const [h,w,d,k]=[[.433,.092,.063,.54],[.488,.079,.060,.77],[.516,.069,.062,.82],
+      [.52,.067,.061,.97],[.521,.064,.059,.94],[.518,.05,.048,.63]][i]
+    return [w*width*s,h-.014*Math.max(c,0)**2,(d+.013)*c-.004,ink,k]
+  }):surface(binding.length,sides,(j,a,s,c)=>{
     const [t,color,shade]=binding[j]
     const edgeY=neckline(c),[w,d,z]=section(outline,edgeY)
     const y=lerp(.521-.021*c,edgeY,t)
@@ -130,7 +138,7 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
     const [y,w,d,z]=neckRings[i]
     const muscle=bell(abs(s)-(.29+(y-.528)*5.7),.16)*Math.max(c,0)*bell(y-.564,.049)
     const v=smoothstep(y,.523,.575)
-    const shade=(.62+.056*bell(y-.533,.011)-.38*v+.135*muscle-.1*bell(y-.512,.009))*(.76+.24*c)
+    const shade=(.82+.056*bell(y-.533,.011)-.32*v+.135*muscle-.1*bell(y-.512,.009))*(.76+.24*c)
     // Blend out of the measured throat before the cross sections
     // encounter the underside of the jaw.
     const r=measure('neck',(y-.515)/.117,a)
@@ -150,12 +158,10 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
   head.position.z=.016
   // The shirt is tucked into the belt. Transfer the low rows to pelvis
   // space even when the follow-through folds the chest forward.
-  const clothPos=jersey.attributes.position,pattern=clothPos.clone()
+  const clothPos=jersey?.attributes.position,pattern=clothPos?.clone()
   const toTrunk=new T.Matrix4()
-  clothPos.setUsage(T.DynamicDrawUsage)
-  const update=()=>{
-    pelvis.updateMatrix()
-    trunk.updateMatrix()
+  clothPos?.setUsage(T.DynamicDrawUsage)
+  const drape=()=>{
     toTrunk.copy(trunk.matrix).invert().multiply(pelvis.matrix)
     for(let i=0;i<clothPos.count;i++){
       v.fromBufferAttribute(pattern,i)
@@ -167,7 +173,12 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
     }
     clothPos.needsUpdate=true
     normals(jersey,sides)
-
+  }
+  const update=()=>{
+    pelvis.updateMatrix()
+    trunk.updateMatrix()
+    if(rig)rig.torso()
+    else drape()
     if(!neckMesh.visible)return
     for(let i=0;i<position.count;i++){
       v.fromBufferAttribute(rest,i)
@@ -210,7 +221,7 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
     hardware.add(g,color)
   }
   hardware.finish()
-  return {uniform,updateNeck:update}
+  return {uniform,updateNeck:update,rig}
 }
 
 // Each row uses the same longitudinal parameter as the two-bone IK solve.
@@ -279,16 +290,19 @@ function articulate(m,rows,sides,side,pelvis,trunk,seatDepth=0,woman=false){
           const outer=Math.max(0,s*side)
           const arc=rear*(1+.18*outer*outer*rise)
           const seat=.69*seatDepth*fit*arc
-          const curve=arc*(.42*depth*smoothstep(t,-.14,.06)+.004*rise)
-          waist.set(side*outer*(.176+(woman?.009:.005)*rise),
-            -.032-t*.42-inner*.033*rise,c*(.134-.007*rise)-.003*rise-seat-curve)
+          const curve=arc*(.46*depth*smoothstep(t,-.14,.06)+.008*rise)
+          // The belt is narrower than the greater trochanters. Spread the
+          // outer panels below the belt and carry the side seam with them.
+          const flare=rise*(1-smoothstep(t,.19,.46))
+          waist.set(side*outer*(.176+(woman?.021:.016)*flare),
+            -.032-t*.42-inner*.027*rise,c*(.134-.006*rise)-.005*rise-seat-curve)
           waist.multiply(pelvis.scale).applyQuaternion(pelvis.quaternion).add(pelvis.position)
           // Keep the yoke and both welt pockets bound to the pelvis.
           // Rotation enters at the hip crease first, then rolls underneath.
           const seam=smoothstep(inner,0,.48)
           const support=smoothstep(rear,0,.88)
           const anchored=1-smoothstep(t,.16,.52)
-          const panel=lerp(join,anchored,support)
+          const panel=lerp(1-smoothstep(t,-.056,.43),anchored,support)
           const split=1-smoothstep(t,.20,.345)
           const back=lerp(panel,1,support*split*(1-smoothstep(outer,.08,.72)))
           v.lerp(waist,lerp(back,1-smoothstep(t,.19,.505),seam))
@@ -318,7 +332,7 @@ function articulate(m,rows,sides,side,pelvis,trunk,seatDepth=0,woman=false){
 }
 
 export function fittedLimbs({body,pelvis,trunk,mesh,wear,team,mirrored,side,woman,frame,trousers,
-  cloth,trim,ink,pants,sleeve,leather,brace,detail=true,seatDepth=0}){
+  cloth,trim,ink,pants,sleeve,leather,brace,detail=true,compression=false,shortSleeve=false,seatDepth=0}){
   const measure=anatomy(woman)
   const width=(woman?.865:.955)*(1+frame*.73)
   const legProfile=[
@@ -359,9 +373,12 @@ export function fittedLimbs({body,pelvis,trunk,mesh,wear,team,mirrored,side,woma
     const calf=bell(t-1.47,.17)
     // Carry the back of the thigh down to the hamstring instead of
     // tapering diagonally straight from the pocket to the knee.
-    const hamstring=.018*bell(t-.535,.24)*Math.max(0,-c)**2
-    const taper=1-.095*bell(t-.36,.31)-.052*bell(t-1.12,.23)
-    return [s*(w+fit+fold)*taper*(1+frame*.63),0,c*(d+fit+fold)*taper*(1+frame*.51)-.005*calf+.003*bell(t-1,.09)-hamstring,
+    const hamstring=.012*bell(t-.535,.24)*Math.max(0,-c)**2
+    const taper=1-.063*bell(t-.39,.29)-.075*bell(t-.923,.167)-.042*bell(t-1.12,.23)
+      -.036*bell(t-1.76,.182)
+    const quad=.008*bell(t-.548,.22)*Math.max(0,c)
+    const kneecap=.007*bell(t-.986,.078)*Math.max(0,c)
+    return [s*(w+fit+fold)*taper*(1+frame*.63),0,c*(d+fit+fold)*taper*(1+frame*.51)-.008*calf+quad+kneecap-hamstring,
       pipe?trim:col||(detail?'#ffffff':pants),shade,1-(t+.14)/2.16]
   },true)
   if(detail&&side<0){
@@ -390,7 +407,7 @@ export function fittedLimbs({body,pelvis,trunk,mesh,wear,team,mirrored,side,woma
     [1.74,.031,.031,sleeve],[1.762,.033,.032,ink],[1.846,.032,.031,ink],
     [1.858,.029,.028,leather],[1.958,.031,.027,leather],[2,.033,.026,leather]
   ]
-  const arms=detail?armProfile:[0,2,4,6,9,14,15,16,18,20,22,24,27,29,31,33,34,35,36,37,38,39,41].map(i=>armProfile[i])
+  const arms=detail?(shortSleeve?[[.36,.052,.052,sleeve],...armProfile.slice(20)]:armProfile):[0,2,4,6,9,14,15,16,18,20,22,24,27,29,31,33,34,35,36,37,38,39,41].map(i=>armProfile[i])
   if(detail){
     for(let i=arms.length-1;i>0;i--){
       const [t,x,z,color]=arms[i-1],[end,w,d,next]=arms[i]
@@ -400,18 +417,23 @@ export function fittedLimbs({body,pelvis,trunk,mesh,wear,team,mirrored,side,woma
     }
   }
   const arm=surface(arms.length,sides,(j,a,s,c)=>{
-    const [t,w,d,col]=arms[j],shirt=!col||col===trim&&t<.56
+    const [t,w,d,col]=arms[j],shirt=!shortSleeve&&(!col||col===trim&&t<.56)
     const fold=shirt?.0042*sin(8*a+t*6)*smoothstep(t,.03,.4)+.0032*sin(32*t+3*c)*bell(t-.37,.15):.0014*sin(75*t+2*s)*bell(t-1,.11)
-    const shade=(shirt?.91:.78+.082*sin(a*4+t*1.65))+fold*24-.24*bell(t-.568,.04)-.12*bell(t-1,.095)-.08*bell(t-1.85,.07)
+    const shade=(shirt?.91:compression?.78+.082*sin(a*4+t*1.65):.96+.031*sin(a*4+t*1.65))+fold*24-.24*bell(t-.568,.04)-.12*bell(t-1,.095)-.08*bell(t-1.85,.07)
     // Biceps, olecranon, ulna and the flatter wrist are sampled
     // around the two arm bones. Ease into the cuff at either end.
     const measured=measure('arm',.5*t,side*a)
     const cut=shirt?.012:.0035
     const muscle=T.MathUtils.clamp(measured+cut-(w+d)*width*.5,-.012,.013)
-    const shape=muscle*smoothstep(t,.17,.42)*(1-smoothstep(t,1.72,1.88))*(shirt?.42:.83)
+    const forearm=bell(t-1.23,.285)
+    const anatomyWeight=smoothstep(t,.17,.42)*(1-smoothstep(t,1.72,1.88))
+    const biceps=bell(t-.682,.152)*(.006+.0038*c)
+    const shape=muscle*anatomyWeight*(shirt?.42:.61)+.0052*forearm+biceps-.0025*bell(t-.97,.08)
     return [s*((w+fold)*width+shape),0,c*((d+fold)*width+shape),col||(detail?'#ffffff':cloth),detail?shade:1,shirt?.94-(t+.22)*.73:.222*(2-t)]
   },true)
-  const armMesh=mesh(body,arm,detail?sleeveMaterial(team,cloth,side,mirrored,sleeve!==leather):undefined)
+  const armMesh=mesh(body,arm,detail?(shortSleeve&&!compression
+    ?new T.MeshStandardMaterial({vertexColors:true,roughness:.76})
+    :sleeveMaterial(team,cloth,side,mirrored,compression)):undefined)
   armMesh.name='Pitch sleeve'
   wear.add(arm,'arm',side)
   return {arm:articulate(armMesh,arms,sides,side,null,trunk),leg:articulate(legMesh,legs,sides,side,pelvis,null,seatDepth,woman)}
@@ -436,7 +458,7 @@ function sleeveMaterial(team,cloth,side,mirrored,compression){
       c.fillStyle='#ecf0f351';c.fillRect(0,411,512,1)
     }
     c.translate(256,180);c.scale(mirrored?1:-1,1)
-    c.drawImage(uniformArt(team).mascot,-51,-45,102,90)
+    c.drawImage(uniformArt(team)[side<0?'flag':'state'],-51,-45,102,90)
   })
   map.wrapS=T.RepeatWrapping
   if(side<0)map.offset.x=.5
@@ -448,7 +470,8 @@ function sleeveMaterial(team,cloth,side,mirrored,compression){
 export function trouserMaterial(pants,trim,ink){
   const map=canvasTex(512,1024,c=>{
     c.fillStyle=pants;c.fillRect(0,0,512,690)
-    c.fillStyle='white';c.fillRect(0,690,512,334)
+    c.fillStyle=ink;c.fillRect(0,690,512,334)
+    c.fillStyle=trim;c.fillRect(0,738,512,20);c.fillRect(0,770,512,8)
     for(let x=0;x<512;x+=4){
       c.fillStyle='#1219280b';c.fillRect(x,0,1,690)
       c.fillStyle='#11182833';c.fillRect(x,690,1,334)
@@ -473,5 +496,5 @@ export function trouserMaterial(pants,trim,ink){
     line('M0 663 H512 M0 682 H512',seam,2)
   })
   map.wrapS=T.RepeatWrapping
-  return new T.MeshStandardMaterial({map,roughness:.91,vertexColors:true})
+  return equipmentMaterial('cloth',map)
 }

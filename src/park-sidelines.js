@@ -65,6 +65,17 @@ function banner({id,primary,secondary}){
   })
 }
 
+// A red hotline and coiled cable at each end of the bullpen call.
+function hotline(block,bar,x,d){
+  block('#601b1a',x,1.5,d,.36,.49,.14)
+  block('#e03825',x,1.5,d-.08,.31,.43,.054)
+  for(const y of [1.37,1.61])block('#1f2430',x-.07,y,d-.18,.145,.112,.15)
+  block('#202633',x-.07,1.49,d-.245,.071,.24,.056)
+  for(let k=0;k<6;k++)block(chalk,x+.047+(k%2)*.058,1.53-.048*Math.floor(k/2),d-.113,.031,.024,.012)
+  const cord=t=>[x-.07+.18*t+.017*Math.cos(t*62),1.36-.91*t*(1-t),d-.19+.06*t]
+  for(let i=0;i<18;i++)bar('#161c23',cord(i/18),cord((i+1)/18),.019)
+}
+
 export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
   const {primary,secondary}=team
   const layout=blueprint(team)
@@ -97,6 +108,7 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
     block(primary,0,2.394,-.359,2*L+.08,.31,.112)
     block(trim,0,2.534,-.387,2*L+.08,.052,.128)
     block(chalk,0,2.258,-.417,2*L,.028,.046)
+    hotline(block,bar,door+(side?-1:1)*1.63,2.98)
     const bays=layout.bays+3
     for(let i=0;i<=bays;i++){
       const x=(i/bays-.5)*(2*L-.17)
@@ -240,6 +252,7 @@ function bullpen({P,rot},len,{primary,secondary},{box,beam,cylinder,paint,nets,c
     block(wood,x,.78,3.53,w-.45,.39,.066)
     for(const end of [-1,1])block(steel,x+end*w*.4,.24,3.23,.08,.41,.49)
     paint.face(P(x-1.15,1.69,3.957),P(x+1.15,1.69,3.957),P(x+1.15,2.26,3.957),P(x-1.15,2.26,3.957))
+    if(s<0)hotline(block,bar,s*(a+.34),3.89)
     cylinder('#d85530',...P(s*(b-.47),.419,2.02),.52,.698)
     cylinder(chalk,...P(s*(b-.47),.804,2.02),.56,.102)
     const gate=s*(b-.82)

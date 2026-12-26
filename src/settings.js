@@ -1,6 +1,9 @@
 import {stances} from './batting.js'
 import './settings.css'
-import {skinTones,hairColors,measurements,athleteChoices,athleteFields,gearFields} from './appearance.js'
+import {availableSwing} from './swing-styles.js'
+import {playedTotals} from './game-history.js'
+import {likenessFor} from './local-likeness.js'
+import {faceControls,faceKeys,skinTones,hairColors,measurements,athleteChoices,athleteFields,gearFields} from './appearance.js'
 import {gearColors} from './kits.js'
 import {createPortrait} from './portrait.js'
 import {brand,icon,logo} from './art.js'
@@ -20,15 +23,16 @@ const palette=(key,title,colors,order,current)=>`<fieldset class="ed-palette">
   </div></fieldset>`
 const trackOption=(id,label,selected)=>`<option value="${esc(id)}" ${selected?'selected':''}>${esc(label)}</option>`
 const choose=(key,label,person)=>'<label>'+label+'<select name="'+key+'">'+athleteChoices[key]
+  .filter(v=>key!=='battingStyle'||availableSwing(person.bats,v))
   .map(v=>trackOption(v,v,person[key]===v)).join('')+'</select></label>'
 const sections=[
   ['Face & build',[['faceShape','Face shape'],['eyeColor','Eyes'],['hairStyle','Hair style'],['facialHair','Facial hair']]],
   ['Equipment',[['eyeWear','Eyewear'],['chain','Chain'],['gloveColor','Glove preset'],['batColor','Bat finish'],['guards','Batting guards'],['sleeves','Sleeves'],['cleats','Cleats']]],
   ['Motion',[['battingStyle','Swing'],['pitchingStyle','Delivery'],['armSlot','Arm slot'],['celebration','Home run'],['runningStyle','Running']]],
-  ['Gear colors',[]]
+  ['Gear colors',[]],['Sculpt',[]]
 ]
 const gearLabels={gloveLeather:'Glove leather',gloveLaces:'Glove laces',battingGloves:'Batting gloves',armSleeve:'Arm sleeve'}
-const gearPicker=()=>gearFields.map(k=>`<div class="ed-gear">
+const gearPicker=()=>'<div class="ed-gear-presets">'+button('gear-team','Club colors')+button('gear-classic','Classic leather')+button('gear-night','Blackout')+'</div>'+gearFields.map(k=>`<div class="ed-gear">
   <label>${gearLabels[k]}<input type="color" name="${k}"></label>
   ${button('auto-'+k,'Auto','','Restore default '+gearLabels[k].toLowerCase())}
   </div>`).join('')+'<p class="ed-gear-hint">Choose a color to override the equipment preset. An arm color adds a sleeve. Auto restores the preset.</p>'
@@ -62,13 +66,18 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
       auto.textContent=overrides[key]?'Reset':'Auto'
     }
   }
+  let frame
   function preview(){
+    cancelAnimationFrame(frame)
+    const play=$('[data-edit="motion"]')
+    play.hidden=!['Bat','Pitch','Run'].includes(camera)
+    play.textContent='Play motion'
     const fields=$('form').elements
     const container=$('.ed-portrait')
     try{
       portrait??=createPortrait()
       const look={...person,...overrides,model:fields.model.value}
-      for(const k of ['skinTone','hairColor','number','height','weight']){
+      for(const k of ['skinTone','hairColor','number','height','weight',...faceKeys]){
         if(fields[k].value!==''&&fields[k].validity?.valid!==false)look[k]=Number(fields[k].value)
       }
       for(const k of ['stance','throws','bats',...Object.keys(athleteChoices)])look[k]=fields[k].value
@@ -89,7 +98,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     section=index
     root.querySelectorAll('.ed-custom').forEach((el,i)=>el.hidden=i!==section)
     root.querySelectorAll('[data-edit^="section-"]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
-    setCamera(['Face','Field','Bat','Field'][index])
+    setCamera(['Face','Field','Bat','Field','Face'][index])
   }
   const announce=(message,error=false)=>{
     const el=$('.ed-message')
@@ -115,6 +124,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     $('[data-edit="preview"]').disabled=!custom&&!audio.tracks.length
   }
   function render(message=''){
+    root.classList.remove('is-studio')
     stop()
     const round=++revision
     const players=rosterFor(team)
@@ -142,7 +152,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
           <select name="player" aria-label="Player">${players.map((p,i)=>trackOption(i,role(i)+' · '+p.name,i===slot)).join('')}</select>
         </aside>
         <form class="ed-card">
-          <div class="ed-player">${shirt(person)}<div><span class="ed-kicker">${role(slot)} · ${esc(person.hometown)}</span><h2>${esc(person.name)}</h2></div></div>
+          <div class="ed-player">${shirt(person)}<div><span class="ed-kicker">${role(slot)} · ${esc(person.hometown)}</span><h2>${esc(person.name)}</h2></div>${button('card','Player card','ed-card-btn')}</div>
           <div class="ed-fields">
             ${field('firstName','First name',person.firstName,24)}
             ${field('lastName','Last name',person.lastName,24)}
@@ -157,8 +167,9 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
             ).join('')}
           </div>
           <section class="ed-look" aria-label="Appearance">
+            <div class="ed-studio-head"><div><span class="ed-kicker">${team.nickname} / #${person.number}</span><h2>${esc(person.name)}</h2></div>${button('studio','Back to roster')}</div>
             <div class="ed-view"><button type="button" class="ed-portrait" data-edit="rotate" aria-label="Toggle side view of player" aria-pressed="${side}" title="Rotate preview"></button>
-            <select name="angle" aria-label="Player preview">${['Face','Field','Bat','Pitch','Run'].map(v=>trackOption(v,v+' view',v===camera)).join('')}</select></div>
+            <select name="angle" aria-label="Player preview">${['Face','Field','Bat','Pitch','Run'].map(v=>trackOption(v,v+' view',v===camera)).join('')}</select>${button('motion','Play motion')}${button('studio','3D studio','ed-expand')}</div>
             <div class="ed-colors">
               ${palette('skinTone','Skin tone',skinTones,[6,8,1,9,4,0,2,3,5,7],person.skinTone)}
               ${palette('hairColor','Hair color',hairColors,[9,2,0,4,1,3,5,7,6,8],person.hairColor)}
@@ -171,6 +182,8 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
               ${sections.map(([title,rows],i)=>`<div class="ed-custom" aria-label="${title}" ${section===i?'':'hidden'}>
                 ${i===0?measure('height','Height (in)',person)+measure('weight','Weight (lb)',person):''}
                 ${i===3?gearPicker():''}
+                ${i===4?faceKeys.map(k=>`<label>${faceControls[k]}<input type="range" name="${k}" min="-100" max="100" value="${person[k]||0}" ${likenessFor(team,person)?.uniform?'disabled':''}></label>`).join('')+
+                (likenessFor(team,person)?.uniform?'<small>This player uses a private face scan.</small>':button('center','Reset contours')):''}
                 ${rows.map(([k,label])=>choose(k,label,person)).join('')}
               </div>`).join('')}
             </div>
@@ -246,6 +259,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     if(destination==='exit'){
       stop()
       revision++
+      cancelAnimationFrame(frame)
       portrait?.close()
       return onExit()
     }
@@ -295,7 +309,10 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
   }
   root.oninput=e=>{
     const target=e.target
-    if(target.name==='volume'){
+    if(faceKeys.includes(target.name)){
+      edited();cancelAnimationFrame(frame)
+      frame=requestAnimationFrame(()=>setCamera('Face'))
+    }else if(target.name==='volume'){
       audio.volume=Number(target.value)/100
       $('.ed-volume output').textContent=target.value+'%'
     }else if(target.name==='angle')return
@@ -308,6 +325,12 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     e.stopPropagation()
     const input=e.target
     if(input.name==='angle')return setCamera(input.value)
+    if(input.name==='bats'){
+      const styles=input.form.elements.battingStyle
+      const previous=styles.value
+      styles.innerHTML=athleteChoices.battingStyle.filter(name=>availableSwing(input.value,name))
+        .map(name=>trackOption(name,name,name===previous)).join('')
+    }
     if(gearFields.includes(input.name)){
       overrides[input.name]=input.value
       edited()
@@ -339,7 +362,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
   }
   root.onsubmit=e=>{
     e.preventDefault()
-    if(busy)return
+    if(busy||root.classList.contains('is-studio'))return
     const fields=e.target.elements
     const data={firstName:fields.firstName.value,lastName:fields.lastName.value,
       hometown:fields.city.value+', '+fields.state.value,number:fields.number.valueAsNumber,model:fields.model.value}
@@ -377,12 +400,50 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     if(action==='prev'||action==='next')return navigate('team-'+((team.index+(action==='prev'?-1:1)+teams.length)%teams.length))
     if(action.startsWith('slot-'))return Number(action.slice(5))!==slot&&navigate(action)
     if(action.startsWith('section-'))return showSection(Number(action.slice(8)))
+    if(action.startsWith('gear-')){
+      const scheme={'gear-team':[team.primary,team.secondary,'#faf7ec',team.primary],
+        'gear-classic':['#9d5733','#edbc7a','#fff1d8',''],'gear-night':['#191c23','#090d18','#222730','#141922']}[action]
+      overrides=Object.fromEntries(gearFields.map((k,i)=>[k,scheme[i]]))
+      edited();syncGear();return setCamera('Field')
+    }
     if(action.startsWith('auto-')){
       const key=action.slice(5)
       overrides[key]=''
       syncGear()
       edited()
       return setCamera(key==='battingGloves'?'Bat':'Field')
+    }
+    if(action==='studio'){
+      const full=root.classList.toggle('is-studio')
+      for(const el of root.querySelectorAll('.ed-shell > :not(.ed-grid),.ed-side,.ed-card > :not(.ed-look)'))el.inert=full
+      preview()
+      $(full?'.ed-studio-head button':'.ed-expand').focus()
+      return
+    }
+    if(action==='center'){
+      for(const k of faceKeys)$('form').elements[k].value=0
+      edited();return setCamera('Face')
+    }
+    if(action==='motion'){
+      const play=$('[data-edit="motion"]')
+      play.textContent='Restart'
+      return portrait?.play(camera,()=>play.textContent='Play motion')
+    }
+    if(action==='card'){
+      const dialog=document.createElement('dialog')
+      const [ab,h,hr,rbi]=playedTotals(person)
+      dialog.className='ed-collect'
+      dialog.innerHTML=`<div class="ed-card-art"><header>${logo(team)}<b>${team.nickname}</b><span>#${person.number}</span></header>
+        <div class="ed-card-shot"></div><strong>${esc(person.name)}</strong><small>${esc(person.hometown)} · ${positionCodes[slot]}</small></div>
+        <p>Career batting · Games played here</p>
+        <div class="ed-card-line">${['AVG','AB','H','HR','RBI'].map((k,i)=>'<span>'+k+'<b>'+[ab?(h/ab).toFixed(3).replace(/^0/,''):'—',ab,h,hr,rbi][i]+'</b></span>').join('')}</div>
+        <button type="button">Close card</button>`
+      root.append(dialog)
+      dialog.onclose=()=>{dialog.remove();preview()}
+      dialog.querySelector('button').onclick=()=>dialog.close()
+      dialog.showModal()
+      portrait?.draw(dialog.querySelector('.ed-card-shot'),team,person,false,'Face')
+      return
     }
     if(action==='rotate'){
       side=!side
@@ -431,7 +492,10 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
   }
   root.onkeydown=e=>{
     e.stopPropagation()
-    if(!busy&&e.key==='Escape'&&!$('dialog[open]'))navigate('exit')
+    if(!busy&&e.key==='Escape'&&!$('dialog[open]')){
+      if(root.classList.contains('is-studio'))$('.ed-studio-head button').click()
+      else navigate('exit')
+    }
   }
   render()
 }

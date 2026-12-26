@@ -69,3 +69,48 @@
  .league-wire section,.title-mark .brand,.title-press:after{animation:none}
  .league-wire>div{overflow-x:auto}.league-wire section[aria-hidden]{display:none}
 }
+
+.league-home .home-profile{padding:0 .7em;gap:.5em;white-space:nowrap}
+.home-profile .mascot{width:2em}
+.home-star{padding:1.2vh 2.4vw 1.4vh 1.2vw;max-width:55%;background:linear-gradient(112deg,#041325ed 56%,color-mix(in srgb,var(--club) 44%,#071427ee));border-right:5px solid var(--club)}
+.home-star>div{min-width:0;animation:star-rise .36s both}
+.home-star strong{font-size:min(4.4vw,6vh);overflow-wrap:anywhere}
+.star-stats,.star-stats span,.featured-controls{display:flex;align-items:center}
+.star-stats{margin-top:.9vh;gap:1.2em}
+.star-stats span{gap:.5em;font:700 clamp(10px,1.28vh,15px) Barlow;color:#ced9e5;letter-spacing:.09em}
+.star-stats b{font:italic 800 1.56em/1 var(--display);color:var(--gold)}
+.featured-controls{gap:1vw}
+.featured-controls>[data-cycle]{width:32px;height:36px;background:#ffffff0d;border:1px solid var(--line)}
+.home-match>small{text-align:right;line-height:1.45;color:var(--gold);letter-spacing:.08em}
+.home-match .preview-odds{width:clamp(145px,13vw,240px)}
+.home-match .preview-odds small{display:none}
+.league-wire:hover section{animation-play-state:paused}
+@keyframes star-rise{from{opacity:0;translate:0 10px}}
+@media(prefers-reduced-motion:no-preference){
+ .title-mark svg{animation:spin-crest .9s cubic-bezier(.2,.75,.16,1)}
+ .home-nav{animation:nav-enter .38s both}
+ @keyframes spin-crest{from{transform:perspective(640px) rotateY(-118deg) scale(1.5);opacity:0}}
+ @keyframes nav-enter{from{opacity:0;translate:-4vw 0}}
+}
+@media(max-width:960px){
+ .league-home .home-profile span,.home-help{display:none}
+ .featured-controls{margin:auto}
+ .league-home .toolbar{gap:4px}
+}
+@media(max-aspect-ratio:1/1){
+ .home-star{max-width:35vw;padding:9px;gap:6px}
+ .star-stats{display:grid;gap:.22rem;justify-items:end}
+}
+@media(max-width:630px),(max-height:505px){
+ .home-match>small{display:none}
+ .home-star .mascot{width:10vw;height:10vw}
+ .league-home .toolbar .weekly-button{padding:0 6px;letter-spacing:0}
+ .league-home .home-profile{padding:0}
+}
+@media(max-width:450px){
+ .league-home header{padding:0 3vw}
+ .league-home header .brand span{display:none}
+ .league-home header .brand svg{height:2em}
+ .home-star small{letter-spacing:.07em}
+}
+@media(prefers-reduced-motion:reduce){.home-star>div{animation:none}}

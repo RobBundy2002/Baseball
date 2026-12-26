@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {player} from './player.js'
 import {appearanceKey} from './appearance.js'
+import {batPhase} from './batting.js'
 import {dispose} from './park.js'
 
 // Use the same face, cap and jersey as the game. Only draw on edits.
@@ -15,11 +16,15 @@ export function createPortrait(){
   const edge=new T.DirectionalLight(0xb2ddff,2.1)
   edge.position.set(-2,2,-3)
   scene.add(key,edge)
-  let actor,previous
+  let actor,previous,frame
+  function stop(){cancelAnimationFrame(frame)}
   return {
     draw(container,team,person,side,angle='Face'){
+      stop()
+      const size=container.closest('.is-studio')?880:400
+      if(renderer.domElement.width!==size)renderer.setSize(size,size,false)
       const role={Bat:'bat',Pitch:'pitch',Run:'run'}[angle]||'glove'
-      const key=[team.id,angle,appearanceKey(person)].join('|')
+      const key=[team.id,team.primary,team.secondary,angle,appearanceKey(person)].join('|')
       if(key!==previous){
         if(actor)dispose(actor.root)
         actor=player(team,true,role,person)
@@ -41,7 +46,26 @@ export function createPortrait(){
       renderer.render(scene,camera)
       if(renderer.domElement.parentNode!==container)container.replaceChildren(renderer.domElement)
     },
+    play(angle,done){
+      stop()
+      if(!actor)return
+      const start=performance.now()
+      const duration={Bat:1.7,Pitch:2.55,Run:3}[angle]||2.5
+      function tick(now){
+        const time=Math.min(duration,(now-start)*.00084)
+        const smooth=t=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x)}
+        const pose=angle==='Pitch'?{wind:Math.min(2.4,time)}:
+          angle==='Run'?{speed:.15*smooth(time*6)*smooth((duration-time)*5)}:
+          angle==='Bat'?{load:smooth(time/.48)*(1-smooth((time-.49)/.23)),swing:batPhase({at:.49},time),recover:smooth((time-1.19)/.5)}:{}
+        actor.pose(time,pose)
+        renderer.render(scene,camera)
+        if(time<duration)frame=requestAnimationFrame(tick)
+        else done()
+      }
+      frame=requestAnimationFrame(tick)
+    },
     close(){
+      stop()
       if(actor)dispose(actor.root)
       renderer.dispose()
       renderer.forceContextLoss()

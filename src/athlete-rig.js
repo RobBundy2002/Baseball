@@ -3,7 +3,7 @@ import models from './data/athlete-rig.json' with {type:'json'}
 
 // Local +Y runs along the forearm, +Z cups the ball. The action controller
 // continues to aim at the center of the palm, not the base of the wrist.
-export function articulatedHand(parent,mesh,woman,side,color,gloved){
+export function articulatedHand(parent,mesh,woman,side,color,gloved,onBat=false){
   const hand=models[woman?0:1].hand
   const geometry=new T.BufferGeometry()
   const scale=(woman?1:.92)*(gloved?1.055:1)
@@ -17,6 +17,17 @@ export function articulatedHand(parent,mesh,woman,side,color,gloved){
     return new T.BufferAttribute(data,3)
   }
   const rest=place(hand.pos),grip=place(hand.grip)
+  if(onBat){
+    // Curl the fingertips in toward the 34 mm handle. Keep the cuff
+    // and open target untouched for the glove adjustment between pitches.
+    for(let i=0;i<grip.count;i++){
+      const y=grip.getY(i),z=grip.getZ(i)
+      const pad=T.MathUtils.smoothstep(y,-.048,.022)
+      const tip=T.MathUtils.smoothstep(z,.018,.064)
+      grip.setY(i,y-pad*(woman?.008:.019)-tip*.012)
+      grip.setZ(i,z-pad*.006-tip*(woman?.019:.026))
+    }
+  }
   const index=hand.tris.slice()
   if(side<0)for(let i=0;i<index.length;i+=3){
     const x=index[i];index[i]=index[i+1];index[i+1]=x
@@ -33,7 +44,19 @@ export function articulatedHand(parent,mesh,woman,side,color,gloved){
   const rgb=new Float32Array(rest.count*3),tone=new T.Color(color)
   for(let i=0;i<rest.count;i++){
     const y=rest.getY(i),edge=T.MathUtils.smoothstep(y,-.071,-.031)
-    const shade=(.65+.33*edge)*(gloved&&Math.abs(y+.04)<.004?.41:1)
+    let shade=.65+.33*edge
+    if(gloved){
+      const x=rest.getX(i)*side,z=rest.getZ(i)
+      const back=T.MathUtils.smoothstep(-z,.016,.035)
+      // Flexible knuckle panels and stitched leather on the back of the hand.
+      const seam=Math.abs(Math.abs(x+.011*Math.sin(y*54))-.018)
+      const piping=1-T.MathUtils.smoothstep(seam,.001,.004)
+      const inset=.5+.5*Math.cos(156*y+7*x)
+      const pad=T.MathUtils.smoothstep(y,-.037,-.024)*(1-T.MathUtils.smoothstep(y,.009,.024))
+      shade*=1-back*(.32*piping+.26*inset)*pad
+      if(Math.abs(y+.04)<.004)shade*=.41
+      if(y>.026)shade*=.89+.11*Math.cos(247*y)
+    }
     tone.toArray(rgb,i*3)
     for(let k=0;k<3;k++)rgb[i*3+k]*=shade
   }

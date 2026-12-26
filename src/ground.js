@@ -2,6 +2,11 @@ import * as T from 'three'
 import {mowOutfield} from './turf.js'
 import {fence} from './data/teams.js'
 export const backstopRadius=13.7
+export function foulTerritory(team){
+  if(!Number.isFinite(team?.seed)||team.id==='VA')return backstopRadius
+  if(team.historic)return 15.1
+  return 12.6+(team.seed%9)*.28
+}
 export const side = 27.432 / Math.SQRT2
 export const bases = [[0,0],[side,-side],[0,-2*side],[-side,-side],[0,0]]
 export const positions = [[0,-18.44],[0,1.25],[19.5,-23],[10,-33],[-19.5,-23],[-10,-33],[-40,-65],[0,-85],[40,-65]]
@@ -20,6 +25,7 @@ export function canvasTex(w,h,draw) {
 }
 export const direction = (a,d)=>[d*Math.sin(a),-d*Math.cos(a)]
 export function field(team){
+  const backstopRadius=foulTerritory(team)
   // One continuous surface for the turf, base paths, warning track and chalk.
   const rng=random(team.seed)
   const texture = canvasTex(4096,3072,(ctx,w,h)=>{
@@ -64,7 +70,7 @@ export function field(team){
     const disk=(x,y,r,color)=>{
       ctx.beginPath();ctx.fillStyle=color;ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
     }
-    const dirt='#c07850'
+    const dirt=team.historic?'#ae6946':['#bc744e','#c07850','#af6848','#c8855e'][team.seed%4]
     ctx.beginPath();ctx.moveTo(0,1.7)
     ctx.lineTo(-27,-25.3);ctx.bezierCurveTo(-26,-54,26,-54,27,-25.3)
     ctx.closePath();ctx.fillStyle=dirt;ctx.fill()
@@ -89,6 +95,12 @@ export function field(team){
       for(let j=-25;j<=25;j++){
         ctx.fillStyle=j%7?'#ffd69b27':'#77381726'
         ctx.fillRect(j*.12,-3,.038,6)
+      }
+      // Clumps and loose sand gather around the outer lip of the bag.
+      for(let j=0;j<390;j++){
+        const a=rng()*Math.PI*2,d=.34+2.51*rng()**2
+        ctx.fillStyle=j%3?'#66311745':'#ffd5a455'
+        ctx.fillRect(d*Math.sin(a),d*Math.cos(a),.035+rng()*.068,.04+rng()*.121)
       }
       ctx.restore()
     }
@@ -135,11 +147,12 @@ export function field(team){
     ctx.putImageData(im,0,0)
   })
   noise.wrapS=noise.wrapT=T.RepeatWrapping
-  const moisture={value:0},rainTime={value:0}
+  const moisture={value:0},rainTime={value:0},wear={value:0},cut={value:new T.Vector2(1,0)}
   mat.onBeforeCompile=shader=>{
     shader.uniforms.grain={value:noise}
+    shader.uniforms.wear=wear;shader.uniforms.cutAxis=cut
     shader.uniforms.moisture=moisture;shader.uniforms.rainTime=rainTime
-    shader.fragmentShader='uniform sampler2D grain; uniform float moisture,rainTime;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D grain; uniform float moisture,rainTime,wear; uniform vec2 cutAxis;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>
         float grainValue=texture2D(grain,vMapUv*vec2(74.,56.)).r;
         float clay=smoothstep(.03,.105,diffuseColor.r-diffuseColor.g);
@@ -148,7 +161,15 @@ export function field(team){
         float nearMask=1.-smoothstep(6.,24.,length(vViewPosition));
         float blade=texture2D(grain,vMapUv*vec2(146.,62.)+vec2(.12,.51)).r;
         diffuseColor.rgb *= mix(1.,grainValue,.46)*(1.-damp*.39);
-        diffuseColor.rgb *= 1.+grass*nearMask*(blade-.94)*.30;`)
+        vec2 fieldPoint=vMapUv*vec2(256.,192.)-vec2(128.,39.);
+        float stripe=smoothstep(-.2,.2,sin(dot(fieldPoint,cutAxis)*.42))-.5;
+        diffuseColor.rgb*=1.+grass*(nearMask*(blade-.94)*.30+.135*stripe);
+        // Chalk is abraded in the boxes and along the base paths. Leave
+        // the long outfield lines and the physical bags untouched.
+        float chalk=smoothstep(.42,.72,diffuseColor.b);
+        float traffic=1.-smoothstep(2.,30.,length(fieldPoint));
+        float breakup=smoothstep(.13,.91,1.-grainValue*.67+wear*.54);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.16,.065),chalk*traffic*breakup*wear);`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.13+.18*grainValue,damp);`)
       .replace('#include <opaque_fragment>',`
@@ -165,7 +186,7 @@ export function field(team){
   }
   const field=new T.Mesh(new T.PlaneGeometry(256,192),mat)
   field.name='turf';field.userData.moisture=moisture;field.userData.rainTime=rainTime
-  field.userData.noise=noise
+  field.userData.noise=noise;field.userData.wear=wear;field.userData.cut=cut
   field.rotation.x=-Math.PI/2
   field.position.z=-57
   field.receiveShadow=true

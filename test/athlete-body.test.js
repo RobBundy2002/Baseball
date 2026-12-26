@@ -190,7 +190,7 @@ test('detailed heads keep the collar in trunk space while the eyes and jaw turn'
       assert.ok(point(position.count-1).distanceTo(collar)<1e-6)
       assert.ok(eyes[0].getWorldPosition(new T.Vector3()).distanceTo(focus)>.01)
       assert.ok(eyes[0].scale.y<open*.2)
-      assert.deepEqual(skull.morphTargetInfluences,[1,1,.6])
+      assert.deepEqual(skull.morphTargetInfluences,[1,1,.6,0])
       assert.ok(position.array.every(Number.isFinite)&&normal.array.every(Number.isFinite))
     }
   }

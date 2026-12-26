@@ -1,5 +1,6 @@
 import {drawHitter} from './stadium-graphics.js'
 import {pitcherLine} from './pregame-plan.js'
+import {pitchSummary} from './game-panels.js'
 import './match-report.css'
 
 export function story(g){
@@ -20,7 +21,7 @@ export function contactLabel(input){
   return miss?'Barrel '+miss:'On barrel'
 }
 
-function portrait(node,club,p,home){
+export function portrait(node,club,p,home){
   const canvas=document.createElement('canvas')
   canvas.width=292;canvas.height=330
   const c=canvas.getContext('2d')
@@ -68,7 +69,8 @@ export function broadcastPanel(root,g,cue,chapter){
 
 export function scouting(g,choices=[]){
   return '<div class="charts">'+g.teams.map((team,i)=>{
-    const id=team.roster[choices[i]]?.id
+    const batters=(g.players?.[i]??team.roster).filter(p=>team.roster.slice(0,9).some(b=>b.id===p.id)||(g.heat||[]).some(row=>row.id===p.id))
+    const id=batters[choices[i]]?.id
     const history=(g.heat||[]).filter(row=>row.half===i)
     const ace=g.teams[1-i].roster[9]
     const arms=[...new Map([[ace.id,ace.name],...history.filter(r=>r.pitcherId!=null).map(r=>[r.pitcherId,r.pitcher])])]
@@ -91,7 +93,7 @@ export function scouting(g,choices=[]){
     return `<section><b>${team.id} at bat</b>
       <select data-scout="${i}" aria-label="${team.id} batter">
         <option value="-1">All batters</option>
-        ${team.roster.slice(0,9).map((p,n)=>`<option value="${n}" ${choices[i]===n?'selected':''}>#${p.number} ${p.name}</option>`).join('')}
+        ${batters.map((p,n)=>`<option value="${n}" ${choices[i]===n?'selected':''}>#${p.number} ${p.name}</option>`).join('')}
       </select>
       <select data-scout="${i+2}" aria-label="Pitcher against ${team.id}">
         <option value="-1">All pitchers</option>
@@ -99,18 +101,21 @@ export function scouting(g,choices=[]){
       </select><figure><svg viewBox="0 0 84 84">${cells}<rect x="17" y="17" width="49" height="49" fill="none" stroke="#fff"/></svg>
       <figcaption>${pitches.length} ${pitches.length===1?'pitch':'pitches'} seen</figcaption></figure>
       <figure><svg viewBox="0 0 130 84"><path d="M65 78L14 27Q65 -14 116 27Z" fill="#194942" stroke="#80bab3"/><path d="M65 78l-15-15 15-15 15 15Z" stroke="#b5c6c8" fill="none"/>${dots}</svg>
-      <figcaption>${hits.length} ${hits.length===1?'hit':'hits'} · projected</figcaption></figure></section>`
+      <figcaption>${hits.length} ${hits.length===1?'hit':'hits'} · projected</figcaption></figure>${pitchSummary(pitches)}</section>`
   }).join('')+defenseChart(g,choices[4])+'</div>'
 }
 function defenseChart(g,slot=-1){
   const labels=['P','C','1B','2B','3B','SS','LF','CF','RF']
   const selected=g.fielders[slot]
-  const detail=selected?g.defender(slot).name+' · '+Math.round(Math.hypot(...selected)/.3048)+' ft from home':'Select a defender for distance from home'
+  const player=selected&&g.defender(slot)
+  const detail=selected?`${player.name} · ${Math.round(Math.hypot(...selected)/.3048)} ft from home<br>${player.field} fielding · ${player.arm} arm · ${player.speed} speed`:'Select a defender for positioning and ratings'
   const dots=g.fielders.map(([x,z],i)=>`<g transform="translate(${115+x} ${119+z})">
+    <title>${g.defender(i).name} · ${Math.round(Math.hypot(x,z)/.3048)} ft</title>
     <circle r="6" fill="${slot===i?'#ffcf61':'#fff'}"/><text y="2.1" text-anchor="middle" font-size="6.5" font-weight="bold" fill="#0b1e32">${labels[i]}</text></g>`).join('')
   return `<section class="tv-defense"><b>${g.defense.id} defense · ${g.shift}</b>
     <svg viewBox="0 0 230 135"><path d="M115 119L38 42Q115 -36 192 42Z" fill="#194942" stroke="#80bab3"/>
-    <path d="M115 119l-19.4-19.4 19.4-19.4 19.4 19.4Z" fill="none" stroke="#b5c6c8"/>${dots}</svg>
+    <path d="M115 119l-19.4-19.4 19.4-19.4 19.4 19.4Z" fill="none" stroke="#b5c6c8"/>
+    ${selected?`<path d="M115 119l${selected.join(' ')}" stroke="#ffd577" stroke-dasharray="3 2"/>`:''}${dots}</svg>
     <div><select data-scout="4" aria-label="Defender"><option value="-1">All positions</option>
     ${labels.map((label,i)=>`<option value="${i}" ${slot===i?'selected':''}>${label} · ${g.defender(i).name}</option>`).join('')}
     </select><p>${detail}</p></div></section>`

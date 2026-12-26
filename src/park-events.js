@@ -1,8 +1,17 @@
 import * as T from 'three'
 import {smooth} from './fielding.js'
+import {bases} from './ground.js'
 
 export const tarpFront=age=>-25+50*(smooth(age/4.7)-smooth((age-5.5)/2.4))
 export const gateOpen=(t,i)=>smooth((t-i*.21)/2.2)
+
+// Work one bag per changeover. The same drag line controls the rake heads
+// and erases slide marks only where the crew has actually passed.
+export function rakePass(g){
+  if(g?.phase!=='change'||g.half||g.rainDelay)return null
+  const [x,z]=bases[1+Math.max(0,(g.inning||2)-2)%3]
+  return {x,z:z-3.24+Math.min(g.age,3.4)*1.92}
+}
 
 export function departures(g){
   if(!g?.runs||g.warming||g.opts?.championship||g.inning<Math.max(2,g.opts.innings-1))return 0

@@ -17,25 +17,29 @@ const facades={
 // One instanced facade pass. Floor and bay spacing stay in world units and
 // window lights switch on individually as the sun sets.
 function facadesMesh(root,blocks,sky,glow){
-  const {night,sun}=sky.material.uniforms
+  const {night,sun,drift}=sky.material.uniforms
   const mat=new T.ShaderMaterial({
-    uniforms:{night,sun,glow:{value:new T.Color(glow)}},
+    uniforms:{night,sun,drift,glow:{value:new T.Color(glow)}},
     vertexShader:`varying vec3 wall,world,n;
       void main(){
         world=(instanceMatrix*vec4(position,1.)).xyz;
         n=normal;wall=instanceColor;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(world,1.);
       }`,
-    fragmentShader:`varying vec3 wall,world,n;uniform float night;uniform vec3 sun,glow;
+    fragmentShader:`varying vec3 wall,world,n;uniform float night;uniform vec3 sun,glow;uniform vec2 drift;
       float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
       void main(){
         float dusk=max(night,.36*(1.-smoothstep(.1,.46,sun.y)));
         vec2 uv=vec2(abs(n.x)>.5?world.z:world.x,world.y)/vec2(2.55,3.05);
-        float r=hash(floor(uv));
+        float r=hash(floor(uv)+floor(world.z)*.17);
+        // A few occupied rooms change independently after sundown.
+        float late=hash(floor(uv)+vec2(37.,19.));
+        float lights=smoothstep(r,r+.16,dusk*.68);
+        if(late>.81)lights*=smoothstep(-.52,-.38,cos(drift.x*(.72+late)+r*41.));
         vec2 edge=abs(fract(uv)-.5);
         vec2 m=1.-smoothstep(vec2(.28,.225),vec2(.35,.29)+fwidth(uv)*.33,edge);
         vec3 pane=mix(vec3(.08,.16,.23)*(.55+r*.6)*(1.-night*.86),
-          mix(glow,vec3(.95,.81,.54),r)*(.46+.38*r),smoothstep(r,r+.16,dusk*.68));
+          mix(glow,vec3(.95,.81,.54),r)*(.46+.38*r),lights);
         vec3 c=mix(wall*(1.-night*.81),pane,m.x*m.y*(1.-abs(n.y)));
         c*=.88+.15*n.z-.26*n.x;
         c=mix(c,mix(vec3(.34,.46,.59),vec3(.018,.035,.085),night),smoothstep(169.,350.,-world.z)*.63);

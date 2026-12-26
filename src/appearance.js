@@ -1,3 +1,4 @@
+import {swingNames} from './swing-styles.js'
 import {stances} from './batting.js'
 // The first six choices use the original seeded palette, preserving existing
 // players when a new option is added. Race is a separate optional profile field.
@@ -6,7 +7,9 @@ export const hairColors=['#281a18','#493023','#241e21','#6c4330','#382624','#8d6
 export const appearanceSeed=id=>Array.from(String(id)).reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)
 
 // Keep the editor, save validation and CSV round trip on one set of choices.
-export const measurements={height:[60,82],weight:[105,300]}
+export const faceControls={jawWidth:'Jaw width',chinLength:'Chin length',noseDepth:'Nose depth',browDepth:'Brow depth',noseWidth:'Nose width',eyeSpacing:'Eye spacing'}
+export const faceKeys=Object.keys(faceControls)
+export const measurements={height:[60,82],weight:[105,300],...Object.fromEntries(faceKeys.map(k=>[k,[-100,100]]))}
 export const athleteChoices={
   faceShape:['Oval','Angular','Rounded','Long'],
   eyeColor:['Brown','Hazel','Green','Blue','Gray'],
@@ -21,7 +24,7 @@ export const athleteChoices={
   batColor:['Maple','Walnut','Ash','Black','Two tone'],
   guards:['None','Elbow','Shin','Elbow + shin'],
   runningStyle:['Balanced','Long stride','Quick feet','Forward lean'],
-  battingStyle:['Classic','Leg kick','Toe tap','Quiet hands','Wide base','Closed stance'],
+  battingStyle:['Classic','Leg kick','Toe tap','Quiet hands','Wide base','Closed stance',...swingNames],
   pitchingStyle:['Classic','High kick','Rock back','Slide step','Overhead','Compact']
 }
 export const athleteFields=[...Object.keys(measurements),...Object.keys(athleteChoices)]
@@ -33,7 +36,7 @@ export function defaultAppearance(id){
   const seed=appearanceSeed(id)
   const h=66+(seed>>>18)%12
   const select=(key,shift,count=athleteChoices[key].length)=>athleteChoices[key][(seed>>>shift)%count]
-  return {skinTone:(seed>>>2)%6,hairColor:(seed>>>12)%6,
+  return {...Object.fromEntries(faceKeys.map(k=>[k,0])),skinTone:(seed>>>2)%6,hairColor:(seed>>>12)%6,
     height:h,weight:Math.round(h*h*.035)+(seed>>>4)%31-12,
     faceShape:select('faceShape',14),eyeColor:select('eyeColor',9),
     hairStyle:'Auto',facialHair:'Auto',eyeWear:seed%10===2?'Shades':select('eyeWear',27,2),

@@ -1,0 +1,220 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+
+// Private A-pose, Y up and +Z toward the camera. The source mesh is never
+// serialized with the roster. Each pose gets independent bone transforms.
+const v=(...p)=>new T.Vector3(...p)
+const down=v(0,-1,0)
+const smooth=T.MathUtils.smoothstep
+const scale=.956,hipY=1.033
+const at=(x,y,z)=>v(x,y-hipY,z-.014).multiplyScalar(scale)
+const origin=v(0,0,0)
+const headBase=at(0,1.607,-.004)
+function layout(type){
+const woman=type==='woman'
+const limbs=[-1,1].map(s=>type?[
+  at(s*.105,.986,.014),at(s*.136,.568,.016),at(s*(woman?.157:.188),.095,-.018),
+  at(s*(woman?.184:.207),1.46,.025),at(s*(woman?.329:.366),1.218,.014),at(s*(woman?.438:.472),1.036,.056)
+]:[
+  at(s*.102,.986,.014),at(s*.133,.568,.022),at(s*.173,.095,-.019),
+  at(s*.178,1.447,.024),at(s*.326,1.201,.014),at(s*.448,1.023,.061)
+])
+return [origin,origin,origin,origin,headBase,...limbs.flat()]
+}
+function skin(source,type){
+  const woman=type==='woman'
+  const geo=source.clone()
+  geo.computeBoundingBox()
+  const box=geo.boundingBox
+  const size=box.getSize(v())
+  if(Math.abs(size.x/size.y-.58)>.06||size.z/size.y>.32||!geo.index)throw Error('Unsupported bind pose')
+  geo.translate(-box.getCenter(v()).x,-box.min.y,0)
+  geo.scale(...Array(3).fill(1.902/size.y))
+  const pos=geo.attributes.position,n=pos.count
+  const ids=new Uint16Array(n*4),weights=new Float32Array(n*4)
+  const hands=new Int8Array(n),sleeve=new Float32Array(n)
+  for(let i=0;i<n;i++){
+    const raw=pos.getX(i),x=Math.abs(raw),y=pos.getY(i),z=pos.getZ(i)+(type?(woman?.05:.04):0)
+    const base=raw<0?5:11
+    const put=(id,w)=>{
+      if(w<=0)return
+      let k=i*4
+      while(weights[k]>0&&ids[k]!==id)k++
+      if(k>=i*4+4)throw Error('Too many skin weights')
+      ids[k]=id;weights[k]+=w
+    }
+    // Split the sleeves along the armpit crease and blend across the yoke.
+    const seam=(type?woman?.17:.207:.164)+.44*Math.max(0,1.32-y)
+    const arm=smooth(y,.65,.75)*(1-smooth(y,1.46,1.565))*
+      smooth(x,seam-.042*smooth(y,1.28,1.4),seam+.014+.079*smooth(y,1.30,1.42))
+    sleeve[i]=arm
+    if(arm){
+      const elbow=smooth(.54*(x-(type&&!woman?.366:.326))-.84*(y-1.201),-.068,.068)
+      const wrist=.54*(x-(type?woman?.438:.472:.448))-.84*(y-(type?1.036:1.023))
+      const hand=smooth(wrist,-.032,.027)
+      put(base+3,arm*(1-elbow));put(base+4,arm*(elbow-hand));put(base+5,arm*hand)
+      if(wrist>.013)hands[i]=raw<0?-1:1
+    }
+    const rest=1-arm
+    if(y<1.055){
+      const leg=(1-smooth(y,.838,1.055))*(.35+.65*smooth(x,0,.084))
+      const knee=1-smooth(y,.484,.642),foot=1-smooth(y,.087,.17)
+      put(0,rest*(1-leg));put(base,rest*leg*(1-knee))
+      put(base+1,rest*leg*(knee-foot));put(base+2,rest*leg*foot)
+    }else if(y>1.48){
+      const neck=smooth(y,1.556,1.666)
+      const hair=smooth(-z,.077,.138)
+      const head=T.MathUtils.lerp(neck,smooth(y,1.513,1.68),hair)
+      put(3,rest*(1-head));put(4,rest*head)
+    }else{
+      const t=3*smooth(y,1.10,1.396)
+      const j=Math.min(2,Math.floor(t))
+      put(j,rest*(1-t+j));put(j+1,rest*(t-j))
+    }
+    const p=at(raw,y,z)
+    // Project only the generated visor onto a rounded scalp. The eyes
+    // and brow below the visor must remain in the original bind pose.
+    if(type&&p.y>.718){
+      const t=p.z>.112?1:smooth(p.y,.718,.735)
+      const width=woman?.092:.086
+      const length=woman?.103:.100
+      const h=Math.max(0,(p.y-.738)/.094)
+      const radius=Math.sqrt(Math.max(.001,1-h*h))
+      const r=Math.max(.001,Math.hypot(p.x/width,(p.z-.006)/length))
+      const k=1+t*(radius/r-1)
+      p.x*=k
+      p.z=.006+(p.z-.006)*k
+      if(p.z>.064){
+        const front=.006+length*Math.sqrt(Math.max(.01,radius*radius-(p.x/width)**2))
+        p.z=Math.min(p.z,front)
+      }
+      const normal=v(p.x/width,h,(p.z-.006)/length).normalize()
+      const smoothNormal=v().fromBufferAttribute(geo.attributes.normal,i).lerp(normal,t).normalize()
+      geo.attributes.normal.setXYZ(i,smoothNormal.x,smoothNormal.y,smoothNormal.z)
+    }
+    pos.setXYZ(i,p.x,p.y,p.z)
+  }
+  geo.setAttribute('sleeveWeight',new T.BufferAttribute(sleeve,1))
+  geo.setAttribute('skinIndex',new T.BufferAttribute(ids,4))
+  geo.setAttribute('skinWeight',new T.BufferAttribute(weights,4))
+  geo.computeBoundingSphere()
+  return {geo,hands}
+}
+
+export async function loadUniform(buffer,type){
+  const bind=layout(type)
+  const manager=new T.LoadingManager()
+  manager.setURLModifier(url=>{
+    if(!url.startsWith('blob:')&&!url.startsWith('data:'))throw Error('Only embedded textures allowed')
+    return url
+  })
+  const file=await new GLTFLoader(manager).parseAsync(buffer,'')
+  const model=file.scene.getObjectByProperty('isMesh',true)
+  if(!model?.material.map||!model.material.normalMap)throw Error('Missing embedded texture')
+  const {geo,hands}=skin(model.geometry,type)
+  const mat=model.material
+  mat.side=T.FrontSide
+  mat.normalScale.setScalar(.68)
+  mat.metalness=0
+  mat.map.anisotropy=4
+  const gloves=geo.clone(),tri=[],indices=geo.index.array
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i],b=indices[i+1],c=indices[i+2]
+    if(!hands[a]||!hands[b]||!hands[c])tri.push(a,b,c)
+  }
+  gloves.setIndex(tri)
+  return function attach({body,pelvis,trunk,head,glove,bat,palms,role,links,kit,dress,keep}){
+    const articulated=!!type||role!=='lineup'
+    const shoes=['rearCleat','leadCleat'].map(k=>body.getObjectByName(k))
+    for(const child of body.children){
+      if(child===glove||child===bat||articulated&&palms.includes(child)||keep.has(child))continue
+      child.visible=false
+    }
+    const player=new T.SkinnedMesh(articulated?gloves:geo,type?dress(mat,kit):mat)
+    player.userData.sharedAthlete=true
+    if(type)player.userData.kitMap=kit.shirt
+    player.name=type?'League performance mesh':'Private performance mesh'
+    player.frustumCulled=false;player.castShadow=true;player.receiveShadow=true
+    const bones=bind.map((p,i)=>{
+      const bone=new T.Bone()
+      bone.name='Uniform '+i
+      bone.position.copy(p)
+      player.add(bone)
+      return bone
+    })
+    const inv=bind.map(p=>new T.Matrix4().makeTranslation(-p.x,-p.y,-p.z))
+    player.bind(new T.Skeleton(bones,inv),new T.Matrix4())
+    body.add(player)
+    const q=new T.Quaternion(),axis=v(),dir=v(),tmp=v()
+    const rot=new T.Quaternion(),align=new T.Matrix4()
+    const standing=v(0,hipY*scale,0)
+
+    function segment(j,to,a,b,frame){
+      const bone=bones[j]
+      axis.subVectors(bind[to],bind[j])
+      const length=axis.length()
+      axis.normalize()
+      dir.subVectors(b,a)
+      const stretch=dir.length()/length
+      dir.normalize()
+      // Scale along the anatomical axis in bind space, including the elbow
+      // and knee seam. Keep the cross-section independent of reach.
+      q.setFromUnitVectors(down,axis)
+      bone.position.copy(a)
+      bone.quaternion.setFromUnitVectors(tmp.copy(axis).applyQuaternion(frame),dir).multiply(frame)
+      rot.copy(bone.quaternion).multiply(q)
+      bone.matrixAutoUpdate=false
+      bone.matrix.compose(a,rot,tmp.set(1,stretch,1))
+      bone.matrix.multiply(align.makeRotationFromQuaternion(q.invert()))
+      bone.matrixWorldNeedsUpdate=true
+    }
+    return bindPose=>{
+      if(type)bindPose=0
+      if(bindPose>=1){
+        for(const [i,b] of bones.entries()){
+          b.matrixAutoUpdate=true
+          b.position.copy(bind[i]).add(standing)
+          b.quaternion.identity();b.scale.setScalar(1)
+        }
+        return
+      }
+      for(const bone of bones)bone.matrixAutoUpdate=true
+      for(let j=0;j<4;j++){
+        const b=bones[j]
+        b.position.lerpVectors(pelvis.position,trunk.position,j/3)
+        b.quaternion.slerpQuaternions(pelvis.quaternion,trunk.quaternion,j/3)
+      }
+      bones[4].position.copy(headBase).applyQuaternion(trunk.quaternion).add(trunk.position)
+      if(type){
+        // Keep the ears and cap locked to the transformed crown on turns.
+        bones[4].position.copy(head.position).multiply(trunk.scale).applyQuaternion(trunk.quaternion)
+          .add(trunk.position).add(tmp.set(0,-.126,-.014).applyQuaternion(head.quaternion).applyQuaternion(trunk.quaternion))
+      }
+      bones[4].quaternion.copy(trunk.quaternion).multiply(head.quaternion)
+      for(let i=0;i<2;i++){
+        const j=5+i*6
+        const {hip,knee,shoulder,elbow,wrist}=links[i]
+        segment(j,j+1,hip,knee,pelvis.quaternion)
+        segment(j+1,j+2,knee,shoes[i].position,bones[j].quaternion)
+        bones[j+2].position.copy(shoes[i].position)
+        bones[j+2].quaternion.copy(shoes[i].quaternion)
+        bones[j+2].scale.setScalar(.89)
+        segment(j+3,j+4,shoulder,elbow,trunk.quaternion)
+        segment(j+4,j+5,elbow,wrist,bones[j+3].quaternion)
+        bones[j+5].position.copy(wrist)
+        bones[j+5].quaternion.copy(bones[j+4].quaternion)
+      }
+      if(bindPose>0){
+        // Fade the fitted proportions into the untouched reference silhouette.
+        // The live animation keeps its own timing while the rig changes shape.
+        for(const [i,b] of bones.entries()){
+          if(b.matrixAutoUpdate)b.updateMatrix()
+          align.makeTranslation(tmp.copy(bind[i]).add(standing))
+          for(let k=0;k<16;k++)b.matrix.elements[k]=T.MathUtils.lerp(b.matrix.elements[k],align.elements[k],bindPose)
+          b.matrixAutoUpdate=false
+          b.matrixWorldNeedsUpdate=true
+        }
+      }
+    }
+  }
+}

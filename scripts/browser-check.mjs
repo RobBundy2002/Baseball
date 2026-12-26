@@ -122,6 +122,8 @@ try{
     return request.startsWith(url)?route.continue():route.abort()
   })
   await page.goto(url+'scripts/fixture.html')
+  // Module evaluation can still be awaiting the face atlas after load.
+  await page.waitForFunction(()=>typeof window.fixture?.setup==='function')
   await page.evaluate(async()=>{
     let seed=729
     Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)

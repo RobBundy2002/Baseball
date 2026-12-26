@@ -1,15 +1,43 @@
 import * as T from 'three'
+import {landmarkMotion} from './park-horizon.js'
 import {streetZ,roadLevel} from './riverfront.js'
 
+// A 30-second signal cycle sends one convoy in each direction. Smooth
+// acceleration out of the queue leaves the crossing clear during the walk.
+export const pedestrianLight=t=>t%30>=21
+export function plazaVehicle(t,i){
+  const phase=t%30
+  if(phase>=21)return -9-14*i
+  const u=phase/21
+  const distance=(u*u*(3-2*u))*340
+  return (161+distance-14*i)%340-170
+}
+
 // One draw for distant moving silhouettes. Keep their paths behind the bowl.
-export function passingScene(root,water,seed,id,site){
-  const parts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),128)
+export function passingScene(root,water,seed,id,site,hue){
+  const landmark=landmarkMotion(id,hue)
+  const parts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),landmark?288:224)
+  const colors=new Map()
+  parts.name='Traffic and flyovers'
+  parts.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const obj=new T.Object3D()
   parts.frustumCulled=false;root.add(parts)
-  const piece=(color,x,y,z,w,h,d,bank=0)=>{
+  const writer=target=>(color,x,y,z,w,h,d,bank=0)=>{
     obj.position.set(x,y,z);obj.rotation.z=bank;obj.scale.set(w,h,d);obj.updateMatrix()
-    parts.setColorAt(parts.count,new T.Color(color))
-    parts.setMatrixAt(parts.count++,obj.matrix)
+    if(!colors.has(color))colors.set(color,new T.Color(color))
+    target.setColorAt(target.count,colors.get(color))
+    target.setMatrixAt(target.count++,obj.matrix)
+  }
+  const piece=writer(parts)
+  // Preserve a static silhouette when traffic animation is disabled.
+  let fixed
+  if(landmark){
+    fixed=new T.InstancedMesh(parts.geometry,parts.material,64)
+    fixed.name='Static landmark'
+    fixed.count=0
+    landmark(writer(fixed),0,false)
+    fixed.visible=false
+    root.add(fixed)
   }
   const rail=['CO','GA','IN','AL','WY','ID','ND','IA','NJ'].includes(id)
   const bridge=['OH','OR','PA','SC'].includes(id)
@@ -19,11 +47,32 @@ export function passingScene(root,water,seed,id,site){
     piece('#ffe6ad',x+side*2.1,y+.65+side*grade*2,z+.83,.4,.32,.23)
     piece('#d53123',x-side*2.1,y+.65-side*grade*2,z+.83,.35,.31,.22)
   }
-  return (t,economy)=>{
+  return (t,economy,celebrating)=>{
     parts.visible=!economy
-    if(economy)return
+    if(fixed)fixed.visible=!!economy
+    if(!parts.visible)return
     const clock=t+seed%120
     parts.count=0
+    landmark?.(piece,clock,celebrating)
+    // Two lanes outside the main plaza serve every venue, including island
+    // parks. Stagger arrivals and leave a gap at the zebra crossing.
+    const walk=pedestrianLight(t)
+    for(const s of [-1,1]){
+      piece(walk?'#ef362a':'#203b3e',s*4.3,4.54,101+s*5.5,.62,.24,.24)
+      piece(walk?'#193e33':'#62e781',s*4.3,3.98,101+s*5.5,.62,.24,.24)
+      for(let i=0;i<4;i++){
+        const pos=plazaVehicle(t,i),x=pos*s,z=101+s*2.36
+        const bus=i===0,w=bus?9.2:4.36
+        piece(bus?'#dba935':['#d6e1e3','#c94c3f','#326088'][i-1],x,bus?1.46:.77,z,w,bus?2.43:.91,bus?2.51:1.86)
+        piece('#20415b',x-.14*s,bus?1.99:1.44,z,bus?8.83:2.65,bus?.87:.67,bus?2.55:1.69)
+        if(bus)for(let k=-3;k<=3;k++)piece('#dcccb0',x+k*1.14,1.99,z,.1,.91,2.6)
+        for(const d of [-1,1]){
+          piece('#17202d',x+d*w*.307,.32,z,.69,.56,bus?2.58:1.98)
+          piece('#fff1c4',x+s*w*.5,.72,z+d*.69,.13,.23,.34)
+          piece('#ec3521',x-s*w*.5,.82,z+d*.72,.13,.32,.28)
+        }
+      }
+    }
     const x=clock*11%890-445
     piece('#dddfe4',x,98,-276,16,1.5,1.75)
     piece('#c3d1dc',x,98,-276,3,.35,17)

@@ -1,4 +1,5 @@
-import {departures,gateOpen,tarpFront} from './park-events.js'
+import {pedestrianLight} from './passing-scene.js'
+import {departures,gateOpen,tarpFront,rakePass} from './park-events.js'
 import {coachAt} from './plays.js'
 import {hasFinish,cutAt} from './finish.js'
 import * as T from 'three'
@@ -86,7 +87,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     positions.quaternion.setFromUnitVectors(up,axis.normalize())
     stamp(rod,color)
   }
-  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,rake=false,camera=false,vendor=false,sale=0,pull=false,rest=0,clock=0,live=false,mask=false}={}){
+  function actor(xyz,yaw,kit,n,{crouch=0,signal,wind=0,kick=0,receive=0,runner=false,coach=false,step=0,rake=false,camera=false,vendor=false,sale=0,pull=false,rest=0,clock=0,live=false,mask=false,signing=false,waiting=false}={}){
     origin=xyz;cs=Math.cos(yaw);sn=Math.sin(yaw);scale=live?1.26:1
     const skin=skinTones[n%skinTones.length],action=signal?.action,amt=signal?.weight||0
     const rock=Math.sin(clock*2.37+n)*.018
@@ -165,6 +166,15 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         elbow.copy(local(s*.254,h+.147,.22))
         hand.copy(local(s*.162,h+.09,.46))
       }
+      if(signing||waiting){
+        const stroke=signing&&s===1?.036*Math.sin(clock*15):0
+        elbow.copy(local(.23*s,h+.18,.22))
+        hand.copy(local((waiting?.23:.09)*s+stroke,1.18+(s===1?.075:0),waiting?.51:.62))
+        if(signing&&s===1){
+          link(hand,local(.035+stroke,1.133,.71),.018,black)
+          dot(0,1.086,.71,.063,.063,.063,white)
+        }
+      }
       if(rake){
         hand.copy(shaft(s>0?.72:.895))
         elbow.copy(local(s>0?.425:-.188,h+.03,s>0?.044:.231))
@@ -192,6 +202,20 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     ball.count=rod.count=0
     const time=g?.time??t
     if(!g||g.warming){
+      if(!economy){
+        // Reserve the street crossing for the walk signal. Feet follow the
+        // curb ramps, including the moments before and after the crossing.
+        const walk=pedestrianLight(time)
+        for(let j=0;j<4;j++){
+          const s=(j+Math.floor(time/30))%2?1:-1,u=walk?clamp((time%30-21-j*.2)/8):0
+          const z=101+s*(5.84-11.68*u)
+          actor([j*.8-1.2,Math.abs(z-101)>5?.143:.03,z],s>0?pi:0,arrivals[j],j,
+            {step:u>0&&u<1?.82*Math.sin(time*6+j):0,clock:time})
+        }
+        actor([-26.72,.06,73],pi/2,uniforms[1],5,{signing:true,crouch:.22,clock:time})
+        actor([-25.34,.06,73],-pi/2,arrivals[2],8,{waiting:true,clock:time})
+        for(let j=0;j<3;j++)actor([-24.38+j*.87,.06,73.2],-pi/2,arrivals[j],j+3,{clock:time})
+      }
       for(const [i,x] of (root.userData.gates||[]).entries()){
         const open=gateOpen(time,i)
         actor([x+1.53,.93,45.59+open*.72],-1.6,attendants,i,{clock:time,signal:{action:'safe',weight:1-open*.78}})
@@ -212,8 +236,9 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         link(new T.Vector3(x,.23,z),new T.Vector3(x+.23,.51,z),.031,white)
       }
     }else if(g?.phase==='change'&&!g.half){
+      const rake=rakePass(g)
       for(let j=0;j<4;j++){
-        const x=16.89+j*1.67,z=-23+g.age*1.34+(j%2)*.55
+        const x=rake.x+(j-1.5)*1.61-.78,z=rake.z+1.48
         actor([x,.012,z],0,attendants,j,{step:.81*Math.sin(g.age*6.3+j),rake:true,clock:time})
       }
     }

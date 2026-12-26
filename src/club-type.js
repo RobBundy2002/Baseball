@@ -1,3 +1,4 @@
+import {shapes} from './data/state-art.js'
 // Original 20 × 28 athletic capitals. Solid outlines work independently of
 // local fonts, including inside SVGs uploaded as stadium canvas textures.
 const letters={
@@ -40,6 +41,7 @@ export function initials(team){
   // Short home-plate anchor on the mascot. No text layout dependency.
   return path('M65 151H135L131 181L100 195L69 181Z',navy,ivory,3.5)+
     path('M71 155H129L127 160H73Z M78 181L100 187L122 181L100 191Z',team.primary)+
+    path('M71 155H129L126 157H74Z',team.secondary||ivory)+
     at('translate(83 162) skewX(-7) scale(.86 .67)',path(glyph(l),ivory)+at('translate(23 0)',path(glyph(r),ivory)))
 }
 
@@ -76,7 +78,8 @@ export function crest(team){
   return svg('0 0 200 200',path(edge,navy,navy,10)+path(edge,c,ivory,4)+
     path(core,navy,navy,3)+ornament(team)+
     path('M50 143L84 149L92 163Z M150 143L116 149L108 163Z',c)+
-    at('translate(100 155) scale(.82)',path(star,ivory))+letters)
+    at('translate(100 155) scale(.92)',path(star,ivory))+
+    at('translate(100 155) scale(.56)',path(star,team.secondary||c))+letters)
 }
 
 export function wordmark(team){
@@ -88,5 +91,72 @@ export function wordmark(team){
     return letter===' '?'':at('translate('+x+' 0)',path(glyph(letter),ivory,navy,3.7)+path(glyph(letter),ivory))
   }).join('')
   const swoosh='M4 33L'+(left-4)+' 31L'+(left-8)+' 37L15 36Z'
-  return svg('0 0 '+(left+9)+' 44',at('translate(7 3) skewX(-7)',path(swoosh,team.primary,navy,2)+points))
+  const inlay='M15 34L'+(left-9)+' 32L'+(left-11)+' 34Z'
+  return svg('0 0 '+(left+9)+' 44',at('translate(7 3) skewX(-7)',path(swoosh,team.primary,navy,2)+path(inlay,team.secondary||ivory)+points))
+}
+
+export function capMark(team){
+  // Interleave the keylines between the two staggered initials.
+  const a=glyph(team.id[0]),b=glyph(team.id[1])
+  const pair=(outline,w)=>path(a,ivory,outline,w)+at('translate(13 9)',path(b,team.primary,outline,w))
+  return svg('0 0 200 200',at('translate(29 16) skewX(-5) scale(4.7 4.48)',
+    pair(ivory,4)+pair(navy,2.8)+path(a,ivory)+at('translate(13 9)',path(b,team.primary,navy,1.5)+path(b,team.primary))))
+}
+export function stateMark(team){
+  return svg('0 0 200 200',at('scale(2)',path(shapes[team.id],team.primary,ivory,5)+path(shapes[team.id],team.primary,navy,2))+
+    at('translate(64 75) skewX(-6) scale(1.9)',[...team.id].map((l,i)=>at('translate('+23*i+' 0)',path(glyph(l),ivory,navy,4)+path(glyph(l),ivory))).join('')))
+}
+
+// Miniature flag patches. On seal flags a gold medallion carries the club
+// initials instead of lettering too small to resolve on the garment.
+export function flagPatch(team){
+  const red='#c91e39',blue='#163d85',gold='#f5c846',green='#197052'
+  const id=team.id
+  const field='M4 36H196V164H4Z'
+  const band=(y,h,c,x=4,w=192)=>path('M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'Z',c)
+  const dot=(x,y,r,c)=>path('M'+(x-r)+' '+y+'a'+r+' '+r+' 0 1 0 '+(2*r)+' 0a'+r+' '+r+' 0 1 0 -'+(2*r)+' 0',c)
+  const spark=(x,y,s,c=ivory)=>at('translate('+x+' '+y+') scale('+s+')',path(star,c))
+  const disk=dot(100,100,36,gold)+dot(100,100,30,blue)+at('translate(79 86)',path(glyph(id[0]),ivory)+at('translate(23 0)',path(glyph(id[1]),ivory)))
+  const bars=(a,b,c)=>band(36,43,a)+band(79,42,b)+band(121,43,c)
+  const cross=path('M4 36H27L196 148V164H173L4 52Z',red)+path('M4 164H27L196 52V36H173L4 148Z',red)
+  function paint(){
+    switch(id){
+      case 'AL':return cross
+      case 'FL':return cross+disk
+      case 'TX':return band(100,64,red)+band(36,128,blue,4,68)+spark(38,100,2.2)
+      case 'TN':return path(field,red)+band(36,128,blue,178,18)+dot(91,100,45,ivory)+dot(91,100,42,blue)+spark(91,77,1.4)+spark(72,112,1.4)+spark(110,112,1.4)
+      case 'CO':return bars(blue,ivory,blue)+path('M120 82A47 47 0 1 0 120 118L97 107A22 22 0 1 1 97 93Z',red)+dot(77,100,22,gold)
+      case 'AK':return path(field,'#132c61')+[[156,57],[31,82],[48,92],[64,107],[88,111],[113,117],[112,136],[89,130]].map(([x,y],i)=>spark(x,y,i?.53:1.1,gold)).join('')
+      case 'AZ':return path(field,blue)+band(36,64,gold)+Array.from({length:7},(_,i)=>path('M100 100L'+(4+i*28)+' 36h14Z',red)).join('')+spark(100,101,3.4,'#c67542')
+      case 'NM':return path(field,gold)+[0,90,180,270].map(a=>at('rotate('+a+' 100 100)',[88,96,104,112].map((x,i)=>band(56-(i===1||i===2?9:0),34,red,x-2,4)).join(''))).join('')+dot(100,100,19,red)+dot(100,100,15,gold)
+      case 'NC':return band(36,64,red)+band(36,128,blue,4,70)+spark(39,100,1.7)+band(56,10,gold,15,48)+band(134,10,gold,15,48)
+      case 'MO':return bars(red,ivory,blue)+disk
+      case 'AR':return path(field,red)+path('M13 100L100 45L187 100L100 155Z',blue)+path('M35 100L100 59L165 100L100 141Z',ivory)+spark(100,100,2,blue)
+      case 'CA':return band(141,23,red)+spark(31,63,1.3,red)+band(119,8,green,37,128)+path('M44 87L65 76L78 64L126 66L151 78L143 116H126L115 98H88L78 116H62V97H41Z','#765139')
+      case 'SC':return path(field,blue)+dot(35,67,17,ivory)+dot(42,62,16,blue)+path('M94 141L100 92L67 107L87 83L62 82L95 75L83 58L105 71L129 56L119 76L145 84L122 87L141 105L111 94L115 141Z',ivory)
+      case 'GA':return bars(red,ivory,red)+band(36,85,blue,4,75)+spark(42,77,2,gold)
+      case 'OH':return [0,2,4].map(i=>band(36+25*i,27,red)).join('')+path('M4 36L117 100L4 164Z',blue)+dot(43,100,24,ivory)+dot(43,100,16,red)
+      case 'WY':return path(field,red)+band(44,112,ivory,12,176)+band(51,98,blue,19,162)+path('M34 92L57 78L73 68L159 82L149 133H137L130 110H89L80 133H69L63 108L42 115Z',ivory)+dot(104,94,13,blue)
+      case 'HI':return Array.from({length:8},(_,i)=>band(36+16*i,16,[ivory,red,blue][i%3])).join('')+
+        band(36,64,blue,4,88)+at('translate(2.2 18) scale(.46 .5)',cross)+band(61,14,ivory,4,88)+band(36,64,ivory,41,14)+band(64,8,red,4,88)+band(36,64,red,44,8)
+      case 'IA':return band(36,128,blue,4,52)+band(36,128,red,144,52)+path('M62 75L100 87L138 75L121 101L100 97L84 103Z',navy)+band(113,9,red,68,64)
+      case 'MN':return path(field,'#54cdeb')+path('M4 36H100L66 100L100 164H4Z','#102e5d')+
+        [0,45].map(a=>at('rotate('+a+' 35 100)',path('M35 75L40 95L60 100L40 105L35 125L30 105L10 100L30 95Z',ivory))).join('')
+      case 'MS':return band(36,128,red)+band(36,128,gold,43,114)+band(36,128,blue,51,98)+
+        Array.from({length:12},(_,i)=>at('rotate('+i*30+' 100 100)',spark(100,61,.4))).join('')+
+        Array.from({length:7},(_,i)=>at('rotate('+i*360/7+' 100 100)',dot(100,86,10,ivory))).join('')+dot(100,100,9,gold)
+      case 'UT':return path(field,blue)+path('M4 93L38 78L53 89L96 64L142 92L171 77L196 91V164H4Z',ivory)+band(120,44,red)+path('M68 82H132L147 111L130 139H70L53 111Z',blue)+path('M74 119Q79 79 100 79Q121 79 126 119Z',gold)+spark(100,128,.6)
+      case 'MD':return [[4,36],[100,100]].map(([x,y])=>at('translate('+x+' '+y+')',
+        path('M0 0H96V64H0Z',gold)+[0,32,64].map(dx=>path('M'+dx+' 0h16v64h-16Z',navy)).join('')+path('M0 0H26L96 45V64H70L0 19Z',navy))).join('')+
+        [[100,36],[4,100]].map(([x,y])=>at('translate('+x+' '+y+')',path('M0 0H48V32H96V64H48V32H0Z',red)+
+        path('M41 0H48V32H0V25H41ZM48 32H96V39H55V64H48Z',ivory)+path('M48 0H55V25H96V32H48ZM0 32H48V64H41V39H0Z',red))).join('')
+      case 'DE':return path(field,'#6a9fb5')+path('M100 38L190 100L100 162L10 100Z','#e8bf78')+disk
+      case 'WV':return path(field,blue)+band(44,112,ivory,12,176)+disk
+      case 'RI':return path('M96 70H104V116Q122 114 130 100L143 120L131 116Q101 147 69 116L57 120L70 100Q78 114 96 116ZM78 83H122V91H78Z',gold)+dot(100,68,11,gold)+dot(100,68,5,ivory)
+      case 'IN':return path(field,blue)+Array.from({length:13},(_,i)=>at('rotate('+i*360/13+' 100 100)',spark(100,49,.55,gold))).join('')+path('M95 134L90 92Q85 74 98 67L99 81L109 70Q117 88 108 94L105 134Z',gold)
+      case 'NV':return path(field,blue)+spark(55,87,2.1)+path('M18 65Q52 38 87 65L83 75Q52 55 23 75Z',gold)
+      default:return path(field,id==='WA'?green:['IL','MA'].includes(id)?ivory:id==='NJ'?'#eccb88':id==='OK'||id==='SD'?'#378fc8':blue)+disk
+    }
+  }
+  return svg('0 0 200 200',path(field,ivory,navy,8)+paint()+path(field,'transparent',ivory,3))
 }

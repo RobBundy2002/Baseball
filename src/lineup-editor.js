@@ -1,3 +1,4 @@
+import {portrait} from './match-report.js'
 import {defaultCard,swap} from './lineup.js'
 import {positionCodes} from './data/teams.js'
 import {rosterFor} from './rosters.js'
@@ -35,13 +36,47 @@ export function editLineup(team,side,current,{showOverlay,closeButton,logo,teamS
     ${card.order.map((slot,i)=>{
       const p=players[card.slots[slot]]
       const move=(delta,label)=>`<button data-move="${delta}" data-index="${i}" aria-label="Move ${p.name} ${label}" ${i+delta<0||i+delta>8?'disabled':''}>${delta<0?'↑':'↓'}</button>`
-      return `<div class="card-grid card-row">
-        <i>${i+1}</i><b>${positionCodes[slot]}</b>${playerMenu(slot,i)}
+      return `<div class="card-grid card-row" data-order="${i}">
+        <i draggable="true" title="Drag to move ${p.name}">${i+1}</i><b>${positionCodes[slot]}</b>${playerMenu(slot,i)}
         <span>${p.bats}</span>${['contact','power','speed','field'].map(key=>`<span class="${p[key]>=85?'elite':''}">${p[key]}</span>`).join('')}
         <div>${move(-1,'up')}${move(1,'down')}</div></div>`
     }).join('')}
-    <p>Use the arrows to reorder hitters. Choose a name to swap positions or bring in a bench player.</p>`
+    <p>Drag a portrait or use the arrows to reorder hitters. Choose a name to swap positions or bring in a bench player.</p>`
+    portrait(field.querySelector('.card-pitch'),team,pitcher,side==='home')
+    field.querySelectorAll('.card-row i').forEach((handle,i)=>{
+      portrait(handle,team,players[card.slots[card.order[i]]],side==='home')
+    })
     if(focus)field.querySelector(focus)?.focus({preventScroll:true})
+  }
+  let dragIndex=null
+  function clearDrag(){
+    dragIndex=null
+    field.querySelector('.drop-target')?.classList.remove('drop-target')
+  }
+  field.ondragstart=e=>{
+    const handle=e.target.closest('[draggable]')
+    if(!handle)return
+    dragIndex=Number(handle.closest('.card-row').dataset.order)
+    e.dataTransfer.setData('text/plain',String(dragIndex+1))
+    e.dataTransfer.effectAllowed='move'
+  }
+  field.ondragend=clearDrag
+  field.ondragover=e=>{
+    const row=e.target.closest('.card-row')
+    if(!row||dragIndex==null)return
+    e.preventDefault()
+    field.querySelector('.drop-target')?.classList.remove('drop-target')
+    row.classList.add('drop-target')
+  }
+  field.ondrop=e=>{
+    const row=e.target.closest('.card-row')
+    if(!row||dragIndex==null)return
+    e.preventDefault()
+    const next=Number(row.dataset.order)
+    const [slot]=card.order.splice(dragIndex,1)
+    card.order.splice(next,0,slot)
+    clearDrag()
+    render('[data-slot="'+slot+'"]')
   }
   field.onchange=e=>{
     const select=e.target

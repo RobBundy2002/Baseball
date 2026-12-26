@@ -12,7 +12,11 @@ const privateRoster = {
     const {base, server: {host}} = server.config
     const files = new Map([
       [base + 'local-roster.json', 'roster.json'],
+      [base + 'local-motion.json', 'motion.json'],
       [base + 'local-models.json', 'models.json'],
+      [base + 'local-fits.json', 'fits.json'],
+      [base + 'local-athlete.json', 'player-mesh.json'],
+      [base + 'local-athlete.glb', 'player-mesh.glb'],
       [base + 'local-announcer.json', 'announcer.json']
     ])
     server.middlewares.use(async (req, res, next) => {
@@ -29,6 +33,11 @@ const privateRoster = {
       }
       try {
         const file = join(homedir(), '.config', 'state-league-baseball', name)
+        if(name.endsWith('.glb')){
+          const bytes=await readFile(file)
+          res.setHeader('Content-Type','model/gltf-binary')
+          return res.end(bytes)
+        }
         const data = JSON.parse(await readFile(file, 'utf8'))
         res.end(JSON.stringify(data))
       } catch (err) {

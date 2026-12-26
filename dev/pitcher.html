@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,"><title>Pitcher studio · State League</title>
+<link rel="icon" href="data:,"><title>Player studio · State League</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;color:#fffcf4;background:radial-gradient(ellipse at 58% 34%,#367482,#102940 50%,#050f20 85%);font:600 16px Barlow,system-ui,sans-serif}
@@ -19,10 +19,30 @@ nav{display:flex;gap:6px;background:#011529a3;border:1px solid #fff2;padding:5px
 button{color:white;font:inherit;border:0;border-radius:30px;padding:10px 18px;background:transparent;cursor:pointer}
 button[aria-pressed=true]{color:#071829;background:#9bffde}
 button:hover{box-shadow:inset 0 0 0 1px #fff6}
-@media(max-aspect-ratio:1/1){section{top:auto;bottom:12%;text-shadow:0 2px 9px #051221}footer{justify-content:center}footer span{display:none}header{padding-top:2vh}h1{font-size:9vw}button{padding:9px 13px}}
+#transport{position:absolute;left:5vw;bottom:18%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:min(39vw,410px)}
+#transport[hidden]{display:none}
+#transport button{background:#071829cc;border:1px solid #ffffff33}
+#transport input{width:100%;accent-color:#9bffde;cursor:pointer}
+@media(max-aspect-ratio:1/1){#transport{left:5vw;bottom:10%;width:90vw;justify-content:center}body:has(#transport:not([hidden])) section{bottom:auto;top:12%;font-size:.8rem}body:has(#transport:not([hidden])) h1{font-size:6vw}footer{padding:1.5vh 1vw}}
+@media(max-aspect-ratio:1/1){section{top:auto;bottom:12%;text-shadow:0 2px 9px #051221}footer{justify-content:center}footer span{display:none}header{padding-top:2vh}h1{font-size:9vw}nav{gap:1px}button{padding:9px 5px;font-size:.74rem}}
+#takes{position:absolute;top:17vh;left:5vw;background:#071829dc;border:1px solid #ffffff30;padding:8px;border-radius:18px;max-width:50vw;font-size:.84rem}
+#takes button{padding:6px 11px}
+#takes div+div{margin-top:5px}
+#takes small{padding:0 10px;color:#b3deda;letter-spacing:.05em}
+@media(max-width:780px){#takes{top:auto;bottom:13vh;max-width:92vw}#takes button{padding:6px}body:has(#takes:not([hidden])) section{display:none}nav{flex-wrap:wrap;justify-content:center}}
+@media(max-height:535px) and (orientation:landscape){#takes{top:2vh;left:2vw}body:has(#takes:not([hidden])) header{display:none}}
 </style></head>
 <body><main><canvas></canvas>
 <header><div id="club"></div><span id="team"></span></header>
-<section><b id="num"></b><h1></h1><b>Starting pitcher</b></section>
-<footer><span>Drag to rotate</span><nav><button aria-pressed="true">Portrait</button><button>Full body</button><button>Windup</button></nav></footer>
+<section><b id="num"></b><h1></h1><b id="role">Starting pitcher</b></section>
+<div id="transport" hidden>
+  <input type="range" id="time" min="0" max="1000" value="0" aria-label="Swing timeline">
+  <button id="play">Pause</button><button id="rate">¼ speed</button><button id="impact">Contact</button><button id="finish">Finish</button><button id="gait" hidden>Walk</button>
+</div>
+<aside id="takes" hidden>
+  <div><small>FIT</small><button data-view="0">Front</button><button data-view="1.5708">Side</button><button data-view="-0.7854">45°</button></div>
+  <div><small>FBX</small><button data-take="walk">Walk</button><button data-take="run">Run</button><button data-take="pitch">Pitch</button><button data-take="swing">Swing</button><button data-take="bunt">Bunt</button></div>
+  <div><small>FIELD</small><button data-distance="9">Quick throw</button><button data-distance="25">Infield</button><button data-distance="59">Long throw</button></div>
+</aside>
+<footer><span>Drag to rotate · Scroll to zoom</span><nav><button aria-pressed="true">Portrait</button><button>Full body</button><button>Windup</button><button>Swing</button><button>Move</button><button>Stance</button><button>Motion lab</button></nav></footer>
 </main><script type="module" src="./pitcher.js"></script></body></html>

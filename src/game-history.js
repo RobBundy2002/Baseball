@@ -43,6 +43,11 @@ export function rematch(g){
   if(last)return 'roundup-'+(last.margin===1?0:last.winner===g.teams[1].id?2:3)
 }
 
+export function playedTotals(person,storage){
+  const line=read(storage).batters[playerKey(person)]
+  return ['ab','h','hr','rbi'].map(key=>Math.max(0,Math.trunc(Number(line?.[key])||0)))
+}
+
 export function careerLine(g){
   const c=g.careers?.[g.hitter.id]
   if(!c?.ab)return ''

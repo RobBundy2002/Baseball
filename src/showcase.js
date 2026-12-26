@@ -3,8 +3,8 @@ import {teams} from './data/teams.js'
 import {rosterFor,validatePlayer} from './rosters.js'
 import {logo} from './art.js'
 import {starOfGame} from './broadcast.js'
-const pairs='VA-NC AK-WA AL-GA AZ-NM AR-LA CA-HI CO-UT CT-RI DE-MD FL-SC ID-MT IL-MO IN-KY IA-NE KS-OK ME-NH MA-VT MI-OH MN-WI MS-TN NV-OR NJ-NY ND-SD PA-WV TX-WY'.split(' ')
-export const rival=id=>pairs.find(pair=>pair.split('-').includes(id))?.split('-').find(k=>k!==id)
+import {rival} from './data/heritage.js'
+export {rival}
 const key='slb:batter-career:1'
 function store(value){
   try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}

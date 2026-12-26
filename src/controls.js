@@ -38,16 +38,20 @@ export function padState(pad){
   return held
 }
 
-export function controlsMarkup(options){
+export function controlsMarkup(options,music=1){
   const select=(name,items)=>'<select data-setting="'+name+'">'+items.map(s=>'<option '+(s===options[name]?'selected':'')+'>'+s+'</option>').join('')+'</select>'
   const toggle=(key,label)=>'<label><input type="checkbox" data-setting="'+key+'" '+(options[key]?'checked':'')+'>'+label+'</label>'
-  return '<div class="play-options"><div class="preferences"><label>Graphics '+select('quality',['Auto','Performance','High'])+'</label>'+
+  const fader=(name,label,value)=>'<label>'+label+'<input type="range" min="0" max="100" data-level="'+name+'" value="'+value+'"><output>'+value+'%</output></label>'
+  return '<div class="play-options"><section><h3>Picture &amp; broadcast</h3><div class="preferences"><label>Graphics '+select('quality',['Auto','Performance','High'])+'</label>'+
     '<label>Camera '+select('camera',['Broadcast','Behind plate','Wide','Tight'])+'</label><label>TV network '+select('station',stations)+'</label><label>Pregame '+select('presentation',['Full','Abbreviated','Instant'])+'</label></div>'+
-    '<div class="toggles">'+toggle('adaptive','Adaptive difficulty')+toggle('announcer','Announcer')+toggle('pad','Controller')+'</div>'+
-    '<h3>Xbox &amp; PlayStation</h3><p>Use the left stick to aim, move or run. The D-pad selects pitches and bases in diamond order. A / Cross swings, pitches or chases. B / Circle swings for power. X / Square bunts. Y / Triangle switches players.</p>'+
-    '<p>LB dives, RB steals, and the triggers adjust your lead. Click the left stick for a pickoff or the right stick to shift. View / Create replays. Start / Options pauses or resumes.</p>'+
+    '</section><section><h3>Audio</h3><div class="mixers">'+toggle('announcer','Announcer')+
+    fader('commentary','Booth &amp; PA',options.commentary??100)+fader('crowd','Crowd',options.crowd??100)+fader('tracks','Walk-up music',Math.round(music*100))+'</div></section>'+
+    '<section><h3>Accessibility</h3><div class="toggles">'+toggle('quiet','Reduce menu motion')+toggle('contrast','High contrast')+toggle('largeText','Larger text')+'</div></section>'+
+    '<section><h3>Controls &amp; difficulty</h3><div class="toggles">'+toggle('adaptive','Adaptive difficulty')+toggle('pad','Controller')+'</div>'+
+    '<details><summary>Xbox &amp; PlayStation</summary><p>Use the left stick to aim, move or run. The D-pad selects pitches and bases in diamond order. A / Cross swings, pitches or chases. B / Circle swings for power. X / Square bunts. Y / Triangle switches players.</p>'+
+    '<p>LB dives, RB steals, and the triggers adjust your lead. Click the left stick for a pickoff or the right stick to shift. View / Create replays. Start / Options pauses or resumes.</p></details>'+
     '<h3>Keyboard</h3><p>Choose a command and press a letter, number, Shift or Space. Used keys swap places. Escape cancels.</p><div class="bindings">'+
     Object.keys(commands).map(k=>'<button data-bind="'+k+'"><span>'+commands[k]+'</span><kbd>'+keyName(binding(options,k))+'</kbd></button>').join('')+
-    '</div><button data-action="reset-keys">Restore default keys</button></div>'
+    '</div><button data-action="reset-keys">Restore default keys</button></section></div>'
 }
 export const keyName=k=>k===' '?'Space':k.toUpperCase()

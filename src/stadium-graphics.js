@@ -1,7 +1,8 @@
 import {tradition} from './telecast-data.js'
 import {positionAt} from './lineup.js'
 import {RepeatWrapping} from "three"
-import {canvasTex} from './ground.js'
+import {canvasTex,bases} from './ground.js'
+import {fence} from './data/parks.js'
 import {logo} from './art.js'
 import {kitColors} from './kits.js'
 import {appearanceSeed,skinTones,hairColors} from './appearance.js'
@@ -337,13 +338,15 @@ export function ribbonFeed(team,plan){
     const homer=g?.half===1&&g.phase==='result'&&(g.play?.homer||g.play?.insideHomer)
     const rally=g?.half===1&&g.on?.[2]&&g.phase!=='change'
     const step=g?.score&&!g.warming?g.score[0].order+g.score[1].order+g.inning:Math.floor(Math.abs(t)/7)
-    const key=[homer,rally,step,g?.phase==='change'].join('/')
+    const rivalry=g?.rivalry&&g.teams?.[0]&&step%3===1
+    const key=[homer,rally,step,g?.phase==='change',rivalry].join('/')
     for(const [i,map] of maps.entries()){
       map.offset.x=(i?-1:1)*t*(homer?.44:rally?.19:.088)
       if(key===last)continue
       const sponsor=(step+team.index+i)%4
       const title=g?.phase==='change'&&g.half&&g.inning===7?tradition(team).name+'  •  '+team.nickname:homer?(i?team.nickname+'  •  HOME RUN':plan.show+'  /  '+team.id+'  •  HOME RUN'):
         rally?'MAKE SOME NOISE   •   '+team.id:g?.phase==='change'?team.city+'  •  '+team.nickname:
+        rivalry?g.teams[0].id+'  •  RIVALRY NIGHT  •  '+team.id:
         (step+i)%3?sponsors[sponsor]:team.stadium
       const c=map.image.getContext('2d')
       c.fillStyle=homer||rally?team.primary:colors[sponsor];c.fillRect(0,0,1024,96)
@@ -363,4 +366,68 @@ export function ribbonFeed(team,plan){
   }
   update(0)
   return {maps,update}
+}
+
+// Render the recorded positions to a small video-board map. The full
+// resolution lineup texture stays resident and is restored after a replay.
+export function boardReplay(screen,team,normal){
+  let map,frame,clip
+  screen.addEventListener('dispose',()=>{if(screen.map===normal)map?.dispose();else normal.dispose()})
+  return g=>{
+    if(!g?.replay||team.historic||!g.ball||!g.teams){
+      if(map&&screen.map===map)screen.map=normal
+      return
+    }
+    map??=canvasTex(640,256,()=>{})
+    screen.map=map
+    const stamp=Math.floor(g.time*12)
+    if(stamp===frame&&clip===g.cameraId)return
+    frame=stamp;clip=g.cameraId
+    const c=map.image.getContext('2d'),gold='#ffce59',ivory='#fff8e8'
+    const label=(value,x,y,size,color=ivory,w=122)=>{
+      c.font='italic 900 '+size+'px "Barlow Condensed", sans-serif'
+      c.fillStyle=color;c.fillText(value,x,y,w)
+    }
+    const dot=(x,y,r,color)=>{
+      c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()
+    }
+    const xy=(x,z)=>[320+1.85*x,235+1.47*z]
+    c.textAlign='center'
+    c.fillStyle='#091927';c.fillRect(0,0,640,256)
+    c.save();c.beginPath();c.rect(129,0,382,256);c.clip()
+    c.fillStyle='#163d36';c.fillRect(129,0,382,256)
+    c.beginPath();c.moveTo(320,235)
+    for(let j=-24;j<=24;j++){
+      const a=j*Math.PI/96,r=fence(team,a)
+      c.lineTo(...xy(r*Math.sin(a),-r*Math.cos(a)))
+    }
+    c.closePath();c.fillStyle='#427e48';c.fill();c.lineWidth=2;c.strokeStyle=ivory;c.stroke()
+    c.lineWidth=8;c.strokeStyle='#ce8f61'
+    c.beginPath()
+    for(const base of bases)c.lineTo(...xy(...base))
+    c.stroke()
+    for(const base of bases)dot(...xy(...base),3,ivory)
+    for(const pos of g.fielders||[]){
+      const [x,y]=xy(...pos)
+      dot(x,y,5.2,ivory);dot(x,y,3.6,g.teams[1-g.half].primary)
+    }
+    const [x,y,z]=g.ball,[bx,by]=xy(x,z)
+    dot(bx,by,4,'#0a2330')
+    dot(bx,by-y*.78,7,'#ffbe21');dot(bx,by-y*.78,4.3,ivory)
+    c.restore()
+    label('REPLAY',64,42,34,gold)
+    for(const side of [0,1]){
+      const y=58+side*65
+      c.fillStyle=g.teams[side].primary;c.fillRect(0,y,128,63)
+      label(g.teams[side].id,33,y+44,35,ivory,54)
+      label(g.runs?.[side]??0,94,y+47,47,side===g.half?gold:ivory,49)
+    }
+    label((g.half?'BOT ':'TOP ')+g.inning,64,231,29)
+    const hit=g.play&&!g.play.dash
+    label(hit?'EXIT VELO':'PITCH',576,65,26,gold)
+    label(Math.round(hit?g.play.speed*2.237:g.pitch?.mph||0)||'—',576,139,72)
+    label('MPH',576,172,25)
+    label(g.replayAngle?.toUpperCase()||team.id,576,229,26,gold,116)
+    map.needsUpdate=true
+  }
 }

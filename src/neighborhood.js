@@ -60,7 +60,20 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
   })
   // Park approaches and side streets fill the gap between the two districts.
   box('#484f56',0,-.016,101,360,.061,10)
-  for(let x=-165;x<165;x+=6)box(ivory,x,.021,101,2,.014,.1)
+  for(let x=-165;x<165;x+=6)if(Math.abs(x)>4)box(ivory,x,.021,101,2,.014,.1)
+  for(let i=-4;i<=4;i++)box(ivory,0,.023,101+i,4,.015,.48)
+  for(const s of [-1,1]){
+    box('#aeaaa0',0,.045,101+s*5.85,300,.18,1.69)
+    box(ivory,-s*5,.022,101+s*2.35,.28,.016,4.61)
+    cylinder(steel,s*4.3,2.24,101+s*5.5,.145,4.5)
+    box(steel,s*4.3,4.26,101+s*5.5,.53,1.28,.68)
+    for(let j=-4;j<=4;j++){
+      const x=9+j*17
+      cylinder(steel,x,2.78,101+s*6,.16,5.58)
+      box(steel,x,5.51,101+s*5.3,.13,.17,1.65)
+      put('lit','#ffeaab',x,5.39,101+s*4.62,.49,.14,.79)
+    }
+  }
   for(const side of [-1,1]){
     box('#484f56',side*70,-.05,72,8,.07,142)
     for(let i=-4;i<6;i++){
@@ -112,6 +125,10 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
   box(steel,-42,11.4,74,.8,6.3,11)
   sign(-41.54,11.4,74,10.4,5.86,Math.PI/2,tv,true)
   for(let j=0;j<14;j++)fan(-32+(j*5%7)*.83,.06,61+j*2.06,j,j%4===0)
+  // The autograph table on the shop plaza faces the entrance lane.
+  box(hue,-26, .48,73,1.04,.96,2.48)
+  box(ivory,-26,.98,73,1.11,.09,2.58)
+  sign(-25.45,.54,73,2.31,.53,Math.PI/2,lettering('AUTOGRAPHS',hue,ivory))
   // Lot B. Keep a clear lane between the trucks and the gates.
   box('#515565',43,-.04,86,49,.1,20)
   for(let i=0;i<5;i++){
@@ -179,6 +196,21 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
   }
   box(steel,0,25.55,33.1,16,5.12,3.7)
   sign(0,24.42,31.19,11,1.41,Math.PI,lettering('RETIRED NUMBERS',steel,gold))
+  // Broadcast booth between the suites, above the retired numbers.
+  box(steel,0,29.26,34.31,15.8,.41,5.1)
+  box(steel,0,32.36,34.31,16.2,.33,5.52)
+  box('#4c6170',0,30.78,36.78,15.8,3.03,.27)
+  box('#855537',0,30.22,32.54,15.48,.16,.91)
+  for(let j=-3;j<=3;j++){
+    const x=j*2.12
+    box(steel,x-1.01,30.81,31.97,.12,2.96,.12)
+    box(steel,x+.46,30.54,32.6,.64,.41,.11)
+    box('#8cbbcf',x+.46,30.55,32.53,.56,.32,.041)
+    fan(x,29.48,33.24,j+4)
+    beam(steel,[x-.34,30.33,32.56],[x-.12,30.94,32.93],.04)
+    ball('#101725',x-.12,30.94,32.93,.115)
+  }
+  sign(0,29.24,31.68,7.4,.67,Math.PI,lettering(team.id+'   /   PRESS BOX',steel,ivory))
   // Glass-fronted club boxes above the entrance, with a view of the infield.
   for(const x of [-16,16]){
     const y=26

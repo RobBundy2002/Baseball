@@ -161,6 +161,18 @@ export function transferRoster(team,onSaved){
           const row=document.createElement('div')
           row.textContent=team.id+' · '+(slot+1)+'  '+old.name+' → '+patch.firstName+' '+patch.lastName+
             ' · #'+(patch.number??old.number)+' · '+(patch.model??old.model)+' · '+(patch.hometown??old.hometown)
+          const changed=Object.keys(patch).filter(k=>patch[k]!==old[k]&&!['firstName','lastName','number','model','hometown'].includes(k))
+          if(changed.length){
+            const more=document.createElement('details'),summary=document.createElement('summary')
+            summary.textContent=changed.length+' additional changes'
+            more.append(summary)
+            for(const k of changed){
+              const item=document.createElement('div')
+              item.textContent=k.replace(/[A-Z]/g,c=>' '+c.toLowerCase())+' · '+(old[k]===''?'Default':old[k])+' → '+(patch[k]===''?'Default':patch[k])
+              more.append(item)
+            }
+            row.append(more)
+          }
           changes.append(row)
         }
         status.textContent='Review '+plan.entries.length+' player changes before saving on this browser.'
