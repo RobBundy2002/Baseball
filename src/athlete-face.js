@@ -272,23 +272,25 @@ function eyePair(parent,mesh,eyes,space){
 
 // Hold the lower throat in jersey space. Undo only part of the head
 // rotation farther up the neck to keep its volume during a hard turn.
-function neckBinding(face,geo,weights){
+function neckBinding(face,geo,weights,woman){
   const head=face.parent
   const {position,normal}=geo.attributes
   const rest=position.clone(),normals=normal.clone()
   const q=new T.Quaternion(),inverse=new T.Quaternion(),p=new T.Vector3()
   const scale=head.scale.clone().multiply(face.scale)
-  const anchor=new T.Vector3(.78,.78,.78).divide(scale)
+  // Let the lower throat meet the actual jersey opening regardless of head
+  // or face scale. More width under the jaw blends into the trapezius.
+  const collar=new T.Vector3(woman?.93:1.025,.707,woman?.84:.89).divide(scale)
   position.setUsage(T.DynamicDrawUsage)
   normal.setUsage(T.DynamicDrawUsage)
   return ()=>{
     inverse.copy(head.quaternion).invert()
-    for(const [i,w] of weights){
+    for(const [i,w,fill] of weights){
       q.identity().slerp(inverse,w)
       p.fromBufferAttribute(rest,i)
-      p.x*=lerp(1,anchor.x,w)
-      p.y*=lerp(1,anchor.y,w)
-      p.z*=lerp(1,anchor.z,w)
+      p.x*=lerp(1,collar.x,fill)
+      p.y*=lerp(1,collar.y,w)
+      p.z=(p.z+.023)*lerp(1,collar.z,w)-.023
       p.multiply(scale).applyQuaternion(q).divide(scale)
       position.setXYZ(i,p.x,p.y,p.z)
       p.fromBufferAttribute(normals,i).applyQuaternion(q)
@@ -304,7 +306,7 @@ export function anatomicalFace(options){
   const {pos,tris}=models[woman?0:1].head
   const space=likeness?1.067:.949+((seed>>>15)%12)*.009
   const bridge=likeness?.94:.82+((seed>>>8)%37)*.01
-  const jaw=likeness?1.125:(boxy?1.09:.95)+((seed>>>22)%10)*.011
+  const jaw=likeness?1.125:(boxy?1.12:1.015)+((seed>>>22)%10)*.009
   const mouth=woman?82:86
   const geo=new T.BufferGeometry(),attr=arr=>new T.BufferAttribute(arr,3)
   const xyz=new Float32Array(pos.length),rgb=xyz.slice(),uv=new Float32Array(pos.length/3*2)
@@ -333,7 +335,10 @@ export function anatomicalFace(options){
     const border=1-smoothstep(z,34,78)
     uv[2*i+1]=lerp(T.MathUtils.clamp((44-v)/195,.004,.996),.996,border)
     const throat=smoothstep(-y,71,161)*(1-smoothstep(z,36,80))
-    if(throat>0)neck.push([i,throat])
+    if(throat>0){
+      const fill=smoothstep(-y,66,118)*(1-smoothstep(z,38,80))
+      neck.push([i,throat,fill])
+    }
     const lid=front*smoothstep(z,101,110)*(1-smoothstep(abs(ax-39),13,22))
       *(1-smoothstep(abs(y),6,16))
     const shade=(1-.68*lash)*(1-.23*smoothstep(y,4,37))*(1-.35*socket-.07*ear)
@@ -382,6 +387,6 @@ export function anatomicalFace(options){
     if(mat.userData.smile)mat.userData.smile.value=Math.max(0,smile)
     gaze(closed,look)
   }
-  expression.bindNeck=neckBinding(parent,geo,neck)
+  expression.bindNeck=neckBinding(parent,geo,neck,woman)
   return expression
 }

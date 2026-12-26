@@ -79,7 +79,7 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
     const angle=Math.atan2(w*s,d*c)
     const row=(y-.03)/.48
     const skinRadius=measure('torso',row,angle)
-    const slack=.013+.009*abs(s)+.005*bell(y-.125,.05)
+    const slack=.013+.009*abs(s)-.004*bell(y-.125,.05)
     const fit=smoothstep(y,.065,.14)*(1-smoothstep(y,.39,.45))
     const armhole=pow(abs(s),7)*smoothstep(y,.286,.34)
     const delta=T.MathUtils.clamp(skinRadius+slack-radius,-.025,.019)
@@ -138,14 +138,15 @@ export function fittedTorso({trunk,pelvis,head,mesh,wear,shirt,cloth,trim,ink,sk
     const contourWeight=smoothstep(y,.509,.527)*(1-smoothstep(y,.56,.598))
     const radius=contour*contourWeight*.72
     const tendon=bell(abs(s)-.56,.13)*bell(y-.548,.029)*Math.max(0,c)
-    return [s*((w+.003*muscle)*width+radius),y,
-      z+c*(d+radius+.0025*muscle+.002*tendon),skin,shade+.065*tendon-.052*bell(abs(s)-.75,.15)*bell(y-.533,.026)]
+    const fullness=1+(woman?.19:.28)*smoothstep(y,.515,.546)*(1-smoothstep(y,.593,.642))
+    return [s*((w+.003*muscle)*width+radius)*fullness,y,
+      z+c*(d+radius+.0025*muscle+.002*tendon)*lerp(1,fullness,.48),skin,shade+.065*tendon-.052*bell(abs(s)-.75,.15)*bell(y-.533,.026)]
   })
   const neckMesh=mesh(trunk,neck)
   neckMesh.name='Neck'
   const position=neck.attributes.position,rest=position.clone(),v=new V(),p=new V()
   position.setUsage(T.DynamicDrawUsage)
-  head.position.y=.68
+  head.position.y=.662
   head.position.z=.016
   // The shirt is tucked into the belt. Transfer the low rows to pelvis
   // space even when the follow-through folds the chest forward.
@@ -276,11 +277,11 @@ function articulate(m,rows,sides,side,pelvis,trunk,seatDepth=0,woman=false){
           // the same position and horizontal tangent at the center line.
           const rear=Math.max(0,-c)
           const outer=Math.max(0,s*side)
-          const arc=rear*(1+.32*outer*outer*rise)
-          const seat=seatDepth*fit*arc
-          const curve=arc*(.57*depth*smoothstep(t,-.14,.06)+.008*rise)
-          waist.set(side*outer*(.176+.023*rise),
-            -.032-t*.42-inner*.033*rise,c*(.134+.003*rise)-.004*rise-seat-curve)
+          const arc=rear*(1+.18*outer*outer*rise)
+          const seat=.69*seatDepth*fit*arc
+          const curve=arc*(.42*depth*smoothstep(t,-.14,.06)+.004*rise)
+          waist.set(side*outer*(.176+(woman?.009:.005)*rise),
+            -.032-t*.42-inner*.033*rise,c*(.134-.007*rise)-.003*rise-seat-curve)
           waist.multiply(pelvis.scale).applyQuaternion(pelvis.quaternion).add(pelvis.position)
           // Keep the yoke and both welt pockets bound to the pelvis.
           // Rotation enters at the hip crease first, then rolls underneath.
@@ -351,15 +352,16 @@ export function fittedLimbs({body,pelvis,trunk,mesh,wear,team,mirrored,side,woma
     const pipe=!detail&&side*s>.995&&!sock
     const shade=.95+fold*23-.3*bell(t-1.32,.06)-.22*bell(t+.05,.11)-.21*bell(t-.25,.23)*Math.max(0,-s*side)
     const muscle=measure('leg',t*.5,side*a)
-    const looseness=sock?.003:.012+.005*bell(t-1.17,.16)
+    const looseness=sock?.003:.008+.003*bell(t-1.17,.16)
     const blend=smoothstep(t,.24,.44)*(1-smoothstep(t,1.76,1.96))
     const radial=T.MathUtils.clamp(muscle+looseness-Math.hypot(s*w,c*d),-.024,.021)
     const fit=blend*radial*(sock?.71:.61)
     const calf=bell(t-1.47,.17)
     // Carry the back of the thigh down to the hamstring instead of
     // tapering diagonally straight from the pocket to the knee.
-    const hamstring=.024*bell(t-.535,.24)*Math.max(0,-c)**2
-    return [s*(w+fit+fold)*(1+frame*.63),0,c*(d+fit+fold)*(1+frame*.51)-.005*calf+.003*bell(t-1,.09)-hamstring,
+    const hamstring=.018*bell(t-.535,.24)*Math.max(0,-c)**2
+    const taper=1-.095*bell(t-.36,.31)-.052*bell(t-1.12,.23)
+    return [s*(w+fit+fold)*taper*(1+frame*.63),0,c*(d+fit+fold)*taper*(1+frame*.51)-.005*calf+.003*bell(t-1,.09)-hamstring,
       pipe?trim:col||(detail?'#ffffff':pants),shade,1-(t+.14)/2.16]
   },true)
   if(detail&&side<0){

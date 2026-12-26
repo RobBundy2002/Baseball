@@ -315,8 +315,8 @@ export function player(team,home,role,person,detail=true){
   const boxy=kit.faceShape==='Angular',round=kit.faceShape==='Rounded'
   const eyes={Brown:'#583524',Hazel:'#89703b',Green:'#557356',Blue:'#3e6993',Gray:'#646f71'}[kit.eyeColor]
   const lip='#'+new T.Color(skin).lerp(new T.Color('#82382f'),.38).getHexString()
-  const width=round?1.05:kit.faceShape==='Long'?.945:1
-  const length=kit.faceShape==='Long'?1.075:round?.975:1
+  const width=round?1.065:kit.faceShape==='Long'?.99:1.025
+  const length=kit.faceShape==='Long'?1.03:round?.975:1
   const face=group(head)
   if(!likeness)face.scale.set(width,length,1)
   const features={parent:face,mesh,seed,skin,hair,eyes,woman,boxy,detail,facial,haircut,likeness,eyeWear:kit.eyeWear}
