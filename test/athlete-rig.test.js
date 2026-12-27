@@ -81,17 +81,21 @@ test('both hands stay wrapped around the handle through contact and a replay see
     const at=t=>{
       const phase=batPhase(swing,t)
       actor.pose(t,{swing:phase,load:Math.max(0,1-2*phase),power:true,aim:[.36,-.4]})
-      const axis=new T.Vector3(0,1,0).applyQuaternion(actor.bat.quaternion)
+      const axis=new T.Vector3(0,1,0).applyQuaternion(actor.batFrame().quaternion)
       for(const [i,name] of ['rearHand','leadHand'].entries()){
         const hand=actor.body.getObjectByName(name)
         const knuckles=new T.Vector3(i?-1:1,0,0).applyQuaternion(hand.quaternion)
         assert.ok(axis.distanceTo(knuckles)<1e-6)
-        const grip=actor.bat.position.clone().addScaledVector(axis,i?.059:.155)
+        const bottom=-actor.bat.position.y
+        const target=actor.bat.getObjectByName('Top hand grip target')
+        assert.equal(actor.bat.parent.parent.name,'leadHand')
+        assert.ok(target.position.y-bottom<=.0811)
+        const grip=actor.batFrame().position.clone().addScaledVector(axis,i?bottom:target.position.y)
         assert.ok(grip.distanceTo(hand.position)<1e-6)
         if(previous[i])assert.ok(previous[i].angleTo(hand.quaternion)<.25)
         previous[i]=hand.quaternion.clone()
       }
-      return actor.bat.position.clone().addScaledVector(axis,.7)
+      return actor.batFrame().position.clone().addScaledVector(axis,.7)
     }
     const contact=swing.at+impactTime
     assert.equal(batPhase(swing,contact),impactPhase)
@@ -170,9 +174,10 @@ test('the bat wraps around the lead shoulder and clears the head during recovery
     const team=teams[i]
     for(const power of [false,true]){
       const hitter=player(team,true,'bat',{...team.roster[0],bats,height:i?77:64,stance:i?'Open':'Compact'},false)
-      const {bat,head}=hitter,trunk=head.parent
+      const {head}=hitter,trunk=head.parent
       for(let j=0;j<=50;j++){
         hitter.pose(.82+j/100,{swing:1,power,recover:j/50,aim:[0,0]})
+        const bat=hitter.batFrame()
         const axis=new T.Vector3(0,1,0).applyQuaternion(bat.quaternion)
         const tip=bat.position.clone().addScaledVector(axis,.858)
         const center=head.position.clone().multiply(trunk.scale).applyQuaternion(trunk.quaternion).add(trunk.position)
@@ -213,7 +218,7 @@ test('the compact stroke coasts into a shoulder finish without accelerating a se
     for(let i=0;i<=90;i++){
       const time=impactTime+i/200
       actor.pose(time,{swing:batPhase(move,time),power,aim:[0,0]})
-      const tip=new T.Vector3(0,.858,0).applyQuaternion(actor.bat.quaternion).add(actor.bat.position)
+      const tip=new T.Vector3(0,.858,0).applyQuaternion(actor.batFrame().quaternion).add(actor.batFrame().position)
       peak=Math.max(peak,tip.y)
       if(last){
         const speed=tip.distanceTo(last)*200

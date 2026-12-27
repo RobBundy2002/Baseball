@@ -24,27 +24,35 @@ export function slidingRoof(root,team,panels){
     for(let i=0;i<4;i++)colors.push(color.r,color.g,color.b)
     indices.push(n,n+1,n+2,n,n+2,n+3)
   }
-  // The panel retracted edge and extended edge are supplied by the same
-  // bowl function. Shared corners stay aligned around turns in the stands.
-  const closed=[],opened=[]
-  for(const fraction of [.01,1]){
-    for(const [a,b,c,d] of panels){
-      const l=point(a,c,fraction),r=point(b,d,fraction)
+  // Three rigid leaves stack vertically inside each roof pocket. All
+  // translation is along the shared raked rails, so the bays stay joined
+  // around the bends and the glass panes never stretch while opening.
+  const positions=[]
+  for(const fraction of [0,1]){
+    for(const [a,b,c,d] of panels)for(let stage=0;stage<3;stage++){
+      const origin=stage*fraction/3
+      const corner=(start,end,along)=>shift(point(start,end,origin+along),-.17*stage)
+      const p=corner(a,c,0),q=corner(b,d,0)
+      const l=corner(a,c,1/3),r=corner(b,d,1/3)
       for(let j=0;j<6;j++){
         const u=j/6,v=(j+1)/6
-        quad(j%2?'#dde4dc':'#bfd1d4',point(a,b,u),point(a,b,v),point(l,r,v),point(l,r,u))
-        const p=point(a,b,u),q=point(l,r,u)
-        quad('#4e6174',p,q,shift(q,-.27),shift(p,-.27))
+        const near=point(p,q,u),far=point(l,r,u)
+        const glass=j===1||j===4
+        quad(glass?'#92b8c7':stage%2?'#dee8ec':'#f5f2de',near,point(p,q,v),point(l,r,v),far)
+        quad('#435968',near,far,shift(far,-.13),shift(near,-.13))
       }
-      quad(team.primary,l,r,shift(r,-.48),shift(l,-.48))
-      quad(team.secondary,shift(l,-.48),shift(r,-.48),shift(r,-.57),shift(l,-.57))
+      quad(stage===2?team.primary:'#4c6171',l,r,shift(r,-.14),shift(l,-.14))
+      if(stage===2){
+        quad(team.primary,shift(l,-.14),shift(r,-.14),shift(r,-.39),shift(l,-.39))
+        quad(team.secondary,shift(l,-.39),shift(r,-.39),shift(r,-.47),shift(l,-.47))
+      }
     }
-    if(fraction===1)opened.push(...xyz)
-    else{closed.push(...xyz);indices.length=xyz.length=colors.length=0}
+    positions.push(new T.Float32BufferAttribute(xyz,3))
+    if(!fraction)indices.length=xyz.length=colors.length=0
   }
   const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(closed,3))
-  geo.morphAttributes.position=[new T.Float32BufferAttribute(opened,3)]
+  geo.setAttribute('position',positions[0])
+  geo.morphAttributes.position=[positions[1]]
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices);geo.computeVertexNormals()
   const roof=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))

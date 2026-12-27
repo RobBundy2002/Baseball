@@ -57,7 +57,7 @@ export function connectLobby(request,receive){
       if(room?.playing&&room.token){
         retryUntil||=Date.now()+87000
         if(Date.now()<retryUntil){
-          receive({type:'status',missing:true,paused:[],reconnecting:true})
+          receive({type:'status',missing:true,paused:[],reconnecting:true,retrySeconds:Math.ceil((retryUntil-Date.now())/1000)})
           timer=setTimeout(open,1200)
           return
         }

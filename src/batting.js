@@ -46,3 +46,11 @@ export function contactGrip(x,y,bunt=false){
   const gripZ=clamp(depth-(bunt?.605:.647),.122,.472)
   return {x:boxDepth-contactGap,y:gripY,z:gripZ,angle:Math.atan2(height-gripY,depth-gripZ)}
 }
+
+// A jam changes exit velocity on its own. Only hard contact near the
+// handle can split a bat. Use the game RNG only for eligible impacts.
+export function breakChance(inside,mph,quality){
+  if(inside<.76||mph<90||quality>=.55)return 0
+  const unit=x=>Math.min(1,Math.max(0,x))
+  return .012+.048*unit((inside-.76)/.45)*unit((mph-88)/11)*unit((.55-quality)/.27)
+}

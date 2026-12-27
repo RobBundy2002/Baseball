@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {looseBat} from './field-effects.js'
 import {player} from './player.js'
 import {manager,bay} from './pregame-field.js'
 import {cutAt,plateTime} from './finish.js'
@@ -108,35 +109,64 @@ function mound(view,g,t,dt,visit){
 function flip(view,g,t){
   const side=g.hitter.bats==='L'?-1:1
   const actor=cast(view,g,g.half,g.hitter,'bat')
-  place(actor,v(-side*.857,.01,.066),side*pi/2,t,{swing:.51+.49*smooth(t/.55),power:true,aim:[0,0]})
-  const u=smooth((t-.42)/1.05)
-  actor.bat.position.y+=2.9*u*(1-u)-.92*u
-  actor.bat.position.z+=1.24*u
-  actor.bat.rotateZ(-pi*2.12*u)
-  actor.bat.visible=u<.96
+  const release=.57,elapsed=t-release
+  const frame=time=>place(actor,v(-side*.857,.01,.066),side*pi/2,time,{
+    swing:.51+.49*smooth(time/.62),power:true,aim:[0,0],recover:smooth((time-release)/.73)})
+  frame(Math.min(t,release))
+  actor.bat.visible=elapsed<0
+  if(elapsed>=0){
+    const center=actor.bat.localToWorld(v(0,.5,0))
+    const axis=actor.bat.localToWorld(v(0,1,0)).sub(center).normalize()
+    // One copy of the real barrel, with its original wood grain and tape.
+    view.released??=actor.bat.getObjectByName('Turned bat').clone()
+    if(!view.released.parent)view.crew.add(view.released)
+    view.released.visible=true
+    looseBat(view.released,center,axis,side,elapsed*.79,true)
+    frame(t)
+  }
   view.shot(v(side*2.24,1.41,-3.95+t*.34),v(-side*.66,1.34,0),36)
   label(view,'Replay · '+g.hitter.name)
 }
-function souvenir(view,g,t){
-  const {P,rot}=bay(view,g.half)
+
+export function souvenir(view,g,t){
+  const {P}=bay(view,g.half)
   const mate=g.offense.roster.find(p=>p.id!==g.hitter.id)
-  const center=v(...P(0,1.13,-.91))
-  view.baseball.visible=true
-  view.baseball.scale.setScalar(.051)
-  view.baseball.position.copy(center)
-  view.baseball.position.y+=.09+.13*Math.sin(t*1.7)
-  view.baseball.position.addScaledVector(v(...P(.22,0,0)).sub(v(...P(0,0,0))),smooth((t-1.14)/.74)-.5)
+  const offer=smooth((t-.14)/.82),take=smooth((t-1.07)/.18)
+  const inspect=smooth((t-1.34)/.81),show=smooth((t-2.34)/.76)
+  const meeting=v(...P(0,1.34,-1.1))
+  const anchors=[]
   for(const j of [-1,1]){
-    const a=cast(view,g,g.half,j===1?g.hitter:mate,j===1?'run':'lineup')
-    const pos=v(...P(.67*j,.05,-.91))
-    const dir=center.clone().sub(pos),yaw=Math.atan2(dir.x,dir.z)
-    a.root.position.copy(pos);a.root.rotation.y=yaw
-    const target=a.body.worldToLocal(view.baseball.position.clone())
-    target.z-=.084;target.y-=.049
-    const weight=j<0?1-smooth((t-1.03)/.64):smooth((t-.19)/.72)
-    place(a,pos,yaw,t,{greeting:{target,hand:j>0?0:1,weight},emotion:.83,talk:j<0?.66:.12})
+    const receiving=j>0
+    const actor=cast(view,g,g.half,receiving?g.hitter:mate,receiving?'run':'lineup')
+    const pos=v(...P(j*.543,.02,-1.23))
+    const d=meeting.clone().sub(pos)
+    actor.root.position.copy(pos)
+    actor.root.rotation.y=Math.atan2(d.x,d.z)
+    actor.root.visible=true
+    const hand=receiving?0:1
+    const weight=receiving?smooth((t-.36)/.58):1-smooth((t-1.32)/.53)
+    // Offer from above into the open, upturned palm. Both local sockets
+    // coincide for the entire handover interval, even at different heights.
+    const ball=actor.body.worldToLocal(meeting.clone())
+    if(receiving){
+      ball.lerp(v(-.14,1.47,.37),inspect).lerp(v(-.3,1.86,.21),show)
+    }else ball.lerp(v(.18,1.16,.31),1-offer)
+    const q=new T.Quaternion()
+    // Roll around the finger axis for a palm-up receive.
+    q.setFromAxisAngle(v(1,0,0),receiving?1.27-.84*show-.16*inspect:.86+.44*offer)
+    if(receiving)q.multiply(new T.Quaternion().setFromAxisAngle(v(0,1,0),pi))
+    const socket=v(0,.037,.046)
+    const target=ball.sub(socket.clone().applyQuaternion(q))
+    actor.pose(t,{emotion:.88,greeting:{hand,target,weight,presentation:q,
+      grip:receiving?.08+.54*take:.59-.48*take,nod:.26-.14*inspect-.29*show}})
+    anchors.push(actor.body.getObjectByName(hand?'leadHand':'rearHand').localToWorld(socket))
   }
-  view.shot(v(...P(.14+t*.17,1.56,-4.56)),center,30)
+  view.baseball.visible=true
+  view.baseball.scale.setScalar(.037)
+  view.baseball.position.lerpVectors(anchors[0],anchors[1],take)
+  const focus=meeting.clone().lerp(view.baseball.position,.52)
+  focus.y+=.08
+  view.shot(v(...P(.13-.4*inspect,1.52,-3.42-.46*show)),focus,Math.max(32,48/view.camera.aspect))
   label(view,'First career home run · '+g.hitter.name)
 }
 

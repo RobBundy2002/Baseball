@@ -8,7 +8,7 @@ import {enterShowcase,countAppearance} from './showcase.js'
 import {resultTime,plateTime} from './finish.js'
 import {battedBall,conditions,trajectory,landing,homerPosition} from './flight.js'
 import {smooth,ballRadius,carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
-import {planSwing,impactTime,batPhase} from './batting.js'
+import {planSwing,impactTime,batPhase,breakChance} from './batting.js'
 import {bases,positions,names} from './ground.js'
 import {direction} from './ground.js'
 import {fence} from './data/teams.js'
@@ -350,8 +350,10 @@ export class Game {
         }
         const {speed:exit,elevation}=battedBall(q,power,this.hitter.power,p.y-aim[1],this.opts.derby)
         const jam=!this.opts.derby&&p.x*pull>.65&&q<.62&&p.mph>86
-        this.startPlay(angle,jam?exit*.61:exit,elevation,q)
-        if(jam)this.play.broken=true
+        const chance=jam&&!this.cage?breakChance(p.x*pull,p.mph,q):0
+        const split=chance>0&&Math.random()<chance
+        this.startPlay(angle,exit*(split?.61:jam?.84:1),elevation,q)
+        if(split)this.play.broken=true
         return
       }
     }
@@ -448,9 +450,9 @@ export class Game {
       this.atBats??=[]
       const p=this.play
       const what=p?.hit&&!p.homer?['Safe','Single','Double','Triple','Inside the park!'][Math.round(p.runners.at(-1).pos)]||msg:msg
-      this.atBats.unshift({id:this.hitter.id,name:this.hitter.name,inning:this.label,what,
+      this.atBats.unshift({half:this.half,id:this.hitter.id,name:this.hitter.name,inning:this.label,what,
         runs:p?.homer?p.runners.length:(p?.runs||Number(this.walkRun))})
-      this.atBats.length=Math.min(12,this.atBats.length)
+      this.atBats.length=Math.min(120,this.atBats.length)
     }
     this.events.unshift({inning:this.label,name:this.hitter.name,what:this.stealResult||this.escape||msg})
     if(this.events.length>60)this.events.pop()

@@ -64,7 +64,7 @@ export function swingPose(phase,load,bunt,power,aim,plane,style=swingStyle('R'))
   wrist.z+=.061*extension-.061*finish
   // Let the knob lead. The barrel catches up through the zone and then
   // rolls over the lead shoulder while the hips decelerate.
-  const lag=2.20+.13*Number(power)
+  const lag=1.75+.077*Number(power)
   // Use one continuous sweep. Adding a second rotation late made the
   // bat hang at the peak and then accelerate a second time behind the head.
   const u=Math.max(0,past)/(1-impactPhase)
@@ -72,11 +72,15 @@ export function swingPose(phase,load,bunt,power,aim,plane,style=swingStyle('R'))
   const end=style.wrap+.048*Number(power)
   capture.angle=past<0?-lag*(1-(s/impactPhase)**2):
     tangent*u*(1-u)**2+end*u*u*(3-2*u)
-  const lift=style.loft+.03*Number(power)+.043*aim[1]
-  const level=plane.angle+.31*past
-  const rise=smoothstep(u,0,.47)
+  // Attack angle is the barrel's velocity through the ball. The shaft
+  // itself must still slope down from the hands to the pitch at impact.
+  const attackRate=1.55+.38*Number(power)+.26*(style.loft-.4)
+  const level=plane.angle+attackRate*past
+  const drop=smoothstep(s,.075,.38)
+  const rise=smoothstep(u,0,.51)
   const roll=smoothstep(u,.38,1)
-  capture.raise=lerp(lerp(lerp(.99+.07*load,level,smoothstep(s,.038,.398)),lift,rise),style.settle,roll)
+  const lift=style.loft+.025*Number(power)+.043*aim[1]
+  capture.raise=lerp(lerp(lerp(.94+.055*load,level,drop),lift,rise),style.settle,roll)
   meshSwing(capture,s,impactPhase,plane)
   return capture
 }

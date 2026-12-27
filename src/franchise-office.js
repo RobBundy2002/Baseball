@@ -167,7 +167,7 @@ export function closeSeason(s){
   ])
   for(const key of ['hr','h','rbi','sb','w','so','po','assists']){
     const id=best(v=>v[key]),score=rows.find(r=>r.id===id)[key]
-    if(score>(s.records[key]?.[1]??-1))s.records[key]=[id,s.year,score]
+    if(score>(s.records[key]?.[2]??-1))s.records[key]=[id,s.year,score]
   }
 }
 

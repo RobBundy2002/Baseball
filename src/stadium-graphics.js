@@ -1,53 +1,18 @@
+import {rivalry as rivalryFor} from './data/heritage.js'
 import {tradition} from './telecast-data.js'
 import {positionAt} from './lineup.js'
 import {RepeatWrapping} from "three"
 import {canvasTex,bases} from './ground.js'
 import {fence} from './data/parks.js'
 import {logo} from './art.js'
-import {kitColors} from './kits.js'
-import {appearanceSeed,skinTones,hairColors} from './appearance.js'
+import {headshot} from './portrait.js'
+import {uniformArt} from './uniform-art.js'
 
-// A small illustrated headshot shares the selected face, hair, skin tone,
-// cap and accessories. Draw directly into the scoreboard texture instead
-// of running a second renderer while a pitch is in progress.
+// The same portrait crop serves the poster, batting order, report and video wall.
 export function drawHitter(c,club,player,home){
-  const seed=appearanceSeed(player.id)
-  const skin=skinTones[player.skinTone]??skinTones[(seed>>>2)%6]
-  const hair=hairColors[player.hairColor]??hairColors[(seed>>>12)%6]
-  const dark='#0b182a',{cap,cloth,trim:accent}=kitColors(club,home)
-  const shape=(d,color)=>{c.fillStyle=color;c.fill(new Path2D(d))}
-  const oval=(x,y,w,h,color)=>{
-    c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill()
-  }
-  c.save();c.translate(146,272)
-  const longHair=['Ponytail','Braid','Bun'].includes(player.hairStyle)||player.hairStyle==='Auto'&&player.model==='woman'
-  if(longHair)oval(0,4,88,110,hair)
-  shape('M-134 170L-125 115Q-111 91 -40 79H40Q111 91 125 115L134 170Z',cloth)
-  shape('M-37 50H37V83L0 126L-37 83Z',skin)
-  shape('M-115 124L-44 82L0 129L44 82L115 124L55 102L0 152L-55 102Z',accent)
-  c.scale(player.faceShape==='Rounded'?1.09:player.faceShape==='Long'?.9:1,1)
-  for(const s of [-1,1])oval(s*69,-3,13,24,skin)
-  shape('M-72 -65L-64 26L-46 55L-15 77H15L46 55L64 26L72 -65Z',skin)
-  shape('M-64 -26L-61 23L-26 63L-9 66L-24 51L-41 33L-45 -20L16 -29L68 -25L67 -60H-70Z','#310d144a')
-  if(player.hairStyle!=='Shaved')for(const s of [-1,1])oval(s*65,-31,10,28,hair)
-  for(const s of [-1,1]){
-    oval(s*30,-13,16,4,hair)
-    oval(s*30,-3,7,6,dark)
-    if(player.eyeWear==='Eye black')oval(s*34,9,17,4,dark)
-  }
-  if(player.eyeWear==='Shades')shape('M-65 -15H65L60 5L45 17H21L0 -6L-21 17H-45L-60 5Z',dark)
-  shape('M-4 1L-14 20L0 25L13 21L0 19Z','#4713127d')
-  shape('M-24 40L24 40L11 46L-13 46Z','#431922')
-  if(['Beard','Goatee','Stubble'].includes(player.facialHair)){
-    c.globalAlpha=player.facialHair==='Stubble'?.38:1
-    shape(player.facialHair==='Goatee'?'M-30 42L-14 54H14L30 42L21 75H-21Z':'M-64 11L-35 41L-14 54H14L35 41L64 11L49 54L18 79H-18L-49 54Z',hair)
-    c.globalAlpha=1
-  }
-  if(['Beard','Goatee','Mustache'].includes(player.facialHair))shape('M-33 42L-14 27H14L33 42L0 36Z',hair)
-  shape('M-78 -47Q-75 -134 0 -135Q75 -134 78 -47Z',cap)
-  shape('M-83 -41Q0 -83 83 -41L70 -29Q0 -50 -70 -29Z',accent)
-  c.font='italic 900 65px "Barlow Condensed",sans-serif';c.fillStyle=cap===accent?'#fffbee':accent;c.fillText(club.id,0,-90,92)
-  c.restore()
+  const photo=headshot(club,player,home)
+  if(photo)c.drawImage(photo,-14,122,320,320)
+  else c.drawImage(uniformArt(club).mascot,15,145,260,260)
 }
 
 // Original marks use a 100-unit grid so signs stay sharp on the backstop
@@ -146,99 +111,125 @@ export function scoreboard(team) {
     c.fillStyle=color;c.fillText(value,x,y,width)
   }
   function lineup(club,side,hitter){
-    const x=side?1076:0
-    rect(x,0,364,576,'#091627')
-    rect(x,0,364,10,club.primary)
-    rect(x,10,364,79,'#142943')
-    badge(club,x+48,49,70)
+    const x=side?1160:0
+    const order=club.roster?.findIndex(p=>p.id===hitter?.id)
     c.textAlign='left'
-    text(club.nickname.toUpperCase(),x+93,51,43,255,white,true)
+    rect(x,130,280,446,'#091629')
     for(let i=0;i<9;i++){
       const person=club.roster?.[i]
       if(!person)continue
-      const active=side===state.half&&person.id===hitter?.id
-      const color=active?'#061724':white,mid=active?color:'#9fb5ce'
-      const y=90+i*54
-      rect(x,y,364,53,active?gold:i%2?'#10253c':'#0b1c30')
-      if(active)rect(x,y,7,53,club.primary)
-      c.textAlign='center'
-      text(i+1,x+26,y+28,31,32,mid)
-      c.textAlign='left'
+      const next=side===state.half&&order>=0?(9+i-order)%9:-1
+      const active=next===0,deck=next===1
+      const y=132+i*42
+      rect(x,y,280,41,active?gold:deck?'#28445b':i%2?'#10253c':'#0b1c30')
+      if(next>0&&next<=3)rect(x,y,5,41,gold)
       const [first,...rest]=person.name.split(' ')
       const last=person.lastName||rest.join(' ')
-      text((last?first[0]+'. '+last:first).toUpperCase(),x+55,y+28,36,242,color)
-      c.textAlign='center'
-      text(positionAt(club,i),x+330,y+28,31,52,mid)
+      const tint=active?'#091629':deck?gold:'#a5bccf'
+      text(i+1,x+13,y+22,25,22,tint)
+      text((last?first[0]+'. '+last:first).toUpperCase(),x+43,y+22,30,176,active?'#091629':white)
+      text(positionAt(club,i),x+228,y+22,25,46,tint)
     }
     c.textAlign='center'
+    const row=state.score?.[side]
+    rect(x,514,280,62,'#162d42')
+    text((row?.hits??0)+' H     '+(row?.errors??0)+' E',x+140,546,39,240)
   }
   function matchup(){
-    const {teams,runs,half,inning,hitter,balls,strikes,outs,pitches,line,message}=state
-    const club=teams[half]
-    const registered=club.roster?.find(p=>p.id===hitter?.id)
+    const {teams,runs,half,inning,hitter,balls,strikes,outs,pitches,line,message,on,last,pitcher}=state
+    const club=teams[half],defense=teams[1-half]
+    const order=club.roster?.findIndex(p=>p.id===hitter?.id)??-1
+    const registered=club.roster?.[order]
+    rect(0,0,1440,576,'#05101f')
     lineup(teams[0],0,hitter);lineup(teams[1],1,hitter)
-    rect(364,0,712,576,'#071422')
+    // Mirrored team blocks leave the middle third to the game situation.
     for(const i of [0,1]){
-      const x=i?811:369
-      rect(x,0,260,117,'#152d45')
-      rect(x,0,260,9,teams[i].primary)
-      text(teams[i].id,x+67,65,78,112,white,true)
-      text(runs[i],x+193,63,109,112,half===i?gold:white)
+      const x=i?947:0
+      const fill=c.createLinearGradient(x,0,x+493,0)
+      fill.addColorStop(i,teams[i].primary);fill.addColorStop(1-i,'#0b1c30')
+      rect(x,0,493,127,fill)
+      rect(x,0,493,127,'#04142638')
+      rect(x,120,493,7,i===half?gold:'#37516a')
+      badge(teams[i],i?1374:66,60,115)
+      text(teams[i].nickname.toUpperCase(),i?1194:246,59,62,228,white,true)
+      text(runs[i],i?1008:432,61,115,110,i===half?gold:white)
     }
-    text((half?'BOT  ':'TOP  ')+inning,720,61,56,147,gold)
-    const fill=c.createLinearGradient(364,0,1076,0)
-    fill.addColorStop(0,club.primary);fill.addColorStop(.6,'#0f2239')
-    rect(369,122,702,345,fill)
+    rect(499,0,442,127,'#101f34')
+    text((half?'BOT  ':'TOP  ')+inning,576,42,48,130,gold)
+    text(balls+' – '+strikes,857,43,57,142)
+    text('COUNT',857,95,24,126,'#9fbbd0')
+    for(let i=0;i<3;i++){
+      c.fillStyle=i<outs?gold:'#435971'
+      c.beginPath();c.ellipse(536+i*39,93,12,12,0,0,2*Math.PI);c.fill()
+      c.save();c.translate(720+(1-i)*38,i===1?33:71);c.rotate(Math.PI*.25)
+      rect(-16,-16,32,32,on?.[i]?gold:'#415b73')
+      c.restore()
+    }
+    const fill=c.createLinearGradient(285,0,1155,0)
+    fill.addColorStop(0,club.primary);fill.addColorStop(.53,'#11273f');fill.addColorStop(1,'#071626')
+    rect(285,132,870,378,fill)
     c.save()
-    c.beginPath();c.rect(369,123,702,344);c.clip()
-    c.fillStyle='#ffffff1a'
-    c.fill(new Path2D('M400 467L532 122H585L453 467Z M472 467L604 122H621L489 467Z'))
+    c.beginPath();c.rect(285,132,870,378);c.clip()
+    c.globalAlpha=.24
+    c.drawImage(uniformArt(club).state,250,105,489,489)
+    c.globalAlpha=1
+    c.fillStyle='#ffffff18'
+    c.fill(new Path2D('M489 510L621 132H677L545 510Z M560 510L692 132H710L578 510Z'))
     if(hitter){
-      c.save();c.translate(359,-21);c.scale(1.15,1.15)
-      drawHitter(c,club,hitter,half===1);c.restore()
-      rect(645,122,426,345,'#0b1c30de')
-      text('AT BAT    /    #'+hitter.number,856,163,41,370,gold,true)
-      const label=registered?.name.toUpperCase().split(' ')??['PLAYER',String(hitter.number)]
-      text(label[0],856,221,48,369)
-      text(label.slice(1).join(' '),856,293,94,371,white,true)
-      rect(675,346,365,4,club.primary)
+      c.save();c.translate(292,-15);c.scale(1.19,1.19)
+      if(registered)drawHitter(c,club,registered,half===1)
+      else badge(club,146,282,250)
+      c.restore()
+      const [first,...surname]=(registered?.name||'Player '+hitter.number).toUpperCase().split(' ')
+      const pos=order>=0?positionAt(club,order):''
+      c.textAlign='left'
+      text('AT BAT    /    '+pos+'    #'+hitter.number,700,173,34,410,gold,true)
+      text(first,700,235,56,431)
+      text(surname.join(' '),695,315,101,438,white,true)
+      rect(700,374,428,3,'#6988a3')
+      text(line.h+' FOR '+line.ab,700,413,51,210,gold)
+      text(line.hr+' HR   '+line.bb+' BB',949,414,34,177)
       const season=hitter.season
       const rate=n=>n==null?'—':n.toFixed(3).replace(/^0/,'')
-      const stat=season?.pa&&pitches%3===1?rate(season.avg)+' AVG   '+season.hr+' HR   '+season.rbi+' RBI':
-        season?.pa&&pitches%3===2?rate(season.obp)+' OBP   '+rate(season.slg)+' SLG':
-        season?.pa&&pitches%3===0&&season.homeAB&&season.roadAB?
-          rate(season.homeHits/season.homeAB)+' HOME   '+rate(season.roadHits/season.roadAB)+' ROAD':
-        line.hr+' HR   '+line.bb+' BB'
-      text(line.h+' FOR '+line.ab,856,384,50,365,gold)
-      text(stat,856,436,35,371)
-    }else{
-      badge(club,720,295,301)
-    }
+      let detail=season?.pa?
+        (pitches%3===2?rate(season.obp)+' OBP   '+rate(season.slg)+' SLG':
+          pitches%3===0&&season.homeAB&&season.roadAB?rate(season.homeHits/season.homeAB)+' HOME   '+rate(season.roadHits/season.roadAB)+' ROAD':
+          rate(season.avg)+' AVG   '+season.hr+' HR   '+season.rbi+' RBI'):
+        order>=0?'ON DECK    '+(club.roster[(order+1)%9]?.name||'').toUpperCase():''
+      if(club.seasonMarks&&season?.pa&&pitches%2===0){
+        for(const k of ['hr','h','rbi','sb']){
+          const gap=club.seasonMarks[k]-season[k]-(line[k]||0)
+          if(club.seasonMarks[k]&&gap>=0&&gap<=2){
+            detail=gap?gap+' '+k.toUpperCase()+' TO TIE RECORD':k.toUpperCase()+' RECORD TIED'
+            break
+          }
+        }
+      }
+      text(detail,700,472,32,430,'#c7deef')
+    }else badge(club,720,320,315)
     c.restore()
-    rect(369,470,702,105,'#132d47')
+    rect(285,514,870,62,'#152e46')
+    const town=state.town
     if(partners[message]){
       const [title,sub,base,color,path]=partners[message]
-      rect(369,470,702,105,base)
-      c.save();c.translate(403,481);c.scale(.84,.84);c.fillStyle=color
+      rect(285,514,870,62,base)
+      c.save();c.translate(387,520);c.scale(.5,.5);c.fillStyle=color
       c.fill(new Path2D(path),'evenodd');c.restore()
-      text(title,752,508,63,475,white,true)
-      text(sub.split('').join(' '),752,554,24,455,color)
-    }else if(message)text(message,720,523,61,665,gold,true)
-    else{
-      text(balls+' – '+strikes,471,524,65,161)
-      text(outs+(outs===1?' OUT':' OUTS'),687,523,51,198,gold)
-      text(pitches+(pitches===1?' PITCH':' PITCHES'),933,523,49,231)
-      for(const x of [575,798])rect(x,493,2,58,'#53708e')
-    }
-    // Periodically use the center footer for the franchise out-of-town ticker.
-    const town=state.town
-    if(!message&&town?.games?.length&&pitches%5===4){
+      text(title,590,546,45,278,white,true)
+      text(sub,902,546,32,294,color)
+    }else if(message)text(message,720,546,45,816,gold,true)
+    else if(town?.games?.length&&pitches%5===4){
       const m=town.games[state.start%town.games.length]
-      rect(801,470,270,105,'#132d47')
-      text('OUT OF TOWN',934,495,29,237,gold)
-      text(m.away+' '+(m.awayRuns==null?' @ ':m.awayRuns+' – '+m.homeRuns)+' '+m.home,934,539,44,240)
+      text('OUT OF TOWN     '+m.away+' '+(m.awayRuns==null?' @ ':m.awayRuns+' – '+m.homeRuns)+' '+m.home,720,546,41,816)
+    }else{
+      const arm=defense.roster?.find(p=>p.id===pitcher?.id)
+      text(arm?'P   '+arm.name.toUpperCase():'ON THE MOUND',466,546,34,330)
+      text(pitches+(pitches===1?' PITCH':' PITCHES'),748,546,34,176,'#bfdbef')
+      text(last?last.type.toUpperCase()+'   '+last.mph+' MPH':outs+(outs===1?' OUT':' OUTS'),993,546,33,271,gold)
+      for(const x of [646,847])rect(x,527,2,37,'#53708e')
     }
   }
+
   function paint(){
     c.textAlign='center';c.textBaseline='middle'
     rect(0,0,1440,576,'#05101f')
@@ -279,21 +270,36 @@ export function scoreboard(team) {
     }
     rect(0,456,1440,120,'#10243b')
     if(team.historic){
-      rect(0,0,1440,576,'#173e32')
-      text(team.stadium.toUpperCase(),720,86,99,1300,white)
-      for(let i=0;i<2;i++){
-        const y=196+i*135
-        rect(47,y-68,1346,123,'#113529')
-        text(state?.teams[i].nickname.toUpperCase()??(i?team.nickname.toUpperCase():'VISITORS'),448,y,87,755)
-        text(String(state?.runs[i]??0),1070,y,104,160,gold)
+      rect(0,0,1440,576,'#163f32')
+      text(team.stadium.toUpperCase(),720,63,82,1296,white)
+      rect(35,114,1370,4,'#c3bd98')
+      // Slide the nine number plates over one position in extra innings.
+      const start=Math.max(0,(state?.inning??1)-9)
+      const columns=Array.from({length:9},(_,j)=>j+1+start).concat('R','H','E')
+      text('CLUB',192,159,47,275,gold)
+      for(const [j,n] of columns.entries()){
+        text(n,394+j*87,159,48,67,j>=9||n===state?.inning?gold:white)
       }
-      text(state?'INNING   '+state.inning+'      BALL   '+state.balls+'      STRIKE   '+state.strikes+'      OUT   '+state.outs:'STATE   LEAGUE   BASEBALL',720,487,71,1300,gold)
+      for(let i=0;i<2;i++){
+        const y=250+i*113,row=state?.score?.[i]
+        rect(35,y-52,1370,105,'#103127')
+        text(state?.teams[i].nickname.toUpperCase()??(i?team.nickname.toUpperCase():'VISITORS'),192,y,61,278)
+        for(const [j,n] of columns.entries()){
+          const x=394+j*87
+          const value=j>=9?[state?.runs[i],row?.hits,row?.errors][j-9]:row?.byInning?.[n-1]
+          rect(x-41,y-49,82,98,j===9?'#214e39':'#0e281f')
+          rect(x-37,y-45,74,90,'#173d31')
+          text(value??(j>=9?0:''),x,y,70,66,j===9?gold:white)
+        }
+      }
+      rect(35,435,1370,4,'#c3bd98')
+      text(state?'INNING   '+state.inning+'      BALL   '+state.balls+'      STRIKE   '+state.strikes+'      OUT   '+state.outs:'STATE   LEAGUE   BASEBALL',720,504,67,1300,gold)
     }else if(state?.festival){
-      const [player,name]=state.festival
+      const [player,name,headline]=state.festival
       rect(0,96,1440,360,team.primary)
       for(let i=0;i<10;i++)rect(0,96+i*36,1440,16,'#08162823')
       badge(team,146,276,258);badge(team,1294,276,258)
-      text('HOME RUN',720,233,224,853,white,true)
+      text(headline,720,233,224,853,white,true)
       text(player.toUpperCase(),720,387,77,789,gold)
       text(name.toUpperCase(),720,514,65,1320,white,true)
     }else if(state?.cage){
@@ -314,16 +320,22 @@ export function scoreboard(team) {
   }
   function update(game,message){
     const hitter=game?.replay?null:game?.hitter
-    const festival=game?.phase==='result'&&game.half===1&&(game.play?.homer||game.play?.insideHomer)&&hitter?[hitter.name,team.city+'  •  '+team.nickname]:null
+    const homeRun=game?.play?.homer||game?.play?.insideHomer
+    const festival=['result','final'].includes(game?.phase)&&game.half===1&&(homeRun||game.walkoff)&&hitter?
+      [game.teams[1].roster?.find(p=>p.id===hitter.id)?.name??team.nickname,
+        homeRun&&game.play?.rangeFeet?Math.round(game.play.rangeFeet)+' FT   •   '+team.nickname:team.city+'  •  '+team.nickname,
+        game.walkoff?homeRun?'WALK-OFF HR':'WALK-OFF':'HOME RUN']:null
     state=game&&{festival,cage:game.cage,drill:game.drill,challenge:game.challenge,teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
       town:game.opts?.outOfTown,start:3*Math.floor(((game.score?.[0]?.pitches||0)+(game.score?.[1]?.pitches||0))/2),
       hitter,line:game.stats?.get(hitter?.id)??{ab:0,h:0,hr:0,bb:0},
-      pitches:game.score?.[1-game.half]?.pitches??0,
+      pitcher:game.pitcher,on:game.on,score:game.score,
+      last:game.heat?.at(-1)?.pitcherId===game.pitcher?.id?game.heat?.at(-1):null,
+      pitches:game.score?.[1-game.half]?.stint??game.score?.[1-game.half]?.pitches??0,
       balls:game.balls,strikes:game.strikes,outs:game.outs,message}
     paint()
   }
   update()
-  return {texture,update,ready:()=>Promise.all([...badges.values()].map(img=>img.decode()))}
+  return {texture,update,ready:()=>Promise.all([...badges.values()].map(img=>img.decode())).then(paint)}
 }
 
 // One shared LED texture per side. Only refresh the graphics when the
@@ -346,7 +358,7 @@ export function ribbonFeed(team,plan){
       const sponsor=(step+team.index+i)%4
       const title=g?.phase==='change'&&g.half&&g.inning===7?tradition(team).name+'  •  '+team.nickname:homer?(i?team.nickname+'  •  HOME RUN':plan.show+'  /  '+team.id+'  •  HOME RUN'):
         rally?'MAKE SOME NOISE   •   '+team.id:g?.phase==='change'?team.city+'  •  '+team.nickname:
-        rivalry?g.teams[0].id+'  •  RIVALRY NIGHT  •  '+team.id:
+        rivalry?g.teams[0].id+'  •  '+(rivalryFor(team.id)?.trophy||'Rivalry night')+'  •  '+team.id:
         (step+i)%3?sponsors[sponsor]:team.stadium
       const c=map.image.getContext('2d')
       c.fillStyle=homer||rally?team.primary:colors[sponsor];c.fillRect(0,0,1024,96)

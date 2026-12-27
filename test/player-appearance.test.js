@@ -51,8 +51,8 @@ test('all swing styles share the contact plane at every corner of the strike zon
     for(const x of [-1,1])for(const y of [-1,1])for(const bunt of [false,true]){
       actor.pose(0,{swing:impactPhase,load:1,bunt,aim:[x,y]})
       const grip=contactGrip(x,y,bunt)
-      const dir=new T.Vector3(0,1,0).applyQuaternion(actor.bat.quaternion)
-      assert.ok(actor.bat.position.distanceTo(new T.Vector3(grip.x,grip.y,grip.z))<1e-7)
+      const dir=new T.Vector3(0,1,0).applyQuaternion(actor.batFrame().quaternion)
+      assert.ok(actor.batFrame().position.distanceTo(new T.Vector3(grip.x,grip.y,grip.z))<1e-7)
       assert.ok(Math.abs(dir.y-Math.sin(grip.angle))<1e-7)
     }
   }
@@ -62,7 +62,11 @@ test('dirt carries between roles, resets with a new game and does not leak to an
   const person={...base}
   const runner=player(team,true,'run',person,false)
   const fielder=player(team,true,'glove',person,false)
-  const colors=a=>a.body.children.find(node=>node.isSkinnedMesh).geometry.attributes.color.array.slice()
+  const colors=a=>{
+    const shader={uniforms:{},vertexShader:'',fragmentShader:''}
+    a.root.getObjectByName('League performance mesh').material.onBeforeCompile(shader)
+    return shader.uniforms.wearMarks.value.toArray()
+  }
   const clean=colors(fielder)
   runner.pose(1,{slide:.86})
   fielder.pose(2)

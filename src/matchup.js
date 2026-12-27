@@ -1,5 +1,6 @@
 import {design,deck,bearing,fence} from './data/parks.js'
 import {teams} from './data/teams.js'
+import {releaseFor,moundHeight} from './pitching.js'
 import {repertoire} from './strategy.js'
 import {rosterFor} from './rosters.js'
 import {arrange,positionAt} from './lineup.js'
@@ -26,7 +27,7 @@ export function hostPark(options,club,time){
 
 // Map the same 24 sections and wall intersections as the park builder.
 // Radius is in feet, with home plate at (0,0) and center field above it.
-export function parkMap(team){
+export function parkMap(team,time){
   const point=(i,offset=0)=>{
     const a=bearing(i),r=fence(team,a)/.3048+offset
     return [Math.round(r*Math.sin(a)),Math.round(-r*Math.cos(a))].join(',')
@@ -45,6 +46,9 @@ export function parkMap(team){
     <path d="M0 0l-64-64 64-64 64 64Z" fill="#298667" stroke="#ecad72" stroke-width="17"/>
     <path d="M0 0l-64-64 64-64 64 64Z" fill="none" stroke="#fff" stroke-width="3"/>
     <circle cy="-60" r="9" fill="#ebbd95"/>
+    ${time===0||time===1?`<g transform="rotate(${time===0?-17.75:26.56})" fill="#ffda76"><title>First pitch sun</title>
+      <path d="M0 -87V-246" fill="none" stroke="#ffedba" stroke-dasharray="9 6" stroke-width="5"/>
+      <circle cy="-268" r="16"/><circle cy="-268" r="23" stroke="#ffda76" stroke-dasharray="5 7" fill="none" stroke-width="5"/></g>`:''}
     ${design(team.id,team.historic).stakes.map((d,i)=>i%2?'':`<text text-anchor="middle" fill="white" font-size="30" font-weight="700" x="${(d-62)*Math.sin(bearing(i*3))}" y="${-(d-62)*Math.cos(bearing(i*3))}">${d}</text>`).join('')}
   </svg>`
 }
@@ -57,22 +61,39 @@ export function previewOdds(clubs){
   return `<div class="preview-odds" style="--away:${clubs[0].primary};--home:${clubs[1].primary};--split:${odds[0]}%">
     <small>Win projection</small><div><b>${clubs[0].id} ${odds[0]}%</b><b>${odds[1]}% ${clubs[1].id}</b></div><i></i></div>`
 }
-export function comparisonSheet(clubs,venue,conditions,close){
+function releaseChart(pitcher){
+  const [x,y]=releaseFor(pitcher.armSlot)
+  const side=x*(pitcher.throws==='L'?-1:1),height=moundHeight+y
+  const distance=(Math.abs(side)/.3048).toFixed(1)+' ft '+(side<0?'left':'right')
+  const high=(height/.3048).toFixed(1)+' ft high'
+  return `<div class="release-chart">
+    <svg viewBox="0 0 100 106" role="img" aria-label="Release point from home plate">
+    <path d="M8 94H92M50 9V94" stroke="#86a0b0" stroke-dasharray="3 3"/>
+    <rect x="39" y="36" width="22" height="34" fill="none" stroke="#c4dded"/>
+    <circle cx="${50+side*40}" cy="${94-height*40}" r="5" fill="var(--gold)" stroke="#fff"/></svg>
+    <div><small>From the plate</small><b>${high} · ${distance}</b></div></div>`
+}
+export function comparisonSheet(clubs,venue,conditions,close,time){
+  const metrics=[['Hitting',t=>Math.round((t.ratings[0]+t.ratings[1])/2)],['Starter arm',t=>t.ratings[2]],['Speed',t=>t.ratings[3]],['Defense',t=>t.ratings[4]]]
+  const comparison=metrics.map(([label,value])=>{
+    const [a,b]=clubs.map(value)
+    return `<div><b>${a}</b><i style="--rate:${a}%;--fill:${clubs[0].secondary}"></i><strong>${label}</strong><i style="--rate:${b}%;--fill:${clubs[1].secondary}"></i><b>${b}</b></div>`
+  }).join('')
   return `<div class="sheethead"><h2>Matchup report</h2>${close}</div>
-    ${previewOdds(clubs)}
+    ${previewOdds(clubs)}<div class="rating-pairs">${comparison}</div>
     <div class="scout-pair">${clubs.map((team,i)=>{
       const pitcher=team.roster[9]
       const slugger=team.roster.slice(0,9).reduce((a,b)=>a.power>=b.power?a:b)
       return `<section style="--club:${team.primary}">
         <h3>${logo(team)}${team.nickname}</h3>
-        <div class="ace"><div><small>${pitcher.throws}HP · #${pitcher.number} · ${pitcher.arm} ARM</small><b>${pitcher.name}</b></div></div>
-        <div class="offerings">${repertoire(pitcher).map(p=>`<span>${p.name} <b>${p.speed} mph</b></span>`).join('')}</div>
+        <div class="ace"><div><small>${pitcher.throws}HP · #${pitcher.number} · ${pitcher.arm} ARM · ${pitcher.armSlot||"Three-quarter"} release</small><b>${pitcher.name}</b></div></div>
+        ${releaseChart(pitcher)}<div class="offerings">${repertoire(pitcher).map(p=>`<span>${p.name} <b>${p.speed} mph</b></span>`).join('')}</div>
         <p>Power leader · ${slugger.name} <b>${slugger.power}</b></p>
         <div class="order-row"><strong>Batting order</strong><b>CON</b><b>PWR</b></div>
         ${team.roster.slice(0,9).map((p,j)=>`<div class="order-row"><span>${j+1} &nbsp; ${positionAt(team,j)} &nbsp; ${p.name}</span><b>${p.contact}</b><b>${p.power}</b></div>`).join('')}
         <button data-action="lineup-${i}">Edit lineup ${icon('next')}</button></section>`
     }).join('')}</div>
-    <div class="park-summary">${parkMap(venue)}<div><h3>${venue.stadium}</h3><p>${conditions}</p>
+    <div class="park-summary">${parkMap(venue,time)}<div><h3>${venue.stadium}</h3><p>${conditions}</p>
     <p>Outfield seating · <b>Lower</b> / <em>Upper</em><br>Fence markers in feet</p>
     <button data-action="tour-1">Preview ballpark ${icon('next')}</button></div></div>`
 }

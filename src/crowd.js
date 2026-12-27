@@ -1,4 +1,7 @@
+import {billPoint} from './headwear.js'
 import * as T from 'three'
+import {seatVisitors} from './seat-visitors.js'
+import {crowdSeat,souvenirHand,standPortraits,portraitVertex,portraitFragment} from './stand-detail.js'
 import {departures} from './park-events.js'
 import {canvasTex} from './ground.js'
 
@@ -54,7 +57,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
   const visitors={value:new T.Color(hue)},awaySection={value:0},awayPlay={value:0}
   const crowd=[],impact={value:new T.Vector3(0,0,-1)}
   const showSigns=supporters(root,fans,hue,id)
-  let last,landing
+  const winner={value:new T.Vector4()}
+  let last,recipient
   // Choose a real seat once for each souvenir, then aim the incoming ball
   // at that fan's raised hand. A board strike takes precedence over seats.
   root.userData.souvenir=g=>{
@@ -64,41 +68,53 @@ export function populate(root,fans,tint,hue,id='SLB'){
     if(!foul&&!catchable)return null
     if(last!==(p.token||p)){
       last=p.token||p
-      const x=catchable?p.landing.point[0]:g.ball[0]+Math.sign(g.ball[0])*5,z=catchable?p.landing.point[2]:g.ball[2]+3
-      let distance=catchable?1.65:12
-      landing=null
-      for(const [[a,b,c],,size] of fans){
-        const d=Math.hypot(x-a,z-c,catchable?p.landing.point[1]-b-1.43*size:0)
-        if(d<distance){landing=[a+.22,b+1.43*size,c];distance=d}
-      }
+      const point=catchable?p.landing.point:[g.ball[0]+Math.sign(g.ball[0])*5,g.ball[1],g.ball[2]+3]
+      recipient=crowdSeat(fans,point,catchable?1.65:12,occupied.value,catchable)
     }
-    return landing
+    if(!recipient)return null
+    const age=catchable?g.age+p.elapsed-p.landing.time:g.age-.67
+    return souvenirHand(recipient.pos,recipient.dir,recipient.size,age)
   }
   root.userData.animate=(t,cheer=0,g,economy=false)=>{
     for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
-    clock.value=t;occupied.value+=(attendance(g)-occupied.value)*(g?.warming||!g?1:1-Math.exp(-dt*.21))
+    const preview=!g&&root.userData.preview
+    const rain=g&&!g.opts?.championship?Math.max(root.userData.wet||0,g.rainDelay?1:0):0
+    const turnout=preview?preview.occupancy:attendance(g)*(1-.136*rain)
+    clock.value=t
+    occupied.value+=(turnout-occupied.value)*(g?.warming||!g?1:1-Math.exp(-dt*.21))
+    root.userData.occupancy=occupied.value
+    const moment=preview?.moment
+    const cycle=preview?.cycle??0
+    if(moment==='homer')cheer=1-T.MathUtils.smoothstep(cycle,3.7,6.2)
+    if(moment==='stretch')cheer=.4+.2*Math.sin(cycle*6)
+    if(moment==='tension')cheer=.25
+    root.userData.reaction=cheer
     const rival=g?.teams?.[0]
     if(rival)visitors.value.set(rival.primary)
     awaySection.value=rival?(g.rivalry?.72:.35):0
     awayPlay.value=g?.half===0?1:0
     const lineup=g?.teams?.[1]?.roster
     if(lineup)numbers.value.set(lineup[0].number,lineup[3].number,lineup[9].number)
-    standing.value+=(Number(standFor(g))-standing.value)*(1-Math.exp(-dt*4.7))
-    chant.value=g?.phase==='change'&&g.half===1?g.age*(.86+(g.teams[1].index%5)*.12):0
-    rally.value=g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
+    standing.value+=(Number(standFor(g)||moment==='tension'||moment==='stretch'||moment==='homer'&&cycle<4.5)-standing.value)*(1-Math.exp(-dt*4.7))
+    chant.value=moment==='stretch'?cycle:g?.phase==='change'&&g.half===1?g.age*(.86+(g.teams[1].index%5)*.12):0
+    rally.value=moment==='stretch'?cycle:g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
     // The nearest sections stand and track the ball over the railing.
-    const play=g?.play,ball=g?.ball,hit=homeRunWave(g)
-    if((play?.foul||play?.homer&&g.age+play.elapsed>play.landing?.time-.29)&&g.phase==='result'&&root.userData.souvenir(g)){
+    const play=g?.play,ball=g?.ball,hit=moment==='homer'?{x:7,z:-114,age:cycle}:homeRunWave(g)
+    const landing=g?.phase==='result'&&play&&(play.foul||play.homer&&g.age+play.elapsed>play.landing?.time-.31)&&root.userData.souvenir(g)
+    winner.value.w=0
+    showSigns(t,cheers.value,hit,occupied.value)
+    if(landing){
+      const age=play.homer?g.age+play.elapsed-play.landing.time:g.age-.67
+      winner.value.set(...recipient.pos,T.MathUtils.smoothstep(age,-.31,-.04))
       target.value.set(...landing)
-      contact.value=1
-      impact.value.set(landing[0],landing[2],g.age)
+      contact.value=1-T.MathUtils.smoothstep(age,.04,.82)
+      impact.value.set(landing[0],landing[2],age)
       return
     }
     if(hit)impact.value.set(hit.x,hit.z,hit.age)
     else impact.value.z=-1
-    showSigns(t,cheers.value,hit,occupied.value)
     if(play&&ball&&!play.throw&&play.holder<0&&ball[1]>1.7){
       target.value.set(...ball)
       contact.value=1
@@ -114,8 +130,30 @@ export function populate(root,fans,tint,hue,id='SLB'){
     const section=Math.floor((Math.atan2(z+45,x)+Math.PI)*4/Math.PI)%8
     groups[close?8:section].push(fan)
   }
+  function shirtSheet(){
+    return canvasTex(768,128,(c,w,h)=>{
+      c.fillStyle='#000';c.fillRect(0,0,w,h)
+      c.fillStyle='white';c.textAlign='center';c.textBaseline='middle'
+      c.font='900 108px "Barlow Condensed",sans-serif'
+      for(let i=0;i<10;i++)c.fillText(String(i),32+i*64,64,62)
+      c.font='italic 900 88px "Barlow Condensed",sans-serif'
+      c.fillText(id,704,64,116)
+    })
+  }
+  function shaderMaterial(atlas){
   const material=new T.MeshLambertMaterial({vertexColors:true})
+  material.customProgramCacheKey=()=>atlas?'crowd-front':'crowd-upper'
+  if(atlas){
+    material.userData.print=shirtSheet()
+    material.addEventListener('dispose',()=>material.userData.print.dispose())
+  }
   material.onBeforeCompile=shader=>{
+    shader.uniforms.winner=winner
+    if(atlas){
+      shader.uniforms.lettering={value:material.userData.print}
+      shader.uniforms.spectators={value:atlas}
+      shader.fragmentShader='uniform sampler2D spectators,lettering; varying vec3 portraitUV; varying vec4 shirtTexel;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+portraitFragment)
+    }
     shader.uniforms.visitors=visitors
     shader.uniforms.awaySection=awaySection
     shader.uniforms.awayPlay=awayPlay
@@ -128,6 +166,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
     shader.uniforms.contactStrength=contact
     shader.uniforms.homerImpact=impact
     shader.vertexShader=`
+      ${atlas?'varying vec3 portraitUV; varying vec4 shirtTexel;':''}
+      uniform vec4 winner;
       attribute vec3 skinTone;
       attribute vec4 headwear;
       attribute vec2 part;
@@ -141,26 +181,35 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float style=fract(dot(instanceMatrix[3].xz,vec2(.3127,.7241)));
         // The visitors cluster behind the third-base dugout. A nearby
         // rivalry fills a larger portion of the section with away colors.
-        float visitor=step(style,awaySection)*step(6.,-instanceMatrix[3].x)*step(-36.,instanceMatrix[3].z);
+        float visitorsBay=1.-smoothstep(8.,23.,distance(instanceMatrix[3].xz,vec2(-29.,-6.)));
+        float visitor=step(style,awaySection*(.54+1.2*visitorsBay))*step(6.,-instanceMatrix[3].x)*step(-36.,instanceMatrix[3].z);
         if(visitor>.5&&(color.r>.92||(part.y>.5&&part.y<2.5&&headwear.a>.5)))vColor.rgb=visitors;
         if(color.r>.92&&part.y<.5){
-          if(style<.19&&fract(position.y*13.)<.31)vColor.rgb=mix(vColor.rgb,vec3(.94),.5);
+          if(style<.19&&part.x!=0.)vColor.rgb=mix(vColor.rgb,vec3(.94),.51);
           if(style>.7&&part.x!=0.)vColor.rgb=mix(vColor.rgb,headwear.rgb,.75);
-          if(style>.36&&style<.6&&abs(position.x)<.06)vColor.rgb*=.61;
+          if(style>.36&&style<.6&&abs(position.x)<.004)vColor.rgb*=.83;
         }
         if(part.y>2.5)vColor.rgb=color;
-        if(part.y>3.5)vColor.rgb=mix(vec3(.94,.88,.66),vec3(.015,.025,.047),step(.39,instanceColor.g));
-        if(part.y>4.5){
-          float number=style<.36?favorites.x:style<.7?favorites.y:favorites.z;
-          float digit=part.y<12.?floor(number/10.):mod(number,10.);
-          int masks[10]=int[10](63,6,91,79,102,109,125,7,127,111);
-          int segment=int(mod(part.y-5.,7.));
-          if((masks[int(digit)]&(1<<segment))==0||(number<10.&&part.y<12.))vColor.rgb=instanceColor;
-        }
+
       `)
       .replace('#include <begin_vertex>',`
         vec3 transformed=position;
         float phase=dot(instanceMatrix[3].xz,vec2(8.21,17.91));
+        float catchWeight=distance(instanceMatrix[3].xyz,winner.xyz)<.05?winner.w:0.;
+        ${atlas?'portraitUV=vec3(0.);'+portraitVertex:''}
+        if(part.y==2.&&style<.4&&visitor<.5)vColor.rgb=mix(headwear.rgb,instanceColor,.85);
+        if(part.y==20.)vColor.rgb=skinTone;
+        if(part.y==25.)vColor.rgb=skinTone;
+        if(part.y==26.)vColor.rgb=visitor>.5?visitors:style>.73?mix(instanceColor,headwear.rgb,.78):instanceColor;
+        if(part.y==27.)vColor.rgb=mix(vec3(.96),instanceColor,.25);
+        if(part.y==21.){
+          if(headwear.a>.5||fract(phase*.723)<.57)transformed=vec3(0.,.94,.012);
+          vColor.rgb=headwear.rgb;
+        }
+        if(part.y==22.){
+          if(fract(phase*.537)<.82)transformed=vec3(0.,.94,.012);
+          vColor.rgb=vec3(.012,.024,.044);
+        }
         float wave=sin(phase+stadiumTime*(1.6+fract(phase)));
         float impulse=max(0.,sin(phase+stadiumTime*6.3));
         vec3 toward=hitPoint-instanceMatrix[3].xyz;
@@ -172,9 +221,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
           surge=smoothstep(0.,.32,lag)*(1.-smoothstep(1.09,1.95,lag));
         }
         float backing=abs(visitor-awayPlay);
-        float ordinary=cheers*smoothstep(.1,.78,fract(phase*.47))*(1.-.56*backing);
+        float section=fract(sin(dot(floor(instanceMatrix[3].xz/8.),vec2(5.7,13.1)))*123.);
+        float lag=.29*section+.14*fract(phase*.71);
+        float ordinary=smoothstep(lag,lag+.57,cheers)*smoothstep(.1,.78,fract(phase*.47))*(1.-.56*backing);
         float energy=max(reach,max(surge,ordinary*(homerImpact.z>=0.?.34:1.)));
-        float stand=standing*smoothstep(.05,.64,fract(phase*.314));
+        float stand=smoothstep(lag,lag+.55,standing)*smoothstep(.05,.64,fract(phase*.314));
         if(rallyTime>=0.&&rallyTime<6.){
           vec2 p=instanceMatrix[3].xz+vec2(0.,49.);
           float phaseAngle=atan(p.y,p.x);
@@ -188,48 +239,100 @@ export function populate(root,fans,tint,hue,id='SLB'){
           energy=max(energy,stand*(.26+.74*call));
         }
         if(part.y>1.5&&part.y<2.5&&headwear.a<.5)transformed=vec3(0.,.951,.036);
-        if(part.y>2.5&&part.y<3.5&&fract(phase*.66)<.64)transformed=vec3(.132,.418,.22);
+        // Knees extend as the supporter stands. Keep the upper body rigid
+        // instead of stretching the jersey with the rising shoulders.
+        stand=max(stand,max(surge,reach)*smoothstep(.07,.52,fract(phase*.28)));
+        stand=max(stand,ordinary*.83);
+        bool glovePart=part.y>2.5&&part.y<3.5;
+        bool handPart=part.y==24.;
+        if(handPart)vColor.rgb=skinTone;
         if(part.x!=0.){
-          // Pivot around the shoulder. Some fans clap, others reach overhead.
-          vec3 shoulder=vec3(part.x*.198,.73,.01);
-          vec3 arm=transformed-shoulder;
-          float clap=sin(phase+stadiumTime*(6.8+2.6*style))*.5+.5;
-          float rise=mix(energy*(2.08+impulse*.45),1.13+clamp(toward.y*.16,-.45,1.12),reach);
-          float bend=.15+clap*.22+rise;
-          arm.yz=mat2(cos(bend),-sin(bend),sin(bend),cos(bend))*arm.yz;
-          arm.x-=part.x*max(0.,arm.z)*(.28+.31*clap)*(1.-energy);
-          arm.x+=part.x*max(0.,arm.y)*energy*.28;
-          transformed=shoulder+arm;
+          // A relaxed upper arm, then a separate forearm that meets the
+          // opposite palm during claps. Individual fans choose different beats.
+          float side=part.x;
+          float clap=.5+.5*sin(phase+stadiumTime*(13.+4.5*style));
+          float clapFan=step(.54,fract(phase*.3));
+          float applause=clapFan*energy*(1.-reach);
+          float flex=(.07+.12*wave)*(1.-energy);
+          float cheer=energy*(1.-clapFan)+reach*clapFan;
+          float speed=.5+.5*sin(phase+stadiumTime*4.8+side);
+          vec3 shoulder=vec3(side*.195,.691,.01);
+          vec3 elbow=vec3(side*.216,.447+.045*flex,.061+.05*flex);
+          vec3 wrist=vec3(side*(.12+.053*style),.401+flex*.16,.261);
+          elbow=mix(elbow,vec3(side*.216,.506,.154),applause);
+          wrist=mix(wrist,vec3(side*(.041+.082*clap),.658+.067*speed,.286),applause);
+          elbow=mix(elbow,vec3(side*.261,.834+.084*speed,.127),cheer);
+          wrist=mix(wrist,vec3(side*(.212+.081*speed),1.066+.099*speed,.205),cheer);
+          if(side>0.&&catchWeight>0.){
+            vec3 destination=transpose(mat3(instanceMatrix))*toward;
+            destination/=vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz));
+            wrist=mix(wrist,destination-vec3(0.,.454,.064),catchWeight);
+            elbow=mix(elbow,(wrist+shoulder)*.5+vec3(.078,-.05,.046),catchWeight);
+          }
+          if(part.y==28.){
+            // The short edge stays in the raised hand. Let the loose
+            // corner lag behind the wrist as this section rallies.
+            float show=step(.75,fract(phase*.359))*(1.-clapFan)*(1.-reach)*smoothstep(.19,.66,energy);
+            float u=clamp((position.y-.4)*2.5,0.,1.);
+            float spin=stadiumTime*7.4+phase-u*1.12;
+            vec3 ribbon=vec3(cos(spin)*u*.31+position.x,sin(spin)*u*.34+.13*u,position.z+.064*sin(spin*2.)*u);
+            transformed=wrist+show*ribbon;
+            vColor.rgb=mix(instanceColor,vec3(.96,.92,.79),u>.8?.23:.91);
+          }else if(glovePart){
+            vec3 anchor=position.z<.2?vec3(.164,.427,.159):vec3(.125,.468,.297);
+            transformed=wrist+vec3(0.,.055,.064)+position-anchor;
+            if(fract(phase*.66)<.76&&catchWeight<=0.)transformed=wrist;
+          }else if(handPart)transformed=wrist+position-vec3(side*.126,.399,.235);
+          else if(part.y>=25.){
+            bool sleeve=part.y>25.;
+            vec3 a=sleeve?shoulder:elbow,b=sleeve?elbow:wrist;
+            vec3 tangent=normalize(b-a),normal=normalize(cross(tangent,vec3(1.,0.,0.)));
+            float u=(.7-position.y)/.25;
+            transformed=mix(a,b,u)+normal*position.z+cross(normal,tangent)*(position.x-side*.2);
+          }
+          else if(color.g>.9){
+            float u=1.-smoothstep(.396,.554,position.y);
+            vec3 offset=position-mix(vec3(side*.207,.554,.032),vec3(side*.138,.396,.212),u);
+            vec3 direction=normalize(wrist-elbow);
+            vec3 normal=normalize(cross(direction,vec3(1.,0.,0.)));
+            transformed=mix(elbow,wrist,u)+vec3(offset.x,0.,0.)+normal*(offset.z-offset.y*.32);
+          }else{
+            float u=1.-smoothstep(.536,.716,position.y);
+            vec3 offset=position-mix(vec3(side*.206,.716,0.),vec3(side*.206,.536,.036),u);
+            vec3 direction=normalize(elbow-shoulder);
+            vec3 normal=normalize(cross(direction,vec3(1.,0.,0.)));
+            transformed=mix(shoulder,elbow,u)+vec3(offset.x,offset.y*.54,0.)+normal*offset.z;
+          }
         }
-        float lift=smoothstep(.15,.74,position.y);
-        transformed.y+=stand*.375*smoothstep(.04,.39,position.y);
-        transformed.z-=stand*.166*(1.-lift);
-        transformed.y+=(wave*.017+energy*(.19+.16*impulse))*lift;
-        transformed.x+=wave*(.033+energy*.034)*lift;
+        bool legs=part.x==0.&&position.y<.403&&color.b>.2;
+        float rise=mix(.371*stand+.042*energy*impulse,.399,catchWeight);
+        transformed.y+=rise*(legs?smoothstep(.04,.39,position.y):1.);
+        if(legs)transformed.z-=stand*.18*smoothstep(.24,.32,position.z);
+        float lift=legs?0.:smoothstep(.24,.74,position.y)*(1.-catchWeight);
+        transformed.x+=wave*.019*lift;
+        transformed.y+=wave*.007*lift;
         float chat=(1.-energy)*(1.-standing)*smoothstep(.54,.92,sin(phase+stadiumTime*.69));
-        float turn=.48*chat*sign(sin(phase))*smoothstep(.69,.95,position.y);
+        float turn=.49*chat*sign(sin(phase))*smoothstep(.762,.855,position.y);
         transformed.xz=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*transformed.xz;
-        transformed.x+=chat*.074*sign(sin(phase))*lift;
+        transformed.x+=chat*.042*sign(sin(phase))*lift;
         vec2 toBall=homerImpact.xy-instanceMatrix[3].xz;
         float hustle=surge*(1.-smoothstep(1.,6.,length(toBall)));
         float across=dot(toBall,normalize(instanceMatrix[0].xz));
-        transformed.x+=clamp(across,-1.,1.)*hustle*(.58+.19*wave);
-        transformed.y+=hustle*(.13*impulse+.19*lift);
-        float gapX=homerImpact.x-instanceMatrix[3].x;
-        transformed.x+=sign(gapX)*.32*surge*lift*(1.-smoothstep(.4,4.,distance(instanceMatrix[3].xz,homerImpact.xy)));
-        transformed.z+=.043*lift*sin(phase+stadiumTime*1.27);
-        transformed.z+=reach*.27*lift;
-        transformed.x+=reach*clamp(dot(toward,instanceMatrix[0].xyz)*.08,-.23,.23)*lift;
-        transformed.y+=(reach*.22+surge*(.25+.12*impulse))*lift;
-        if(fract(phase*13.738)>occupied)transformed=vec3(0.);
+        transformed.x+=clamp(across,-1.,1.)*hustle*.093*lift;
+        transformed.z+=(.027*sin(phase+stadiumTime*1.27)+reach*.089)*lift;
+        transformed.x+=reach*clamp(dot(toward,instanceMatrix[0].xyz)*.06,-.071,.071)*lift;
+        if(headwear.a<0.||(fract(phase*13.738)>occupied&&catchWeight<=0.))transformed=vec3(0.);
       `)
   }
+  return material
+  }
+  const distant=shaderMaterial(null),near=shaderMaterial(standPortraits())
   const caps=[hue,'#0c1d32','#f0e8d2','#183359',hue]
   const hair=['#291d17','#261b16','#7a4930','#623321','#cd9c5c','#a6a4a3','#171418']
   for(const [j,rows] of groups.entries()){
     if(!rows.length)continue
     const geometry=spectator(j===8)
-    const mesh=new T.InstancedMesh(geometry,material,rows.length)
+    const mesh=new T.InstancedMesh(geometry,j===8?near:distant,rows.length)
     const faces=new T.InstancedBufferAttribute(new Float32Array(rows.length*3),3)
     const hats=new T.InstancedBufferAttribute(new Float32Array(rows.length*4),4)
     geometry.setAttribute('skinTone',faces)
@@ -253,10 +356,20 @@ export function populate(root,fans,tint,hue,id='SLB'){
     const simple=j===8?spectator(false):terrace()
     simple.setAttribute('skinTone',faces)
     simple.setAttribute('headwear',hats)
-    crowd.push({mesh,detail:geometry,simple})
+    crowd.push({mesh,detail:geometry,simple,rows,faces,hats,close:j===8})
     mesh.addEventListener('dispose',()=>{(mesh.geometry===simple?geometry:simple).dispose()})
     root.add(mesh)
   }
+  seatVisitors(root,crowd,()=>{
+    const geo=spectator(true),capacity=448
+    geo.setAttribute('skinTone',new T.InstancedBufferAttribute(new Float32Array(capacity*3),3))
+    geo.setAttribute('headwear',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4))
+    const mesh=new T.InstancedMesh(geo,near,capacity)
+    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(capacity*3),3)
+    mesh.frustumCulled=false
+    mesh.name='Explorer midrange supporters'
+    return mesh
+  })
 }
 
 function spectator(close){
@@ -276,48 +389,58 @@ function spectator(close){
       indices.push(a,b,b+n,a,b+n,a+n)
     }
   }
-  if(close){
-    form(shirt,[[.24,.18,.128],[.44,.19,.142],[.68,.23,.143],[.74,.211,.118],[.79,.1,.09]],10)
-    form(trim,[[.752,.141,.111],[.794,.099,.094]],9)
-    form(face,[[.763,.067,.065],[.86,.073,.072]],8)
-    form(face,[[.806,.047,.052,.064],[.844,.084,.088,.045],[.91,.107,.116,.032],[1.014,.109,.11,.026]],10)
-    form(face,[[.876,.021,.016,.143],[.899,.018,.023,.148],[.94,.01,.008,.135]],6)
-    form([0,.24,.16],[[.846,.022,.006,.134],[.853,.028,.006,.135]],6)
-    form(navy,[[.954,.12,.125,.025],[1.016,.119,.129,.025],[1.067,.094,.107,.026],[1.092,.03,.033,.02],[1.093,.001,.001,.02]],10,0,0,1)
-    form(navy,[[.959,.126,.084,.147],[.972,.132,.086,.144],[.98,.008,.011,.146]],9,0,0,2)
-    form(navy,[[.839,.079,.066,-.028],[.98,.116,.09,-.019]],9,0,0,1)
-    // Contrasting placket, team chest stripe and sewn sleeve cuffs.
-    form(navy,[[.417,.007,.006,.147],[.696,.008,.005,.145]],4,0,0,4)
-    form(navy,[[.613,.206,.138,.011],[.643,.215,.139,.011]],10,0,0,4)
-    form(navy,[[.651,.037,.007,.139],[.696,.032,.007,.128]],5,.085,0,4)
-    // Two stitched digits on the close crowd mesh. Segment masks follow
-    // the current leadoff hitter, cleanup hitter and starting pitcher.
-    for(let k=0;k<2;k++){
-      const x=k?.053:-.053
-      const bars=[[0,.065],[.036,.033],[.036,-.033],[0,-.065],[-.036,-.033],[-.036,.033],[0,0]]
-      bars.forEach(([dx,dy],i)=>{
-        const y=.531+dy,w=dx?.009:.043,h=dx?.034:.009
-        form(navy,[[y-h,w,.006,.152],[y+h,w,.006,.152]],4,x+dx,0,5+i+7*k)
-      })
+  // Keep the brim separate from hair so bare heads never get a visor.
+  // Reuse the players' arch with a smaller vertex budget for each tier.
+  function visor(n,scale,base,z0){
+    const first=points.length/3
+    for(let i=0;i<=n;i++)for(const v of [0,1]){
+      const [x,y,z]=billPoint(i*2/n-1,v)
+      points.push(x*scale,base+y*scale,z0+z*scale)
+      colors.push(...navy);parts.push(0,2)
+      if(i&&v){
+        const k=first+i*2
+        indices.push(k-2,k-1,k,k-1,k+1,k,k,k-1,k-2,k,k+1,k-1)
+      }
     }
+  }
+  if(close){
+    form(navy,[[.208,.156,.111],[.27,.179,.144],[.335,.168,.135]],10)
+    form(shirt,[[.29,.172,.128],[.34,.19,.14],[.394,.193,.13],[.44,.183,.142],[.55,.195,.147],[.64,.21,.15],[.68,.219,.143],[.732,.208,.113],[.76,.142,.093],[.771,.086,.074]],14)
+    form(trim,[[.752,.115,.096],[.77,.094,.081]],9)
+    form(face,[[.749,.064,.067],[.86,.067,.068]],8)
+    form(face,[[.802,.023,.035,.078],[.804,.047,.061,.064],[.823,.073,.083,.039],[.85,.086,.101,.025],[.889,.095,.115,.019],[.913,.098,.107,.019],[.929,.098,.113,.017],[.966,.102,.114,.014],[1.018,.094,.102,.005]],14,0,0,20)
+    // A tied-back silhouette, lenses and temples only appear on some seats.
+    form(navy,[[.627,.036,.034,-.11],[.728,.073,.053,-.114],[.882,.083,.061,-.084],[.981,.093,.072,-.048]],7,0,0,21)
+    for(const s of [-1,1])form(navy,[[.892,.02,.005,.133],[.913,.042,.012,.134],[.929,.045,.011,.133],[.936,.025,.005,.132]],7,s*.04,0,22)
+    form(navy,[[.918,.018,.005,.14],[.926,.02,.006,.141]],5,0,0,22)
+    form(face,[[.865,.014,.008,.131],[.88,.016,.016,.139],[.921,.009,.006,.123]],6)
+    if(!standPortraits())form([0,.24,.16],[[.839,.022,.006,.128],[.847,.028,.006,.127]],6)
+    form(navy,[[.953,.109,.12,.015],[1.007,.108,.119,.014],[1.054,.096,.102,.011],[1.078,.064,.071,.009],[1.089,.008,.008,.008],[1.092,0,0,.008]],14,0,0,1)
+    visor(10,1.15,.96,.015)
+    form(navy,[[.839,.079,.046,-.028],[.98,.111,.09,-.019]],9,0,0,1)
+    form([1,.92,.76],[[.4,.019,.009],[.53,.056,.008],[.68,.064,.008],[.8,.063,.008]],4,0,-1,28)
     form([.245,.074,.02],[[.369,.037,.021,.246],[.425,.08,.063,.254],[.513,.073,.046,.265]],6,.126,1,3)
     for(let i=0;i<4;i++)form([.36,.119,.035],[[.464,.023,.026,.269],[.534,.023,.029,.266],[.56,.012,.018,.262]],5,.071+i*.038,1,3)
     for(const s of [-1,1]){
-      form(navy,[[.903,.003,.004,.14],[.911,.012,.01,.14],[.924,.004,.003,.14]],5,s*.045)
-      form(navy,[[.931,.022,.01,.135],[.94,.027,.008,.134]],5,s*.046)
-      form([.18,.36,.14],[[.857,.009,.007,.137],[.87,.043,.007,.133]],5,s*.053)
+      if(!standPortraits()){
+        form(navy,[[.903,.003,.004,.128],[.911,.012,.01,.129],[.919,.004,.003,.128]],5,s*.04)
+        form(navy,[[.929,.022,.004,.13],[.937,.026,.007,.129]],5,s*.04)
+      }
       form(face,[[.857,.009,.01,.023],[.893,.024,.022,.015],[.922,.008,.007,.02]],5,s*.105)
-      form(shirt,[[.537,.073,.077,.036],[.683,.085,.086,.016],[.728,.069,.066],[.757,.016,.02]],7,s*.206,s)
-      form(trim,[[.533,.076,.081,.04],[.56,.079,.083,.033]],7,s*.206,s)
-      form(face,[[.397,.038,.047,.212,-s*.069],[.433,.051,.069,.158,-s*.044],[.476,.061,.098,.09],[.559,.063,.065,.032]],7,s*.207,s)
-      form(face,[[.368,.026,.026,.244],[.402,.055,.071,.235],[.454,.032,.048,.235],[.465,.005,.01,.235]],6,s*.126,s)
-      form(navy,[[.04,.058,.06,.32],[.24,.084,.078,.308],[.32,.097,.206,.162],[.385,.079,.184,.146],[.393,.017,.014,.196]],7,s*.112)
+      // Closed sleeve and elbow ends remain joined as the arm flexes.
+      form(shirt,[[.43,.002,.002],[.442,.074,.073],[.497,.074,.074],[.64,.079,.079],[.701,.073,.071],[.735,.052,.05],[.751,.002,.002]],8,s*.2,s,26)
+      form(trim,[[.45,.076,.076],[.47,.076,.076]],8,s*.2,s,27)
+      form(face,[[.419,.003,.003],[.444,.035,.035],[.52,.043,.045],[.624,.059,.055],[.691,.052,.051],[.718,.003,.003]],8,s*.2,s,25)
+      form(face,[[.351,.009,.008,.244],[.367,.032,.045,.244],[.402,.048,.056,.235],[.427,.037,.055,.235],[.442,.006,.009,.235]],7,s*.126,s,24)
+      form(navy,[[.04,.058,.06,.32],[.24,.084,.078,.308],[.32,.097,.206,.162],[.385,.079,.184,.146],[.393,.001,.001,.196]],7,s*.112)
       form([.5,0,.28],[[.003,.07,.111,.359],[.049,.072,.116,.353],[.092,.056,.058,.313]],6,s*.116)
     }
   }else{
     form(shirt,[[.06,.188,.16],[.65,.237,.148],[.775,.112,.093]],5)
     form(face,[[.75,.073,.078,.036],[.964,.129,.127,.035]],5)
-    form(navy,[[.944,.138,.139,.031],[1.098,.033,.033,.031]],5,0,0,1)
+    form([.28,.094,.023],[[.36,.038,.032,.116],[.438,.071,.046,.124],[.48,.066,.051,.127]],4,.164,1,3)
+    form(navy,[[.944,.133,.136,.031],[1.031,.128,.125,.031],[1.089,.022,.024,.025]],6,0,0,1)
+    visor(4,1.33,.952,.031)
     for(const s of [-1,1]){
       form(face,[[.37,.044,.052,.122,-s*.036],[.566,.067,.072,.044]],4,s*.205,s)
       form(shirt,[[.533,.08,.079,.04],[.71,.063,.08]],4,s*.204,s)
@@ -345,7 +468,9 @@ function terrace(){
   }
   panel(0,.05,0,.206,.71,[1,0,0])
   panel(0,.75,.044,.102,.225,[0,1,0])
-  panel(0,.95,.06,.13,.112,[0,0,1],0,1)
+  panel(0,.95,.06,.108,.073,[0,0,1],0,1)
+  panel(0,1.021,.063,.081,.034,[0,0,1],0,1)
+  panel(0,.948,.09,.116,.02,[0,0,1],0,2)
   for(const side of [-1,1])panel(side*.209,.398,.08,.047,.33,[0,1,0],side)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))

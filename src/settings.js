@@ -66,7 +66,75 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
       auto.textContent=overrides[key]?'Reset':'Auto'
     }
   }
-  let frame
+  let frame,history=[],index=0,look
+  function snapshot(){
+    const data=Object.fromEntries(new FormData($('form')))
+    for(const key of ['angle','volume','pronunciation','track'])delete data[key]
+    return JSON.stringify({data,overrides})
+  }
+  function historyState(){
+    $('[data-edit="undo"]').disabled=index===0
+    $('[data-edit="redo"]').disabled=index===history.length-1
+    dirty=history[index]!==history[0]
+    $('[data-edit="cancel"]').disabled=!dirty
+  }
+  function record(){
+    const frame=snapshot()
+    if(history[index]===frame)return
+    history.splice(index+1,history.length,frame)
+    if(history.length>61)history.splice(1,1)
+    index=history.length-1
+    historyState()
+  }
+  function restore(step){
+    const next=index+step
+    if(!history[next])return
+    index=next
+    const saved=JSON.parse(history[index]),fields=$('form').elements
+    overrides=saved.overrides
+    fields.battingStyle.innerHTML=athleteChoices.battingStyle.filter(k=>availableSwing(saved.data.bats,k))
+      .map(k=>trackOption(k,k,k===saved.data.battingStyle)).join('')
+    for(const [key,value] of Object.entries(saved.data))if(fields[key])fields[key].value=value
+    for(const key of skills)fields[key].nextElementSibling.firstElementChild.style.width=fields[key].value+'%'
+    syncGear();historyState();preview()
+    announce(dirty?'Unsaved player changes':'Original player restored')
+  }
+  function compare(){
+    preview()
+    if(!portrait||!look)return announce('Player preview unavailable.',true)
+    const modal=document.createElement('dialog')
+    const players=rosterFor(team)
+    modal.className='ed-comparison'
+    modal.innerHTML=`<div class="sheet"><div class="sheethead"><h2>Player comparison</h2><button type="button" data-close>Close</button></div>
+      <div class="compare-pair"><div><b>Current edits</b><div class="ed-card-shot"></div></div>
+      <div><select aria-label="Compare against">${players.map((p,i)=>trackOption(i,i===slot?'Original · '+p.name:p.name,i===slot)).join('')}</select><div class="ed-card-shot"></div></div></div>
+      <div class="compare-stats"></div><button type="button" data-pose>Rotate both ↻</button></div>`
+    root.append(modal)
+    const compareWith=modal.querySelector('select'),shots=modal.querySelectorAll('.ed-card-shot')
+    let turn=side
+    function draw(){
+      const other=players[+compareWith.value]
+      for(const [i,p] of [look,other].entries()){
+        // Take both portraits from the same camera without two extra WebGL contexts.
+        portrait.draw(shots[i],team,p,turn,camera)
+        const source=shots[i].querySelector('canvas')
+        const image=document.createElement('canvas')
+        image.width=source.width;image.height=source.height
+        image.getContext('2d').drawImage(source,0,0)
+        shots[i].replaceChildren(image)
+      }
+      modal.querySelector('.compare-stats').innerHTML=skills.map((k,i)=>{
+        const n=Number($('form').elements[k].value)
+        return '<div><b>'+n+'</b><span>'+controls[i]+'</span><b>'+other[k]+'</b></div>'
+      }).join('')
+    }
+    compareWith.onchange=draw
+    modal.querySelector('[data-pose]').onclick=()=>{turn=!turn;draw()}
+    modal.querySelector('[data-close]').onclick=()=>modal.close()
+    modal.onclose=()=>{modal.remove();preview()}
+    modal.showModal()
+    draw()
+  }
   function preview(){
     cancelAnimationFrame(frame)
     const play=$('[data-edit="motion"]')
@@ -76,7 +144,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     const container=$('.ed-portrait')
     try{
       portrait??=createPortrait()
-      const look={...person,...overrides,model:fields.model.value}
+      look={...person,...overrides,model:fields.model.value}
       for(const k of ['skinTone','hairColor','number','height','weight',...faceKeys]){
         if(fields[k].value!==''&&fields[k].validity?.valid!==false)look[k]=Number(fields[k].value)
       }
@@ -169,7 +237,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
           <section class="ed-look" aria-label="Appearance">
             <div class="ed-studio-head"><div><span class="ed-kicker">${team.nickname} / #${person.number}</span><h2>${esc(person.name)}</h2></div>${button('studio','Back to roster')}</div>
             <div class="ed-view"><button type="button" class="ed-portrait" data-edit="rotate" aria-label="Toggle side view of player" aria-pressed="${side}" title="Rotate preview"></button>
-            <select name="angle" aria-label="Player preview">${['Face','Field','Bat','Pitch','Run'].map(v=>trackOption(v,v+' view',v===camera)).join('')}</select>${button('motion','Play motion')}${button('studio','3D studio','ed-expand')}</div>
+            <select name="angle" aria-label="Player preview">${['Face','Field','Bat','Pitch','Run'].map(v=>trackOption(v,v+' view',v===camera)).join('')}</select>${button('compare','Compare')}${button('motion','Play motion')}${button('studio','3D studio','ed-expand')}</div>
             <div class="ed-colors">
               ${palette('skinTone','Skin tone',skinTones,[6,8,1,9,4,0,2,3,5,7],person.skinTone)}
               ${palette('hairColor','Hair color',hairColors,[9,2,0,4,1,3,5,7,6,8],person.hairColor)}
@@ -194,7 +262,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
           </div>
           <div class="ed-row ed-actions">
             ${button('reset','Restore defaults','ed-link')}
-            <div>${button('cancel','Undo changes')}<button class="primary" type="submit">Save player</button></div>
+            <div>${button('undo','Undo')}${button('redo','Redo')}${button('cancel','Discard')}<button class="primary" type="submit">Save player</button></div>
           </div>
           <div class="ed-audio">
             <div class="ed-row"><h3>Walk-up audio</h3>
@@ -228,9 +296,9 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     syncGear()
     preview()
     $('.ed-list').scrollTop=top
-    $('[data-edit="cancel"]').disabled=true
+    history=[snapshot()];index=0;historyState()
     updateTracks()
-    announce(message||'Edits stay on this browser. Player ratings range from 1 to 99.')
+    announce(message||'Local roster · Exhibitions use your edits. Existing seasons keep their trained ratings.')
     audio.hasUpload(person).then(exists=>{
       if(round!==revision||busy||!root.isConnected)return
       uploaded=exists
@@ -251,9 +319,8 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     updateTracks()
   }
   function edited(){
-    dirty=true
-    $('[data-edit="cancel"]').disabled=false
-    announce('Unsaved player changes')
+    record()
+    announce(dirty?'Unsaved player changes':'No changes')
   }
   function changePlayer(destination){
     if(destination==='exit'){
@@ -316,13 +383,15 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
       audio.volume=Number(target.value)/100
       $('.ed-volume output').textContent=target.value+'%'
     }else if(target.name==='angle')return
-    else if(target.closest('.ed-fields,.ed-skills,.ed-look')){
+    else if(target.closest('.ed-fields,.ed-skills,.ed-look')&&target.tagName!=='SELECT'&&target.type!=='color'){
       edited()
       if(skills.includes(target.name))target.nextElementSibling.firstElementChild.style.width=Math.max(0,Math.min(99,target.valueAsNumber||0))+'%'
     }
   }
   root.onchange=e=>{
     e.stopPropagation()
+    if(e.target.closest('dialog'))return
+    if(e.target.closest('.ed-fields,.ed-skills,.ed-look')&&e.target.name!=='angle')queueMicrotask(()=>{if(root.isConnected)record()})
     const input=e.target
     if(input.name==='angle')return setCamera(input.value)
     if(input.name==='bats'){
@@ -389,6 +458,8 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     e.stopPropagation()
     const action=e.target.closest('button')?.dataset.edit
     if(!action||busy)return
+    if(action==='undo'||action==='redo')return restore(action==='undo'?-1:1)
+    if(action==='compare')return compare()
     if(action==='name-clip')return $('input[name=pronunciation]').click()
     if(action==='clear-name')return updateName(null)
     if(action==='import'&&onImport){
@@ -492,6 +563,9 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
   }
   root.onkeydown=e=>{
     e.stopPropagation()
+    if(!busy&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!e.target.closest('input,dialog')){
+      e.preventDefault();return restore(e.shiftKey?1:-1)
+    }
     if(!busy&&e.key==='Escape'&&!$('dialog[open]')){
       if(root.classList.contains('is-studio'))$('.ed-studio-head button').click()
       else navigate('exit')

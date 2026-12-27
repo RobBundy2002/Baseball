@@ -51,6 +51,9 @@ function fieldDetail(park){
   }
   const clay=batch(new T.CircleGeometry(1,12),new T.MeshBasicMaterial({color:'#703920',transparent:true,depthWrite:false,opacity:.29}),48)
   clay.name='Infield scuffs'
+  const ridges=batch(new T.SphereGeometry(1,7,4),new T.MeshLambertMaterial({color:'#a85b36'}),24)
+  ridges.name='Slide furrows'
+  let furrow=0
   const footprint=new WeakMap()
   const scraped=new T.Matrix4().makeScale(0,0,0)
   let track=0,frame=-1,match,feet,scuffs=0,slides=new WeakSet()
@@ -58,16 +61,16 @@ function fieldDetail(park){
     pools.visible=wet>.06
     pools.material.opacity=wet*(.31+.048*Math.sin((g?.time||0)*4))
     wood.count=0
-    if(!g){grass.count=clay.count=0;return}
+    if(!g){ridges.count=grass.count=clay.count=0;return}
     const p=g.play,t=g.active?g.age:(p?.elapsed||0)+g.age
     if(!g.replay){
-      if(match!==g.cameraId){track=grass.count=0;match=g.cameraId;frame=-1;feet=null;scuffs=clay.count=0;slides=new WeakSet()}
+      if(match!==g.cameraId){furrow=ridges.count=track=grass.count=0;match=g.cameraId;frame=-1;feet=null;scuffs=clay.count=0;slides=new WeakSet()}
       const rake=rakePass(g)
-      if(rake)for(let i=0;i<clay.count;i++){
-        const data=clay.instanceMatrix.array,offset=i*16
+      if(rake)for(const mesh of [clay,ridges])for(let i=0;i<mesh.count;i++){
+        const data=mesh.instanceMatrix.array,offset=i*16
         if(data[offset+15]&&Math.abs(data[offset+12]-rake.x)<3.22&&data[offset+14]<=rake.z&&data[offset+14]>rake.z-6.6){
-          clay.setMatrixAt(i,scraped)
-          clay.instanceMatrix.needsUpdate=true
+          mesh.setMatrixAt(i,scraped)
+          mesh.instanceMatrix.needsUpdate=true
         }
       }
       for(const runner of p?.runners||[]){
@@ -86,6 +89,14 @@ function fieldDetail(park){
         slides.add(slide)
         const [x,z]=bases[slide.base],from=bases[slide.base-1]
         const a=Math.atan2(from[1]-z,from[0]-x)+(p.dash?.pickoff?Math.PI:0)
+        for(const side of [-1,1]){
+          const d=.89,offset=.238*side
+          obj.rotation.set(0,-a,0)
+          obj.position.set(x+d*Math.cos(a)-offset*Math.sin(a),.008,z+d*Math.sin(a)+offset*Math.cos(a))
+          obj.scale.set(.55,.024,.055);obj.updateMatrix()
+          ridges.setMatrixAt(furrow++%24,obj.matrix)
+          ridges.count=Math.min(24,furrow);ridges.instanceMatrix.needsUpdate=true
+        }
         for(let k=0;k<6;k++){
           const d=.58+.44*rng(),offset=.49*(rng()-.5)
           patch(clay,scuffs++%48,x+d*Math.cos(a)-offset*Math.sin(a),.014,
@@ -103,22 +114,21 @@ function fieldDetail(park){
         feet=g.fielders.map(a=>a.slice())
       }
     }
-    grass.visible=clay.visible=!g.replay
+    ridges.visible=grass.visible=clay.visible=!g.replay
     if(!p||p.dash||g.cage||t>2.2)return
-    const flip=!p.broken&&p.rangeFeet>399&&p.launch>21&&g.swing?.power
-    if(!p.broken&&!flip)return
+    if(!p.broken)return
     const side=g.hitter.bats==='L'?1:-1
     const split=(g.hitter.number+Math.round(p.speed))%3
-    for(let i=0;i<(flip?1:8+3*split);i++){
+    for(let i=0;i<8+3*split;i++){
       const speed=i?2.6+i*.38:4.63
       const dir=i?i*2.35+split*.96:side*(.54+split*.23)
-      const vy=flip?4.53:i?1.72*Math.sin(i):2.03
+      const vy=i?1.72*Math.sin(i):2.03
       const impact=(vy+Math.sqrt(vy*vy+19.62*Math.max(0,p.initial-.066)))/9.81
       const bounce=Math.max(0,t-impact)
       const f=Math.min(t,impact)+.31*(1-Math.exp(-bounce*3))
       const h=t<impact?p.initial+vy*t-4.905*t*t:.066+Math.max(0,bounce*((9.81*impact-vy)*.24-4.905*bounce))
-      obj.position.set(p.sourceX+Math.sin(dir)*speed*f,Math.max(.066,h),(flip?1:-1)*Math.cos(dir)*speed*f)
-      obj.scale.set(i?.123:.76,i?.075:flip?.87:.36+.086*split,i?.124:.79)
+      obj.position.set(p.sourceX+Math.sin(dir)*speed*f,Math.max(.066,h),-Math.cos(dir)*speed*f)
+      obj.scale.set(i?.123:.76,i?.075:.36+.086*split,i?.124:.79)
       obj.rotation.set(h<.11?Math.PI/2:1.114+f*9,dir,0)
       obj.updateMatrix();wood.setMatrixAt(wood.count++,obj.matrix)
     }
@@ -158,7 +168,7 @@ export function fieldEffects(park){
     plane.userData.rainTime.value=g?.time||0
     const pitches=g?g.score[0].pitches+g.score[1].pitches:0
     const record=g?.opts?.records?.[1]
-    const angle=(record?record.w+record.l:0)%6*Math.PI/6
+    const angle=((record?record.w+record.l:0)+(park.userData.tour?.team?.index||0))%6*Math.PI/6
     plane.userData.cut.value.set(Math.cos(angle),Math.sin(angle))
     plane.userData.wear.value=Math.min(.87,Math.sqrt(pitches/180))
     for(const m of marks){
@@ -203,4 +213,24 @@ export function fieldEffects(park){
       dirt.instanceMatrix.needsUpdate=true
     }
   }
+}
+
+// Release the actual turned bat about its balance point. Keep both ends
+// above the clay through the skid and use the same arc when seeking a replay.
+export function looseBat(mesh,start,axis,side,time,toss){
+  const vy=toss?1.8:.16
+  const flight=(vy+Math.sqrt(vy*vy+19.62*Math.max(.01,start.y-.04)))/9.81
+  const t=Math.min(time,flight),bounce=time-t
+  const travel=t+.12*(1-Math.exp(-bounce*6))
+  const spin=(toss?5.5:2.1)*side*travel
+  const direction=axis.clone().applyAxisAngle(new T.Vector3(0,0,1),spin)
+  const settle=T.MathUtils.smoothstep(t,flight*.55,flight)
+  direction.z+=side*.28*settle
+  direction.y*=1-settle
+  direction.normalize()
+  const low=.035+Math.max(.5*direction.y,-.358*direction.y)
+  const h=start.y+vy*t-4.905*t*t
+  const y=Math.max(low,h)+Math.max(0,bounce*(.79-4.905*bounce))
+  mesh.position.set(start.x-side*travel*(toss?1.72:1.02),y,start.z+travel*.64).addScaledVector(direction,-.5)
+  mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction)
 }

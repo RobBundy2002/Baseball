@@ -1,4 +1,4 @@
-import {Color} from 'three'
+import {Color,Vector3} from 'three'
 
 // Each game creates fresh player objects. Reuse the marks when someone
 // goes from the field to the batter's box or returns as a runner.
@@ -6,7 +6,7 @@ const uniforms=new WeakMap()
 const soil={slide:1,dive:2}
 
 export function uniformWear(person,seed){
-  const panels=[]
+  const panels=[],marks=new Vector3()
   let current=0
   function add(geometry,region,side=1,mappedCloth=null){
     const panel={limb:geometry.userData.limb,uv:geometry.attributes.uv,buffer:geometry.attributes.color,region,side,offset:0,
@@ -52,6 +52,7 @@ export function uniformWear(person,seed){
       }
       color.needsUpdate=true
     }
+    marks.set(mask&1,(mask>>1)&1,Math.min(1,(mask>>2)*.21+.28)*Number(!!mask))
     current=mask
   }
   function sync(){repaint(uniforms.get(person)||0)}
@@ -62,5 +63,5 @@ export function uniformWear(person,seed){
     repaint(mask)
   }
   function clean(){uniforms.delete(person);repaint(0)}
-  return {add,stain,sync,clean}
+  return {add,stain,sync,clean,marks}
 }

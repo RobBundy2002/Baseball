@@ -98,9 +98,17 @@ export function wordmark(team){
 export function capMark(team){
   // Interleave the keylines between the two staggered initials.
   const a=glyph(team.id[0]),b=glyph(team.id[1])
-  const pair=(outline,w)=>path(a,ivory,outline,w)+at('translate(13 9)',path(b,team.primary,outline,w))
-  return svg('0 0 200 200',at('translate(29 16) skewX(-5) scale(4.7 4.48)',
-    pair(ivory,4)+pair(navy,2.8)+path(a,ivory)+at('translate(13 9)',path(b,team.primary,navy,1.5)+path(b,team.primary))))
+  // Give wide pairs separate stems. Narrow initials can interlock
+  // without losing their counters at video-board or hat size.
+  const wide=/[WM]/.test(team.id)
+  const narrow=/[IJ]/.test(team.id)
+  const next=wide?'translate(22 0)':narrow?'translate(12 10)':'translate(16 7)'
+  const frame=wide?'translate(21 41) skewX(-4) scale(4 4.2)':narrow?
+    'translate(28 18) skewX(-5) scale(4.8 4.35)':'translate(25 18) skewX(-4) scale(4.4 4.65)'
+  const [r,g,blue]=team.primary.slice(1).match(/../g).map(v=>parseInt(v,16))
+  const ink=.3*r+.59*g+.11*blue<76?ivory:team.primary
+  const pair=(outline,w)=>path(a,ivory,outline,w)+at(next,path(b,ink,outline,w))
+  return svg('0 0 200 200',at(frame,pair(ivory,4)+pair(navy,2.7)+path(a,ivory)+at(next,path(b,ink,navy,1.55)+path(b,ink))))
 }
 export function stateMark(team){
   return svg('0 0 200 200',at('scale(2)',path(shapes[team.id],team.primary,ivory,5)+path(shapes[team.id],team.primary,navy,2))+

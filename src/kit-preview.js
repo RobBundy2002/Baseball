@@ -8,15 +8,28 @@ export function kitPreview(){
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(25,.85,.1,12)
   renderer.setSize(680,800,false)
-  scene.add(new T.HemisphereLight(0xfff9f5,0xc9d9ec,1.95))
-  const key=new T.DirectionalLight(0xfff0df,2.4)
-  key.position.set(2,2,4)
-  const edge=new T.DirectionalLight(0xb2ddff,2.1)
-  edge.position.set(-2,2,-3)
-  scene.add(key,edge)
+  const fill=new T.HemisphereLight(),key=new T.DirectionalLight(),edge=new T.DirectionalLight()
+  const cross=new T.DirectionalLight(0xfff2d7,.87)
+  cross.position.set(47,36,-11)
+  scene.add(fill,key,edge,cross)
+  // Match the field's opening key, sky, reflected ground and floodlight rig.
+  function lighting(time){
+    const night=time===2,sunset=time===0
+    fill.color.set(night?0xd4e5ff:0xfff6e4)
+    fill.groundColor.set(night?0x5e7296:0xba9784)
+    fill.intensity=night?1.63:1.95
+    key.color.set(night?0xe1f1ff:sunset?0xffdeb0:0xfff8e7)
+    key.intensity=night?1.6:2.05
+    key.position.set(night?-47:-34,night?36:sunset?35:74,night?-11:25)
+    edge.color.set(sunset?0xffb267:0xc5deff)
+    edge.intensity=1.3
+    edge.position.set(night?18:10,night?36:20,night?38:-60)
+    cross.visible=night
+  }
   const records=[]
   function render(row){
     const {actor,canvas,mid}=row
+    lighting(row.time)
     camera.position.set(0,mid+.2,5.35*mid)
     camera.lookAt(0,mid,0)
     actor.root.rotation.y=row.yaw
@@ -42,12 +55,12 @@ export function kitPreview(){
     row.raf=requestAnimationFrame(frame)
   }
   return {
-    draw(container,team,person,i,angle){
+    draw(container,team,person,i,angle,time=1,helmet=false){
       let row=records[i]
-      const identity=[team.id,team.kit,team.primary,team.secondary,JSON.stringify(team.uniforms?.[team.kit])].join('|')
+      const identity=[team.id,person.id,helmet,team.kit,team.primary,team.secondary,JSON.stringify(team.uniforms?.[team.kit])].join('|')
       if(!row||row.kit!==identity){
         if(row){cancelAnimationFrame(row.raf);dispose(row.actor.root)}
-        const actor=player(team,!!i,'glove',person)
+        const actor=player(team,!!i,helmet?'run':'glove',person)
         actor.pose(0)
         const canvas=document.createElement('canvas')
         canvas.width=680;canvas.height=800
@@ -60,7 +73,7 @@ export function kitPreview(){
         canvas.title='Drag or use arrow keys to rotate'
         canvas.style.cursor='grab'
         const yaw=row?.target??(i?-.21:.21)+angle*Math.PI/2
-        row=records[i]={actor,canvas,kit:identity,mid:.93+(person.height-72)*.0127,yaw,target:yaw,angle}
+        row=records[i]={time,actor,canvas,kit:identity,mid:.93+(person.height-72)*.0127,yaw,target:yaw,angle}
         container.replaceChildren(canvas)
         let last
         canvas.onpointerdown=e=>{
@@ -81,6 +94,7 @@ export function kitPreview(){
         }
         render(row)
       }
+      if(row.time!==time){row.time=time;render(row)}
       if(angle!==row.angle){row.angle=angle;turn(row,Math.PI/2,true)}
     },
     close(){

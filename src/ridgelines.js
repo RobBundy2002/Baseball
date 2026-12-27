@@ -38,8 +38,12 @@ export function ridgelines(root,team,sky){
     const stone=crags&&layer===1,rows=stone?39:7
     const far=405-layer*(blue?45:36)
     const angle=blue?.174:rocky?.142:relief?relief/209+.03:dry?.147:alpine?.16:.078
-    for(let i=0;i<=cols;i++){
-      const a=(i/cols-.5)*3.48,u=a*(blue?9:13)+phase+layer*4.81
+    // Extend beyond both foul lines, then roll below the horizon. The
+    // original angular samples remain untouched from the field.
+    const skirt=Math.ceil(cols*.18)
+    for(let i=0;i<=cols+2*skirt;i++){
+      const fade=T.MathUtils.smoothstep(Math.max(skirt-i,i-cols-skirt),0,skirt)
+      const a=((i-skirt)/cols-.5)*3.48,u=a*(blue?9:13)+phase+layer*4.81
       const fold=Math.sin(u)+.56*Math.sin(2.26*u)+.26*Math.sin(3.97*u)+.14*Math.cos(8.41*u)
       const base=angle*(1-layer*(blue?.115:.176)+fold*.077)
       const summit=stone?crest(id,a,u):0
@@ -59,7 +63,7 @@ export function ridgelines(root,team,sky){
           y=far*height*(1-f**1.18)+flute*(6+16*f)+relief-11*f
         }
         layers.push(layer)
-        xyz.push(r*Math.sin(a),y,-r*Math.cos(a))
+        xyz.push(r*Math.sin(a),y*(1-fade)-fade*14,-r*Math.cos(a))
         const tint=shades[layer].clone()
         if(stone&&dry)tint.lerp(earth,clamp(.35+.36*Math.sin(y*.59+gully)+.13*Math.cos(y*1.73)))
         const light=stone?.91+.29*Math.sin(4.3*g+1.4)+.18*gully:.96+.04*gully
@@ -99,6 +103,7 @@ export function ridgelines(root,team,sky){
         vec2 uv=vec2(atan(world.x,-world.z)*320.,world.y);
         float textureLight=.94+.084*noise(uv*.53)+.055*noise(uv*2.3);
         vec3 c=tone*textureLight+vec3(.49,.137,.048)*light*(.1+dist*.74);
+        ${blue?'c=mix(c,vec3(.50,.64,.79),dist*(.23+.17*cover)*(1.-smoothstep(.06,.185,normalize(world).y)));':''}
         c=mix(c,vec3(.075,.115,.195)*dist+tone*vec3(.03,.06,.115),night);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>

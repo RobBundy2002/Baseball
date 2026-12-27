@@ -19,7 +19,7 @@ const limbs=[-1,1].map(s=>type?[
   at(s*.102,.986,.014),at(s*.133,.568,.022),at(s*.173,.095,-.019),
   at(s*.178,1.447,.024),at(s*.326,1.201,.014),at(s*.448,1.023,.061)
 ])
-return [origin,origin,origin,origin,headBase,...limbs.flat()]
+return [origin,origin,origin,origin,headBase,...limbs.flat(),limbs[0][4],limbs[1][4]]
 }
 function skin(source,type){
   const woman=type==='woman'
@@ -74,11 +74,23 @@ function skin(source,type){
     const p=at(raw,y,z)
     // Project only the generated visor onto a rounded scalp. The eyes
     // and brow below the visor must remain in the original bind pose.
+    // The private scan includes a rigid visor. Tuck its vertices inside
+    // the new fitted crown at load time, leaving the source file intact.
+    if(!type&&p.y>.688&&(p.y>.706||p.z>.048)){
+      const front=p.z>.048&&p.y>.693
+      const k=front?1:smooth(p.y,.706,.73)
+      const r=Math.max(1,Math.hypot(p.x/.081,(p.z+.009)/.094,(Math.max(p.y-.729,0))/.081))
+      const fit=1+k*(1/r-1)
+      p.x*=fit;p.z=(p.z+.009)*fit-.009
+      if(front)p.y=Math.max(p.y,.718)
+      if(p.y>.729)p.y=.729+(p.y-.729)*fit
+    }
     if(type&&p.y>.718){
       const t=p.z>.112?1:smooth(p.y,.718,.735)
-      const width=woman?.092:.086
-      const length=woman?.103:.100
-      const h=Math.max(0,(p.y-.738)/.094)
+      const width=woman?.087:.082
+      const length=woman?.098:.095
+      p.y-=.006*smooth(p.y,.75,.82)
+      const h=Math.max(0,(p.y-.738)/.091)
       const radius=Math.sqrt(Math.max(.001,1-h*h))
       const r=Math.max(.001,Math.hypot(p.x/width,(p.z-.006)/length))
       const k=1+t*(radius/r-1)
@@ -108,7 +120,11 @@ export async function loadUniform(buffer,type){
     if(!url.startsWith('blob:')&&!url.startsWith('data:'))throw Error('Only embedded textures allowed')
     return url
   })
-  const file=await new GLTFLoader(manager).parseAsync(buffer,'')
+  const loader=new GLTFLoader(manager)
+  if(typeof window==='undefined')loader.register(()=>({
+    name:'HeadlessTexture',loadTexture:()=>Promise.resolve(new T.Texture())
+  }))
+  const file=await loader.parseAsync(buffer,'')
   const model=file.scene.getObjectByProperty('isMesh',true)
   if(!model?.material.map||!model.material.normalMap)throw Error('Missing embedded texture')
   const {geo,hands}=skin(model.geometry,type)
@@ -123,27 +139,51 @@ export async function loadUniform(buffer,type){
     if(!hands[a]||!hands[b]||!hands[c])tri.push(a,b,c)
   }
   gloves.setIndex(tri)
-  return function attach({body,pelvis,trunk,head,glove,bat,palms,role,links,kit,dress,keep}){
-    const articulated=!!type||role!=='lineup'
-    const shoes=['rearCleat','leadCleat'].map(k=>body.getObjectByName(k))
-    for(const child of body.children){
-      if(child===glove||child===bat||articulated&&palms.includes(child)||keep.has(child))continue
-      child.visible=false
+  // Split forearm influence along the ulna. Keep the four-weight budget
+  // and leave the spectator geometry on its original binding.
+  const {skinIndex:ids,skinWeight:weights,position:positions}=gloves.attributes
+  for(let i=0;i<positions.count;i++){
+    const j=positions.getX(i)<0?9:15
+    const p=v().fromBufferAttribute(positions,i).sub(bind[j])
+    const axis=v().subVectors(bind[j+1],bind[j])
+    const blend=smooth(p.dot(axis)/axis.lengthSq(),.08,.98)
+    if(!blend)continue
+    let slot=-1,free=-1
+    for(let k=i*4;k<i*4+4;k++){
+      if(!weights.array[k])free=k
+      else if(ids.array[k]===j)slot=k
     }
-    const player=new T.SkinnedMesh(articulated?gloves:geo,type?dress(mat,kit):mat)
+    if(slot<0||free<0)continue
+    ids.array[free]=j===9?17:18
+    weights.array[free]=weights.array[slot]*blend
+    weights.array[slot]*=1-blend
+  }
+  function bindMesh(geometry,material,kit){
+    const player=new T.SkinnedMesh(geometry,material)
     player.userData.sharedAthlete=true
     if(type)player.userData.kitMap=kit.shirt
     player.name=type?'League performance mesh':'Private performance mesh'
     player.frustumCulled=false;player.castShadow=true;player.receiveShadow=true
     const bones=bind.map((p,i)=>{
       const bone=new T.Bone()
-      bone.name='Uniform '+i
+      bone.name=i===17?'RearForearmTwist':i===18?'LeadForearmTwist':'Uniform '+i
       bone.position.copy(p)
       player.add(bone)
       return bone
     })
     const inv=bind.map(p=>new T.Matrix4().makeTranslation(-p.x,-p.y,-p.z))
     player.bind(new T.Skeleton(bones,inv),new T.Matrix4())
+    return player
+  }
+  function attach({body,pelvis,trunk,head,glove,bat,palms,role,links,kit,dress,keep}){
+    const articulated=!!type||role!=='lineup'
+    const shoes=['rearCleat','leadCleat'].map(k=>body.getObjectByName(k))
+    for(const child of body.children){
+      if(child===glove||child===bat||articulated&&palms.includes(child)||keep.has(child))continue
+      child.visible=false
+    }
+    const player=bindMesh(articulated?gloves:geo,type?dress(mat,kit):mat,kit)
+    const bones=player.skeleton.bones
     body.add(player)
     const q=new T.Quaternion(),axis=v(),dir=v(),tmp=v()
     const rot=new T.Quaternion(),align=new T.Matrix4()
@@ -168,7 +208,8 @@ export async function loadUniform(buffer,type){
       bone.matrix.multiply(align.makeRotationFromQuaternion(q.invert()))
       bone.matrixWorldNeedsUpdate=true
     }
-    return bindPose=>{
+    return (bindPose,blink,smile,focus)=>{
+      if(type)player.material.userData.expression.set(blink,smile,focus)
       if(type)bindPose=0
       if(bindPose>=1){
         for(const [i,b] of bones.entries()){
@@ -193,7 +234,7 @@ export async function loadUniform(buffer,type){
       bones[4].quaternion.copy(trunk.quaternion).multiply(head.quaternion)
       for(let i=0;i<2;i++){
         const j=5+i*6
-        const {hip,knee,shoulder,elbow,wrist}=links[i]
+        const {hip,knee,shoulder,elbow,wrist,wristFrame}=links[i]
         segment(j,j+1,hip,knee,pelvis.quaternion)
         segment(j+1,j+2,knee,shoes[i].position,bones[j].quaternion)
         bones[j+2].position.copy(shoes[i].position)
@@ -201,8 +242,26 @@ export async function loadUniform(buffer,type){
         bones[j+2].scale.setScalar(.89)
         segment(j+3,j+4,shoulder,elbow,trunk.quaternion)
         segment(j+4,j+5,elbow,wrist,bones[j+3].quaternion)
+        // Extract pronation only. Flexion stays in the separate palm rig.
+        const twist=bones[17+i],fore=bones[j+4]
+        const normal=v(0,0,1).applyQuaternion(fore.quaternion).projectOnPlane(dir).normalize()
+        const palm=v(0,0,1).applyQuaternion(wristFrame??palms[i].quaternion).projectOnPlane(dir).normalize()
+        const roll=Math.atan2(dir.dot(v().crossVectors(normal,palm)),normal.dot(palm))
+        const amount=1.12*Math.sin(roll)
+        const spin=new T.Quaternion().setFromAxisAngle(dir,amount)
+        twist.matrixAutoUpdate=false
+        twist.matrix.makeRotationFromQuaternion(spin).multiply(fore.matrix).setPosition(elbow)
+        twist.matrixWorldNeedsUpdate=true
+        twist.position.copy(elbow)
+        twist.quaternion.copy(spin).multiply(fore.quaternion)
         bones[j+5].position.copy(wrist)
-        bones[j+5].quaternion.copy(bones[j+4].quaternion)
+        const cuff=bones[j+5].quaternion.copy(articulated?twist.quaternion:fore.quaternion)
+        if(articulated&&wristFrame){
+          // Orient the cuff from the actual wrist joint. Knuckles may roll
+          // around the bat independently of the compression sleeve.
+          const fingers=v(0,1,0).applyQuaternion(wristFrame)
+          cuff.premultiply(new T.Quaternion().setFromUnitVectors(dir,fingers))
+        }
       }
       if(bindPose>0){
         // Fade the fitted proportions into the untouched reference silhouette.
@@ -217,4 +276,7 @@ export async function loadUniform(buffer,type){
       }
     }
   }
+  // Only league templates supply spectators. They keep both hands on the mesh.
+  if(type)attach.spectator=(kit,dress)=>bindMesh(geo,dress(mat,kit),kit)
+  return attach
 }

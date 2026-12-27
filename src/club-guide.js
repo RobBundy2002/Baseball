@@ -1,3 +1,8 @@
+import {makeRoster,positionCodes} from './data/teams.js'
+import {uniformArt} from './uniform-art.js'
+import {kitLabels,savedKits} from './kits.js'
+import {drawHitter} from './stadium-graphics.js'
+
 import './club-guide.css'
 import {brand,icon,logo,crest,wordmark} from './art.js'
 import {capMark,stateMark,flagPatch} from './club-type.js'
@@ -8,7 +13,7 @@ import {standings,teamFor,playerName} from './franchise-engine.js'
 import {rosterFor} from './rosters.js'
 import {rates,unpack} from './franchise-stats.js'
 
-const tabs={club:'Club guide',league:'Divisions',records:'Records',museum:'Museum'}
+const tabs={club:'Club guide',gallery:'Tickets & poster',league:'Divisions',records:'Records',museum:'Museum'}
 const byId=id=>teams.find(t=>t.id===id)
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const fact=(title,info)=>`<div><small>${title}</small><strong>${info}</strong></div>`
@@ -21,6 +26,121 @@ const trophy=`<svg class="cg-cup" aria-hidden="true" viewBox="0 0 140 152">
   <path fill="#fff3bf" d="M70 24L75 38H90L78 48L82 63L70 54L58 63L62 48L50 38H65Z"/>
   <path fill="#bd752e" d="M33 116H107V126H115V144H25V126H33Z"/><path fill="#ffda85" d="M36 125H104V138H36Z"/>
 </svg>`
+// Tile cartogram, with Alaska and Hawaii in the southwest inset.
+const tiles=[
+  '. . . . . . . . . . . ME',
+  '. . . . . . . . . VT NH MA',
+  'WA ID MT ND MN WI . MI . NY CT RI',
+  'OR NV WY SD IA IL IN OH PA NJ DE',
+  'CA UT CO NE MO KY WV VA MD',
+  '. AZ NM KS AR TN NC SC',
+  '. . . OK LA MS AL GA',
+  'AK HI . TX . . . . FL'
+].map(line=>line.split(' ').map(cell=>cell==='.'?'':cell))
+const divisionTones=['#f6ca69','#69e1ff','#c6f584','#ff9886','#c6adff','#ff958b','#85dcb5','#ffc368','#91b7ff','#e8a6db']
+function mapOf(d){
+  return `<svg viewBox="0 0 312 174" role="img" aria-label="${d.name} division · ${d.clubs.join(', ')}">
+    ${tiles.map((row,y)=>row.map((id,x)=>{
+      if(!id)return ''
+      const active=d.clubs.includes(id)
+      return `<g transform="translate(${x*26} ${y*22})"><rect width="24" height="20" rx="3" fill="${active?'var(--region)':'#243c54'}"/>${active?`<text x="12" y="15" text-anchor="middle" fill="#061526" font-size="13" font-weight="800">${id}</text>`:''}</g>`
+    }).join('')).join('')}</svg>`
+}
+function banner(d){
+  const index=divisions.indexOf(d)
+  return `<div class="cg-map" style="--region:${divisionTones[index]}">
+    <strong>${d.name}</strong>${mapOf(d)}</div>`
+}
+
+function ticketBook(team,season){
+  const h=heritage[team.id]
+  const titles=season?.history.filter(([,club])=>club===team.index)??[]
+  const moments=[
+    [h.year,'Opening day',h.story,stateMark(team)],
+    ['#'+h.number,'First captain',h.legend+' led the original '+team.nickname+' lineup.',capMark(team)],
+    ...titles.map(([year])=>['S'+year,'States Cup',team.state+' won the league championship.',trophy]),
+    ['Today',team.stadium,h.tradition,logo(team)]
+  ]
+  return `<h2>From the ticket archive</h2>
+    <div class="cg-tickets">${moments.map(([date,title,story,art],i)=>`<article class="cg-ticket" style="--club:${team.primary}">
+      <div><small>${team.city} · ${date}</small><h3>${title}</h3><p>${story}</p></div>
+      <aside>${art}<strong>${team.id} · ${String(i+1).padStart(2,'0')}</strong><i></i></aside>
+    </article>`).join('')}</div>`
+}
+function posterControls(team,season){
+  const defaults=savedKits()
+  return `<article class="cg-poster">
+    <div><small>${team.state} · 4 × 5</small><h3>Club poster</h3>
+    <p>Choose the starters and uniform to include in your PNG.</p></div>
+    <div class="cg-options">
+    <label>Lineup<select data-roster><option value="fictional">Fictional players only</option>
+      <option value="personal">My local roster</option>${season?'<option value="season">Franchise lineup</option>':''}</select></label>
+    <label>Uniform<select data-jersey>${Object.entries(kitLabels).map(([id,label])=>`<option value="${id}" ${id===defaults.homeKit?'selected':''}>${label}</option>`).join('')}</select></label>
+    <button data-export>Save PNG</button></div>
+    <div class="cg-print"><canvas width="1200" height="1500" aria-label="Club poster preview"></canvas>
+      <div><small>Starting lineup</small><ol></ol></div></div>
+    <p role="status"></p></article>`
+}
+
+function drawPoster(root,t,s){
+  const panel=root.querySelector('.cg-poster')
+  if(!panel)return
+  const kind=panel.querySelector('[data-roster]').value
+  const kit=panel.querySelector('[data-jersey]').value
+  const team={...t,kit}
+  // Always regenerate the fictional set directly from the league seed.
+  // clubRoster and originalRoster both include private developer overrides.
+  const roster=kind==='fictional'?makeRoster(t.rosterSeed):kind==='season'&&s?
+    teamFor(s,t.index,true).roster:rosterFor(t)
+  const starters=roster.slice(0,10)
+  panel.querySelector('ol').innerHTML=starters.map((p,i)=>`<li><b>${positionCodes[i]}</b>${escape(p.name)}<span>#${p.number}</span></li>`).join('')
+  panel.querySelector('[role=status]').textContent=kind==='fictional'?'Fictional player names and portraits only.':'This image includes the names in the selected lineup.'
+  const canvas=panel.querySelector('canvas'),c=canvas.getContext('2d')
+  const art=uniformArt(team),h=heritage[team.id]
+  const paper='#fff6e5',dark='#06172a'
+  const fill=(color,x,y,w,height)=>{c.fillStyle=color;c.fillRect(x,y,w,height)}
+  function text(v,x,y,size,width,ink=paper,align='left'){
+    c.textAlign=align
+    c.font='italic 900 '+size+'px "Barlow Condensed", sans-serif'
+    c.fillStyle=ink;c.fillText(v,x,y,width)
+  }
+  fill(dark,0,0,1200,1500)
+  const haze=c.createRadialGradient(910,80,50,900,80,970)
+  haze.addColorStop(0,team.primary);haze.addColorStop(1,dark)
+  fill(haze,0,0,1200,1060)
+  c.save();c.transform(1,0,-.4,1,0,0)
+  for(let x=0;x<1700;x+=33)fill('#ffffff08',x,0,13,1060)
+  c.restore()
+  c.save();c.globalAlpha=.21;c.drawImage(art.state,570,-60,660,660);c.restore()
+  fill(team.primary,44,55,64,11)
+  text('STATE LEAGUE BASEBALL    /    EST. '+h.year,130,74,31,850)
+  c.drawImage(art.mascot,865,42,276,276)
+  text(team.state.toUpperCase(),54,205,138,753)
+  text(team.nickname.toUpperCase(),54,328,137,790)
+  text(h.slogan.toUpperCase(),60,394,44,920)
+  for(const [i,person] of starters.entries()){
+    const x=50+(i%5)*222,y=445+Math.floor(i/5)*301
+    c.save()
+    c.beginPath();c.rect(x,y,210,214);c.clip()
+    fill('#07182bac',x,y,210,214)
+    c.translate(x+14,y-77)
+    c.scale(.625,.625)
+    drawHitter(c,team,person,kit!=='away')
+    c.restore()
+    fill(team.primary,x,y+210,210,5)
+    text(positionCodes[i]+'  /  '+person.number,x+105,y+244,25,202,'#c4d5e3','center')
+    text(person.name.toUpperCase(),x+105,y+277,32,201,paper,'center')
+  }
+  fill(paper,50,1074,1098,3)
+  text(team.stadium.toUpperCase(),52,1186,98,889)
+  text(team.city.toUpperCase()+'   /   '+team.id,53,1251,51,878,'#c4d5e3')
+  c.drawImage(art.cap,961,1104,164,164)
+  fill(team.primary,50,1306,1098,14)
+  text('LEFT   '+t.dims[0]+' FT      /      CENTER   '+t.dims[1]+' FT      /      RIGHT   '+t.dims[2]+' FT',54,1405,41,850)
+  c.drawImage(art.flag,1006,1340,135,135)
+  text(kitLabels[kit].toUpperCase()+' EDITION',55,1451,27,770,'#c4d5e3')
+}
+
 function conference(name){
   const atlantic=name==='Atlantic'
   return `<svg viewBox="0 0 100 80" aria-hidden="true"><path fill="${atlantic?'#3ed5ef':'#ffb152'}" d="M1 4H99L90 50L50 78L10 50Z"/>
@@ -29,7 +149,7 @@ function conference(name){
 }
 function division(d,table){
   const rank=id=>table?.findIndex(r=>r.club===byId(id).index)
-  return `<article><h3>${d.name}</h3>${[...d.clubs].sort((a,b)=>table?rank(a)-rank(b):0).map(id=>{
+  return `<article>${banner(d)}${[...d.clubs].sort((a,b)=>table?rank(a)-rank(b):0).map(id=>{
     const row=table?.[rank(id)]
     return badge(byId(id),byId(id).state,row?row.w+'–'+row.l:'')
   }).join('')}</article>`
@@ -41,13 +161,19 @@ function league(table){
 }
 function series(id){
   const {clubs,trophy}=rivalry(id)
+  let last
+  try{last=JSON.parse(localStorage.getItem('slb:played:v1'))?.meetings?.[clubs.slice().sort().join('/')]}catch{}
+  const meeting=clubs.includes(last?.winner)&&Number.isSafeInteger(last.margin)&&last.margin>0?
+    '<p>Last meeting · '+byId(last.winner).state+' won by '+last.margin+'</p>':''
   let scores
   try{scores=JSON.parse(localStorage.getItem('slb:rivals:'+clubs.slice().sort().join('-')))}catch{}
   const wins=club=>Number.isSafeInteger(scores?.[club])?scores[club]:0
   const other=rival(id)
   const holder=wins(id)===wins(other)?'Undecided':byId(wins(id)>wins(other)?id:other).state
-  return `<article><small>Rivalry trophy</small><h3>${trophy}</h3>${badge(byId(other),'vs. '+byId(other).state,icon('next'))}
-    <p>Exhibition wins · ${id} ${wins(id)} – ${wins(other)} ${other}</p>${fact('Series leader',holder)}</article>`
+  const a=byId(id),b=byId(other)
+  return `<article><small>Rivalry trophy</small><h3>${trophy}</h3>
+    <div class="cg-duel" style="--a:${a.primary};--b:${b.primary}">${capMark(a)}<strong>${wins(id)} – ${wins(other)}</strong>${capMark(b)}</div>${meeting}${badge(byId(other),'vs. '+byId(other).state,icon('next'))}
+    ${fact('Exhibition series leader',holder)}</article>`
 }
 function guide(t,s){
   const h=heritage[t.id], d=region(t.id)
@@ -116,20 +242,31 @@ export function openClubGuide(ui,team,onExit,tab='club'){
       <div class="cg-nav">${Object.entries(tabs).map(([key,title])=>`<button data-tab="${key}" aria-pressed="${tab===key}">${title}</button>`).join('')}
       <select aria-label="Browse club">${teams.map(c=>`<option value="${c.id}" ${c.id===t.id?'selected':''}>${c.state}</option>`).join('')}</select></div>
       <small>${s?'Franchise '+(currentSlot()+1)+' · '+teams[s.club].state+' · Season '+s.year:'League archive · No active franchise'}</small>
-      ${tab==='club'?guide(t,s):tab==='league'?league(table):tab==='records'?records(t,s,table):museum(s)}</div>`
+      ${tab==='club'?guide(t,s):tab==='gallery'?ticketBook(t,s)+posterControls(t,s):tab==='league'?league(table):tab==='records'?records(t,s,table):museum(s)}</div>`
+    if(tab==='gallery')drawPoster(root,t,s)
     root.scrollTop=0
   }
   function choose(id){
     t=byId(id)
-    if(tab!=='records')tab='club'
+    if(tab!=='records'&&tab!=='gallery')tab='club'
     draw()
     root.querySelector('select').focus({preventScroll:true})
   }
-  root.onchange=e=>choose(e.target.value)
+  root.onchange=e=>{
+    if(e.target.closest('.cg-poster'))drawPoster(root,t,s)
+    else choose(e.target.value)
+  }
   root.onclick=e=>{
     e.stopPropagation()
     const b=e.target.closest('button')
     if(!b)return
+    if(b.hasAttribute('data-export')){
+      const link=document.createElement('a')
+      link.download='SLB-'+t.id+'-'+root.querySelector('[data-roster]').value+'.png'
+      link.href=root.querySelector('.cg-poster canvas').toDataURL('image/png')
+      link.click()
+      return
+    }
     if(b.hasAttribute('data-exit'))return onExit()
     if(b.dataset.team)return choose(b.dataset.team)
     if(b.dataset.tab){

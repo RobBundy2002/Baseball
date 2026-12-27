@@ -77,8 +77,11 @@ export function teamFor(s,club,active=false){
   }
   const roster=(active?lineup.roster:s.players[club]).map(build)
   const reserves=lineup.reserves.map(id=>({...build(id),relief:(id-500)%6>=3}))
+  const defendingChampion=s.history.some(([year,id])=>year===s.year-1&&id===club)
+  const titleOpener=defendingChampion&&!s.days.some(day=>day.some(([,host])=>host===club))
+  const seasonMarks=active?Object.fromEntries(['hr','h','rbi','sb'].map(k=>[k,s.records[k]?.[2]??0])):null
   const avg=k=>Math.round(roster.slice(0,9).reduce((v,p)=>v+p[k],0)/9)
-  return {...teams[club],roster,reserves,defendingChampion:s.history.some(([year,id])=>year===s.year-1&&id===club),ratings:[avg('contact'),avg('power'),roster[9].arm,avg('speed')]}
+  return {...teams[club],roster,reserves,seasonMarks,titleOpener,titleSeason:s.year-1,defendingChampion,ratings:[avg('contact'),avg('power'),roster[9].arm,avg('speed')]}
 }
 
 export function standings(s){

@@ -107,6 +107,7 @@ const polarSky=`
       vec3 glow=curtain(x,y,t,0.)+.57*curtain(x,y,t,1.83);
       deep+=glow*fade*(.84-.39*cover);
       deep=mix(deep,vec3(.048,.059,.12),cloud*(.1+.27*cover));
+      deep+=glow*cloud*fade*.19;
       c=mix(c,deep,night);
     }
     gl_FragColor=vec4(c,1.);
@@ -127,7 +128,7 @@ export function chugach(root,sky,time,{put,box,beam}){
         world=position;axis=normal;band=layer;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader:terrain
+    fragmentShader:`#define POLAR_SNOW\nuniform vec2 drift;\n${terrain}`
   }))
   ridge.name='Chugach Mountains'
   root.add(ridge)

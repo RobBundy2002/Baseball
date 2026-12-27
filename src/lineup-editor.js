@@ -25,13 +25,23 @@ export function editLineup(team,side,current,{showOverlay,closeButton,logo,teamS
     }).join('')
     return `<select data-slot="${slot}" aria-label="${label}">${choices}</select>`
   }
+  const positions=[[50,88],[75,58],[64,40],[25,58],[36,40],[17,21],[50,11],[83,21],null,[50,63]]
+  function alignment(){
+    return `<div class="align-preview" aria-label="Defensive alignment">
+      <svg viewBox="0 0 400 220" aria-hidden="true"><path d="M200 212 10 56Q200 -47 390 56Z" fill="#195345"/>
+        <path d="M200 212 110 140 200 68 290 140Z" fill="#29705a" stroke="#b88959" stroke-width="15"/>
+        <path d="M10 56 200 212 390 56M110 140 200 68 290 140" stroke="#fff9" stroke-width="1.5" fill="none"/></svg>
+      ${positions.map((pt,i)=>pt?`<button type="button" data-field="${i}" style="left:${pt[0]}%;top:${pt[1]}%"><b>${positionCodes[i]}</b> ${players[card.slots[i]].lastName}</button>`:'').join('')}</div>`
+  }
   function render(focus){
+    const expanded=field.querySelector('details')?.open
     const pitcher=players[card.slots[9]]
     const pitches=repertoire(pitcher)
     field.innerHTML=`<div class="card-pitch">
       <div><small>Starting pitcher</small>${playerMenu(9)}</div>
       <div><b>${pitcher.throws}HP · ${pitcher.arm} ARM · ${pitches[0].speed} MPH</b>
       <span>${pitches.map(p=>p.name).join(' / ')}</span></div></div>
+    <details class="align-drawer" ${expanded?'open':''}><summary>View defense · ${team.nickname}</summary>${alignment()}</details>
     <div class="card-grid card-labels"><b>Batting order</b><span>Bat</span><span>Con</span><span>Pow</span><span>Spd</span><span>Fld</span><b>Order</b></div>
     ${card.order.map((slot,i)=>{
       const p=players[card.slots[slot]]
@@ -85,6 +95,8 @@ export function editLineup(team,side,current,{showOverlay,closeButton,logo,teamS
     render('[data-slot="'+slot+'"]')
   }
   field.onclick=e=>{
+    const position=e.target.closest('[data-field]')
+    if(position)return field.querySelector('[data-slot="'+position.dataset.field+'"]').focus()
     const button=e.target.closest('[data-move]')
     if(!button)return
     const index=Number(button.dataset.index),delta=Number(button.dataset.move),next=index+delta

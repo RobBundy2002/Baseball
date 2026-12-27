@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {player} from './player.js'
+import {kitStyle} from './kits.js'
 import {appearanceKey} from './appearance.js'
 import {batPhase} from './batting.js'
 import {dispose} from './park.js'
@@ -24,11 +25,11 @@ export function createPortrait(){
       const size=container.closest('.is-studio')?880:400
       if(renderer.domElement.width!==size)renderer.setSize(size,size,false)
       const role={Bat:'bat',Pitch:'pitch',Run:'run'}[angle]||'glove'
-      const key=[team.id,team.primary,team.secondary,angle,appearanceKey(person)].join('|')
+      const key=[team.id,team.primary,team.secondary,angle,team.kit,JSON.stringify(team.uniforms),person.name,appearanceKey(person)].join('|')
       if(key!==previous){
         if(actor)dispose(actor.root)
         actor=player(team,true,role,person)
-        actor.pose(0)
+        actor.pose(0,{portrait:angle==='Headshot'||angle==='Face'})
         if(role==='pitch')actor.pose(.05,{wind:.418})
         if(role==='run')for(let i=1;i<=6;i++)actor.pose(i*.04,{speed:.15})
         if(role==='bat')actor.pose(.022,{load:.8})
@@ -36,7 +37,11 @@ export function createPortrait(){
         previous=key
       }
       const lift=(person.height-72)*.0254
-      if(angle==='Face'){
+      if(angle==='Headshot'){
+        const h=actor.head.getWorldPosition(new T.Vector3())
+        camera.position.set(h.x+.18,h.y+.014,h.z+1.18)
+        camera.lookAt(h.x,h.y-.05,h.z)
+      }else if(angle==='Face'){
         camera.position.set(side?1.34:.41,1.57+lift,side?.47:1.23)
         camera.lookAt(0,1.53+lift,.135)
       }else{
@@ -71,4 +76,24 @@ export function createPortrait(){
       renderer.forceContextLoss()
     }
   }
+}
+
+// One portrait context for all UI surfaces. Cache pixels only in memory.
+// Include the name because a locally edited player can share a roster slot.
+let studio,stage
+const photos=new Map()
+export function headshot(team,person,home){
+  if(typeof window==='undefined'||!window.WebGL2RenderingContext)return
+  const kit=kitStyle(team.kit,home)
+  const key=JSON.stringify([team.id,team.primary,team.secondary,team.uniforms,kit,person.name,appearanceKey(person)])
+  if(photos.has(key))return photos.get(key)
+  studio??=createPortrait()
+  stage??=document.createElement('div')
+  studio.draw(stage,{...team,kit},person,false,'Headshot')
+  const image=document.createElement('canvas')
+  image.width=image.height=400
+  image.getContext('2d').drawImage(stage.firstChild,0,0)
+  if(photos.size>=48)photos.delete(photos.keys().next().value)
+  photos.set(key,image)
+  return image
 }

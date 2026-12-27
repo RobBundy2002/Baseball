@@ -24,8 +24,14 @@ export function articulatedHand(parent,mesh,woman,side,color,gloved,onBat=false)
       const y=grip.getY(i),z=grip.getZ(i)
       const pad=T.MathUtils.smoothstep(y,-.048,.022)
       const tip=T.MathUtils.smoothstep(z,.018,.064)
-      grip.setY(i,y-pad*(woman?.008:.019)-tip*.012)
-      grip.setZ(i,z-pad*.006-tip*(woman?.019:.026))
+      const u=y-pad*(woman?.008:.019)-tip*.012-.005*pad
+      const v=z-pad*.006-tip*(woman?.019:.026)-.011*pad
+      // Seat the interior surface against the tape while retaining the
+      // thickness of the knuckles and the contour of the wrist opening.
+      const r=Math.hypot(u,v)
+      const contact=1-T.MathUtils.smoothstep(r,.019,.039)
+      const scale=r<.018?.018/Math.max(.0001,r):1+contact*(.018/r-1)*.92
+      grip.setXYZ(i,grip.getX(i)*(.98-.05*pad),u*scale,v*scale)
     }
   }
   const index=hand.tris.slice()

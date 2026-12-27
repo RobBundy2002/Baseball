@@ -1,3 +1,4 @@
+import {heritage,rivalry} from './data/heritage.js'
 import {district} from './data/districts.js'
 import {canvasTex} from './ground.js'
 import {pregameField} from './pregame-field.js'
@@ -9,10 +10,26 @@ export const chapters=[0,4,9.5,13,17.3,21.2,24.6]
 
 export function introCard(g,index){
   const {away,home}=g.opts
+  const archive=heritage[home.id]
+  if(index===0&&g.rivalry){
+    const cup=rivalry(home.id)
+    let score=''
+    try{
+      const wins=JSON.parse(localStorage.getItem('slb:rivals:'+cup.clubs.slice().sort().join('-'))||'{}')
+      if(!g.opts.franchise)score=[away,home].map(c=>c.id+' '+(Number(wins[c.id])||0)).join(' – ')
+    }catch{}
+    return [home,home.city+' · Rivalry',cup.trophy,score||away.nickname+' at '+home.nickname]
+  }
   if(index===0)return [home,'State League Baseball',home.city,home.state+' · Game day']
+  if(index===1&&g.lastMeeting){
+    const winner=[home,away].find(team=>team.id===g.lastMeeting.winner)
+    if(winner)return [home,district(home).name,home.city,'Last meeting · '+winner.nickname+' by '+Number(g.lastMeeting.margin)]
+  }
   if(index===1)return [home,home.city+', '+home.state,district(home).name,'Home of the '+home.nickname]
   if(index===4)return [home,'Before the game',g.teams[1].roster[2].name,'Signing autographs']
-  if(index===5)return [home,'Meet the mascot',home.mascot,home.nickname]
+  if(index===5)return [home,'Meet the mascot',home.mascot,archive?.slogan||home.nickname]
+  if(index===3&&home.titleOpener)return [home,'Defending champions',home.nickname,'Season '+home.titleSeason+' · States Cup']
+  if(index===3&&archive&&g.rivalry)return [home,'Retired #'+archive.number,archive.legend,home.nickname+' · Founding captain']
   if(index===6)return [away,'Visiting bullpen',away.nickname,'Relief staff · '+g.teams[0].pen.length+' available']
   if(index===2&&g.opts.records)return [home,'State League standings',away.id+' at '+home.id,
     g.opts.records.map((r,i)=>(i?home.id:away.id)+'  '+r.w+'–'+r.l).join('   ·   ')]
@@ -135,6 +152,35 @@ export function warmup(view,g,progress,dt){
   const t=age-chapters[chapter],aspect=view.camera.aspect
   for(const model of view.crew.children)model.visible=false
   if(cue&&cue.source==null)return pregameField(view,g,cue)
+  if(chapter===3&&g.opts.home.titleOpener){
+    const club=g.opts.home,key='finish|pennant'
+    let banner=view.models.get(key)
+    if(!banner){
+      const cloth=canvasTex(768,512,ctx=>{
+        ctx.fillStyle=club.primary;ctx.fillRect(0,0,768,512)
+        ctx.strokeStyle=club.secondary;ctx.lineWidth=17;ctx.strokeRect(15,15,738,482)
+        ctx.textAlign='center';ctx.fillStyle='#fff3d5'
+        ctx.font='600 47px Barlow';ctx.fillText('S T A T E S   C U P',384,110)
+        ctx.font='italic 900 124px "Barlow Condensed"'
+        ctx.fillText('CHAMPIONS',384,264,694)
+        ctx.font='italic 900 74px "Barlow Condensed"'
+        ctx.fillText(club.nickname.toUpperCase(),384,361,680)
+        ctx.font='600 45px Barlow';ctx.fillText('SEASON '+club.titleSeason,384,443)
+      })
+      const root=new Group()
+      const flag=new Mesh(new PlaneGeometry(3.6,2.4),new MeshBasicMaterial({map:cloth}))
+      const rail=new Mesh(new CylinderGeometry(.048,.048,3.93,16),new MeshStandardMaterial({color:0xdbc389}))
+      rail.rotation.z=Math.PI/2
+      root.add(flag,rail);view.crew.add(root)
+      banner={root,flag};view.models.set(key,banner)
+    }
+    const {P,rot}=view.park.userData.tour.dugouts.find(d=>d.side===1&&d.panel===5)
+    const reveal=1-(1-Math.min(1,t/2.15))**3
+    banner.root.visible=true;banner.root.position.set(...P(0,3.04,.12));banner.root.rotation.y=rot
+    banner.flag.scale.y=Math.max(.002,reveal);banner.flag.position.y=-1.2*reveal
+    view.shot(v(...P(.34-t*.12,1.84,-6.6)),v(...P(0,1.81,.12)),Math.max(30,43/aspect))
+    return
+  }
   if(chapter===4)return autographs(view,g,t)
   if(chapter===6){
     // A quiet bullpen cutaway before the lineups. The visiting relief

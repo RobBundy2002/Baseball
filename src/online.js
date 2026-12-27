@@ -10,7 +10,10 @@ if(!auth.name)auth.name='Slugger '+key().slice(-4)
 save('account',auth)
 let presence,timer,side,roomOptions,lastProfile,chatTime
 let friends=read('pals',[])
-export const net={ms:0,spectating:false}
+export const net={ms:null,spectating:false}
+export function latency(){
+  return net.ms==null?'Connecting':(net.ms<95?'Good':net.ms<180?'Fair':'Delayed')+' · '+net.ms+' ms'
+}
 const escape=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const clubs=id=>teams.map(t=>`<option value="${t.id}" ${t.id===id?'selected':''}>${t.id} · ${t.nickname}</option>`).join('')
 export function setPlayer(){
@@ -112,7 +115,10 @@ export function privateMenu(m,seat){
   const which=side?'home':'away',id=m.options[which]
   const share=m.consent.every(Boolean)
   return `<label>Your team <select id="net-team">${clubs(id)}</select></label>
-    <p>${m.players.map((p,i)=>p?escape(p.name)+' · '+p.rating:'Open slot').join(' &nbsp; / &nbsp; ')}</p>
+    <div class="room-seats">${[0,1].map(i=>{
+      const p=m.players[i]
+      return '<div><small>'+(i?'Home':'Away')+(i===side?' · You':'')+'</small><b>'+(p?escape(p.name)+' · '+p.rating:'Open seat')+'</b><span>'+(p?'✓ Joined':'Awaiting player')+'</span></div>'
+    }).join('')}</div>
     <small>${m.options.onlineDerby?'Home run derby · Ten outs':m.options.innings+' innings · '+(m.options.clock||'No')+' second clock · Mercy '+(m.options.mercy||'off')}${m.options.fullIntro?' · Full ceremony':''}</small>
     <details class="player-hub" ${m.consent.some(Boolean)?'open':''}><summary>Optional private lineup</summary>
     <p>Both players must allow sharing. Sending includes ten names, handedness, models and ratings. Spectators are blocked. Your opponent can keep a copy.</p>
@@ -149,7 +155,7 @@ export function networkActions(el,connect){
 export function overlayNet(g){
   if(!g.opts.multiplayer)return ''
   const timer=g.opts.clock&&g.phase==='ready'&&!g.opts.onlineDerby?'<b id="net-seconds"></b>':''
-  return `<div class="net-bar"><span id="net-ping">${net.ms} ms</span>${timer}${net.spectating?'Spectating':`<details><summary>Quick chat</summary>${['Good luck!','Nice pitch!','Great play!','What a catch!','Close one!','Good game!','One more?','Back in a minute.'].map((msg,i)=>'<button data-net="chat" data-index="'+i+'">'+msg+'</button>').join('')}</details>`}</div>`
+  return `<div class="net-bar"><span id="net-ping">${latency()}</span>${timer}${net.spectating?'Spectating':`<details><summary>Quick chat</summary>${['Good luck!','Nice pitch!','Great play!','What a catch!','Close one!','Good game!','One more?','Back in a minute.'].map((msg,i)=>'<button data-net="chat" data-index="'+i+'">'+msg+'</button>').join('')}</details>`}</div>`
 }
 export function gameOver(g){
   if(!g.opts.multiplayer||net.spectating)return ''

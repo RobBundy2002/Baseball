@@ -35,22 +35,32 @@ test('jersey remains anchored to the waist while the neck follows the head',()=>
   }
 })
 
-test('all playing roles use the fitted body even without a custom face or close-up mesh',()=>{
-  for(const [i,role] of ['bat','pitch','catch','glove','run','lineup','relief'].entries()){
+test('all playing roles bind the shared GLB including the distant fielding rig',()=>{
+  for(const [i,role] of ['bat','pitch','catch','glove','run','lineup','relief','official'].entries()){
     const team=teams[i]
-    const actor=player(team,true,role,{...team.roster[0],model:i%2?'woman':'man'},false)
-    for(const name of ['Tailored jersey','Neck','Baseball trousers','Pitch sleeve']){
-      assert.ok(actor.root.getObjectByName(name),role+' missing '+name)
+    const actor=player(team,true,role==='official'?'lineup':role,
+      {...team.roster[0],model:i%2?'woman':'man',official:role==='official'},false)
+    const bodies=actor.body.children.filter(m=>m.userData.sharedAthlete)
+    assert.equal(bodies.length,1)
+    const [body]=bodies
+    assert.equal(body.name,'League performance mesh')
+    assert.equal(body.visible,true)
+    assert.ok(body.geometry.attributes.position.count>10000)
+    assert.ok(body.material.map&&body.material.normalMap)
+    assert.equal(body.skeleton.bones.length,19)
+    assert.ok(body.skeleton.getBoneByName('LeadForearmTwist'))
+    assert.ok(!actor.root.getObjectByName('Tailored jersey'))
+    const bones=()=>{
+      actor.root.updateMatrixWorld(true)
+      body.skeleton.update()
+      return body.skeleton.boneMatrices.slice()
     }
-    const batches=actor.body.children.filter(m=>m.isSkinnedMesh)
-    assert.equal(batches.length,1)
-    const {position,normal}=batches[0].geometry.attributes
-    actor.pose(0,{})
-    const before=position.array.slice(),revision=position.version
+    actor.pose(0)
+    const before=bones()
     actor.pose(.5,{wind:.5,speed:1,swing:.5,throwing:.5})
-    assert.ok(position.version>revision)
-    assert.ok(normal.array.every(Number.isFinite)&&position.array.every(Number.isFinite))
-    assert.ok(position.array.some((x,k)=>x!==before[k]),role+' frozen')
+    const after=bones()
+    assert.ok(after.every(Number.isFinite))
+    assert.notDeepEqual(after,before)
   }
 })
 

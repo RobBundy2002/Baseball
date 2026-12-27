@@ -13,11 +13,12 @@ export function riverfront(root,team,site,sky,{box,put,cylinder}){
   const {id}=team,rng=random(team.seed+341)
   const coast=['HI','CA','FL','SC'].includes(id),lake=['VT','ME','NH','WV','OR'].includes(id)
   const {night,drift,lo}=sky.material.uniforms
+  const boats=root.userData.boats={value:-1}
   const mat=new T.ShaderMaterial({
-    uniforms:{night,drift,lo,base:{value:new T.Color(coast?'#16899a':lake?'#24596b':'#376580')}},
+    uniforms:{night,drift,lo,boats,base:{value:new T.Color(coast?'#16899a':lake?'#24596b':'#376580')}},
     vertexShader:`varying vec3 pos;
       void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
-    fragmentShader:`uniform vec3 base,lo;uniform vec2 drift;uniform float night;varying vec3 pos;
+    fragmentShader:`uniform vec3 base,lo;uniform vec2 drift;uniform float night,boats;varying vec3 pos;
       void main(){
         float t=drift.x*23.;
         float wave=sin(pos.z*4.+sin(pos.x*1.8+t)+t*2.)+.48*cos(pos.z*10.+pos.x*.76-t);
@@ -26,6 +27,13 @@ export function riverfront(root,team,site,sky,{box,put,cylinder}){
         vec3 c=mix(base,lo,.17+.068*wave);
         c=mix(c,vec3(.012,.032,.062)+vec3(1.,.55,.19)*path*(.18+wave*.105),night);
         c+=vec3(.6,.8,.93)*smoothstep(1.3,1.5,wave)*(.34-.26*night);
+        if(boats>=0.)for(int i=0;i<3;++i){
+          float dir=i==1?1.:-1.;
+          float tail=mod(boats*2.2+float(i)*129.,394.)-197.-pos.x*dir;
+          float edge=abs(abs(pos.z+197.+float(i)*10.)-tail*.22-.7+wave*.24);
+          float foam=(1.-smoothstep(.09,.65,edge))*smoothstep(1.,6.,tail)*(1.-smoothstep(6.,28.,tail));
+          c+=vec3(.62,.76,.85)*foam*(.46-.26*night);
+        }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`

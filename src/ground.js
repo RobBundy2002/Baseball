@@ -147,12 +147,13 @@ export function field(team){
     ctx.putImageData(im,0,0)
   })
   noise.wrapS=noise.wrapT=T.RepeatWrapping
-  const moisture={value:0},rainTime={value:0},wear={value:0},cut={value:new T.Vector2(1,0)}
+  const daylight={value:new T.Vector3()}
+  const moisture={value:0},rainTime={value:0},wear={value:0},cut={value:new T.Vector2(1,0)},weather={value:new T.Vector4()}
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.grain={value:noise}
+    shader.uniforms.parkLight=daylight;shader.uniforms.grain={value:noise};shader.uniforms.parkWeather=weather
     shader.uniforms.wear=wear;shader.uniforms.cutAxis=cut
     shader.uniforms.moisture=moisture;shader.uniforms.rainTime=rainTime
-    shader.fragmentShader='uniform sampler2D grain; uniform float moisture,rainTime,wear; uniform vec2 cutAxis;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D grain; uniform vec3 parkLight; uniform float moisture,rainTime,wear; uniform vec2 cutAxis; uniform vec4 parkWeather;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>
         float grainValue=texture2D(grain,vMapUv*vec2(74.,56.)).r;
         float clay=smoothstep(.03,.105,diffuseColor.r-diffuseColor.g);
@@ -163,13 +164,23 @@ export function field(team){
         diffuseColor.rgb *= mix(1.,grainValue,.46)*(1.-damp*.39);
         vec2 fieldPoint=vMapUv*vec2(256.,192.)-vec2(128.,39.);
         float stripe=smoothstep(-.2,.2,sin(dot(fieldPoint,cutAxis)*.42))-.5;
-        diffuseColor.rgb*=1.+grass*(nearMask*(blade-.94)*.30+.135*stripe);
+        vec2 drift=fieldPoint*.043+parkWeather.x*vec2(.105,-.051);
+        float shade=smoothstep(.22,1.45,sin(drift.x)+cos(drift.y*1.37)+.43*sin(drift.x*2.3+drift.y));
+        float glint=.092+.107*abs(dot(cutAxis,parkWeather.zw));
+        diffuseColor.rgb*=1.+grass*(nearMask*(blade-.94)*.30+glint*stripe-.205*shade*parkWeather.y);
+        // Project the curved home-plate roof and supporting ribs across
+        // foul territory. Fade out the penumbra as the floodlights take over.
+        vec2 towardRoof=vec2(fieldPoint.x,-fieldPoint.y)-parkLight.xy;
+        float beam=sin(atan(towardRoof.x,towardRoof.y)*26.);
+        float rim=length(towardRoof)+smoothstep(.36,.44,beam)*.64;
+        float shelter=smoothstep(19.,21.6,rim)*smoothstep(.04,.56,towardRoof.y/max(1.,rim));
+        diffuseColor.rgb*=1.-shelter*parkLight.z*(.3-.18*parkWeather.y);
         // Chalk is abraded in the boxes and along the base paths. Leave
         // the long outfield lines and the physical bags untouched.
         float chalk=smoothstep(.42,.72,diffuseColor.b);
         float traffic=1.-smoothstep(2.,30.,length(fieldPoint));
         float breakup=smoothstep(.13,.91,1.-grainValue*.67+wear*.54);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.16,.065),chalk*traffic*breakup*wear);`)
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.16,.065),chalk*breakup*min(1.,traffic*wear+.23*moisture));`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.13+.18*grainValue,damp);`)
       .replace('#include <opaque_fragment>',`
@@ -185,8 +196,9 @@ export function field(team){
         #include <opaque_fragment>`)
   }
   const field=new T.Mesh(new T.PlaneGeometry(256,192),mat)
+  field.userData.daylight=daylight
   field.name='turf';field.userData.moisture=moisture;field.userData.rainTime=rainTime
-  field.userData.noise=noise;field.userData.wear=wear;field.userData.cut=cut
+  field.userData.noise=noise;field.userData.weather=weather;field.userData.wear=wear;field.userData.cut=cut
   field.rotation.x=-Math.PI/2
   field.position.z=-57
   field.receiveShadow=true

@@ -70,6 +70,7 @@ export function meshSwing(p,s,impact,plane){
 // Reorient the generated overhand throw to face the selected bag. Remove
 // excess spin from the take, preserving the elbow lead and wrist travel.
 function overhand(t,scale){
+  const phase=t
   // Keep the plant and load, accelerating into the actual release.
   // Stop before the generated actor begins a second backswing.
   t=.26+.47*Math.min(t,1.23)+.27*smooth(t,.54,1)+.135*smooth(t,1.02,1.33)
@@ -81,10 +82,22 @@ function overhand(t,scale){
   const across=smooth(t,1.01,1.25)
   m.fore[0].applyAxisAngle(forward,.61*across)
   m.arms[0].applyAxisAngle(forward,.19*across)
+  // Retain the captured load and recovery. In the acceleration window
+  // the source straightens both bones above the head. Lead with the
+  // humerus, hold the forearm back, then let it overtake the elbow.
+  const load=smooth(phase,.46,.77)
+  const fire=smooth(phase,.77,1.045)
+  const fold=smooth(phase,.978,1.32)
+  const correct=load*(1-smooth(phase,1.16,1.5))
+  const drop=scale===.73?.27:scale<.7?.10:0
+  const upper=new Vector3(-.89+.52*fire+.55*fold,.24-drop+.035*fire-.95*fold,.44+.5*fire-.36*fold).normalize()
+  const forearm=new Vector3(.085-.29*fire+.41*fold,.89-drop-.855*fire-.83*fold,-.42+1.41*fire-.34*fold).normalize()
+  m.arms[0].lerp(upper,correct).normalize()
+  m.fore[0].lerp(forearm,correct).normalize()
   m.turn=(m.turn*.55-1.30)*scale
   m.tilt=m.tilt*.36*scale
   m.lean=.14+.32*m.lean*scale
-  m.hips=(m.hips*.72-.97)*scale
+  m.hips=(m.hips*.72-.97)*scale+.16*smooth(phase,.39,.81)*(1-smooth(phase,.86,1.28))
   return m
 }
 export function meshThrow(t,scale,release){

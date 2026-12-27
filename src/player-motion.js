@@ -1,4 +1,4 @@
-import {meshThrow} from './meshy-motion.js'
+import {pitchingPose,ballOffset} from './pitching.js'
 import {Vector3} from 'three'
 import {smooth,throwRelease} from './fielding.js'
 
@@ -48,18 +48,35 @@ export function batterRoutine(time,sequence,variant,walkedIn=false){
 
 // Time and position at each landmark. Nonuniform cubic interpolation shares
 // the tangent on either side of each key, especially the instant of release.
-const gather=[0,.043,1.112,.371],release=[1,...throwRelease]
-const feeds=[
-  [gather,[.23,-.18,1.21,.218],[.46,-.324,1.473,.057],[.66,-.386,1.638,.003],
-    [.82,-.417,1.683,.158],[.94,-.407,1.576,.722],release,[1.089,-.081,1.24,.956],
-    [1.31,.165,1.027,.459],[1.72,.221,.919,.226]],
-  [gather,[.29,-.296,1.117,.032],[.54,-.514,1.26,-.179],[.71,-.688,1.41,-.08],
-    [.85,-.636,1.504,.149],[.945,-.486,1.49,.714],release,[1.086,-.046,1.32,.952],
-    [1.29,.296,1.092,.516],[1.72,.346,.935,.241]],
-  [gather,[.26,-.28,.977,.037],[.445,-.423,1.183,-.248],[.64,-.486,1.58,-.139],
-    [.79,-.598,1.721,.069],[.914,-.527,1.647,.594],release,[1.078,-.083,1.246,.946],
-    [1.23,.208,.942,.591],[1.44,.361,.795,.352],[1.72,.336,.82,.233]]
-]
+// Use the same arm circle as the pitcher, measured relative to the
+// pelvis. Cut out the windup and stride on a short exchange.
+const gather=point(.043,1.112,.371)
+const release=point(...throwRelease)
+function delivery(t,scale,side){
+  const short=1-scale
+  const phase=t<1 ? 1-(.48-.56*short)*(1-t) : 1+.34*(t-1)
+  const pose=pitchingPose(phase,true)
+  const arm=point(...pose.hand).add(point(...ballOffset)).sub(point(...pose.hip))
+  const slot=side?.104:short*.075
+  // Keep the ball behind the elbow at ear height. The pitcher travels
+  // much farther down the mound, so compress that depth for a fielder.
+  const high=ease(t,.28,.68)
+  const load=point(arm.x*(.47+.32*scale)-.043,.962+arm.y*.90-slot+.095*high,
+    .051+arm.z*(.26+.20*scale)+.28*short+.106*ease(t,.57,1))
+  load.y+=short*.095*(1-high)
+  const wrist=gather.clone().lerp(load,ease(t,0,.29))
+  // The mound has a much longer stride. Round the corner at release
+  // with one shared velocity, then coast across the opposite knee.
+  const through=release.clone().addScaledVector(point(.92,-.64,1.82),t-1)
+  wrist.lerp(through,ease(t,.758,1))
+  if(t>1){
+    const finish=point(.13+.066*scale,.99-.092*scale,.36)
+    wrist.lerp(finish,ease(t,1,1.39))
+    wrist.z-=.105*arc(ease(t,1,1.39))**2
+    wrist.lerp(point(-.24,.8,.23),ease(t,1.39,1.74))
+  }
+  return {wrist,phase,pose}
+}
 // The catcher turns while rising. Let the hand trail a raised elbow, then
 // roll over and finish across the left knee after the ball has departed.
 export const catcherRelease=[-.30,1.47,.52]
@@ -100,24 +117,23 @@ export function throwPhase(elapsed,setup){
 export function fieldThrow(t,distance){
   const quick=distance<15,side=!quick&&distance<35,long=!quick&&!side
   const scale=quick?.53:side?.73:1
-  const effort=1-ease(t,1.64,2.57)
-  const coil=ease(t,.025,.56),drive=ease(t,.54,1.115)
-  const follow=ease(t,.964,1.47)
-  const hop=long?arc(ease(t,.015,.532)):0
-  const stride=ease(t,long?.34:.12,.848)
-  const recoverStep=ease(t,1.86,2.51)
-  const step=arc(stride)+.65*arc(recoverStep)
-  const cross=long?beat(t,.035,.498,.83,1.46):0
-  const rearLift=arc(ease(t,1.045,1.82))**2
-  const wrist=handPath(feeds[quick?0:side?1:2],t)
-  const clip=meshThrow(t,scale,throwRelease)
-  const pocket=point(.124,1.116,.356).lerp(point(.04,1.225,.606),coil*scale)
-    .lerp(point(.237,1.061,.097),ease(t,.59,1.056))
-  // Settle over the lead foot as the arm crosses the chest.
-  const weight=scale*effort*(.094*ease(t,.37,1.25)-.045*coil)
-  return {clip,wrist,pocket,weight,quick,side,effort,hop,scale,cross,step,stride,drive,rearLift,recoverStep,
+  const coil=ease(t,.035,.55),drive=ease(t,.56,1.07)
+  const effort=1-ease(t,1.65,2.55)
+  const follow=ease(t,.96,1.37)
+  const hop=long?arc(ease(t,.03,.54)):0
+  const stride=ease(t,long?.33:.13,.848),recoverStep=ease(t,1.81,2.51)
+  const step=arc(stride)+.58*arc(recoverStep)
+  const cross=long?beat(t,.05,.47,.78,1.38):0
+  const rearLift=arc(ease(t,1.045,1.81))**2
+  const {wrist,phase,pose}=delivery(t,scale,side)
+  const pocket=point(.124,1.116,.356).lerp(point(.04,1.225,.56),coil*scale)
+    .lerp(point(.237,1.061,.14),ease(t,.59,1.056))
+  const blend=beat(t,.04,.48,1.25,1.74)
+  return {wrist,pocket,quick,side,effort,hop,scale,cross,step,stride,drive,rearLift,recoverStep,
+    phase,blend,elbow:point(...pose.elbow),
+    weight:scale*effort*(.094*ease(t,.37,1.25)-.045*coil),
     hipYaw:(-.77*coil+1.34*ease(t,.37,.962))*scale*effort,
-    turn:(-1.06*coil+1.54*drive+.46*follow)*scale*effort,
-    lean:(-.19*coil+.21*drive+.384*scale*follow)*effort,
-    tilt:((side?.116:-.225)*drive+.086*coil)*effort*scale}
+    turn:(pose.turn*blend+.63*follow*(1-blend))*scale*effort,
+    lean:(-.14*coil+.19*drive+.31*scale*follow)*effort,
+    tilt:(pose.tilt*.68+(side?.095:0))*blend*scale}
 }

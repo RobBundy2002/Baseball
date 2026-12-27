@@ -3,7 +3,7 @@ import {turfCuts} from './turf.js'
 const key=id=>'slb:design:v1:'+id
 const base=new Map()
 const color=value=>typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)
-export const designFields={cloth:'Jersey',pants:'Pants',cap:'Cap',trim:'Trim'}
+export const designFields={cloth:'Jersey',pants:'Pants',cap:'Cap',trim:'Trim',socks:'Socks',belt:'Belt'}
 export const designStyles=['home','away','alternate','alternate2','state','throwback']
 
 // Keep edits out of the shipped team data and accept only the colors a player chose.
@@ -16,6 +16,8 @@ export function cleanDesign(input={}){
       const value=input?.uniforms?.[style]?.[field]
       if(color(value))palette[field]=value
     }
+    const finish=input?.uniforms?.[style]?.helmetFinish
+    if(['Gloss','Satin','Matte'].includes(finish))palette.helmetFinish=finish
     if(Object.keys(palette).length)result.uniforms[style]=palette
   }
   return result

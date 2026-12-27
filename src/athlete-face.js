@@ -4,7 +4,7 @@ import models from './data/athlete-rig.json' with {type:'json'}
 // Colour samples from the fictional CC0 portraits in visualizevalue/headshots.
 // The alignment and source revision are in scripts/face-atlas.mjs.
 const w=240,h=228,stride=w*h*3
-let library
+export let library
 if(typeof window!=='undefined'&&import.meta.env){
   try{
     const response=await fetch(new URL('./data/league-faces.bin',import.meta.url))

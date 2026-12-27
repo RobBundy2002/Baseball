@@ -50,6 +50,10 @@ export function newYork(root,{box,put,beam,cylinder,night}){
   }
   for(const [y,h,w] of [[48,3,6],[51,4,3.2],[54,4,1.5],[57,4,.48]])cylinder(stone,x,y-lower,z,w,h)
   put('globe','#ed503b',x,59-lower,z,.87,.87,.87)
+  if(night){
+    for(const [y,w] of [[44,12],[47,9],[50,4.8]])put('lit','#b8d3ff',x,y-lower,z+w*.425,w,.36,.29)
+    put('lit','#ff5839',x,59-lower,z+.4,.65,.66,.48)
+  }
   const X=-40,Z=-173,patina='#60ad99',dark='#357970',pale='#a1d1b1'
   const P=(x,y,z=0)=>[X+x,y-19,Z+z]
   for(const [base,h,w] of [[0,14,21],[14,2,17],[16,7,14],[23,1.5,16],[24.5,2,12]]){
@@ -90,6 +94,7 @@ export function newYork(root,{box,put,beam,cylinder,night}){
   }
   cylinder(dark,...P(-8,55),1.32,6)
   cylinder(patina,...P(-8,57.7),4.17,.84)
+  if(night)put('lit','#ffde7e',...P(-8,59.48,1.1),1.26,2.31,.62)
   put('globe','#ffc239',...P(-8,59.46),2.65,3.28,2.6)
   put('spire','#ff9f21',...P(-8.33,61),2.38,3.62,2.38,0,0,.35)
 }

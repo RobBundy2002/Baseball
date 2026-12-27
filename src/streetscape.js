@@ -34,7 +34,7 @@ function facadesMesh(root,blocks,sky,glow){
         float r=hash(floor(uv)+floor(world.z)*.17);
         // A few occupied rooms change independently after sundown.
         float late=hash(floor(uv)+vec2(37.,19.));
-        float lights=smoothstep(r,r+.16,dusk*.68);
+        float lights=smoothstep(r*.83,r*.83+.24,dusk*.88);
         if(late>.81)lights*=smoothstep(-.52,-.38,cos(drift.x*(.72+late)+r*41.));
         vec2 edge=abs(fract(uv)-.5);
         vec2 m=1.-smoothstep(vec2(.28,.225),vec2(.35,.29)+fwidth(uv)*.33,edge);
@@ -73,6 +73,11 @@ export function streetscape(root,team,site,sky,parts){
     const y=id==='VA'?4:roadLevel
     box(scrub?'#a97651':'#3e6039',0,y/2-1,-271,480,y+2,126)
     box('#5c6266',0,y,streetZ,430,.52,9)
+    for(let x=-208;x<209;x+=8)box('#e2c586',x,y+.275,streetZ,4,.026,.19)
+    for(const x of [-175,-109,103,174]){
+      box('#555960',x,y+.012,streetZ-52,6,.53,99)
+      for(const dx of [-4,4])box('#aeab99',x+dx,y+.25,streetZ-55,.68,.48,96)
+    }
     box('#a3a69d',0,y,streetZ+4.52,430,1.25,.5)
     for(let x=-206;x<207;x+=16){
       cylinder('#384350',x,y+2.9,streetZ-4,.2,6)
@@ -96,6 +101,8 @@ export function streetscape(root,team,site,sky,parts){
       let h=13+skyline*(.85+.2*Math.sin(a*11+team.index))
       if(id==='WI'&&gap)h=36+4*rng()
       else if(gap||id==='NV'&&a>-.34&&a<.04||id==='WA'&&Math.abs(a)<.14)h=Math.min(h,19+rng()*5)
+      if(id==='NY'&&(Math.abs(a-54/175)<.085||Math.abs(a+40/173)<.10))h=Math.min(h,19)
+      if(!water&&[-175,-109,103,174].some(road=>Math.abs(x-road)<w/2+3))continue
       if(parkland)h=Math.min(h,16+rng()*8)
       if(id==='HI'&&a<-.08)h*=.65
       if(id==='TX'&&row&&a<.06&&a>-.28){

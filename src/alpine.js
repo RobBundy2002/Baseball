@@ -54,6 +54,10 @@ export const terrain=`
       stone=mix(stone,vec3(.048,.046,.116)+lit*vec3(.29,.115,.054),sunlit);
       ice=mix(ice,mix(vec3(.04,.088,.204),vec3(.41,.68,.86),lit),night);
       stone=mix(stone,mix(vec3(.009,.018,.055),vec3(.057,.113,.19),lit),night);
+      #ifdef POLAR_SNOW
+        float aurora=.5+.5*sin(uv.x*.05+drift.x*.4+.85*sin(uv.x*.027-drift.x));
+        ice+=vec3(.021,.123,.085)*night*aurora*(1.-cover*.74)*(.45+.55*n.y);
+      #endif
       color=mix(stone,ice,snow)*(.72+.48*rock);
       float haze=band<.5?.58:.055+.44*(1.-smoothstep(9.,55.,h));
       color=mix(color,air,haze+cover*.075);

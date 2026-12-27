@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {cityModel,cityView} from './city.js'
+import {townOrigin,arteryZ,sideRoad} from './park-approach.js'
+import {crossings} from './riverfront.js'
 import {district} from './data/districts.js'
 import {random,canvasTex} from './ground.js'
 
@@ -23,7 +25,7 @@ export function downtown(team,time){
   const {palette,height,feature,sign:label}=district(team),colors=palettes[palette]
   const night=time===2,sunset=time===0,mall=feature==='mall'
   const glass=palette==='glass',coast=['river','harbor'].includes(feature)
-  const plaza=mall||['plaza','market','canopy','balcony','green','skyway'].includes(feature)
+  const plaza=mall||['circle','rail','tram'].includes(feature)||['plaza','market','canopy','balcony','green','skyway'].includes(feature)
   const palms=feature==='palm'||['FL','HI','SC','NV'].includes(team.id)
   const avenue=mall?10:feature==='boulevard'?17:plaza?11:13
   const pick=a=>a[Math.floor(rng()*a.length)]
@@ -86,41 +88,141 @@ export function downtown(team,time){
   const pane=(...a)=>put(night?'lit':'box',...a)
   const shadow=(x,z,w,d)=>put('round',plaza?'#865343':'#857e71',x,.031,z,w,.008,d)
   const green=()=>pick(['#375d35','#55813f','#6c933e','#497139'])
-  box('#727367',0,-.58,-35,420,1,360)
+  box('#727367',0,-.62,-5,420,1,285)
   for(let i=0;i<30;i++){
     const x=(i-15)*13,h=(mall?14:20)+rng()*11+Math.sin(i*.83)*6
     put('ridge',mall?'#547966':'#5b7480',x,0,-150-rng()*15,66,h*2,72,i)
   }
   for(let i=0;i<86;i++){
     const x=pick(sides)*(24+rng()*115),z=-128+rng()*155
-    if(Math.abs(x)<50&&z>-110||coast&&z< -55&&z> -105)continue
+    if(Math.abs(x)<115||z< -50)continue
     const h=height*(.24+rng()),w=6+rng()*12,d=8+rng()*9
     box(pick(colors),x,h/2,z,w,h,d)
     box('#63737b',x,h+.8,z,w*.64,1.6,d*.74)
     for(let y=3;y<h-1;y+=3)pane(windowTone(),x,y,z,w+.12,1.56,d+.13)
   }
   // Parallel blocks, cross streets and a green edge at the end of the mall.
-  for(const s of sides)for(let row=0;row<3;row++){
-    const x=s*(avenue+31+row*27)
-    box('#525765',x-s*13.5,-.036,-29,7,.04,176)
-    for(let k=0;k<10;k++){
-      const z=40-k*16
-      if(k===6||coast&&z< -53&&z> -107)continue
-      const h=(.39+rng()*.68)*height,w=12+rng()*6
+  // Keep the cross streets clear of buildings and connect each block to
+  // the same two stadium approach lanes used by the park flyover.
+  const cross=arteryZ-townOrigin
+  const streets=[avenue+20,sideRoad,107]
+  const asphalt='#454d56'
+  for(const z of [cross,53]){
+    box(asphalt,0,.01,z,285,.055,8)
+    for(let x=-138;x<=138;x+=5){
+      if(Math.abs(x)<10||streets.some(s=>Math.abs(Math.abs(x)-s)<6))continue
+      box(cream,x,.047,z,2.55,.01,.108)
+    }
+  }
+  for(const s of sides)for(const [row,street] of streets.entries()){
+    const start=street===sideRoad||(!coast&&street===107)?cross:-60
+    box(asphalt,s*street,-.003,(start+57)/2,8,.055,57-start)
+    for(let j=-49;j<49;j+=7)box(cream,s*street,.042,j,.12,.01,3.2)
+    for(const d of sides)box('#baafa1',s*street+d*4.7,.018,-2,1.39,.11,101)
+    for(const z of [-50.7,47.2])for(let i=-3;i<=3;i++)box(cream,s*street+i,.046,z,.5,.012,1.9)
+    const x=s*(street+(row===0?(sideRoad-street)/2:row===1?18.5:15))
+    for(let k=0;k<6;k++){
+      const z=39-k*16
+      const h=(.39+rng()*.68)*height,w=row===2?13:14+rng()*5
       box(pick(colors),x,h*.5,z,w,h,13.4)
       box('#665f59',x,h,z,w+.15,.34,13.6)
       box('#918983',x,h+.68,z,w*.47,1.4,7)
       for(let y=3;y<h-.67;y+=3)pane(windowTone(),x,y,z,w+.11,1.39,13.49)
     }
   }
-  if(mall)for(let j=0;j<120;j++){
-    const x=rng()*71-35,z=-61-rng()*44
-    put('rock',green(),x,3,z,9,7+rng()*8,9,j)
-  }
   const site={...cityView(team,120,1),x:0,z:-86}
   cityModel(site,{put,box,cylinder,beam,night,sign})
+  // The civic district is shared by the standalone downtown shot and
+  // the flyover. Its local coordinates meet the stadium road at z=159.5.
+  const limit=Math.max(19,(site.width??33)*.5+3)
+  const garden=(x,z,i)=>{
+    cylinder('#6a5038',x,1.96,z,.39,3.92)
+    put('rock',i%2?'#355b3c':'#568042',x,4.1,z,5.46,5.6+i%3,5.18,i)
+  }
+  if(!coast){
+    const civic=feature==='circle'
+    box('#b7aa95',0,-.032,-86,128,.14,54)
+    box('#64824d',0,.042,-86,123,.022,49)
+    box('#d3c8ac',0,.074,-86,8,.043,53)
+    box('#c4b89f',0,.056,-86,129,.043,4.5)
+    // Build a pedestrian square with a paved ring and radial walks in
+    // front of City Hall, leaving its steps and the stadium axis open.
+    if(team.id==='NY'){
+      // The square faces the lower arcade, beneath the stepped crown.
+      for(let k=0;k<4;k++)box('#c2ad91',0,.17+.19*k,-78.55-k*.48,19-k,.23,1.25)
+      box('#463f39',0,4.5,-80.92,17,9,.46)
+      for(let k=-4;k<=4;k++)box('#efd6ae',k*2,4.49,-80.42,.61,9,.97)
+      for(let k=-3;k<=3;k++)box('#a38555',k*2,2.76,-80.47,1.08,4.17,.49)
+      box('#d5bb94',0,9,-80.52,18.42,.76,2)
+      panel(0,8.11,-79.89,10.5,1.38,'CITY   HALL','#594534',cream)
+    }
+    if(civic){
+      cylinder(asphalt,0,.079,-70,20,.07)
+      cylinder('#d5c7ab',0,.128,-70,15,.043)
+      cylinder('#567845',0,.151,-70,13.4,.035)
+      for(let i=0;i<4;i++)box('#d4c9b6',0,.176,-70,1.34,.016,13.6,i*pi/4)
+      for(const [w,y,h] of [[5,.32,.4],[3.65,.76,.56],[2.13,1.41,.83],[1.12,5.31,7.1],[1.72,8.96,.31]])
+        cylinder('#e2d9bf',0,y,-70,w,h)
+      put('globe',brass,0,9.68,-70,1,1.2,1)
+    }
+    for(const side of sides){
+      for(const z of [-64,-75,-97,-107])for(let j=0;j<4;j++){
+        const x=side*(13+j*6.8)
+        if((Math.abs(x)<limit&&Math.abs(z+86)<15)||Math.abs(Math.abs(x)-streets[0])<5)continue
+        garden(x,z,j)
+      }
+      const road=side*streets[0]
+      if(Math.abs(road)>limit+4){
+        box(asphalt,road,.072,-87.75,6,.04,55.5)
+        for(let k=-108;k< -61;k+=6)box(cream,road,.104,k,.08,.016,2.7)
+      }
+      for(const [j,z] of [-69,-86,-103].entries()){
+        const x=side*51,w=19,d=13,h=4+height*(.27+.14*((team.index+j+Number(side>0))%4))
+        box('#a79882',x,.04,z,w+4,.067,d+3)
+        const paint=colors[(team.index+j)%colors.length]
+        box(paint,x,h*.5,z,w,h,d)
+        for(let y=2;y<h-.58;y+=3.24)pane(windowTone(),x,y,z,w+.13,1.52,d+.1)
+        for(let n=-3;n<=3;n++)box(paint,x+2.81*n,h*.5,z,.66,h,d+.19)
+        box('#d6c7a7',x,h,z,w+.52,.5,d+.54)
+        box('#655f57',x,h+.45,z,w-1,.46,d-1)
+        box('#a59483',x-2,h+1.48,z,9,2.41,6)
+        box(team.primary,x,3.26,z+7.21,w-.92,.27,1.55)
+      }
+      if(streets[0]<34)for(let i=0;i<5;i++)garden(side*38,-65-i*10,i)
+      for(const z of [-66,-104]){
+        box('#c8bea6',side*22,.077,z,36,.023,2.14)
+        for(let j=0;j<3;j++){
+          const x=side*(10+j*7)
+          cylinder(metal,x,1.82,z+1.45,.18,3.6)
+          put('lit','#ffe8b7',x,3.76,z+1.45,.51,.5,.49)
+          box('#985b39',x,.55,z-1.53,3.4,.86,1)
+        }
+      }
+    }
+    box('#c7bcaa',0,.026,-111,130,.067,3)
+  }
   if(coast){
+    // Quays, slips and boats leave the channel open between the bridges.
+    for(const side of sides){
+      const z=side>0?-62:-104
+      box('#a19383',0,.04,z,127,.18,2.7)
+      for(let k=0;k<6;k++){
+        const x=side*(10+9*k)
+        if(x*side<(site.width??40)*.5+4)continue
+        garden(x,-109,k)
+        box('#8f6e4b',x,.16,-100,1.5,.26,8)
+        for(const dir of sides)cylinder(metal,x+dir*.81,.54,-96,.24,1.38)
+      }
+    }
     box(water,0,-.08,-81,300,.14,50)
+    if(!crossings.has(team.id)&&team.id!=='HI'){
+      // Inland buildings stand on the far bank, with a navigable channel
+      // between the front of the landmark and the downtown promenade.
+      const w=(site.width??40)+5
+      box('#786e64',0,-.48,-96,w,1.36,36)
+      box('#bdaf96',0,.26,-96,w+.5,.18,36)
+      for(const side of sides)for(let i=0;i<4;i++)garden(side*(w/2-2.8),-83-i*7,i)
+    }
     for(let i=0;i<160;i++)box('#99c8ca',rng()*150-75,0,-58-rng()*44,1+rng()*5,.02,.14)
     for(const x of [-37,-23,21,33]){
       const z=-64-rng()*8
@@ -138,13 +240,13 @@ export function downtown(team,time){
     }
   })
   paving.wrapS=paving.wrapT=T.RepeatWrapping;paving.repeat.set(9,28)
-  const floor=new T.Mesh(new T.PlaneGeometry(40,110),new T.MeshLambertMaterial({map:paving}))
-  floor.rotation.x=-pi/2;floor.position.z=-1;scene.add(floor)
+  const floor=new T.Mesh(new T.PlaneGeometry(40,101),new T.MeshLambertMaterial({map:paving}))
+  floor.rotation.x=-pi/2;floor.position.z=-1.5;scene.add(floor)
   if(!plaza){
     box('#474951',0,.009,-1,14,.014,109)
     for(const s of sides){
-      box('#e1d5bd',s*7,.08,-1,.2,.17,109)
-      box('#efc362',s*.16,.024,-1,.08,.01,109)
+      box('#e1d5bd',s*7,.08,-1,.2,.17,100)
+      box('#efc362',s*.16,.024,-1,.08,.01,100)
       for(let j=-49;j<45;j+=6)box(cream,s*3.5,.023,j,.12,.01,2.5)
       for(let j=-6;j<=6;j++)box(cream,j,.023,s*10,.52,.01,2.3)
       for(let j=-45;j<=35;j+=16){
@@ -159,11 +261,11 @@ export function downtown(team,time){
     }
   }
   for(const s of sides)for(let i=0;i<10;i++){
-    const z=39-i*10,front=s*avenue,x=front+8*s
+    const z=40-i*9.55,front=s*avenue,x=front+8*s
     const theater=mall&&s===1&&i===4
     const h=theater?14:7.8+3*Math.floor(rng()*(glass?7:mall?2:4))
     const facade=theater?'#e8c897':pick(colors),trim=pick([cream,'#bda995','#d4b488'])
-    box(facade,x,h/2,z,16,h,9.85)
+    box(facade,x,h/2,z,16,h,9.42)
     box('#5c5450',x,h+.18,z,16,.35,9.85)
     box(trim,x,h-.24,z,16.6,.44,10)
     box('#837872',x,h+.83,z,4,1.4,3)
@@ -314,8 +416,7 @@ export function downtown(team,time){
   let slot=0
   for(const p of people)for(const part of p.pieces)pedestrians.setColorAt(slot++,new T.Color(part.color))
   // The east-west artery runs behind the pedestrian district.
-  box('#414854',0,.022,-56.5,195,.035,8)
-  for(let x=-90;x<=90;x+=5)box(cream,x,.047,-56.5,2.7,.01,.12)
+
   for(const side of sides){
     for(let j=-3;j<=3;j++)box(cream,side*8,.05,-56.5+j,2,.018,.45)
     cylinder(metal,side*9,2.6,-52.3,.15,5.2)
@@ -342,7 +443,7 @@ export function downtown(team,time){
     car.rotation.y=n<8?side*pi/2:side===1?0:pi
     cars.push(t=>{
       const u=((t*7+Math.floor(n/2)*26+side*5+104)%104)-52
-      car.position.set(...(n<8?[side*u*1.8,0,-56.5+side*1.87]:[-side*2.3,0,side*u]))
+      car.position.set(...(n<8?[side*u*2.6,0,cross+side*1.87]:[-side*2.3,0,side*u]))
     })
     scene.add(car)
   }
@@ -377,12 +478,15 @@ export function downtown(team,time){
   blocks.add(...scene.children.filter(o=>(o.isMesh||o.isGroup)&&o!==sky&&o.name!=='ridge'))
   scene.add(blocks)
   const path=points=>new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-  const eye=path([[-1,5,299],[1,7,286],[5,34,264],[13,69,234],[22,99,192],[27,103,146],[23,85,101],[11,62,64],[0,40,34]])
-  const aim=path([[mall?5:0,7,mall?271:231],[1,10,236],[0,14,203],[0,18,170],[0,13,107],[0,9,55],[0,6,4],[0,3,-28],[0,3,-45]])
+  // Keep street level centered until we clear the storefronts, then
+  // swing over the waterfront or inland side of the park to its gate.
+  const turn=(coast?-1:1)*(team.index%2?1:-1)*(.73+(team.seed%31)/53)
+  const eye=path([[-1,5,299],[1,7,286],[5,37,264],[28*turn,61,237],[58*turn,77,199],[51*turn,74,158],[29*turn,66,108],[11*turn,62,64],[0,40,34]])
+  const aim=path([[mall?5:0,7,mall?271:231],[1,10,236],[19*turn,12,208],[53*turn,9,159],[31*turn,8,104],[0,9,55],[0,6,4],[0,3,-28],[0,3,-45]])
   function fly(view,t){
     walk(t+4)
     const p=Math.min(1,t/9)
-    view.scene.add(blocks);blocks.position.z=275
+    view.scene.add(blocks);blocks.position.z=townOrigin
     view.shot(eye.getPoint(p),aim.getPoint(p),Math.max(55,Math.min(82,66/view.camera.aspect)))
     view.renderer.render(view.scene,view.camera)
     scene.add(blocks);blocks.position.z=0

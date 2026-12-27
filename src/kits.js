@@ -1,3 +1,6 @@
+import {heritage} from './data/heritage.js'
+import {capMark,flagPatch,stateMark} from './club-type.js'
+import {crest} from './art.js'
 import {turfCuts,turfCut} from './turf.js'
 import {designFields,cleanDesign,resetDesign,saveDesign} from './club-design.js'
 import {brand,icon,logo} from './art.js'
@@ -61,16 +64,46 @@ function fallback(person,colors){
     <text x="100" y="143" font-size="92" font-family="Barlow Condensed" fill="${colors.trim}" stroke="${navy}" stroke-width="1.5" font-weight="900" text-anchor="middle">${person.number}</text></svg>`
 }
 
+function luminance(hex){
+  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
+    .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+  return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+}
+function separation(a,b){
+  const x=luminance(a),y=luminance(b)
+  return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)
+}
+function collection(team){
+  const h=heritage[team.id]
+  const mark=team.kit==='state'?stateMark:team.kit==='alternate'?logo:team.kit==='throwback'?crest:capMark
+  const styles={
+    home:['Home whites','The club wordmark crosses the chest above the '+team.mascot+' crest.'],
+    away:['Road colors',team.state+' takes the front of the jersey when the club travels.'],
+    state:['State edition','A silhouette of '+team.state+' pairs with the state flag on the sleeve.'],
+    throwback:[h.year+' · Founders’ edition',h.story],
+    alternate:['Mascot edition',team.mascot+' replaces the initials on a dark cap.'],
+    alternate2:['Heritage cream','The light alternate picks up the accent from the '+team.city+' palette.']
+  }
+  const [name,story]=styles[team.kit]
+  return mark(team)+'<div><b>'+name+'</b><span>'+story+'</span></div>'+flagPatch(team)
+}
+
 export function openKits(ui,opts,setup){
   const root=document.createElement('div')
   root.className='kit-room'
-  let preview,angle=0,closed=false
+  let preview,angle=0,closed=false,light=opts.time??1,helmet=false
+  const undo=[],redo=[]
+  const remember=()=>{undo.push(cleanDesign(draft));redo.length=0}
   const players=sides.map(side=>opts.franchise?opts[side].roster[0]:rosterFor(opts[side])[0])
   const defaults=savedKits()
   for(const side of sides)opts[side+'Kit']=kitStyle(opts[side+'Kit']??defaults[side+'Kit'],side==='home')
   root.innerHTML=`<div class="kit-wrap">
     <div class="kit-top">${brand}<button data-kit-exit>${icon('prev')} Team select</button></div>
     <div class="kit-heading"><h2>Uniforms</h2><button data-kit-rotate disabled>Rotate players ↻</button></div>
+    <div class="kit-tools"><label>Preview lighting <select data-light>
+      ${['Golden hour','Day game','Night game'].map((label,i)=>`<option value="${i}" ${i===light?'selected':''}>${label}</option>`).join('')}</select></label>
+      <button data-helmet aria-pressed="false">Batting helmets</button>
+      <div class="kit-match" aria-live="polite"></div></div>
     <div class="kit-clubs">${sides.map((side,i)=>{
       const club=opts[side]
       return `<section class="kit-club" style="--team:${club.primary}" aria-label="${side} uniforms">
@@ -84,6 +117,7 @@ export function openKits(ui,opts,setup){
               ${kitLabels[kit]}</button>`
           }).join('')}
         </div>
+        <div class="kit-story"></div>
         <section class="kit-design" hidden aria-label="Club design"></section>
       </section>`
     }).join('')}</div>
@@ -94,10 +128,21 @@ export function openKits(ui,opts,setup){
   const status=root.querySelector('[role=status]')
   let editing,draft
   function refresh(){
+    const pair=sides.map(side=>({...opts[side],...(editing===side?draft:{}),kit:opts[side+'Kit']}))
+    const home=kitColors(pair[1],true).cloth
+    const contrast=kit=>separation(home,kitColors({...pair[0],kit},false).cloth)
+    const best=kitStyles.reduce((a,b)=>contrast(b)>contrast(a)?b:a)
+    const clash=contrast(opts.awayKit)<2.2
+    root.querySelector('.kit-match').innerHTML=clash?
+      (contrast(best)>contrast(opts.awayKit)+.2?
+        'Similar shirts <button data-recommend="'+best+'">Use '+kitLabels[best]+' for '+pair[0].id+'</button>':
+        'Similar shirts · Try a different home color'):'Distinct jersey colors'
+    root.dataset.light=light
     root.querySelectorAll('[data-kit-side]').forEach(b=>b.setAttribute('aria-pressed',String(opts[b.dataset.kitSide+'Kit']===b.dataset.kitStyle)))
     sides.forEach((side,i)=>{
-      const team={...opts[side],...editing===side?draft:{},kit:opts[side+'Kit']}
+      const team=pair[i]
       const club=root.querySelectorAll('.kit-club')[i]
+      club.querySelector('.kit-story').innerHTML=collection(team)
       club.style.setProperty('--team',team.primary)
       club.querySelector('.kit-team .mascot')?.remove()
       club.querySelector('.kit-team').insertAdjacentHTML('afterbegin',logo(team))
@@ -107,7 +152,7 @@ export function openKits(ui,opts,setup){
       }
       const container=root.querySelectorAll('.kit-model')[i]
       if(preview){
-        try{return preview.draw(container,team,players[i],i,angle)}
+        try{return preview.draw(container,team,players[i],i,angle,light,helmet)}
         catch{preview.close();preview=null;rotate.disabled=true}
       }
       container.innerHTML=fallback(players[i],kitColors(team,i===1))
@@ -125,16 +170,24 @@ export function openKits(ui,opts,setup){
       panel.innerHTML=`<b>Club colors</b>
         <div>${color('primary','Primary',draft.primary)}${color('secondary','Accent',draft.secondary)}</div>
         <b>${kitLabels[style]} uniform</b>
-        <div>${Object.entries(designFields).map(([k,label])=>color(k,label,colors[k])).join('')}</div>
+        <div>${Object.entries(designFields).map(([k,label])=>color(k,label,colors[k]??colors.cap)).join('')}</div>
+        <label>Helmet finish<select data-finish-type>
+          ${['Gloss','Satin','Matte'].map(f=>`<option ${(colors.helmetFinish||'Gloss')===f?'selected':''}>${f}</option>`).join('')}</select></label>
+        <div><button data-history="undo" ${undo.length?'':'disabled'}>Undo</button><button data-history="redo" ${redo.length?'':'disabled'}>Redo</button></div>
         <label>Outfield cut<select data-cut><option value="">Original · ${turfCut({id:club.id})}</option>${turfCuts.map(c=>'<option'+(c===draft.turfCut?' selected':'')+'>'+c+'</option>').join('')}</select></label>
         <div><button data-finish="reset">Reset club</button><button data-finish="cancel">Cancel</button><button data-finish="save">Save design</button></div>`
       panel.onchange=e=>{
+        remember()
         const key=e.target.dataset.dye
         if(key==='primary'||key==='secondary')draft[key]=e.target.value
         else if(key)(draft.uniforms[style]??={})[key]=e.target.value
-        else draft.turfCut=e.target.value
+        else if(e.target.hasAttribute('data-finish-type')){
+          (draft.uniforms[style]??={}).helmetFinish=e.target.value
+          helmet=true
+          root.querySelector('[data-helmet]').setAttribute('aria-pressed','true')
+        }else draft.turfCut=e.target.value
         designer();refresh()
-        panel.querySelector(key?'[data-dye="'+key+'"]':'[data-cut]').focus({preventScroll:true})
+        panel.querySelector(key?'[data-dye="'+key+'"]':e.target.hasAttribute('data-finish-type')?'[data-finish-type]':'[data-cut]').focus({preventScroll:true})
       }
       panel.scrollIntoView({block:'nearest'})
     })
@@ -145,12 +198,29 @@ export function openKits(ui,opts,setup){
     preview?.close()
     setup()
   }
+  root.querySelector('[data-light]').onchange=e=>{light=Number(e.target.value);refresh()}
   root.onclick=e=>{
     e.stopPropagation()
     const b=e.target.closest('button')
     if(!b)return
     if(b.hasAttribute('data-kit-exit'))return close()
+    if(b.hasAttribute('data-helmet')){
+      helmet=!helmet
+      b.setAttribute('aria-pressed',String(helmet))
+      return refresh()
+    }
+    if(b.dataset.recommend){
+      return root.querySelector('[data-kit-side="away"][data-kit-style="'+b.dataset.recommend+'"]').click()
+    }
+    if(b.dataset.history){
+      const [from,to]=b.dataset.history==='undo'?[undo,redo]:[redo,undo]
+      if(!from.length)return
+      to.push(draft);draft=from.pop()
+      designer();refresh()
+      return
+    }
     if(b.dataset.design){
+      undo.length=redo.length=0
       editing=b.dataset.design
       draft=cleanDesign(opts[editing])
       status.textContent='Previewing on this device. Save design to keep changes.'
@@ -158,7 +228,7 @@ export function openKits(ui,opts,setup){
     }
     if(b.dataset.finish){
       if(b.dataset.finish==='reset'){
-        draft=resetDesign(opts[editing]);designer();return refresh()
+        remember();draft=resetDesign(opts[editing]);designer();return refresh()
       }
       if(b.dataset.finish==='save'){
         try{saveDesign(opts[editing],draft);status.textContent='Club design saved on this browser.'}

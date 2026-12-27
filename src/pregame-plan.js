@@ -65,7 +65,8 @@ export function ceremonyCard(g,c){
   if(c.part==='throwdown')return [g.defense,'Last warmup','Down to second',g.defender(1).lastName+' to '+g.defender(5).lastName]
   if(c.part==='team'){
     const team=g.teams[c.side]
-    return [team,c.side?'On your feet for your':'Visiting lineup',team.state+' '+team.nickname,team.city+' · Starting lineup']
+    const lead=['Starting for your','Taking the field for your','The home lineup'][team.index%3]
+    return [team,c.side?lead:'Visiting lineup',team.state+' '+team.nickname,team.city+' · Starting lineup']
   }
   if(c.part==='manager'){
     const team=g.teams[c.side]

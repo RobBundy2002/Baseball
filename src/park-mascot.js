@@ -59,7 +59,10 @@ export function roofMascot(root,team,dugouts){
       (g?.half===0?g.strikes===2:g?.on?.slice(1).some(Boolean))
     const boost=time-(root.userData.rallyAt??-100)
     const leading=boost>=0&&boost<5.4
-    const dance=!solemn&&(leading||!g||intermission||g?.warming||rally)
+    const entrance=g?.pregame?.part==='tour'&&g.pregame.source>=21.2&&g.pregame.source<24.6
+    const flourish=entrance?Math.sin(Math.PI*(g.pregame.source-21.2)/3.4)**2:0
+    const signature=team.index%5
+    const dance=!solemn&&(leading||!g||intermission||g?.warming||rally||entrance)
     const faceFans=intermission&&!stretch&&g.inning%2===1
     const call=faceFans?Math.sin(Math.PI*Math.min(1,g.age/3.4))**2:0
     const t=intermission?g.age:time,beat=t*(dance?6.25:2.3)*pace,bounce=Math.abs(Math.sin(beat))
@@ -80,6 +83,11 @@ export function roofMascot(root,team,dugouts){
       head.rotation.x=.14*Math.sin(t*14.6)
       suit.rotation.y=.56*Math.sin(t*2.2)
     }
+    if(flourish){
+      head.rotation.x+=flourish*(signature===0?.62:-.24)
+      suit.rotation.y+=flourish*(signature===1?1.14:.27)*Math.sin(beat*.49)
+      suit.position.y+=flourish*(signature===2?.26:.08)*bounce
+    }
     for(let i=0;i<2;i++){
       const s=i*2-1
       arms[i].rotation.z=s*(dance?1.78+.74*Math.cos(beat*(rally?1.4:1)+s*(stretch?1.2:call)):i?.23:1.52+.47*Math.sin(beat))
@@ -94,7 +102,11 @@ export function roofMascot(root,team,dugouts){
       }
       if(solemn||quiet)arms[i].rotation.set(0,0,-s*.49)
       else if(clap)arms[i].rotation.set(-.19,-s*1.43,-s*(.84+.343*Math.cos(t*14.6)))
-      else if(rally)arms[i].rotation.set(-.25,0,s*(2.14+.3*Math.sin(t*10)))
+      else if(rally||entrance){
+        const pulse=Math.sin(beat*(1+.035*(team.index%7))+s*(signature===3?1.57:.12))
+        const lift=bird?1.31:sea?1.78:bull?.98:2.04
+        arms[i].rotation.set(-.25-.31*flourish,s*(signature===4?.32:0),s*(lift+.5*pulse))
+      }
       const step=dance&&!sea?Math.max(0,s*Math.sin(beat)):0
       legs[i].position.set(s*(.23+.135*step),step*.302,.214*step)
       legs[i].rotation.x=step*.24

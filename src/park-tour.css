@@ -59,3 +59,13 @@ button.groundname:hover{background:#152941}
 .venue button.era-toggle{padding:4px 10px;background:#152941;color:var(--lime);font-weight:700;border:1px solid currentColor;border-radius:6px}
 .tour-nav div button{padding:7px 10px;font-size:clamp(11px,1.1vw,15px);min-height:31px}
 .tour-nav div{max-height:32vh;overflow-y:auto}
+
+.tour-top{flex-wrap:wrap;position:relative;z-index:2}
+.tour-options summary{cursor:pointer;background:#061528ed;border:1px solid #ffffff50;border-radius:8px;padding:11px 14px;font-weight:700}
+.tour-options[open] summary{color:var(--lime)}
+.tour-options>div{position:absolute;top:calc(100% + 7px);right:0;padding:14px 16px;display:grid;gap:12px;max-height:54vh;overflow:auto;background:#071629fa;border-radius:12px;border:1px solid #ffffff36;box-shadow:0 14px 46px #0006}
+.tour-options label{display:grid;gap:4px;font-size:12px;color:#d1dfea}
+.tour-options select{width:100%;max-width:78vw;color:#fff;font-size:15px}
+.park-tour.tour-legend .tour-caption{display:flex}
+.tour-legend .tour-caption h1{font-size:clamp(22px,4vw,50px)}
+@media(max-width:940px),(max-height:650px){.tour-options summary{font-size:13px;padding:8px}}

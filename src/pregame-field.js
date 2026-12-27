@@ -54,7 +54,10 @@ function introductions(view,g,c){
     const offset=side?(coach?-.85:1.14):(j-5)*1.36
     root.position.set(...P(offset,.052,star?.58:1.11))
     root.rotation.y=rot+.06*Math.sin(c.elapsed+j)
-    actor.pose(c.elapsed+j*.2,{salute:0,waveHello:star?wave*(side?1:.24):0,emotion:star?.68:.2})
+    const style=coach&&star?g.teams[side].index%3:0
+    if(style===1)root.rotation.y+=.27*wave
+    actor.pose(c.elapsed+j*.2,{salute:style===2?.32*wave:0,
+      waveHello:star&&style!==2?wave*(side?1:.24):0,emotion:star?.68:.2})
     if(star){focus=root.position.clone();yaw=root.rotation.y}
   }
   if(part==='team'){

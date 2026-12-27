@@ -33,7 +33,7 @@ test('umpire calls follow the pitch, runner and throw clock, including replays',
   assert.equal(signals({...pitch,play:steal})[2].action,'out')
 })
 
-test('dugouts, warmups, coaches and all officials fit into two finite instance buffers',()=>{
+test('only staff and equipment remain in the park instance buffers',()=>{
   const root=new T.Group()
   const panel=i=>({P:(x,y,z)=>[x,y,z],len:11,side:i%2,panel:i,rot:.45})
   const update=parkPeople(root,teams[0],Array.from({length:6},(_,i)=>panel(i)),[panel(0),panel(1)])
@@ -41,9 +41,10 @@ test('dugouts, warmups, coaches and all officials fit into two finite instance b
   for(let i=0;i<12;i++){
     g.time=i*.33
     update(g.time,g,false)
-    assert.equal(root.children.length,2)
+    assert.equal(root.children.length,3)
+    assert.ok(root.getObjectByName('Aisle and gate fitted caps').count>0)
     for(const mesh of root.children){
-      assert.ok(mesh.count>300&&mesh.count<=mesh.instanceMatrix.count)
+      assert.ok(mesh.count>0&&mesh.count<200&&mesh.count<=mesh.instanceMatrix.count)
       assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
     }
   }
@@ -75,6 +76,12 @@ test('the board draws a live hitter portrait and batting line without a private 
   },{get:(obj,key)=>obj[key]??(()=>{})})
   const mocks={
     document:{createElement:()=>({getContext:()=>context})},
+    DOMParser:class {
+      parseFromString(svg){
+        assert.match(svg,/<svg/)
+        return {documentElement:{viewBox:{baseVal:{width:512,height:128}},children:[]}}
+      }
+    },
     Image:class {},
     Path2D:class {}
   }
@@ -87,9 +94,11 @@ test('the board draws a live hitter portrait and batting line without a private 
   const screen=scoreboard(teams[1])
   screen.update({
     teams:teams.slice(0,2),runs:[3,4],half:1,inning:5,balls:2,strikes:1,outs:1,hitter,
+    on:[true,false,true],pitcher:teams[0].roster[9],heat:[{pitcherId:teams[0].roster[9].id,type:'Slider',mph:87}],
     score:[{pitches:61},{}],stats:new Map([[hitter.id,{h:2,ab:3,hr:1,bb:0}]])
   })
-  assert.ok(ellipses>0)
+  assert.equal(ellipses,3)
+  assert.ok(text.includes('SLIDER   87 MPH'))
   assert.ok(text.includes('2 FOR 3'))
   assert.ok(text.includes('61 PITCHES'))
   assert.ok(!text.join(' ').includes('PRIVATE'))

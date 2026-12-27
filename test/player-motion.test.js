@@ -128,12 +128,23 @@ test('equipment swatches reach the field and batting meshes',()=>{
   const gear={armSleeve:'#aa00ff',gloveLeather:'#440011',gloveLaces:'#00dd77',battingGloves:'#1177ff'}
   for(const role of ['bat','glove']){
     const rig=actor(role,'R',gear)
-    const mesh=rig.body.children.find(child=>child.isSkinnedMesh)
-    const colors=mesh.geometry.attributes.color
+    const shader={uniforms:{},vertexShader:'',fragmentShader:''}
+    rig.root.getObjectByName('League performance mesh').material.onBeforeCompile(shader)
+    assert.equal('#'+shader.uniforms.sleeveTint.value.getHexString(),gear.armSleeve)
     const seen=new Set(),color=new Color()
-    for(let i=0;i<colors.count;i++)seen.add('#'+color.fromBufferAttribute(colors,i).getHexString())
-    assert.ok(seen.has(gear.armSleeve))
-    if(role==='bat')assert.ok(seen.has(gear.battingGloves))
+    rig.body.traverseVisible(node=>{
+      const colors=node.geometry?.attributes.color
+      if(colors)for(let i=0;i<colors.count;i++)seen.add('#'+color.fromBufferAttribute(colors,i).getHexString())
+    })
+    if(role==='bat'){
+      const hand=rig.root.getObjectByName('Articulated hand')
+      const glove=new Color(gear.battingGloves)
+      const tone=color.fromBufferAttribute(hand.geometry.attributes.color,0)
+      // Stitched knuckle pads darken the chosen linear RGB by a common factor.
+      assert.ok(tone.b>.12)
+      assert.ok(Math.abs(tone.g/tone.b-glove.g/glove.b)<1e-5)
+      assert.ok(Math.abs(tone.r/tone.b-glove.r/glove.b)<1e-5)
+    }
     else assert.ok(seen.has(gear.gloveLeather)&&seen.has(gear.gloveLaces))
   }
 })

@@ -16,7 +16,7 @@ export function plazaVehicle(t,i){
 // One draw for distant moving silhouettes. Keep their paths behind the bowl.
 export function passingScene(root,water,seed,id,site,hue){
   const landmark=landmarkMotion(id,hue)
-  const parts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),landmark?288:224)
+  const parts=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),landmark?352:288)
   const colors=new Map()
   parts.name='Traffic and flyovers'
   parts.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -48,6 +48,7 @@ export function passingScene(root,water,seed,id,site,hue){
     piece('#d53123',x-side*2.1,y+.65-side*grade*2,z+.83,.35,.31,.22)
   }
   return (t,economy,celebrating)=>{
+    if(root.userData.boats)root.userData.boats.value=economy?-1:t+seed%120
     parts.visible=!economy
     if(fixed)fixed.visible=!!economy
     if(!parts.visible)return
@@ -71,6 +72,19 @@ export function passingScene(root,water,seed,id,site,hue){
           piece('#fff1c4',x+s*w*.5,.72,z+d*.69,.13,.23,.34)
           piece('#ec3521',x-s*w*.5,.82,z+d*.72,.13,.32,.28)
         }
+      }
+    }
+    // Stay in the corresponding lane between the two district junctions.
+    for(const side of [-1,1])for(let j=0;j<4;j++){
+      const heading=j%2?1:-1
+      const progress=((clock*8.3+j*27+side*11)%106+106)%106
+      const x=side*70-heading*1.9,z=160+heading*(progress-53)
+      piece(['#a6352c','#e7e0d5',hue,'#c6a34c'][j],x,.69,z,1.78,.91,4.3)
+      piece('#233c50',x,1.31,z,1.64,.57,2.43)
+      for(const s of [-1,1]){
+        piece('#272937',x,.35,z+s*1.34,1.91,.62,.64)
+        piece('#fff5bf',x+s*.57,.76,z+heading*2.14,.36,.23,.11)
+        piece('#d43628',x+s*.57,.72,z-heading*2.14,.42,.21,.11)
       }
     }
     const x=clock*11%890-445

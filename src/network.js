@@ -1,3 +1,5 @@
+import {wordmark} from './club-type.js'
+import {rivalry,heritage} from './data/heritage.js'
 import {teams} from './data/teams.js'
 import {rival} from './showcase.js'
 
@@ -31,9 +33,28 @@ export function ident(station){
   if(station==='Night Shift')return '<span class="slb-mark night-mark"><b>Night</b><i>Shift</i></span>'
   return network
 }
-export function openingGraphic(event,network=ident()){
+function matchupStrip(g){
+  if(!g?.teams||g.opts?.practice)return ''
+  const [away,home]=g.teams
+  const last=g.lastMeeting
+  const notes=[]
+  if(g.rivalry){
+    const key=[away.id,home.id].sort().join('-')
+    let scores
+    try{scores=JSON.parse(localStorage.getItem('slb:rivals:'+key))}catch{}
+    const wins=t=>Number.isSafeInteger(scores?.[t.id])?scores[t.id]:0
+    notes.push(rivalry(home.id)?.trophy)
+    if(wins(away)+wins(home)>0)notes.push('Exhibitions · '+away.id+' '+wins(away)+' – '+wins(home)+' '+home.id)
+  }
+  if([home.id,away.id].includes(last?.winner)&&Number.isSafeInteger(last.margin)&&last.margin>0)
+    notes.push('Last game · '+last.winner+' won by '+last.margin)
+  if(!notes.length)notes.push(home.city+' · '+(heritage[home.id]?.slogan??home.stadium))
+  return `<div class="slb-pair" style="--visitor:${away.primary};--host:${home.primary}">
+    ${wordmark(away)}<b>AT</b>${wordmark(home)}<span>${notes.join(' &nbsp; / &nbsp; ')}</span></div>`
+}
+export function openingGraphic(event,network=ident(),game){
   return `<div class="slb-open">
-    <div class="slb-ident">${network}<strong>${event}</strong></div>
+    <div class="slb-ident">${network}<strong>${event}</strong>${matchupStrip(game)}</div>
   </div>
   <div class="slb-corner">${network}<em>${event}</em></div>`
 }

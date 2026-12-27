@@ -3,7 +3,7 @@ import '@fontsource/barlow-condensed/900-italic.css'
 import '@fontsource/barlow/600.css'
 import {teams} from '../src/data/teams.js'
 import {player} from '../src/player.js'
-import {hasMotion} from '../src/meshy-motion.js'
+import {motionSource} from '../src/baseball-mocap.js'
 import {throwPhase} from '../src/player-motion.js'
 import {throwSetup,gatherTime,throwRelease} from '../src/fielding.js'
 import {motionDeck} from '../src/capture-rig.js'
@@ -103,6 +103,11 @@ rate.onclick=()=>{
 }
 const takes=$('#takes')
 const selectTake=btn=>{
+  const modeFor={pitch:2,swing:3,run:4,idle:5}
+  if(btn.dataset.take in modeFor){
+    buttons[modeFor[btn.dataset.take]].click()
+    return
+  }
   if(btn.dataset.view)angle=Number(btn.dataset.view)
   throwRange=Number(btn.dataset.distance)||0
   if(throwRange&&!fielder){
@@ -117,11 +122,12 @@ const selectTake=btn=>{
   if(!throwRange)deck.play(btn.dataset.take??'fit')
   $('#transport').hidden=!throwRange
   if(throwRange){
-    cursor=0;speed=.5;period=gatherTime+1.86*throwSetup(throwRange,person.arm??70)+1.46
-    rate.textContent='½ speed';pause(false)
+    angle=person.throws==='L'?1.15:-1.15
+    cursor=0;speed=.25;period=gatherTime+1.86*throwSetup(throwRange,person.arm??70)+1.46
+    rate.textContent='¼ speed';pause(false)
     $('#impact').hidden=false;$('#impact').textContent='Release'
     clock.setAttribute('aria-label','Throw timeline')
-    $('#role').textContent=(hasMotion('throw')?'Meshy · ':'')+btn.textContent
+    $('#role').textContent=motionSource('Throw')+' · '+btn.textContent
   }else $('#role').textContent='Motion lab · In-place captures'
   for(const choice of takes.querySelectorAll('button'))choice.setAttribute('aria-pressed',String(choice===btn))
 }
@@ -156,7 +162,7 @@ buttons.forEach((btn,i)=>btn.onclick=()=>{
   $('#transport').hidden=i<3||i>=5
   $('#role').textContent=i===6?'Motion lab · In-place captures':i===5?'Batting stance':i===4?'Base running':i===3?'Batting practice':person===team.roster[9]?'Starting pitcher':'Player studio'
   $('#gait').hidden=i!==4
-  if(i===3&&hasMotion('swing'))$('#role').textContent='Meshy · Batting practice'
+  if(i>=2&&i<=5)$('#role').textContent=motionSource(['Pitch_Windup','Swing','Run','Idle_Stance'][i-2])+' · '+$('#role').textContent
   $('#impact').textContent='Contact'
   $('#impact').hidden=i!==3
   $('#finish').hidden=i!==3
@@ -182,9 +188,15 @@ function frame(now){
     actor.pose(cursor,{live:true,distance:throwRange,
       transfer:cursor<=gatherTime?T.MathUtils.smoothstep(cursor,0,gatherTime):0,
       throwing})
-    fieldBall.visible=cursor<gatherTime+setup*1.12
+    fieldBall.visible=cursor<gatherTime+setup+.31
     fieldBall.position.copy(actor.ballPosition())
-    if(throwing>1)fieldBall.position.set((person.throws==='L'?-1:1)*throwRelease[0],throwRelease[1],throwRelease[2]+(cursor-gatherTime-setup)*31)
+    if(throwing>1){
+      // Keep the release frame visible in the studio as the ball accelerates
+      // away from the fingers. Game throws use the live trajectory.
+      const dt=cursor-gatherTime-setup
+      const travel=dt*(5+19*T.MathUtils.smoothstep(dt,0,.21))
+      fieldBall.position.set((person.throws==='L'?-1:1)*throwRelease[0],throwRelease[1]+.12*travel-4.9*dt*dt,throwRelease[2]+travel)
+    }
   }else if(mode===6){
     actor.pose(t,{capturePose:deck.update(Math.min(.09,t-(last??t))),emotion:.65})
   }else if(mode===4){

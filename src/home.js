@@ -11,8 +11,10 @@ import {weeklyMatch} from './network.js'
 import {previewOdds} from './matchup.js'
 import {career,rank} from './showcase.js'
 import './home.css'
+import {lastMatch} from './menu-library.js'
 
 const v=(...p)=>new Vector3(...p)
+let lastMode=''
 const modes=[
   ['play-now','Play Now','play','Pick your clubs, uniforms and game length.'],
   ['season','Franchise','trophy','Build a roster and take it through the postseason.'],
@@ -23,7 +25,7 @@ const modes=[
   ['settings','Rosters','swap','Edit players, equipment and walk-up music.'],
   ['multiplayer','Online Play','ball','Find an opponent, compete for Elo or host a private game.'],
   ['highlights','Replay Library','replay','Watch your last 12 exported clips on this device.'],
-  ['tour-1','Stadium Explorer','pin','Tour all 50 ballparks at your own pace.'],
+  ['tour-1','Stadium Explorer','pin','Tour 50 modern ballparks and six historic parks.'],
   ['options','Settings','settings','Adjust graphics, commentary and controls.']
 ]
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.hasAttribute('data-quiet')
@@ -54,7 +56,11 @@ export function ticker(opts){
 export function launchMenu(ui,view,opts,saves,first,tools){
   const start=performance.now()*.001
   let lift=0,club,roster,slugger,batSide
-  const list=modes.slice()
+  const pinKey='slb:pinned-modes',recent=lastMatch()?.opts
+  let pinned=[]
+  try{pinned=[...new Set(JSON.parse(localStorage.getItem(pinKey)))].filter(k=>modes.some(([id])=>id===k)).slice(0,3)}catch{}
+  const priority=k=>pinned.includes(k)?pinned.indexOf(k):3
+  const list=modes.slice().sort(([a],[b])=>priority(a)-priority(b))
   if(saves.length){
     const g=saves[0]
     list.unshift(['continue','Continue','replay',g.teams[0].id+' '+g.runs[0]+' – '+g.runs[1]+' '+g.teams[1].id+'  ·  '+g.label])
@@ -68,7 +74,7 @@ export function launchMenu(ui,view,opts,saves,first,tools){
   const pool=teams.map((_,i)=>teams[(seed+17*i)%teams.length])
     .filter(t=>t.id!==weekly[1].id&&t.id!==opts.home.id)
   const features=[weekly,[opts.away,opts.home],...pool.slice(0,8).map(h=>[teams[(h.index+13)%teams.length],h])]
-  let title=first,selected=0,feature=2,actor,role
+  let title=first,selected=Math.max(0,list.findIndex(([key])=>key===lastMode)),feature=2,actor,role
   const stages=[0,1,4,5]
   function host(i){
     feature=i
@@ -89,8 +95,15 @@ export function launchMenu(ui,view,opts,saves,first,tools){
       b.setAttribute('aria-current',i===selected)
     })
     const [key,,,hint]=list[selected]
+    lastMode=key
+    ui.querySelector('.home-count').textContent=String(selected+1).padStart(2,'0')+' / '+list.length
     ui.querySelector('.home-hint').textContent=hint
-    if(focus)buttons[selected].focus({preventScroll:true})
+    const pin=ui.querySelector('[data-pin-mode]')
+    pin.disabled=key==='continue'
+    pin.textContent=pinned.includes(key)?'★ Unpin':'☆ Pin'
+    pin.setAttribute('aria-pressed',String(pinned.includes(key)))
+    pin.title=(pinned.includes(key)?'Unpin ':'Pin ')+list[selected][1]+' · Up to three favorites'
+    if(focus)buttons[selected].focus()
     const next=['season','training','leaders'].includes(key)?'pitch':key==='settings'?'guest':'bat'
     if(role!==next){
       if(actor)dispose(actor.root)
@@ -111,14 +124,14 @@ export function launchMenu(ui,view,opts,saves,first,tools){
   function hub(){
     title=false
     ui.innerHTML=`<div class="league-home">
-      <header>${brand}<div class="toolbar"><button class="home-profile" data-action="club-guide" data-guide-club="${clubProfile.id}" aria-label="Club guide · ${profile}">${logo(clubProfile)}<span>${profile}</span></button><button class="weekly-button" data-action="weekly">SLB Weekly</button>${tools()}</div></header>
+      <header>${brand}<div class="toolbar"><button data-action="find" aria-label="Quick find" title="Find a mode, club or stadium (/)" class="home-find">${icon('search')}<span>Find</span><kbd>/</kbd></button><button class="home-profile" data-action="club-guide" data-guide-club="${clubProfile.id}" aria-label="Club guide · ${profile}">${logo(clubProfile)}<span>${profile}</span></button><button class="weekly-button" data-action="weekly">SLB Weekly</button>${tools()}</div></header>
       <div class="home-body">
-        <div class="home-nav"><div class="home-eyebrow">Main menu</div>
-        <nav class="game-list" aria-label="Game modes">${list.map(([a,name,glyph])=>`<button data-action="${a}">${icon(glyph)}<span>${name}</span>${icon('next')}</button>`).join('')}</nav>
-        <div class="home-hint"></div></div>
-        <div class="home-star"></div>
+        <div class="home-nav"><div class="home-eyebrow">Main menu <span class="home-count"></span></div>
+        <nav class="game-list" aria-label="Game modes">${list.map(([a,name,glyph])=>`<button data-action="${a}">${icon(glyph)}<span>${pinned.includes(a)?'★ ':''}${name}</span>${icon('next')}</button>`).join('')}</nav>
+        <div class="home-shortcuts"><button data-pin-mode></button>${recent?'<button data-action="last-match">Replay '+recent.away.id+' at '+recent.home.id+'</button>':''}</div><div class="home-hint"></div></div>
+        <aside class="home-host"></aside><div class="home-star"></div>
       </div>
-      <footer><div class="home-help"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select</div>
+      <footer><div class="home-help"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select <kbd>P</kbd> Pin</div>
       <div class="featured-controls"><button data-cycle="-1" aria-label="Previous featured matchup">${icon('prev')}</button>
         <button class="home-match" data-action="featured"></button>
         <button data-cycle="1" aria-label="Next featured matchup">${icon('next')}</button></div></footer>
@@ -126,10 +139,24 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     </div>`
     for(const [i,b] of ui.querySelectorAll('.game-list button').entries()){
       b.onpointerenter=e=>{if(e.pointerType==='mouse')pick(i)}
+      b.oncontextmenu=e=>{e.preventDefault();pick(i);ui.querySelector('[data-pin-mode]').click()}
       b.onfocus=()=>pick(i)
     }
+    ui.querySelector('[data-pin-mode]').onclick=()=>{
+      const key=list[selected][0]
+      if(pinned.includes(key))pinned=pinned.filter(k=>k!==key)
+      else if(pinned.length<3)pinned.push(key)
+      else {ui.querySelector('[data-pin-mode]').textContent='3 pinned · Unpin one';return}
+      try{localStorage.setItem(pinKey,JSON.stringify(pinned))}catch{}
+      list.splice(saves.length?1:0,modes.length,...modes.slice().sort(([a],[b])=>priority(a)-priority(b)))
+      selected=list.findIndex(([k])=>k===key)
+      hub()
+      ui.querySelector('[data-pin-mode]').focus({preventScroll:true})
+    }
     for(const b of ui.querySelectorAll('[data-cycle]'))b.onclick=()=>cycle(+b.dataset.cycle)
+    role=null
     showMatch(feature)
+    if(!first)ui.querySelector('.game-list .current')?.focus({preventScroll:true})
   }
   let manualUntil=0
   function cycle(delta){
@@ -141,6 +168,10 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     pick(selected)
     const [a,h]=features[i]
     const pair=[{...a,roster:rosterFor(a)},{...h,roster}]
+    const location=ui.querySelector('.home-host')
+    location.style.setProperty('--club',h.primary)
+    location.innerHTML=`<div><small>${h.city} · ${h.id}</small><b>${h.stadium}</b></div>
+      <button data-action="spotlight" data-park="${h.id}" aria-label="Tour ${h.stadium}">${icon('pin')} Tour park</button>`
     ui.querySelector('.home-match').innerHTML=`<small>${i===0?'Game of the Week':i===1?'Your matchup':'Featured matchup'}<br>${h.stadium}</small>${logo(a)} ${previewOdds(pair)} ${logo(h)}`
   }
   if(title){
@@ -157,25 +188,27 @@ export function launchMenu(ui,view,opts,saves,first,tools){
       return parkCamera(view.park.userData.tour,stages[Math.floor(t/6)%stages.length],t,aspect)
     }
     const target=ui.querySelector('.featured-controls')
-    if(target&&performance.now()>manualUntil&&!target.matches(':hover,:focus-within')&&!document.querySelector('dialog[open]')&&feature!==index)showMatch(index)
+    if(target&&performance.now()>manualUntil&&!target.matches(':hover,:focus-within')&&!ui.querySelector('.home-host:is(:hover,:focus-within)')&&!document.querySelector('dialog[open]')&&feature!==index)showMatch(index)
     if(!actor.root.visible)return parkCamera(view.park.userData.tour,1,t,aspect)
     const yaw=.13*Math.sin(t*.17)+.08*(selected-3)
     const right=v(Math.cos(yaw),0,Math.sin(yaw)),forward=v(Math.sin(yaw),0,-Math.cos(yaw))
     const eye=v(-4,1.27+lift,-4),focus=eye.clone().add(forward)
     const narrow=aspect<1.04
-    const height=narrow?1.97:1.63
-    actor.root.position.copy(eye).addScaledVector(forward,3).addScaledVector(right,aspect*height*(narrow?.355:.19))
+    const height=narrow?2.22:1.91
+    actor.root.position.copy(eye).addScaledVector(forward,3).addScaledVector(right,aspect*height*(narrow?.25:.16))
     actor.root.position.y=0
     actor.root.rotation.y=-yaw-(narrow?.15:.25)+(role==='bat'?-batSide*.14:role==='pitch'?-.22:-.12)+.056*Math.sin(t*.75)
     actor.pose(t,role==='pitch'?{wind:.22+.09*Math.sin(t*.85)}:{showcase:true,load:.22+.12*Math.sin(t*1.33),emotion:.15})
     return [eye,focus,2*Math.atan(height/6)*180/Math.PI]
   }
   return {
+    modes:list,
     get title(){return title},
     get feature(){return features[feature]},
     enter:hub,
     cycle,
     move(delta){pick(selected+delta,true)},
+    pin(){ui.querySelector('[data-pin-mode]')?.click()},
     select(){if(title)hub();else ui.querySelector('.game-list .current').click()},
     close(){view.tourShot=null;if(actor)dispose(actor.root)}
   }

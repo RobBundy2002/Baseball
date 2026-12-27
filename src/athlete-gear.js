@@ -94,68 +94,6 @@ export function cleat(shoe,mesh,upper,ink,white,trim,detail=true){
   finish().name='Laced cleat'
 }
 
-export function capStitching(hat,mesh,cap,trim,ink,helmet=false){
-  const {add,cord,finish}=trimBatch(hat,mesh)
-  const thread='#'+new T.Color(cap).lerp(new T.Color('#95acbf'),.081).getHexString()
-  if(helmet){
-    // Recessed ear vent, a raised impact ridge and the line of the liner.
-    const dark='#080e19'
-    for(const side of [-1,1]){
-      const at=(x,y,z)=>[x*side,y,z]
-      const rim=new T.TorusGeometry(.020,.0033,8,32).rotateY(PI/2).translate(...at(.142,-.012,.017))
-      add(rim,thread)
-      add(new T.CylinderGeometry(.019,.019,.002,32).rotateZ(PI/2).translate(...at(.142,-.012,.017)),dark)
-      for(let j=-1;j<=1;j++)add(new T.SphereGeometry(.0038,10,6).translate(...at(.141,-.01+.009*j,.017)),ink)
-      cord(thread,.0028,at(.113,.036,-.088),at(.132,.048,-.045),at(.14,.048,.012),at(.119,.048,.08))
-      cord(cap,.0042,at(.086,.153,.073),at(.079,.169,.036),at(.066,.182,-.014),at(.056,.17,-.079),at(.063,.139,-.118))
-      for(const sign of [-1,1]){
-        add(new T.SphereGeometry(1,18,10).scale(.0065,.0035,.024)
-          .rotateX(.34*sign).rotateZ(-side*.56).translate(...at(.063,.178,sign*.048)),dark)
-      }
-      cord(ink,.0025,at(.119,.037,-.074),at(.094,.036,-.113),at(.051,.036,-.147),at(0,.036,-.157))
-    }
-  }else for(let j=0;j<6;j++){
-    const a=j*PI/3
-    cord(thread,.0013,...[[.128,.044,.158],[.125,.108,.155],[.112,.149,.132],
-      [.079,.176,.096],[.043,.191,.05],[0,.195,0]].map(([w,y,d])=>[sin(a)*w,y,cos(a)*d]))
-    const b=a+PI/6
-    add(new T.TorusGeometry(.0046,.0015,5,12).rotateX(-.54).rotateY(b)
-      .translate(.116*sin(b),.141,.138*cos(b)),thread)
-  }
-  // A continuous curved brim joins the dome along an elliptical arc.
-  // The underside and top have opposite winding so both faces are visible.
-  const path=(u,v)=>{
-    const x=u*.12
-    const z0=.151*Math.sqrt(1-(x/(helmet?.137:.127))**2)
-    const z1=.245-.102*u*u-.028*u**8
-    return [x,.043-.004*u*u-(.014+.015*u*u)*v,z0+(z1-z0)*v]
-  }
-  for(const side of [-1,1]){
-    const pos=[],uv=[],idx=[]
-    for(let j=0;j<=8;j++)for(let i=0;i<=48;i++){
-      const [x,y,z]=path(i/24-1,j/8)
-      pos.push(x,y+.004*side,z)
-      uv.push(i/48,j/8)
-      const k=j*49+i
-      if(i&&j){
-        if(side>0)idx.push(k-50,k-1,k-49,k-1,k,k-49)
-        else idx.push(k-50,k-49,k-1,k-1,k-49,k)
-      }
-    }
-    const panel=new T.BufferGeometry()
-    panel.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-    panel.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    panel.setIndex(idx);panel.computeVertexNormals()
-    add(panel,side>0?trim:ink)
-    cord(trim,.0042,path(side,0),path(side,1))
-  }
-  const edge=v=>Array.from({length:33},(_,i)=>path(i/16-1,v))
-  cord(trim,.004,...edge(1))
-  if(!helmet)for(const v of [.81,.9])cord('#efb399',.00058,...edge(v).map(([x,y,z])=>[x,y+.004,z]))
-  const panel=finish()
-  if(helmet)panel.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.36})
-}
-
 export function leatherwork(pocket,web,thumb,mesh,leather,laces){
   const dark='#'+new T.Color(leather).multiplyScalar(.45).getHexString()
   const edge='#'+new T.Color(leather).lerp(new T.Color(laces),.19).getHexString()

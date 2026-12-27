@@ -12,6 +12,7 @@ const privateRoster = {
     const {base, server: {host}} = server.config
     const files = new Map([
       [base + 'local-roster.json', 'roster.json'],
+      [base + 'local-baseball.glb', 'baseball-motion.glb'],
       [base + 'local-motion.json', 'motion.json'],
       [base + 'local-models.json', 'models.json'],
       [base + 'local-fits.json', 'fits.json'],

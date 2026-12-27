@@ -21,7 +21,7 @@ export function starter(view,g,i){
   if(i<2)return view.fielders[i]
   const key='finish|homeGlove'+i
   if(!view.models.has(key)){
-    const actor=player(g.defense,true,'glove',g.defender(i),true)
+    const actor=player(g.defense,true,'glove',g.defender(i),true,i)
     view.models.set(key,actor);view.crew.add(actor.root)
   }
   return view.models.get(key)
