@@ -126,7 +126,9 @@ function bracket(s){
   log(s,stages[index]+' field set',pairs.length*2+' clubs remain. First to '+needed[index]+' wins advances.')
 }
 const rotation=[9,13,14]
-export const hallThreshold=530
+export const hallThreshold=300
+export const hallYears=5
+export const hallRequired=75
 export function cardFor(s,club){
   return s.cards?.[club]??{batting:range(9),pitching:rotation.slice()}
 }
@@ -215,19 +217,43 @@ export function milestones(s,id){
   return events.sort((a,b)=>a.year-b.year)
 }
 export function ballot(s){
-  return s.people.filter(p=>p.retired&&!s.hall.includes(p.uid)&&s.year-p.retired<=5&&rating(s.career[p.uid]||{})>=300)
-    .map(p=>({p,points:rating(s.career[p.uid]),vote:!!s.hallVotes?.[p.uid]}))
+  return s.people.filter(p=>p.retired&&p.retired<s.year&&!s.hall.includes(p.uid)&&s.year-p.retired<=hallYears&&rating(s.career[p.uid]||{})>=hallThreshold)
+    .map(p=>({p,points:rating(s.career[p.uid]),vote:!!s.hallVotes?.[p.uid],attempt:s.year-p.retired}))
     .sort((a,b)=>b.points-a.points)
 }
 function election(s,report){
-  report.ballot=ballot(s).map(({p,points,vote})=>{
-    // The league commissioner has a ten-point voting bloc. The remaining
-    // electors weigh production, annual awards and time on the ballot.
-    const awards=s.history.reduce((n,h)=>n+h.awards.filter(([,id])=>id===p.uid).length,0)
-    const share=Math.min(100,Math.min(68,Math.floor(42*points/hallThreshold)+Math.min(6,awards*2)+(s.year-p.retired)*2)+(vote?17:0))
-    return [p.uid,share,vote]
+  // Compare a player's best years with peers at the same position group.
+  const honors=new Map(),topSeasons=new Map()
+  for(const year of s.history){
+    for(const [,id] of year.awards)honors.set(id,(honors.get(id)||0)+1)
+    const hitters=[],arms=[]
+    for(const [id,,line] of year.lines){
+      const pool=s.people[id].pos===9?arms:hitters
+      pool.push([id,rating(line)])
+    }
+    for(const pool of [hitters,arms]){
+      pool.sort((a,b)=>b[1]-a[1])
+      for(const [id,score] of pool.slice(0,Math.ceil(pool.length/10))){
+        if(score>0)topSeasons.set(id,(topSeasons.get(id)||0)+1)
+      }
+    }
+  }
+  report.ballot=ballot(s).map(({p,points,vote,attempt})=>{
+    // An independent stream keeps election results reproducible without
+    // changing the league schedule, draft or future game simulations.
+    const rng={seed:s.seed^Math.imul(p.uid+1,2654435761)^s.year}
+    const career=Math.min(1,points/(p.pos===9?1500:2200))
+    const peak=Math.min(1,(topSeasons.get(p.uid)||0)/5)
+    const recognition=Math.min(.14,(honors.get(p.uid)||0)*.05)+(attempt-1)*.012
+    let committee=0
+    for(let i=0;i<99;i++){
+      const weight=.58+rand(rng)*.36
+      const support=career*weight+peak*(1-weight)+recognition
+      if(rand(rng)<Math.min(.97,support))committee++
+    }
+    return [p.uid,committee+Number(vote),vote,committee]
   })
-  for(const [id,share] of report.ballot)if(share>=75&&!s.hall.includes(id)){s.hall.push(id);s.people[id].inducted=s.year}
+  for(const [id,share] of report.ballot)if(share>=hallRequired&&!s.hall.includes(id)){s.hall.push(id);s.people[id].inducted=s.year}
   s.hallVotes={}
 }
 // The other games start with the same random stream advanceDay uses when

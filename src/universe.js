@@ -4,11 +4,12 @@ import {logo,icon} from './art.js'
 import {teams} from './data/teams.js'
 import {heritage} from './data/heritage.js'
 import {innings} from './franchise-stats.js'
-import {ballot,milestones,leagueTicker,nextArm,depth,uniqueNames,assessTrade,trade,editCard,isReserve,cardFor,hallThreshold,createWorld,updateRotation,syncLocalStarters,advanceDay,range,fixtures,rank,stats,role,value,nextYear,swap,lineup,runMatch,rating,seeds} from './universe-engine.js'
+import {ballot,milestones,leagueTicker,nextArm,depth,uniqueNames,assessTrade,trade,editCard,isReserve,cardFor,hallThreshold,hallYears,hallRequired,createWorld,updateRotation,syncLocalStarters,advanceDay,range,fixtures,rank,stats,role,value,nextYear,swap,lineup,runMatch,rating,seeds} from './universe-engine.js'
 import {affiliate,levels,locations,stages,groups,division,divisions,conferences,dateLabel,occasions,calendar} from './universe-data.js'
 import {civicData} from './universe-city.js'
-import {loadSlot,saveSlot} from './universe-save.js'
+import {loadSlot,saveSlot,deleteSlot,usedSlots} from './universe-save.js'
 
+const leagueSlots=range(10).map(i=>i+1)
 const modes=['Today','My players','Standings','Schedule','Leaders','Cities','Farm system','Postseason','All-Stars','Front office','History']
 const escape=v=>String(v).replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';')
 const button=(key,label,cls='')=>`<button type="button" data-u="${key}" class="${cls}">${label}</button>`
@@ -162,7 +163,7 @@ export async function universe(ui,{exit,tour,play}){
     const last=s.boxes.flatMap(slate=>slate.filter(g=>[g.a,g.b].includes(i))).slice(-5).reverse()
     const map=pickCity+`<div class="u-columns u-map">${panel('United States',`<div class="u-mapfield">${locations.map(([x,y],j)=>`<button data-u="map ${j}" style="left:${x}%;top:${y}%;--color:${teams[j].primary}" class="${j===i?'picked':''}" title="${teams[j].state} · ${affiliate(j,cityLevel).city}">${teams[j].id}</button>`).join('')}</div><p>Choose a state to follow its season. Alaska and Hawaii appear in the inset.</p>`)}
       <article class="u-card tall" style="--team:${t.primary}">${logo(t)}<div><small>${divisions[q]} · #${c.place} · ${c.record}</small><h2>${t.city}</h2><strong>${t.nickname}</strong><p>${t.stadium}</p><p>${c.season} · ${s.year}</p></div>
-      <div class="u-tools">${button('tour 13',c.parade?'Victory parade':'Visit downtown','u-primary') }${button('tour 14','Fly to the park') }${cityLevel?'':button('tour 17','Monuments') }${button('tour 0','Ballpark')}</div></article></div>`
+      <div class="u-tools">${button('tour 13',c.parade?'Victory parade':'Visit downtown','u-primary') }${button('tour 14','Fly to the park') }${cityLevel?'':button('tour 17','Founders')+(c.retired.length?button('monument '+c.retired.at(-1).uid,'Monuments'):'') }${button('tour 0','Ballpark')}</div></article></div>`
     if(cityLevel){
       const games=s.minor.slice(-6).reverse().map(day=>day.find(g=>g[0]===i||g[1]===i))
       return map+`<div class="u-columns">${panel(levels[cityLevel]+' · '+t.nickname,
@@ -345,18 +346,18 @@ export async function universe(ui,{exit,tour,play}){
     const contenders=Object.keys(s.career).map(Number).filter(id=>person(id).level>=0&&points(id)>0)
       .sort((a,b)=>points(b)-points(a)).slice(0,10)
     if(showContenders)return panel('Hall of Fame watch',
-      '<p>Active career leaders · '+hallThreshold+' points needed at retirement. Choose a name to see the player’s career.</p>'+
+      '<p>Active career leaders · '+hallThreshold+' points to qualify for a ballot after retirement. Choose a name to see the player’s career.</p>'+
       (contenders.length?table('Rank|Player|Club|Points|Needed|Career',contenders.map((id,i)=>
         [i+1,player(id),club(person(id).club),points(id).toFixed(1),points(id)>=hallThreshold?'On track':Math.ceil(hallThreshold-points(id)),lineText(stats(s,id,'career'))])):
         '<p>No points recorded yet. Simulate the first game to start the watch list.</p>'),
       button('contenders','Back to Hall of Fame','u-primary'))
-    return panel('Hall of Fame','<p>Every candidate is decided by the annual vote. Players need 75% of votes to enter. '+hallThreshold+' career points makes a player eligible.</p>'+
-      (s.hall.length?table('Inductee|Final club|Retired|Points|Career|Ceremony',s.hall.slice().reverse().map(id=>
-        [player(id),club(person(id).club),person(id).retired,points(id).toFixed(1),lineText(stats(s,id,'career')),button('induct '+id,'Watch induction')])):'<p>No inductees yet.</p>'),
+    return panel('Hall of Fame','<p>Election takes '+hallRequired+' of 100 votes. The 99 simulated voters weigh career production, standout seasons and awards. Your vote is optional and counts once.</p>'+
+      (s.hall.length?table('Inductee|Final club|Class|Points|Career|Monument|Ceremony',s.hall.slice().reverse().map(id=>
+        [player(id),club(person(id).club),person(id).inducted??person(id).retired,points(id).toFixed(1),lineText(stats(s,id,'career')),button('monument '+id,'View monument'),button('induct '+id,'Watch induction')])):'<p>No inductees yet.</p>'),
       button('contenders','Hall of Fame watch','u-primary'))+
-      panel('Annual ballot · '+s.year,'<p>Retirees with 180+ points stay on the ballot for up to five years. Your vote adds seventeen percentage points. Elections run when you advance the season.</p>'+
-        (eligible.length?table('Candidate|Career points|Last club|Vote',eligible.map(({p,points,vote})=>[player(p.uid),points.toFixed(1),club(p.club),button('ballot '+p.uid,vote?'✓ Voted':'Vote',vote?'active':'')])):'<p>No eligible retirees yet.</p>'))+
-      (h?.ballot?.length?panel(h.year+' voting results',table('Candidate|Share|Result',h.ballot.map(([id,pct])=>[player(id),pct+'%',pct>=75?'Elected':'Below threshold']))):'')+
+      panel('Annual ballot · '+s.year,'<p>Retirees with '+hallThreshold+' career points get up to '+hallYears+' annual ballots, starting the season after retirement. Voting closes when you advance the season.</p>'+
+        (eligible.length?table('Candidate|Career points|Last club|Ballot|Your vote',eligible.map(({p,points,vote,attempt})=>[player(p.uid),points.toFixed(1),club(p.club),attempt+' of '+hallYears,button('ballot '+p.uid,vote?'✓ Voted':'Vote',vote?'active':'')])):'<p>No eligible retirees yet.</p>'))+
+      (h?.ballot?.length?panel(h.year+' voting results',table('Candidate|Committee|Your vote|Total|Result',h.ballot.map(([id,pct,voted,committee])=>[player(id),committee==null?'—':committee+' / 99',voted?'Yes':'—',pct+'%',pct>=hallRequired?'Elected':'Below threshold']))):'')+
       panel('League records',table('Record|Player|Total|Year',Object.entries(s.records).map(([title,v])=>[title,player(v.id),v.amount,v.year])))+
       (h?panel('Yearbook · '+h.year,club(h.winner,teams[h.winner].nickname+' · Champions')+table('Award|Winner',h.awards.map(([title,id])=>[title,player(id)]))+
         series(h.rounds)+table('Retirements|Last club',h.retired.map(id=>[player(id),club(person(id).club)])),
@@ -398,9 +399,9 @@ export async function universe(ui,{exit,tour,play}){
       (s?.day<100?button('sim '+(100-s.day),'To playoffs'):'')+button('sim 130','To champion')
     root.innerHTML=`<div class="u-shell"><div class="u-mast">${button('exit',icon('prev')+' Menu')}
       <h1>League <i>Universe</i></h1><span class="u-save">${busy?'Saving…':error?'Unsaved':'Local save'}</span>
-      ${select('Save slot',range(10).map(i=>[i+1,'League '+(i+1)]),slot)}${button('newLeague','New league')}${s?button('deleteLeague','Delete league','u-danger'):''}</div>
+      ${select('Save slot',leagueSlots.map(n=>[n,'League '+n]),slot)}${button('newLeague','New league')}${s?button('deleteLeague','Delete league','u-danger'):''}</div>
       ${error?'<p class="u-error" role="alert">'+escape(error)+'</p>':''}
-      ${!s?`<article class="u-welcome"><small>Commissioner mode · Local league ${slot}</small><h2>All 50 states.<br>Your season.</h2><p>Start with the current rosters. Custom players stay on their teams and appear under My players. Pick a club to follow or oversee everyone.</p><div class="u-tools">${teamPick()}${button('create','Create league','u-primary')}</div></article>`:
+      ${!s?`<article class="u-welcome">${notice?'<p role="status">'+notice+'</p>':''}<small>Commissioner mode · Local league ${slot}</small><h2>All 50 states.<br>Your season.</h2><p>Start with the current rosters. Custom players stay on their teams and appear under My players. Pick a club to follow or oversee everyone.</p><div class="u-tools">${teamPick()}${button('create','Create league','u-primary')}</div></article>`:
       `<nav>${modes.map((m,i)=>button('tab '+i,m,m===tab?'active':'')).join('')}</nav>
       <div class="u-desk"><div><small>${stamp(s)}</small><strong>${dateLabel(s.year,Math.min(s.day,s.winner!=null?s.day-1:s.day))}, ${s.year}</strong></div><div class="u-tools">${simulation}</div></div>
       <div class="u-report" aria-live="polite">${notice}</div>
@@ -421,7 +422,7 @@ export async function universe(ui,{exit,tour,play}){
   }
   function get(name){return root.querySelector('[data-filter="'+name+'"]')?.value}
   async function load(n){
-    clearOffer();office=0;moveId=moveTo=null
+    clearOffer();office=0;moveId=moveTo=null;showContenders=false;pending=false
     busy=true
     root.innerHTML='<div class="u-shell"><h2>Opening league…</h2></div>'
     try{
@@ -466,7 +467,7 @@ export async function universe(ui,{exit,tour,play}){
   root.onchange=async e=>{
     if(busy)return
     const name=e.target.dataset.filter,v=e.target.value
-    if(name==='Save slot'){slot=+v;return load(slot)}
+    if(name==='Save slot'){notice='';return load(+v)}
     pending=false
     if(name==='Facing'){hand=v;render();return}
     if(name.startsWith('Pen ')){
@@ -516,22 +517,44 @@ export async function universe(ui,{exit,tour,play}){
     notice=''
     if(cmd==='exit')return exit()
     if(cmd==='create'||cmd==='newLeague'){
-      if(cmd==='newLeague'){
-        const open=await Promise.all(range(10).map(i=>loadSlot(i+1)))
-        const available=open.findIndex((v,i)=>i+1>slot&&!v)
-        if(available<0){notice='All ten league slots are in use. Delete a league to create another.';render();return}
-        slot=available+1
-      }
-      current=createWorld();current.favorite=clubId;return commit(true)
+      busy=true
+      try{
+        await saving
+        const used=await usedSlots()
+        const target=cmd==='create'||!used.has(slot)?slot:leagueSlots.find(n=>!used.has(n))
+        if(!target){
+          notice='All ten league slots are in use. Delete a league to create another.'
+          busy=false;return render(true)
+        }
+        if(used.has(target))throw Error('This slot is already in use. Reopen it to load the saved league.')
+        const world=createWorld()
+        world.favorite=clubId
+        await saveSlot(target,world)
+        notice='League '+target+' created.'
+        return load(target)
+      }catch(e){error=e.message;busy=false;return render(true)}
     }
-    if(cmd==='deleteLeague'){root.querySelector('.u-report').innerHTML='Delete League '+slot+' from this browser? '+button('confirmDelete','Delete league','u-danger')+button('cancelDelete','Cancel');return}
+    if(cmd==='deleteLeague'){root.querySelector('.u-report').innerHTML='Delete League '+slot+' and all its seasons from this browser? '+button('confirmDelete','Delete league','u-danger')+button('cancelDelete','Cancel');return}
     if(cmd==='cancelDelete'){render();return}
-    if(cmd==='confirmDelete'){await deleteSlot(slot);current=await loadSlot(slot);notice='League '+slot+' deleted.';return render(true)}
+    if(cmd==='confirmDelete'){
+      busy=true
+      try{
+        await saving
+        await deleteSlot(slot,s.revision)
+        notice='League '+slot+' deleted.'
+        return await load(slot)
+      }catch(e){error=e.message;busy=false;return render(true)}
+    }
     if(cmd==='tab'){showContenders=false;clearOffer();tab=modes[a];gameday=null;gameId=0}
     if(cmd==='ballot'){
       const votes=s.hallVotes??={}
       votes[a]=!votes[a]
       return commit()
+    }
+    if(cmd==='monument'&&s.hall.includes(a)){
+      const team=person(a).club
+      const monument=civicData(s,team).retired.slice().reverse().findIndex(p=>p.uid===a)
+      return tour(teams[team],{monument},i=>civicData(s,i))
     }
     if(cmd==='induct'&&s.hall.includes(a)){
       const honoree=person(a)

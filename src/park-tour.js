@@ -20,6 +20,7 @@ import {foulTerritory} from './ground.js'
 import './park-tour.css'
 
 const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam','Rooftop','Cookout','Upper deck','Fans','Concourse','Expansion','The Lawn','Garden walk']
+const monumentAngle=angles.length
 const viewGroups=[
   ['Ballpark',[0,1,5,7,12,10,26]],
   ['Field level',[2,3,4,8]],
@@ -202,6 +203,11 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
       return [vector([14,33,13]),vector([0,0,-19]),Math.max(65,Math.min(86,75/aspect))]
     if(angle===5&&canopyTravel(club)&&view.park.userData.preview?.weather==='storm')
       return [vector([101,169,143]),vector([0,25,-51]),Math.max(59,Math.min(86,80/aspect))]
+    if(angle>=monumentAngle){
+      const {x,z}=view.park.userData.focusMonument(angle-monumentAngle)
+      const slide=reduced?0:Math.sin(t*.32)
+      return [vector([x+.92*slide,2.1,z+7.8]),vector([x,2.12,z]),Math.max(43,Math.min(85,35/aspect))]
+    }
     if(!walking())return parkCamera(view.park.userData.tour,angle,reduced?0:t,aspect)
     const now=performance.now(),dt=Math.min(.07,(now-last)/1000);last=now
     const axis=(a,b)=>Number(pressed.has(a))-Number(pressed.has(b))
@@ -282,6 +288,14 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
       club={...club,universeCity:city(club.index)}
       root.querySelector('[name=season]').value=club.universeCity.season.toLowerCase()
     }
+    const members=club.universeCity?.retired?.slice().reverse()??[]
+    if(members.length){
+      const group=document.createElement('optgroup')
+      group.label='Hall of Fame monuments'
+      members.forEach((person,n)=>group.append(new Option('#'+person.number+' · '+person.name,String(monumentAngle+n))))
+      angleMenu.append(group)
+    }
+    if(angle>=monumentAngle+members.length)angle=members.length?monumentAngle:17
     view.setPark(club,time)
     induction=club.universeCity?.honoree?stageInduction(club.universeCity.honoree):null
     view.park.userData.tourSeats=true
@@ -301,6 +315,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     if(angleMenu.selectedIndex<0)angleMenu.value='1'
     angle=+angleMenu.value
     index=angle
+    if(angle===17)view.park.userData.focusMonument?.(0)
     if(changeBoard)atmosphere()
     root.classList.toggle('free-roam',walking())
     root.querySelector('.walk-nav').hidden=angle!==25
@@ -371,5 +386,5 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
   }
   light.onchange=()=>{time=+light.value;change(club.index)}
   window.addEventListener('keydown',keydown)
-  angle=opening;change(club.index)
+  angle=typeof opening==='object'?monumentAngle+opening.monument:opening;change(club.index)
 }

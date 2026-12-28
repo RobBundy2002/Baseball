@@ -80,8 +80,10 @@ test('other game feeds match saved results and the annual ballot persists',()=>{
   s.hallVotes={[id]:true}
   while(advanceDay(s)){}
   assert.ok(nextYear(s))
-  assert.ok(s.hall.includes(id))
-  assert.ok(s.history.at(-1).ballot.find(([n,pct])=>n===id&&pct>=75))
+  const [,share,voted,committee]=s.history.at(-1).ballot.find(([n])=>n===id)
+  assert.equal(voted,true)
+  assert.equal(share,committee+1)
+  assert.equal(s.hall.includes(id),share>=75)
   assert.equal(new Set(s.people.map(p=>p.name)).size,s.people.length)
 })
 test('harder walls kick farther and moving throws come out lower',()=>{

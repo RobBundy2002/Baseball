@@ -87,6 +87,14 @@ The broadcast uses recorded introductions for the league roster. To add a pronun
 
 Profiles and franchise saves use localStorage. Name clips use localStorage. Uploaded walk-up tracks use IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
 
+## League Universe
+
+Each browser can hold ten independent leagues. Select an empty slot and choose **Create league**, or use **New league** to find a free slot. **Delete league** asks for confirmation and removes that slot's seasons from this browser.
+
+In **History → Hall of Fame**, retirees with at least 300 career points get up to five ballots beginning the year after retirement. Each year, 99 simulated voters weigh career production, top seasons and awards. You can cast one additional vote per candidate. Election requires 75 votes even if you skip voting. Advance the season to see results in History. Earlier yearbooks retain their original totals.
+
+Every inductee gets a bronze monument at their final club’s park, including players already in the Hall. Use **History → View monument** or **Cities → Monuments** and select a name in the camera menu. The court displays up to three statues at a time.
+
 ## Franchise
 
 The trophy room tracks championship seasons, awards and records. Retire a number to reserve it across seasons or restore it later. Winning a played championship triggers a skippable team celebration.

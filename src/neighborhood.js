@@ -160,47 +160,93 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
   // A fictional ring of honor. Never reuse an active uniform number.
   const used=new Set(team.roster.map(p=>+p.number))
   const archive=heritage[team.id],honors=[]
-  // Only build detailed casts on a visit to the plaza. Use league uniforms
-  // and fictional honorees even when local roster overrides are installed.
-  const plaza=new T.Group()
+  const plaza=new T.Group(),gallery=new T.Group()
   plaza.name='Founders court'
-  root.add(plaza)
+  gallery.name='Hall of Fame court'
+  root.add(plaza,gallery)
+  const bronze=new T.MeshStandardMaterial({color:'#a57944',metalness:.42,roughness:.47,side:T.DoubleSide})
+  function statue({x,z,name,num,person},i,dispose){
+    const actor=player(team,true,['pitch','bat','glove'][i],person??{
+      id:'honor-'+team.id+i,number:num,staff:true,name,lastName:name,bats:'R',throws:'R',
+      model:i===2?'woman':'man',height:74,weight:198
+    })
+    actor.pose(2.4,[{wind:.41},{swing:.08},{receive:{x:.66,y:1.62,z:.44},reach:.88,live:true}][i])
+    actor.root.updateMatrixWorld(true)
+    const positions=[],indices=[],p=v()
+    actor.root.traverseVisible(o=>{
+      if(!o.isMesh||o.geometry.type==='CircleGeometry'||!o.material.visible)return
+      const offset=positions.length/3,geometry=o.geometry
+      const count=geometry.attributes.position.count
+      for(let j=0;j<count;j++){
+        o.getVertexPosition(j,p).applyMatrix4(o.matrixWorld)
+        positions.push(p.x,p.y,p.z)
+      }
+      const index=geometry.index
+      for(let j=0;j<(index?.count??count);j++)indices.push(offset+(index?index.getX(j):j))
+    })
+    dispose(actor.root)
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    geometry.setIndex(indices)
+    geometry.computeVertexNormals()
+    const cast=new T.Mesh(geometry,bronze)
+    geometry.rotateY([.31,-.38,-.24][i])
+    geometry.computeBoundingBox()
+    const bounds=geometry.boundingBox,scale=person?Math.min(3.12/bounds.getSize(v()).y,3.8/bounds.getSize(v()).x):i===1?1.93:1.59
+    cast.scale.setScalar(scale)
+    cast.position.set(x-scale*(bounds.min.x+bounds.max.x)*.5,1.41-scale*bounds.min.y,z-(person?scale*(bounds.min.z+bounds.max.z)*.5:0))
+    cast.castShadow=true;cast.receiveShadow=true
+    return cast
+  }
+  // Each league owns its own court. Show three casts at a time to bound
+  // geometry and texture memory in long-running leagues.
+  const members=team.universeCity?.retired?.slice().reverse()??[]
+  const bays=Math.min(3,members.length)
+  const spot=n=>({x:42+(n%3)*4.6,z:64})
+  for(let n=0;n<bays;n++){
+    const {x,z}=spot(n)
+    for(const [color,y,w,h,d] of [
+      ['#b6ab95',.13,3.78,.24,3.42],['#736859',.31,3.44,.12,3.08],
+      ['#223135',.81,3.1,.88,2.76],[gold,1.28,3.21,.06,2.86],['#b6ab95',1.36,3.32,.1,2.96]
+    ])box(color,x,y,z,w,h,d)
+    for(const side of [-1,1]){
+      cylinder(steel,x+side*1.59,.32,z+1.48,.18,.18)
+      put('lit','#ffdc95',x+side*1.59,.42,z+1.48,.14,.05,.14)
+    }
+  }
+  let selected=0,shown=-1
+  root.userData.focusMonument=n=>{
+    selected=n
+    return spot(n)
+  }
   root.userData.visitMonuments=(camera,dispose)=>{
     plaza.visible=Math.hypot(camera.position.x-33,camera.position.z-64)<62
-    if(!plaza.visible||plaza.children.length)return
-    const bronze=new T.MeshStandardMaterial({color:'#95754d',metalness:.46,roughness:.47,side:T.DoubleSide})
-    for(const [i,{x,z,name,num}] of honors.entries()){
-      const actor=player(team,true,['pitch','bat','glove'][i],{
-        id:'honor-'+team.id+i,number:num,staff:true,name,lastName:name,bats:'R',throws:'R',
-        model:i===2?'woman':'man',height:74,weight:198
+    if(!plaza.visible)return
+    if(!plaza.children.length)honors.forEach((honor,i)=>plaza.add(statue(honor,i,dispose)))
+    if(!bays)return
+    const first=Math.min(Math.floor(selected/3)*3,members.length-bays)
+    if(first===shown)return
+    shown=first
+    for(const child of [...gallery.children]){
+      if(child.material===bronze){child.geometry.dispose();child.removeFromParent()}
+      else dispose(child)
+    }
+    for(let j=0;j<bays;j++){
+      const n=first+j,person=members[n],{x,z}=spot(n)
+      const pose=person.pos===9?0:[0,3,4,5].includes(person.pos)?2:1
+      const cast=statue({x,z,person},pose,dispose)
+      cast.name='Hall of Fame · '+person.name
+      const plaque=canvasTex(1024,288,(c,w,h)=>{
+        c.fillStyle='#101f26';c.fillRect(0,0,w,h)
+        c.strokeStyle=c.fillStyle='#f4cc83';c.lineWidth=5;c.strokeRect(10,10,w-20,h-20)
+        c.textAlign='center';c.font='bold 40px Barlow, sans-serif'
+        c.fillText('HALL OF FAME    •    CLASS OF '+(person.inducted??person.retired),w/2,76,w-64)
+        c.fillStyle=ivory;c.font='bold 83px Georgia, serif'
+        c.fillText(person.name,w/2,169,w-85)
+        c.fillStyle='#f4cc83';c.font='bold 48px Barlow, sans-serif'
+        c.fillText(team.nickname.toUpperCase()+'    /    #'+person.number,w/2,241,w-64)
       })
-      actor.pose(2.4,[{wind:.41},{swing:.08},{receive:{x:.66,y:1.62,z:.44},reach:.88,live:true}][i])
-      actor.root.updateMatrixWorld(true)
-      const positions=[],indices=[],p=v()
-      actor.root.traverseVisible(o=>{
-        if(!o.isMesh||o.geometry.type==='CircleGeometry'||!o.material.visible)return
-        const offset=positions.length/3,geometry=o.geometry
-        const count=geometry.attributes.position.count
-        for(let j=0;j<count;j++){
-          o.getVertexPosition(j,p).applyMatrix4(o.matrixWorld)
-          positions.push(p.x,p.y,p.z)
-        }
-        const index=geometry.index
-        for(let j=0;j<(index?.count??count);j++)indices.push(offset+(index?index.getX(j):j))
-      })
-      dispose(actor.root)
-      const geometry=new T.BufferGeometry()
-      geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-      geometry.setIndex(indices)
-      geometry.computeVertexNormals()
-      const cast=new T.Mesh(geometry,bronze)
-      geometry.rotateY([.31,-.38,-.24][i])
-      geometry.computeBoundingBox()
-      const bounds=geometry.boundingBox,scale=i===1?1.93:1.59
-      cast.scale.setScalar(scale)
-      cast.position.set(x-scale*(bounds.min.x+bounds.max.x)*.5,1.41-scale*bounds.min.y,z)
-      cast.castShadow=true;cast.receiveShadow=true
-      plaza.add(cast)
+      gallery.add(cast,sign(x,.81,z+1.392,2.86,.8,0,plaque))
     }
   }
   used.add(archive.number)

@@ -40,11 +40,30 @@ export async function saveSlot(slot,s){
   })
 }
 
-export async function deleteSlot(slot){
+// Look up numeric slot keys without deserializing ten full league histories.
+export async function usedSlots(){
+  const database=await db()
+  return new Promise((resolve,reject)=>{
+    const req=database.transaction('seasons').objectStore('seasons').getAllKeys(IDBKeyRange.bound(1,10))
+    req.onsuccess=()=>resolve(new Set(req.result))
+    req.onerror=()=>reject(req.error)
+  })
+}
+
+export async function deleteSlot(slot,revision){
   const database=await db()
   return new Promise((resolve,reject)=>{
     const tx=database.transaction('seasons','readwrite'),store=tx.objectStore('seasons')
-    store.delete(slot);store.delete('revision-'+slot)
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)
+    const key='revision-'+slot,req=store.get(key)
+    req.onsuccess=()=>{
+      if(req.result==null||req.result!==revision){
+        reject(Error('This league changed in another tab. Reopen it before deleting.'))
+        tx.abort()
+        return
+      }
+      store.delete(slot);store.delete(key)
+    }
+    tx.oncomplete=()=>resolve()
+    tx.onabort=()=>reject(tx.error||Error('The league could not be deleted.'))
   })
 }
