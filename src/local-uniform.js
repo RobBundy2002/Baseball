@@ -208,7 +208,8 @@ export async function loadUniform(buffer,type){
       bone.matrix.multiply(align.makeRotationFromQuaternion(q.invert()))
       bone.matrixWorldNeedsUpdate=true
     }
-    return (bindPose,blink,smile,focus,delivery=0)=>{
+    return (bindPose,blink,smile,focus,delivery=0,trackX=0,trackY=0,flutter=0)=>{
+      if(type)player.material.userData.eyeAim?.set(trackX,trackY,flutter)
       if(type)player.material.userData.expression.set(blink,smile,focus)
       if(type)bindPose=0
       if(bindPose>=1){

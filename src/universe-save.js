@@ -1,0 +1,41 @@
+// Keep this separate from franchise and exhibition checkpoints. One
+// transaction protects both the revision and the full season snapshot.
+let connection
+function db(){
+  if(!connection)connection=new Promise((resolve,reject)=>{
+    const r=indexedDB.open('slb-universe',1)
+    r.onupgradeneeded=()=>r.result.createObjectStore('seasons')
+    r.onsuccess=()=>resolve(r.result)
+    r.onerror=()=>reject(r.error)
+  })
+  return connection
+}
+export async function loadSlot(slot){
+  const database=await db()
+  return new Promise((resolve,reject)=>{
+    const req=database.transaction('seasons').objectStore('seasons').get(slot)
+    req.onsuccess=()=>resolve(req.result)
+    req.onerror=()=>reject(req.error)
+  })
+}
+export async function saveSlot(slot,s){
+  const database=await db()
+  return new Promise((resolve,reject)=>{
+    const tx=database.transaction('seasons','readwrite'),store=tx.objectStore('seasons')
+    const key='revision-'+slot,req=store.get(key)
+    const revision=s.revision||0
+    req.onsuccess=()=>{
+      if((req.result||0)!==revision){
+        reject(Error('This league changed in a different tab. Reopen it before simulating.'))
+        tx.abort()
+        return
+      }
+      try{
+        store.put({...s,revision:revision+1},slot)
+        store.put(revision+1,key)
+      }catch(e){tx.abort();reject(e)}
+    }
+    tx.oncomplete=()=>{s.revision=revision+1;resolve()}
+    tx.onabort=()=>reject(tx.error||Error('The league could not be saved.'))
+  })
+}

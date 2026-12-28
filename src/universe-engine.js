@@ -1,0 +1,632 @@
+import {teams,makeRoster,freshName,positionCodes,isLocalStarter} from './data/teams.js'
+import {rosterFor,hasEdits,skills} from './rosters.js'
+import {simulateGame,newStatLine,rates} from './franchise-stats.js'
+import {groups,conference,calendar,needed,affiliate,occasions,stages} from './universe-data.js'
+
+export const range=n=>Array.from({length:n},(_,i)=>i)
+const cap=x=>Math.min(99,Math.max(32,Math.round(x)))
+const rand=s=>((s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0)/4294967296)
+const pick=(s,n)=>Math.floor(n*rand(s))
+const add=(a,b)=>{for(const k in b)if(b[k])a[k]=(a[k]||0)+b[k]}
+const empty=()=>({w:0,l:0,rf:0,ra:0,streak:0,last:[]})
+export const value=p=>p.pos===9?Math.round(p.arm*.85+p.field*.15):Math.round((p.contact*3+p.power*2+p.speed+p.field+p.arm)/8)
+export const role=p=>p.pos===9&&isReserve(p.slot)?'RP':positionCodes[p.pos]
+export const stats=(s,id,log='lines')=>rates({...newStatLine(),...s[log][id]})
+export const rating=a=>(a.h||0)+(a.hr||0)*2+(a.rbi||0)*.55+(a.r||0)*.5+(a.sb||0)*.5-(a.ab||0)*.15+
+  (a.outs||0)*.26+(a.so||0)*.41-(a.er||0)*1.7
+const skillTier=p=>p.pos===9?'arm':'contact'
+export const salary=p=>Math.max(.7,Math.round((value(p)-43)**2/120*10)/10)
+export function log(s,title,detail,club=null,player=null,kind='News'){
+  s.news.unshift({day:s.day,year:s.year,title,detail,club,player,kind})
+  if(s.news.length>600)s.news.pop()
+}
+function person(s,original,club,slot,level,custom=false){
+  const id=s.people.length
+  const pos=slot>12?9:slot>=10?slot-10:slot
+  const [firstName,...rest]=original.name.split(' ')
+  // Store identities and playing attributes locally. Private likenesses,
+  // roster files and walk-up recordings never enter a save.
+  const p={...original,firstName,lastName:rest.join(' '),uid:id,club,slot,pos,level,custom,
+    homeClub:club,age:level?18+pick(s,7):22+pick(s,12),years:1+pick(s,5),
+    hometown:original.hometown||affiliate(club,Math.min(level,3)).city+', '+teams[club].id,
+    trait:['Steady','Workhorse','Showman','Captain','Competitor'][pick(s,5)],injury:0}
+  delete p.race
+  if(level)for(const k of skills)p[k]=cap(p[k]-level*6)
+  p.potential=cap(value(p)+(level?10+pick(s,23):pick(s,10)))
+  p.salary=level?.7:salary(p)
+  s.people.push(p)
+  if(custom)s.watch.push(id)
+  return id
+}
+// Preserve the first use of each name and every user-created identity.
+// Keep the numeric keys that own box scores, contracts and career histories.
+export function uniqueNames(s){
+  const taken=new Set(s.people.filter(p=>p.custom).map(p=>p.name))
+  let edits=0
+  for(const p of s.people){
+    if(p.custom)continue
+    if(taken.has(p.name)){
+      p.name=freshName(p,taken)
+      ;[p.firstName,p.lastName]=p.name.split(' ')
+      edits++
+    }
+    taken.add(p.name)
+  }
+  return edits
+}
+function rookieClass(s){
+  s.draft=[]
+  for(const t of teams){
+    const pool=makeRoster(t.id+'-class-'+s.year)
+    for(let j=0;j<2;j++){
+      const k=(t.index*2+j)%10
+      const id=person(s,pool[k],t.index,k,3)
+      s.people[id].potential=74+pick(s,26)
+      s.draft.push(id)
+    }
+  }
+}
+function opening(s){
+  Object.assign(s,{day:0,date:0,lines:{},post:{},farm:{},meet:{},hits:{},streak:{},boxes:[],news:[],stars:null,
+    votes:{},rounds:[],winner:null,awards:[],draft:[],block:[],table:range(3).map(()=>teams.map(empty)),minor:[],deals:[]})
+  const projection=teams.map(t=>s.clubs[t.index][0].slice(0,10).reduce((a,id)=>a+value(s.people[id]),0))
+  s.forecast=range(50).sort((a,b)=>projection[b]-projection[a])
+  const fav=s.forecast[0]
+  log(s,teams[fav].nickname+' enter Opening Day on top','The preseason ratings favor '+teams[fav].state+' in a field of 50.',fav)
+}
+export function createWorld(seed=Date.now(),year=new Date().getFullYear()){
+  const s={version:1,year,seed:seed>>>0,clubs:[],people:[],watch:[],locked:true,history:[],career:{},hall:[],records:{},coaches:{},free:[]}
+  for(const team of teams){
+    const i=team.index
+    const first=rosterFor(team).map((p,k)=>person(s,p,i,k,0,isLocalStarter(team,k)||hasEdits(p)))
+    s.clubs.push([first,...[1,2,3].map(l=>makeRoster(team.id+'-farm-'+l).map((p,k)=>person(s,p,i,k,l)))])
+  }
+  opening(s)
+  updateRotation(s)
+  uniqueNames(s)
+  return s
+}
+export function rank(s,ids=range(50),level=0){
+  const board=s.table[level]
+  return [...ids].sort((a,b)=>{
+    const x=board[a],y=board[b]
+    return y.w-x.w||(y.rf-y.ra)-(x.rf-x.ra)||y.rf-x.rf||s.forecast.indexOf(a)-s.forecast.indexOf(b)
+  })
+}
+export function seeds(s,side){
+  const clubs=groups.slice(side*5,side*5+5)
+  const winners=rank(s,clubs.map(g=>rank(s,g)[0]))
+  return winners.concat(rank(s,clubs.flat().filter(i=>!winners.includes(i))).slice(0,3))
+}
+const calendars=new Map()
+export function fixtures(s){
+  if(s.winner!==null)return []
+  if(s.day<100){
+    if(!calendars.has(s.year))calendars.set(s.year,calendar(s.year))
+    return calendars.get(s.year)[s.day]
+  }
+  return s.rounds.at(-1).filter(m=>m.winner==null).map(m=>{
+    const home=[0,1,4,6].includes(m.a+m.b)
+    return home?[m.low,m.high]:[m.high,m.low]
+  })
+}
+function bracket(s){
+  const index=s.rounds.length
+  const pairs=[]
+  for(const side of [0,1]){
+    const q=seeds(s,side)
+    if(!index)for(const n of [0,3,1,2])pairs.push([q[n],q[7-n]])
+    else if(index<3){
+      const wins=s.rounds.at(-1).map(m=>m.winner).filter(i=>conference(i)===side)
+      for(let i=0;i<wins.length;i+=2)pairs.push(wins.slice(i,i+2).sort((a,b)=>q.indexOf(a)-q.indexOf(b)))
+    }
+  }
+  if(index===3)pairs.push(rank(s,s.rounds.at(-1).map(m=>m.winner)))
+  s.rounds.push(pairs.map(([high,low])=>({high,low,a:0,b:0,winner:null})))
+  log(s,stages[index]+' field set',pairs.length*2+' clubs remain. First to '+needed[index]+' wins advances.')
+}
+const rotation=[9,13,14]
+export const hallThreshold=530
+export function cardFor(s,club){
+  return s.cards?.[club]??{batting:range(9),pitching:rotation.slice()}
+}
+export function editCard(s,club,key,from,to){
+  if(!s.clubs[club]||!['batting','left','pitching'].includes(key))return false
+  const card=cardFor(s,club)
+  if(key==='left')card.left??=card.batting.slice()
+  const slots=card[key]
+  if(!Number.isInteger(from)||!Number.isInteger(to)||slots[from]==null||slots[to]==null)return false
+  slots.splice(to,0,slots.splice(from,1)[0])
+  ;(s.cards??={})[club]=card
+  return true
+}
+export function gamesPlayed(s,club){
+  return s.table[0][club].w+s.table[0][club].l+
+    s.rounds.flat().reduce((n,m)=>n+([m.high,m.low].includes(club)?m.a+m.b:0),0)
+}
+export function syncLocalStarters(s){
+  let count=0
+  for(const team of teams){
+    const roster=rosterFor(team)
+    for(const [k,p] of roster.entries()){
+      if(!isLocalStarter(team,k)&&!hasEdits(p))continue
+      const id=s.clubs[team.index][0][k],old=s.people[id]
+      if(old.custom||s.people.some(q=>q.custom&&(q.localId??q.id)===p.id))continue
+      // A new local name takes over an existing slot. Preserve the slot's
+      // results and contract and leave the original game statistics intact.
+      const {race,...fields}=p
+      Object.assign(old,fields,{id:old.id,localId:p.id,custom:true,homeClub:team.index})
+      if(!s.watch.includes(id))s.watch.push(id)
+      count++
+    }
+  }
+  return count
+}
+export function updateRotation(s){
+  if(s.rotation===3)return
+  for(const [i,[roster]] of s.clubs.entries()){
+    const bullpen=makeRoster(teams[i].id+'-reserve',18)
+    while(roster.length<18){
+      const slot=roster.length
+      roster.push(person(s,bullpen[slot],i,slot,0))
+    }
+  }
+  // Old box scores retain real appearances. The first pitcher in each
+  // team's box is the scheduled starter, even when the pen finished it.
+  for(const [j,slate] of s.boxes.entries())for(const g of slate)for(const side of [0,1]){
+    const row=g.players.find(r=>r[1]===side&&s.people[r[0]].pos===9)
+    if(!row)continue
+    for(const book of j<100?[s.lines,s.career]:[s.post]){
+      const line=book[row[0]]
+      if(line)line.gs=(line.gs||0)+1
+    }
+  }
+  s.rotation=3
+}
+export function nextArm(s,i){
+  const k=cardFor(s,i).pitching[gamesPlayed(s,i)%3]
+  const arm=s.people[s.clubs[i][0][k]]
+  return arm.injury?s.people[s.clubs[i][1][9]]:arm
+}
+export function depth(s,club,k,used=new Set()){
+  const pool=s.clubs[club][0].map(id=>s.people[id])
+  const candidates=pool.filter(p=>!p.injury&&isReserve(p.slot)&&!pitcher(p)&&!used.has(p.uid))
+  return candidates.sort((a,b)=>Number(b.pos===k)-Number(a.pos===k)||b.field-a.field)[0]??s.people[s.clubs[club][1][k]]
+}
+export function milestones(s,id){
+  const p=s.people[id],events=[]
+  const add=(year,title,detail)=>events.push({year,title,detail})
+  if(p.debut)add(p.debut,'Major league debut',teams[p.debutClub??p.homeClub].nickname)
+  for(const [type,event] of Object.entries(p.firsts||{}))add(event.year,type,'Game '+event.game+' · '+teams[event.club].nickname)
+  for(const report of [...s.history,s]){
+    for(const [name,winner] of report.awards||[])if(winner===id)add(report.year,name,'League award')
+    if(report.champions?.includes(id)||report===s&&s.winner===p.club&&!p.level)add(report.year,'States Cup',teams[report.winner].nickname)
+    for(const [pick,[i,draftee]] of (report.picks||[]).entries())if(draftee===id)add(report.year,'Drafted',teams[i].nickname+' · Pick '+(pick+1))
+    for(const [who,a,b] of report.signings||[])if(who===id)add(report.year,'Signed',teams[a].nickname+' → '+teams[b].nickname)
+    for(const [day,a,b,from,to,left=[a],right=[b]] of report.deals||[])if(left.includes(id)||right.includes(id))
+      add(report.year,'Traded','Game '+day+' · To '+teams[left.includes(id)?to:from].nickname)
+    const row=report===s?s.lines[id]:report.lines.find(([who])=>who===id)?.[2]
+    if(row?.hr>=20)add(report.year,'Power season',row.hr+' HR')
+    if(row?.so>=100)add(report.year,'Strikeout club',row.so+' K')
+    if(row?.h>=100)add(report.year,'Century club',row.h+' hits')
+  }
+  if(p.retired)add(p.retired,'Retired',teams[p.club].nickname)
+  if(s.hall.includes(id))add(p.inducted??p.retired,'Hall of Fame','No. '+p.number+' retired')
+  return events.sort((a,b)=>a.year-b.year)
+}
+export function ballot(s){
+  return s.people.filter(p=>p.retired&&!s.hall.includes(p.uid)&&s.year-p.retired<=5&&rating(s.career[p.uid]||{})>=300)
+    .map(p=>({p,points:rating(s.career[p.uid]),vote:!!s.hallVotes?.[p.uid]}))
+    .sort((a,b)=>b.points-a.points)
+}
+function election(s,report){
+  report.ballot=ballot(s).map(({p,points,vote})=>{
+    // The league commissioner has a ten-point voting bloc. The remaining
+    // electors weigh production, annual awards and time on the ballot.
+    const awards=s.history.reduce((n,h)=>n+h.awards.filter(([,id])=>id===p.uid).length,0)
+    const share=Math.min(100,Math.min(68,Math.floor(42*points/hallThreshold)+Math.min(6,awards*2)+(s.year-p.retired)*2)+(vote?17:0))
+    return [p.uid,share,vote]
+  })
+  for(const [id,share] of report.ballot)if(share>=75&&!s.hall.includes(id)){s.hall.push(id);s.people[id].inducted=s.year}
+  s.hallVotes={}
+}
+// The other games start with the same random stream advanceDay uses when
+// a live box replaces the selected fixture. Reveal only completed half-innings.
+export function leagueTicker(s,away){
+  const scratch={...s}
+  return fixtures(s).filter(([a])=>a!==away).map(([a,b])=>{
+    const {innings,runs}=runMatch(scratch,a,b)
+    return {away:teams[a].id,home:teams[b].id,innings,runs}
+  })
+}
+
+export function lineup(s,club,level=0,versus='R'){
+  const pool=s.clubs[club][level]
+  const used=new Set(),players=pool.map(id=>s.people[id])
+  const games=gamesPlayed(s,club),card=cardFor(s,club)
+  const active=players.slice(0,10).map((p,k)=>{
+    if(!level){
+      if(k===9)p=players[card.pitching[games%3]]
+      if(p.injury){
+        const alt=k===9?null:depth(s,club,k,used)
+        p=alt??s.people[s.clubs[club][1][k]]
+      }
+    }
+    used.add(p.uid)
+    const hot=Math.min(3,Math.floor((s.streak[p.uid]||0)/4))
+    return {...p,contact:cap(p.contact+hot),relief:false}
+  })
+  const reserves=players.filter(p=>!p.injury&&!used.has(p.uid)&&!rotation.includes(p.slot)).map(p=>({...p,relief:p.pos===9}))
+  if(!level){
+    const pen=reserves.filter(p=>p.relief),start=games%(pen.length||1)
+    reserves.splice(0,reserves.length,...reserves.filter(p=>!p.relief),...pen.slice(start),...pen.slice(0,start))
+  }
+  if(level)return {...affiliate(club,level),roster:active,reserves}
+  for(const p of reserves)if(p.relief)p.penRole=card.roles?.[p.slot]||'Middle'
+  const order=(versus==='L'&&card.left||card.batting).slice()
+  return {...affiliate(club,level),roster:[...order.map(k=>active[k]),active[9]],fielders:active,order,reserves}
+}
+export function runMatch(s,a,b,level=0,stopAfter){
+  const teamsInGame=[lineup(s,a,level,nextArm(s,b).throws),lineup(s,b,level,nextArm(s,a).throws)]
+  const hits=[],innings=[[],[]],duels=[]
+  const home=teamsInGame[1]
+  const tracking={stopAfter,park:level?.003:(390-home.dims[1])*.00027,
+    plate:(h,p)=>{if(!level)duels.push([h.uid,p.uid,0])},
+    hit:(h,p,d,n,side)=>{
+      if(level)return
+      duels.at(-1)[2]=d
+      const angle=pick(s,85)-42
+      const distance=d===4?Math.round(teams[b].dims[Math.abs(angle)<20?1:angle<0?0:2]+3+pick(s,34)+pick(s,Math.max(1,h.power-56))):Math.min(370,42+d*68+pick(s,113))
+      hits.push([h.uid,p.uid,d,n,side,angle,distance])
+    }}
+  const result=simulateGame(...teamsInGame,level?7:9,()=>rand(s),null,
+    (n,side,score)=>{innings[side].push(score[side]-innings[side].reduce((a,b)=>a+b,0))},tracking)
+  return {...result,teams:teamsInGame,innings,hits,duels}
+}
+function board(s,level,a,b,runs){
+  for(const [side,i] of [a,b].entries()){
+    const line=s.table[level][i],won=runs[side]>runs[1-side]
+    line[won?'w':'l']++
+    line.rf+=runs[side];line.ra+=runs[1-side]
+    line.streak=won?Math.max(0,line.streak)+1:Math.min(0,line.streak)-1
+    line.last.push(+won)
+    if(line.last.length>10)line.last.shift()
+  }
+}
+function record(s,key,amount,id){
+  if(amount>(s.records[key]?.amount??0))s.records[key]={amount,id,year:s.year,day:s.day+1}
+}
+function finish(s,a,b,res,level=0){
+  const {runs,stats:box,teams:clubs,innings,hits,duels}=res
+  const post=s.day>=100
+  if(!post)board(s,level,a,b,runs)
+  const win=Number(runs[1]>runs[0]),winner=[a,b][win]
+  const game={a,b,runs,innings,players:[],hits}
+  for(const side of [0,1]){
+    const club=clubs[side]
+    const participants=[...club.roster,...(club.reserves||[]),...(club.pen||[]),...(club.bench||[])]
+    const starter=participants.filter(p=>p.pos===9&&box.has(p.id)).sort((p,q)=>box.get(q.id).outs-box.get(p.id).outs)[0]
+    for(const p of participants){
+      const st=box.get(p.id)
+      if(!st)continue
+      const id=p.uid
+      st.g=1
+      if(p===club.roster[9])st.gs=1
+      if(p===starter)st[side===win?'w':'l']=1
+      if(side){st.homeAB=st.ab;st.homeHits=st.h}else{st.roadAB=st.ab;st.roadHits=st.h}
+      const logbook=level?s.farm:post?s.post:s.lines
+      const total=logbook[id]??={}
+      add(total,st)
+      if(level)continue
+      game.players.push([id,side,st.ab,st.h,st.hr,st.rbi,st.outs,st.er,st.so,st.bb,st.k,st.r,st.ha])
+      if(post)continue
+      const person=s.people[id]
+      if(!person.debut){person.debut=s.year;person.debutClub=person.club}
+      for(const [title,key] of [['First hit','h'],['First home run','hr'],['First strikeout pitched','so'],['First win','w']]){
+        if(st[key]&&!s.career[id]?.[key])
+          (person.firsts??={})[title]={year:s.year,club:person.club,game:s.day+1}
+      }
+      add(s.career[id]??={},st)
+      if(st.ab)s.streak[id]=st.h?(s.streak[id]||0)+1:0
+      const streak=s.streak[id]
+      for(const [key,v] of [['Game hits',st.h],['Game homers',st.hr],['Game strikeouts',st.so],['Season hits',total.h],['Season homers',total.hr],['Season strikeouts',total.so],['Hit streak',streak],['Career hits',s.career[id].h],['Career homers',s.career[id].hr]])record(s,key,v,id)
+      if(st.h>=5||st.hr>=3||st.so>=13||st.outs>=27&&!st.ra||streak>=10&&streak%5===0||
+         st.hr&&total.hr%10===0||st.h&&total.h>=100&&total.h%50===0){
+        const milestone=st.so>=13?st.so+' strikeouts':st.outs>=27&&!st.ra?'Complete game shutout':
+          st.hr>=3?st.hr+' home runs':st.h>=5?st.h+' hits':streak>=10&&streak%5===0?streak+' straight games with a hit':st.hr&&total.hr%10===0?total.hr+' home runs this season':total.h+' hits this season'
+        log(s,p.name+' · '+milestone,teams[winner].nickname+' win '+runs[win]+'–'+runs[1-win]+' at '+teams[b].stadium,[a,b][side],id,'Milestone')
+      }
+    }
+  }
+  if(!level&&!post){
+    for(const [id,arm,d] of duels){
+      const line=(s.meet[id]??={})[arm]??=[0,0,0]
+      line[0]++;if(d)line[1]++;if(d===4)line[2]++
+    }
+    for(const [id,,d,,,angle,distance] of hits)(s.hits[id]??=[]).push([d,angle,distance,b])
+  }
+  if(post){
+    const m=s.rounds.at(-1).find(m=>m.high===a||m.low===a)
+    m[m.high===winner?'a':'b']++
+    if(Math.max(m.a,m.b)===needed[s.rounds.length-1]){
+      m.winner=winner
+      log(s,teams[winner].nickname+' win the '+stages[s.rounds.length-1],Math.max(m.a,m.b)+'–'+Math.min(m.a,m.b)+' against '+teams[winner===a?b:a].state,winner)
+    }
+  }
+  return game
+}
+
+// Assign incoming talent without turning a pitcher into a hitter. Vacancies
+// go first to matching positions, then the best available reserve.
+export const isReserve=k=>k>=10&&!rotation.includes(k)
+const pitcher=p=>p.pos===9
+const required=k=>k===9||rotation.includes(k)
+const worth=(s,p,contending)=>{
+  const overall=value(p),control=Math.max(0,Math.min(4,p.years)-1)
+  const upside=Math.max(0,p.potential-overall)
+  const season=s[p.level?'farm':'lines'][p.uid]||{}
+  const form=Math.min(6,Math.max(-4,(rating(season)-(season.g||0)*.9)/8))
+  const age=Math.max(-9,Math.min(6,(28-p.age)*.95))
+  return Math.max(2,Math.pow(Math.max(1,overall-43),1.45)/5+
+    upside*(contending?.36:.72)+age*(contending?.6:1.2)+form+
+    control*1.5+(salary(p)-p.salary)*.6-(p.level?(contending?6:2)*p.level:0)-Math.min(6,p.injury*.65))
+}
+function rearrange(s,club,outgoing,incoming){
+  const org=s.clubs[club].map(row=>row.slice())
+  const holes=outgoing.map(p=>[p.level,p.slot])
+  for(const [l,k] of holes)org[l][k]=null
+  const pool=incoming.slice()
+  const delta=pool.length-holes.length
+  const majors=org[0]
+  if(majors.length+delta<16||majors.length+delta>20)return null
+  // Flexible slots on the active roster absorb uneven packages.
+  for(let i=0;i<delta;i++){holes.push([0,majors.length]);majors.push(null)}
+  for(let i=0;i>delta;i--){
+    const slot=majors.length-1,id=majors.pop()
+    if(id!=null)pool.push(s.people[id])
+    else holes.splice(holes.findIndex(([l,k])=>!l&&k===slot),1)
+  }
+  const reserve=()=>majors.flatMap((id,k)=>id!=null&&isReserve(k)?[s.people[id]]:[])
+  for(const [level,slot] of holes.filter(([,k])=>!isReserve(k))){
+    const fits=p=>pitcher(p)===required(slot)
+    const ability=p=>value(p)+(p.pos===slot?6:0)-(p.injury?25:0)
+    const eligible=pool.filter(fits)
+    const best=(eligible.length?eligible:reserve().filter(fits)).sort((a,b)=>ability(b)-ability(a))[0]
+    if(!best)return null
+    if(pool.includes(best))pool.splice(pool.indexOf(best),1)
+    else majors[majors.indexOf(best.uid)]=null
+    org[level][slot]=best.uid
+  }
+  for(const [k,id] of majors.entries())if(id==null)majors[k]=pool.shift()?.uid
+  if(pool.length||majors.some(id=>id==null)||!reserve().some(pitcher)||!reserve().some(p=>!pitcher(p)))return null
+  return org
+}
+export function assessTrade(s,left,right){
+  const fail=reason=>({accepted:false,reason})
+  if(!left.length||!right.length||left.length>2||right.length>2)return fail('Choose one or two players from each club.')
+  const ids=[...left,...right]
+  if(new Set(ids).size!==ids.length)return fail('Select each player only once.')
+  const a=s.people[left[0]]?.club,b=s.people[right[0]]?.club
+  if(a==null||b==null||a===b)return fail('Choose two different teams.')
+  if(s.day>=75&&s.winner==null)return fail('The window reopens after the States Cup.')
+  const players=ids=>ids.map(id=>s.people[id])
+  const outgoing=players(left),incoming=players(right)
+  const valid=(team,p)=>p?.club===team&&s.clubs[team][p.level]?.[p.slot]===p.uid
+  if(!outgoing.every(p=>valid(a,p))||!incoming.every(p=>valid(b,p)))return fail('The rosters changed. Choose the players again.')
+  const ours=rearrange(s,a,outgoing,incoming),theirs=rearrange(s,b,incoming,outgoing)
+  if(!ours||!theirs)return fail(teams[ours?b:a].nickname+' need 16–20 active players with a full lineup, three starters, a reliever and a bench bat.')
+  const row=s.table[0][b],contending=row.w+row.l<15?s.forecast.indexOf(b)<20:row.w>=row.l
+  const sum=(list,fn)=>list.reduce((n,p)=>n+fn(p),0)
+  const payroll=org=>sum(players(org[0]),p=>p.salary)
+  const strength=org=>sum(players(org[0].filter((id,k)=>!isReserve(k))),p=>value(p)-(p.injury?6:0))
+  const gain=strength(theirs)-strength(s.clubs[b])
+  const cost=payroll(theirs)-payroll(s.clubs[b])
+  const score=list=>sum(list,p=>worth(s,p,contending))
+  const offered=score(outgoing),asking=score(incoming)
+  const fit=Math.min(10,Math.max(-12,gain*(contending?.68:.22)))
+  const financial=Math.max(0,cost-(contending?9:4))*.75
+  const margin=offered-asking+fit-financial-(outgoing.length>incoming.length?5:0)
+  const accepted=margin>=0
+  const reason=accepted?(gain>0?'The deal improves their starting group.':cost<0?'They like the return and the payroll relief.':'The return meets their asking price.'):
+    financial>3?'Too much added payroll. Offer a cheaper player.':
+    fit<-3?'They would lose too much from the starting group. Include a ready replacement.':
+    contending?'They want more immediate impact. Try a stronger starter.':'They want more long-term value. Include a younger player with upside.'
+  return {accepted,reason,ours,theirs,contending,offered,asking,fit,financial,margin,
+    change:[payroll(ours)-payroll(s.clubs[a]),cost],gain,custom:ids.some(id=>s.people[id].custom)}
+}
+export function trade(s,left,right,confirmCustom=false){
+  const proposal=assessTrade(s,left,right)
+  if(!proposal.accepted||proposal.custom&&s.locked&&!confirmCustom)return false
+  const a=s.people[left[0]].club,b=s.people[right[0]].club
+  const names=ids=>ids.map(id=>s.people[id].name).join(' and ')
+  for(const [club,org] of [[a,proposal.ours],[b,proposal.theirs]]){
+    s.clubs[club]=org
+    org.forEach((row,level)=>row.forEach((id,slot)=>{
+      const p=s.people[id]
+      p.club=club;p.slot=slot;p.level=level
+      if(!isReserve(slot))p.pos=required(slot)?9:slot
+    }))
+  }
+  s.block=s.block.filter(pair=>!pair.some(id=>left.includes(id)||right.includes(id)))
+  s.deals.push([s.day,left[0],right[0],a,b,left,right])
+  log(s,teams[a].nickname+' acquire '+names(right),teams[b].nickname+' receive '+names(left)+'.',a,right[0],'Trade')
+  return true
+}
+
+
+export function swap(s,id,other,manual=false){
+  const p=s.people[id],q=s.people[other]
+  if(!p||!q||id===other)return false
+  if(p.club!==q.club)return trade(s,[id],[other])
+  if([p,q].some(x=>s.clubs[x.club][x.level]?.[x.slot]!==x.uid||x.injury||
+    x.custom&&s.locked&&(!manual||p.level!==q.level))||pitcher(p)!==pitcher(q))return false
+  const org=s.clubs[p.club]
+  org[p.level][p.slot]=other;org[q.level][q.slot]=id
+  for(const key of ['level','slot','pos']){
+    const v=p[key];p[key]=q[key];q[key]=v
+  }
+  log(s,p.name+' changes assignment',q.name+' and '+p.name+' switch roles at '+teams[p.club].nickname+'.',p.club,id,'Farm report')
+  return true
+}
+function develop(s){
+  for(const t of teams){
+    const org=s.clubs[t.index]
+    for(const level of [1,2,3]){
+      for(const id of org[level]){
+        const p=s.people[id]
+        if(value(p)<p.potential&&rand(s)<.52){
+          const skill=rand(s)<.5?skillTier(p):skills[pick(s,skills.length)]
+          p[skill]=cap(p[skill]+1+(s.coaches[t.index]!=null?1:0))
+        }
+      }
+      const slot=pick(s,9),p=s.people[org[level][slot]],q=s.people[org[level-1][slot]]
+      if(!p.custom&&!q.custom&&value(p)>value(q)+2)swap(s,p.uid,q.uid)
+    }
+  }
+}
+function frontOffice(s){
+  const rankList=rank(s)
+  const buyer=rankList[pick(s,14)],seller=rankList[36+pick(s,14)]
+  const pool=s.clubs[seller][0].slice(0,10).map(id=>s.people[id]).filter(p=>!p.custom&&!p.injury)
+  const target=pool.filter(p=>{
+    const q=s.people[s.clubs[buyer][0][p.slot]]
+    return !q.custom&&value(p)>value(q)&&value(p)-value(q)<11&&(q.age<p.age||p.years===1)
+  })[0]
+  if(!target)return
+  const id=s.clubs[buyer][0][target.slot]
+  if(!assessTrade(s,[id],[target.uid]).accepted)return
+  log(s,teams[buyer].nickname+' pursue '+target.name,teams[seller].city+' are exploring a deal for '+s.people[id].name+'.',buyer,target.uid,'Trade watch')
+  s.block.push([id,target.uid])
+}
+function festival(s){
+  function classic(farm){
+    const pool=s.people.filter(p=>farm?p.level===1:p.level===0)
+    const selected=[0,1].map(side=>range(10).map(slot=>{
+      const score=p=>rating((farm?s.farm:s.lines)[p.uid]||{})+(farm?p.potential*.24:s.votes[p.uid]?10:0)
+      return pool.filter(p=>p.slot===slot&&conference(p.club)===side).sort((a,b)=>score(b)-score(a))[0]
+    }))
+    const {runs}=simulateGame(...selected.map(roster=>({roster})),9,()=>rand(s))
+    return {teams:selected.map(side=>side.map(p=>p.uid)),runs}
+  }
+  const derby=s.people.filter(p=>p.level===0&&p.slot<9).sort((a,b)=>(s.lines[b.uid]?.hr||0)-(s.lines[a.uid]?.hr||0)).slice(0,8)
+    .map(p=>{let outs=0,hr=0;while(outs<10)if(rand(s)<p.power*.0062)hr++;else outs++
+      return [p.uid,hr]}).sort((a,b)=>b[1]-a[1])
+  s.stars={all:classic(false),future:classic(true),derby}
+  const champ=s.people[derby[0][0]]
+  log(s,champ.name+' wins the Derby',derby[0][1]+' homers before ten outs. All-Star final · American '+s.stars.all.runs[0]+', National '+s.stars.all.runs[1]+'.',champ.club,champ.uid,'All-Star break')
+}
+function awardNight(s){
+  const ids=Object.keys(s.lines).map(Number)
+  for(const [award,score] of [['Most valuable player',p=>p.ab?rating(p):0],['Pitcher of the year',p=>p.outs?rating(p):0],
+    ['Home run crown',p=>p.hr||0],['Batting title',p=>p.ab>=250?p.avg:0],['Rookie of the year',(p,id)=>s.people[id].debut===s.year?rating(p):0]]){
+    const choices=ids.map(id=>[id,score(stats(s,id),id)]).sort((a,b)=>b[1]-a[1])
+    if(choices[0][1]>0)s.awards.push([award,choices[0][0]])
+  }
+  rookieClass(s)
+  uniqueNames(s)
+}
+export function advanceDay(s,live=null){
+  if(s.winner!==null)return false
+  const schedule=fixtures(s),post=s.day>=100,day=s.day
+  if(live&&!schedule.some(([a,b])=>a===live.a&&b===live.b))throw Error('That game is no longer on the schedule.')
+  const completed=schedule.map(([a,b])=>finish(s,a,b,live&&live.a===a?live:runMatch(s,a,b)))
+  s.boxes.push(completed)
+  if(!post){
+    if(day%2===0){
+      s.minor.push(schedule.map(([a,b])=>[a,b,...[1,2].map(level=>finish(s,a,b,runMatch(s,a,b,level),level).runs)]))
+    }
+    for(const [i,org] of s.clubs.entries()){
+      for(const id of org[0]){
+        const p=s.people[id]
+        if(p.injury>0)p.injury--
+        else if((p.slot<10||rotation.includes(p.slot))&&rand(s)<.00094){
+          p.injury=2+pick(s,12)
+          log(s,p.name+' to miss '+p.injury+' games',['Wrist strain','Sore shoulder','Hamstring strain'][pick(s,3)]+' · '+teams[i].nickname,i,id,'Medical')
+        }
+      }
+    }
+    if(day%10===9)develop(s)
+    if(day>20&&day<74&&day%4===1)frontOffice(s)
+    else if(s.block.length&&day<75){const [a,b]=s.block.shift();if(rand(s)<.78&&s.people[a].club!==s.people[b].club)trade(s,[a],[b])}
+    if(day%7===6){
+      const leader=rank(s)[0],line=s.table[0][leader]
+      log(s,teams[leader].nickname+' lead the league',line.w+'–'+line.l+' overall, '+line.last.reduce((a,b)=>a+b,0)+' wins in the last '+line.last.length+'.',leader,null,'Weekly report')
+    }
+  }
+  const best=completed.flatMap(g=>g.players.map(p=>[g,p,p[3]+p[4]*2+p[5]+p[6]*.22+p[8]*.43-p[7]])).sort((a,b)=>b[2]-a[2])[0]
+  const [game,line]=best,star=s.people[line[0]]
+  log(s,star.name+' leads the daily highlights',teams[game.a].id+' '+game.runs[0]+' · '+teams[game.b].id+' '+game.runs[1]+'   /   '+
+    (line[6]?line[8]+' strikeouts and '+line[7]+' earned runs':line[3]+' for '+line[2]+' with '+line[5]+' RBI'),line[1]?game.b:game.a,line[0],occasions[day]||'Around the league')
+  s.day++;s.date++
+  if(s.day===50)festival(s)
+  if(s.day===100)bracket(s)
+  if(post&&s.rounds.at(-1).every(m=>m.winner!==null)){
+    if(s.rounds.length===4){s.winner=s.rounds.at(-1)[0].winner;awardNight(s)}
+    else bracket(s)
+  }
+  return true
+}
+export function nextYear(s){
+  if(s.winner===null)return false
+  const order=rank(s).reverse()
+  const report={year:s.year,winner:s.winner,standings:s.table[0],awards:s.awards,rounds:s.rounds,
+    lines:Object.entries(s.lines).map(([id,l])=>[+id,s.people[id].club,l]),picks:[],retired:[],signings:[]}
+  report.champions=s.clubs[s.winner][0].slice();report.deals=s.deals
+  s.history.push(report)
+  // The draft replaces one academy player per club. Keep every level full.
+  for(const i of order){
+    const id=s.draft.slice().sort((a,b)=>s.people[b].potential-s.people[a].potential)[0]
+    const p=s.people[id],org=s.clubs[i]
+    const out=org[3][p.slot]
+    s.people[out].level=-1
+    org[3][p.slot]=id;p.club=i
+    s.draft.splice(s.draft.indexOf(id),1)
+    report.picks.push([i,id])
+  }
+  for(const id of s.draft)s.people[id].level=-1
+  s.draft=[]
+  const agents=range(20).map(()=>[])
+  for(const p of s.people.slice()){
+    if(p.level<0)continue
+    p.age++;p.years--;p.injury=0
+    const experience=(s.lines[p.uid]?.g??s.farm[p.uid]?.g??0)
+    const growth=p.age>32?-1-pick(s,3):p.age<27&&value(p)<p.potential?1+pick(s,3):0
+    for(const skill of skills)p[skill]=cap(p[skill]+growth+(experience>40&&p.age<29?pick(s,2):0))
+    if(p.level){p.years=Math.max(1,p.years);continue}
+    if(p.age>=39||p.age>=36&&rand(s)<.2){
+      const org=s.clubs[p.club],k=p.slot
+      p.level=-2;p.retired=s.year
+      report.retired.push(p.uid)
+      if(rating(s.career[p.uid]||{})>150)s.coaches[p.club]=p.uid
+      for(let j=0;j<3;j++){
+        const incoming=org[j+1][k]
+        if(incoming==null)break
+        org[j][k]=incoming
+        const promoted=s.people[incoming]
+        promoted.level=j
+        if(!j)promoted.years=3
+      }
+      const level=k<10?3:0
+      const fresh=makeRoster('intake-'+p.id+'-'+s.year,20)[k]
+      org[level][k]=person(s,fresh,p.club,k,level)
+    }else if(p.years<=0){
+      p.years=1+pick(s,5);p.salary=salary(p)
+      if(!s.locked||!p.custom)agents[p.slot].push(p)
+    }
+  }
+  for(const pool of agents.flatMap(group=>[group.filter(pitcher),group.filter(p=>!pitcher(p))])){
+    if(pool.length<2)continue
+    pool.sort((a,b)=>value(b)-value(a))
+    const buyers=pool.map(p=>p.club).sort((a,b)=>order.indexOf(a)-order.indexOf(b))
+    for(const [i,p] of pool.entries()){
+      if(p.club!==buyers[i])report.signings.push([p.uid,p.club,buyers[i],p.salary])
+      p.club=buyers[i];s.clubs[p.club][0][p.slot]=p.uid
+    }
+  }
+  election(s,report)
+  s.year++
+  uniqueNames(s)
+  opening(s)
+  log(s,teams[report.winner].nickname+' return as champions',report.signings.length+' off-season signings and '+report.retired.length+' retirements.',report.winner)
+  return true
+}

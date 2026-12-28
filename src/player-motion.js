@@ -116,14 +116,15 @@ export function throwPhase(elapsed,setup){
 // coils over the back leg and hops into the stride.
 export function fieldThrow(t,distance){
   const quick=distance<15,side=!quick&&distance<35,long=!quick&&!side
-  const scale=quick?.53:side?.73:1
+  const scale=.49+.24*ease(distance,5,23)+.27*ease(distance,22,51)
   const coil=ease(t,.035,.55),drive=ease(t,.56,1.07)
   const effort=1-ease(t,1.65,2.55)
   const follow=ease(t,.96,1.37)
-  const hop=long?arc(ease(t,.03,.54)):0
-  const stride=ease(t,long?.33:.13,.848),recoverStep=ease(t,1.81,2.51)
+  const carry=ease(distance,29,48)
+  const hop=carry*arc(ease(t,.03,.54))
+  const stride=ease(t,.13+.2*carry,.848),recoverStep=ease(t,1.81,2.51)
   const step=arc(stride)+.58*arc(recoverStep)
-  const cross=long?beat(t,.05,.47,.78,1.38):0
+  const cross=carry*beat(t,.05,.47,.78,1.38)
   const rearLift=arc(ease(t,1.045,1.81))**2
   const {wrist,phase,pose}=delivery(t,scale,side)
   const pocket=point(.124,1.116,.356).lerp(point(.04,1.225,.56),coil*scale)

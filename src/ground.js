@@ -1,3 +1,4 @@
+import {warningTrack} from './playing-surface.js'
 import * as T from 'three'
 import {mowOutfield} from './turf.js'
 import {fence} from './data/teams.js'
@@ -56,8 +57,21 @@ export function field(team){
       ctx.closePath()
     }
     outline(-.55)
-    ctx.fillStyle='#a65f3b';ctx.fill()
-    outline(4.15)
+    const track=warningTrack(team)
+    ctx.fillStyle=track.color;ctx.fill()
+    ctx.save();ctx.clip()
+    outline(track.width)
+    ctx.rect(-128,-153,256,192)
+    ctx.clip('evenodd')
+    const grit=random(team.seed+221)
+    for(let i=0;i<25000;i++){
+      ctx.fillStyle=i%2?'#361d1440':'#ffe1b347'
+      const a=(grit()-.5)*Math.PI/2
+      const [x,z]=direction(a,fence(team,a)-grit()*track.width)
+      ctx.fillRect(x,z,.033+.11*grit(),.072)
+    }
+    ctx.restore()
+    outline(track.width)
     ctx.save();ctx.clip()
     mowOutfield(ctx,team)
     const mow=(ang,alpha)=>{
@@ -165,9 +179,10 @@ export function field(team){
         vec2 fieldPoint=vMapUv*vec2(256.,192.)-vec2(128.,39.);
         float stripe=smoothstep(-.2,.2,sin(dot(fieldPoint,cutAxis)*.42))-.5;
         vec2 drift=fieldPoint*.043+parkWeather.x*vec2(.105,-.051);
-        float shade=smoothstep(.22,1.45,sin(drift.x)+cos(drift.y*1.37)+.43*sin(drift.x*2.3+drift.y));
+        float billow=.26*sin(2.32*drift.x+drift.y)+.17*cos(3.1*drift.y-drift.x);
+        float shade=smoothstep(-.27,1.52,sin(drift.x)+cos(drift.y*1.37)+billow);
         float glint=.092+.107*abs(dot(cutAxis,parkWeather.zw));
-        diffuseColor.rgb*=1.+grass*(nearMask*(blade-.94)*.30+glint*stripe-.205*shade*parkWeather.y);
+        diffuseColor.rgb*=1.+grass*(nearMask*(blade-.94)*.30+glint*stripe);\n        diffuseColor.rgb*=vec3(1.)-vec3(.25,.225,.17)*shade*parkWeather.y;
         // Project the curved home-plate roof and supporting ribs across
         // foul territory. Fade out the penumbra as the floodlights take over.
         vec2 towardRoof=vec2(fieldPoint.x,-fieldPoint.y)-parkLight.xy;

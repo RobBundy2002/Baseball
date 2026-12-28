@@ -9,6 +9,7 @@ import '@fontsource/barlow-condensed/latin-900-italic.css'
 import '../src/style.css'
 import {teams,makeRoster} from '../src/data/teams.js'
 import {Game} from '../src/game.js'
+import {Vector3} from 'three'
 import {View} from '../src/view.js'
 import {openSettings} from '../src/settings.js'
 import {rosterFor} from '../src/rosters.js'
@@ -68,4 +69,24 @@ export async function benchmark(samples){
   const {calls,triangles}=renderer.info.render
   const {geometries,textures}=renderer.info.memory
   return {device,rows,calls,triangles,geometries,textures}
+}
+
+
+// Each park starts with its own random stream, independent of test order.
+// Use an identical lens at every park so a moved wall or skyline is visible.
+export const parks=teams.map(t=>t.id)
+export async function stadium(index){
+  const club=teams[index]
+  let seed=729+index
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  view.setPark(club,index%3)
+  await view.park.userData.boardReady()
+  const shot=()=>[new Vector3(0,14,6),new Vector3(0,9,-90),54]
+  view.render(null,7,0,0,shot)
+  const canvas=document.createElement('canvas')
+  canvas.width=128;canvas.height=72
+  const ctx=canvas.getContext('2d')
+  ctx.imageSmoothingQuality='high'
+  ctx.drawImage(view.renderer.domElement,0,0,128,72)
+  return canvas.toDataURL().split(',')[1]
 }

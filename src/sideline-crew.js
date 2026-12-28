@@ -38,7 +38,7 @@ export function benchPlayers(club,side,g){
 
 // Local targets feed the same two-bone solvers as the hitting and throwing
 // rigs. Keep the center of gravity over the knees when making a call.
-export function crewPose({base,coach,runner,signal,crouch=0,rest,signing,exchange},time,phase){
+export function crewPose({base,coach,runner,signal,crouch=0,rest,attention=0,watch=0,rise=0,signing,exchange},time,phase){
   return ({hip,feet,fists,poles,knees,lean,turn,nod,gaze})=>{
     const breath=Math.sin(phase+time*1.76)
     const amount=signal?.weight||0,action=signal?.action
@@ -54,17 +54,20 @@ export function crewPose({base,coach,runner,signal,crouch=0,rest,signing,exchang
       if(crouch===1){
         const side=phase%2<1?-1:1
         const look=rest<1?ease((Math.cos(time*.58+phase)-.59)/.39):0
+        // Lean onto the thighs, then occasionally bring the hands together.
+        const clasp=ease((Math.sin(.54*time+phase*1.3)+.18)*1.32)
         hip.y=.565
+        lean=.39+.15*clasp+.044*sway
         for(const [i,s] of [-1,1].entries()){
           feet[i].set(s*(.175+.024*side*s),.07,.369+.071*side*s)
           knees[i].set(s*.37,.07,1)
-          fists[i].set(s*.17,.663+.013*breath,.401+.044*side*s)
+          fists[i].set(s*(.184-.133*clasp),.613+.012*side*s+.008*breath,
+            .38+.05*side*s*(1-clasp)+.134*clasp)
+          poles[i].set(.27*s,-1,-.34)
         }
         turn=.115*sway+.13*side*look
         nod=.026+.06*breath
         gaze=.34*sway-.13+.56*side*look
-        lean+=.052*sway
-        fists[0].x-=.044*breath
       }else{
         hip.y-=.045;hip.x=.025*sway
         lean=.28+.042*breath
@@ -72,8 +75,9 @@ export function crewPose({base,coach,runner,signal,crouch=0,rest,signing,exchang
         nod=.045+.03*breath
         turn=.11*sway
         for(const [i,s] of [-1,1].entries()){
-          fists[i].set(s*(.14+.055*sway),1.19+.012*breath,.54)
-          poles[i].set(s,-1,.2)
+          const together=ease(.38+.73*Math.sin(phase+time*.5))
+          fists[i].set(hip.x+s*(.207-.148*together),1.204+.007*breath,.544+.043*together)
+          poles[i].set(s*.33,-1,-.37)
         }
       }
     }else if(base||coach){
@@ -86,13 +90,30 @@ export function crewPose({base,coach,runner,signal,crouch=0,rest,signing,exchang
         feet[i].x=s*(.22+squat*.19)
         feet[i].z=.068*s
         knees[i].set(s*.82,.05,1)
-        fists[i].set(s*(.264+.057*squat),hip.y-.081+.12*squat,.19+.23*squat)
+        const tuck=(1-squat)*ease(1.45*Math.sin(phase+time*.61+s*1.67))
+        fists[i].set(s*(.25+.071*squat-.05*tuck),hip.y-.201+.24*squat+.219*tuck,
+          .104+.32*squat+.034*tuck+.024*s*breath)
         poles[i].set(s,-.64,-.6)
         if(coach){
           if(runner==='Hold')fists[i].set(s*.34,1.57,.46)
           else if(runner==='Tag up')fists[i].set(s*.36,1.12,.41)
           else if(runner&&i===0)fists[i].set(-.44,1.37+.43*Math.sin(time*6),.42*Math.cos(time*6))
-          else fists[i].y+=.05*breath
+          else fists[i].y+=.012*breath
+        }
+      }
+    }
+    if(rest&&attention){
+      gaze+=attention*(watch-gaze)
+      turn+=(watch*.34-turn)*attention
+      nod-=.07*attention
+      if(crouch===1){
+        const lift=ease(rise)
+        lean+=attention*.134+.21*Math.sin(lift*Math.PI)-.36*lift
+        hip.y+=.39*lift
+        hip.z+=.29*lift
+        for(const [i,s] of [-1,1].entries()){
+          fists[i].lerp(v(.246*s,.752,.39),lift)
+          poles[i].lerp(v(.22*s,-.34,-1),lift)
         }
       }
     }
@@ -222,7 +243,9 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
       if(!(intro&&g.pregame.side===side)){
         const clearing=side===g?.half&&hasFinish(g)&&g.age>=cutAt(g)
         const roster=benchPlayers(club,side,g).filter(p=>!clearing||p.staff||club.bench?.includes(p))
-        const cheering=side===g?.half&&(g.play?.homer||g.walkoff||g.active||g.play?.runs||g.play?.hit)
+        const cheering=side===g?.half&&(g.play?.homer||g.walkoff||g.play?.runs||g.play?.hit)
+        const tracking=!!g?.ball&&(g.active||g.phase==='result'&&g.play)
+        const rounding=side===g?.half&&g?.active&&g.play?.runners.some(r=>!r.out&&r.pos>2.79)
         const sections=dugouts.filter(d=>d.side===side).sort((a,b)=>Math.abs(a.panel-(side?5:2))-Math.abs(b.panel-(side?5:2)))
         for(const [j,section] of sections.entries()){
           const {P,rot,panel}=section
@@ -231,11 +254,18 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
             if(!person)continue
             const lean=(k+panel)%3===0||person.staff
             const f=Math.sin(t*1.45+n)
-            const weight=cheering?(.73+.25*f)*ease(g.age*3-n%5*.16):0
+            const reaction=n%5*.092
+            const age=g?.active?g.age:(g?.play?.elapsed||0)+(g?.age||0)
+            const attention=tracking?ease((age-reaction)*3):0
+            const rise=attention*(cheering||rounding?ease((age-.35-reaction)*1.63):0)
+            const weight=cheering?(.67+.23*f)*ease(g.age*2.6-reaction)*Number(n%3!==1):0
             const spot=benchSpot(section,k,lean)
-            if(lean)spot[2]=.68
-            lineup(club,side,person,P(...spot),rot+.19*Math.sin(n*4.3)+.052*f,{
-              crouch:lean?.12:1,rest:1,signal:lean&&weight>0?{action:n%3?'homer':'safe',weight}:null})
+            if(lean)spot[2]=.535
+            const pos=P(...spot),yaw=rot+(lean?.038:.14)*Math.sin(n*4.3)+.023*f
+            const delta=tracking?Math.atan2(g.ball[0]-pos[0],g.ball[2]-pos[2])-yaw:0
+            const watch=Math.max(-1.13,Math.min(1.13,Math.atan2(Math.sin(delta),Math.cos(delta))))
+            lineup(club,side,person,pos,yaw,{attention,watch,rise,
+              crouch:lean?.12:1,rest:1,signal:weight>0?{action:'homer',weight:weight*(lean?1:rise)}:null})
           }
         }
       }

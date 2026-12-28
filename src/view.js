@@ -1,3 +1,4 @@
+import {defenseFrame} from './defense-camera.js'
 import {intersectBatter,deflection} from './ball-contact.js'
 import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
@@ -82,24 +83,26 @@ export class View {
     this.resize()
     window.addEventListener('resize',()=>this.resize())
   }
-  configure({quality='Auto',camera='Broadcast',autoReplay=false}){
+  configure({quality='Auto',camera='Broadcast',autoReplay=false,pureBroadcast=false,presentation='Full'}){
+    this.reactions=presentation==='Full'&&!pureBroadcast
     this.autoReplay=autoReplay
     this.quality=quality
     this.angle=camera
     this.renderer.shadowMap.enabled=quality!=='Performance'
     this.economy=quality==='Performance'
     this.slowFrames=this.quickFrames=0;this.frameCost=.02;this.autoScale=1
+    this.pixelBudget=quality==='Auto'&&navigator.hardwareConcurrency<=4?1550000:2450000
     this.resize()
   }
   resize(){
     const w=innerWidth,h=innerHeight
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt((this.economy?950000:this.quality==='High'?3900000:2450000)/(w*h))*(this.autoScale||1)))
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt((this.economy?950000:this.quality==='High'?3900000:this.pixelBudget||2450000)/(w*h))*(this.autoScale||1)))
     this.renderer.setSize(w,h,false)
     this.camera.aspect=w/h
     this.camera.updateProjectionMatrix()
   }
   setPark(team,time){
-    const key=[team.id,time,!!team.historic,team.turfCut,team.primary,team.secondary].join('|')
+    const key=[team.id,time,!!team.historic,team.turfCut,team.primary,team.secondary,team.universeCity&&JSON.stringify(team.universeCity)].join('|')
     if(key===this.currentPark)return
     this.currentPark=key
     if(this.city){dispose(this.city.scene);this.city=null}
@@ -131,7 +134,7 @@ export class View {
       this.crew.add(actor.root)
       return actor
     }
-    this.fielders=g.fielders.map((_,i)=>add(i===0?'pitch':i===1?'catch':'glove',g.defender(i),g.defense,i<2||!!g.featured?.has(i),i))
+    this.fielders=g.fielders.map((_,i)=>add(i===0?'pitch':i===1?'catch':'glove',g.defender(i),g.defense,i<2||this.quality==='High'||!!g.featured?.has(i),i))
     this.batter=add('bat',g.hitter,g.offense)
     if(!g.replay)g.bodyTrace=pitch=>intersectBatter(this.batter,pitch)
     this.runners=[g.hitter,...g.on].map((r,i)=>{
@@ -193,15 +196,17 @@ export class View {
     this.sceneTag.hidden=this.landingLabel.hidden=true
     // Leave the simulation rate alone. On slow GPUs reduce pixel work before the first pitch.
     if(g&&!g.replay&&dt>0&&this.quality==='Auto'){
-      this.frameCost+=(dt-this.frameCost)*.09
+      this.frameCost+=(Math.min(.08,dt)-this.frameCost)*.09
       this.slowFrames=this.frameCost>.033?this.slowFrames+1:0
       this.quickFrames=this.frameCost<.020?this.quickFrames+1:0
-      if(this.slowFrames>=16&&!this.economy){
-        if(this.autoScale>.9)this.autoScale=.82
+      if(this.slowFrames>=22&&(!this.economy||this.autoScale>.81)){
+        if(this.autoScale>.9)this.autoScale=this.economy?.78:.82
         else {this.economy=true;this.autoScale=1}
         this.slowFrames=0;this.resize()
       }else if(this.quickFrames>=220&&(this.economy||this.autoScale<1)&&g.phase==='ready'){
-        this.autoScale=this.economy?.82:1;this.economy=false;this.quickFrames=0;this.resize()
+        if(this.economy&&this.autoScale<1)this.autoScale=1
+        else {this.autoScale=this.economy?.82:1;this.economy=false}
+        this.quickFrames=0;this.resize()
       }
     }
     const age=intro?this.pregame?.source:null
@@ -270,6 +275,7 @@ export class View {
         this.park.userData.floodShadows?.(this.crew)
         this.park.userData.visitCrew?.(this.camera)
         this.park.userData.visitPlaza?.(this.camera,t)
+        this.park.userData.visitMonuments?.(this.camera,dispose)
         this.renderer.render(this.scene,this.camera)
         return
       }
@@ -330,6 +336,9 @@ export class View {
         this.strikeZone(g);this.zone.hidden=false
       }else if(g.phase==='change'&&g.rainDelay){
         this.shot(vec(36-g.age*2.3,42,25),vec(0,0,-18),Math.max(52,57/aspect))
+      }else if(g.phase==='change'&&g.opts.championship){
+        const pan=smooth(g.age/3)
+        this.shot(vec(-21+pan*12,18+3*pan,14),vec(0,9,-87),Math.max(41,72/aspect))
       }else if(g.phase==='change'&&!g.half){
         this.shot(vec(25-g.age*.87,3.6,-13),vec(19,1.13,-22.96+g.age*1.3),Math.max(25,40/aspect))
       }else if(g.phase==='change'&&g.half===1&&g.inning%2===0){
@@ -417,8 +426,10 @@ export class View {
             const dx=(x-u)/27.432,dz=(z-w)/27.432
             cut='line'+n
             // Look across the lane from the infield side, clear of the base umpire.
-            nextCam.set(x+dx*3.6+dz*5.8,1.37,z+dz*3.6-dx*5.8)
-            nextLook.set(x-dx*1.18,1.01,z-dz*1.18)
+            const zoom=smooth(((g.reviewGap??0)+.73)/1.21)
+            const offset=g.station==='Night Shift'?4.1:4.9
+            nextCam.set(x+dx*2.2+dz*offset,1.22-.48*zoom,z+dz*2.2-dx*offset)
+            nextLook.set(x-dx*(1.4-1.21*zoom),.7,z-dz*(1.4-1.21*zoom))
           }else if(g.freeze){
             const target=bases[g.freeze.base]
             cut='tag'+g.freeze.side
@@ -429,7 +440,13 @@ export class View {
             const d=g.arc.distance*.3048/2,a=p.angle
             const side=p.angle<0?1:-1
             nextLook.set(Math.sin(a)*d,g.arc.height*.137,-Math.cos(a)*d)
-            nextCam.copy(nextLook).add(vec(side*Math.cos(a)*d*1.47,d*1.12,side*Math.sin(a)*d*1.47))
+            const lift=g.station==='Night Shift'?.71:g.station==='Coastline'?1.29:1.05
+            nextCam.copy(nextLook).add(vec(side*Math.cos(a)*d*1.61,d*lift,side*Math.sin(a)*d*1.61))
+            if(g.director){
+              const follow=smooth((g.impactOffset-.56)/2.15)
+              nextCam.lerp(vec(bp[0]*.8+side*14,Math.max(8,bp[1]+7),bp[2]*.77+18),follow)
+              nextLook.lerp(vec(...bp),follow)
+            }
           }else if(g.replayAngle==='Director'&&!p.throw&&(p.dive||p.jump||p.catchIndex!=null)&&(!p.pickup||p.caught)){
             const i=p.catchIndex??p.dive?.index??p.jump.index
             const [fx,fz]=g.fielders[i]
@@ -473,17 +490,29 @@ export class View {
             nextCam.set(lx+11*Math.cos(a),Math.max(10,bp[1]+5),lz+11*Math.sin(a))
           }
           nextLook.set(...bp)
-        }else if(p.homer||(!p.ground&&bp[1]>7&&p.rangeFeet>325)){
+        }else if(p.homer||(!p.ground&&bp[1]>3&&p.rangeFeet>305&&!p.throw&&p.holder<0)){
           const advance=after?Math.min(1,g.age*.52):0
-          nextCam.set(bp[0]*.61+9,Math.max(10,bp[1]+6+advance*7),bp[2]*.63+8)
-          nextLook.set(bp[0],Math.max(5,bp[1]),bp[2]-advance*3)
+          const blend=p.homer?1:smooth((bp[1]-3)/10)*smooth((p.rangeFeet-305)/38)
+          const offset=g.station==='Coastline'?-11:g.station==='Night Shift'?13:9
+          nextCam.lerp(vec(bp[0]*.61+offset,Math.max(10,bp[1]+6+advance*7),bp[2]*.63+8),blend)
+          nextLook.lerp(vec(bp[0],Math.max(4,bp[1]),bp[2]-advance*3),blend)
+        }
+        const defense=defenseFrame(g,bp,aspect)
+        if(defense){
+          nextCam.lerp(vec(...defense.eye),defense.weight)
+          nextLook.lerp(vec(...defense.aim),defense.weight)
         }
         if(replaySnap||this.lastCut!==cut){this.lastPlay=null;this.lastCut=cut}
         if(this.lastPlay!==(p.token||p)){
+          this.fieldFov=Math.min(89,Math.max(53,76/aspect))
           this.follow=nextCam;this.look=nextLook;this.lastPlay=p.token||p;this.trace=[]
         }
-        this.follow.lerp(nextCam,1-Math.exp(-dt*(g.replay?10:4.9)));this.look.lerp(nextLook,cut==='seats'?1:1-Math.exp(-dt*(g.replay?17:5.6)))
-        this.shot(this.follow,this.look,cut==='souvenir'?Math.max(32,Math.min(54,39/aspect)):cut==='arc'?Math.max(44,72/aspect):g.replay?44:Math.min(89,Math.max(53,76/aspect)))
+        const response=defense?(p.throw?12:8):0
+        const wide=Math.min(89,Math.max(53,76/aspect))
+        this.fieldFov=mix(this.fieldFov??wide,defense?mix(wide,defense.fov,defense.weight):wide,1-Math.exp(-dt*6))
+        this.follow.lerp(nextCam,1-Math.exp(-dt*(response||(g.replay?10:4.9))))
+        this.look.lerp(nextLook,cut==='seats'?1:1-Math.exp(-dt*(response?response+4:g.replay?17:5.6)))
+        this.shot(this.follow,this.look,cut==='souvenir'?Math.max(32,Math.min(54,39/aspect)):cut==='arc'?Math.max(44,72/aspect):g.replay?44:this.fieldFov)
         if(g.active&&!g.cage&&!g.replay&&!p.dash){
           this.cursor.visible=!g.hitting
           this.cursor.position.copy(flat(g.fielders[p.selected],.075))
@@ -630,7 +659,13 @@ export class View {
         if(chat)obj.rotation.y=face(loc,bases[i-1])
         const anticipation=i>=2&&g.pitch?.wind>0&&!live
           ?smooth((pitchTime/g.pitch.wind-.42)/.56)*(1-smooth((pitchTime-g.pitch.wind-g.pitch.travel)/.59)):0
-        o.pose(t,{plateRise:rising,postPitch:finishingPitch?smooth((playTime-.12)/.63):1,anticipation,replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live:live&&!finishingPitch,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
+        const sight=live&&g.ball?Math.atan2(g.ball[0]-loc[0],g.ball[2]-loc[1])-obj.rotation.y:0
+        const focus=live&&p.holder!==i&&g.ball?1-smooth(throwing):0
+        const trackX=focus*clamp(Math.atan2(Math.sin(sight),Math.cos(sight)),-1,1)*Math.sign(o.body.scale.x)
+        const trackY=focus?clamp((g.ball[1]-1.55)/Math.max(2,Math.hypot(g.ball[0]-loc[0],g.ball[2]-loc[1])),-1,1)*focus:0
+        const emotion=after?(p?.homer?-.7:p?.caught||g.msg==='Strikeout'?.36:0):0
+        const slot=throwing?p?.delivery?.slot||0:0
+        o.pose(t,{sidearm:slot,fatigue:i===0?g.pitch?.fatigue:0,trackX,trackY,emotion,plateRise:rising,postPitch:finishingPitch?smooth((playTime-.12)/.63):1,anticipation,replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live:live&&!finishingPitch,slide:sliding?dive:0,dive:sliding?0:dive,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage
@@ -647,10 +682,13 @@ export class View {
       const load=g.pitch?smooth((batTime/g.pitch.wind-.49)/.62)*(1-smooth((batTime-g.pitch.wind-g.pitch.travel+.16)/.36)):0
       const target=[g.pitch?.x||0,g.pitch?.y||0]
       const handEye=(g.swing?.onPlane?target:g.swing?.aim||[0,0]).map((v,i)=>clamp(v,-1.68,1.68)*(i===0?batSide:1))
-      const emotion=after&&(struck||g.msg==='Strikeout')?-smooth(g.age/.33):0
+      const emotion=after&&(struck||g.msg==='Strikeout')?-smooth(g.age/.33):after&&p?.hit?.69:0
+      const tracking=delivery&&g.ball?smooth((pitchTime-g.pitch.wind+.06)/.45):0
+      const trackX=tracking?clamp(g.ball[0]*batSide*2.2,-1,1)*tracking:0
+      const trackY=tracking?clamp((g.ball[1]-1.54)*1.25,-1,1)*tracking:0
       const dispute=after&&g.pitch&&!g.swing&&/strike/i.test(g.msg)&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.91?
         smooth((g.age-.21)/.32)*(1-smooth((g.age-1.04)/.45)):0
-      bat.pose(drop?t-playTime+dropAt:t,{talk:dispute*.91,breeze,dispute,emotion,readyTime:walk?-1:readyTime,sequence,walk,speed:walk*dt*1.87,swing,load,bunt:g.swing?.bunt,power:g.swing?.power,aim:handEye,recover:after&&!drop?smooth((g.age-.51)/.77):0})
+      bat.pose(drop?t-playTime+dropAt:t,{trackX,trackY,talk:dispute*.91,breeze,dispute,emotion,readyTime:walk?-1:readyTime,sequence,walk,speed:walk*dt*1.87,swing,load,bunt:g.swing?.bunt,power:g.swing?.power,aim:handEye,recover:after&&!drop?smooth((g.age-.51)/.77):0})
       bat.bat.visible=!(p?.broken&&g.age>.014)
       if(drop){
         if(!this.released){
@@ -688,7 +726,9 @@ export class View {
         const round=bag>0&&bag<4&&run?.velocity>0&&run.goal>bag&&i<bag
         const bank=round?smooth(1-Math.abs(pos-bag)/.16):0
         if(bank){
-          const arc=.57*Math.sin(PI*bank)
+          // Approach on the outside edge and plant at the corner of the bag.
+          const u=Math.abs(pos-bag)/.16
+          const arc=(.105+3.07*u*(1-u))*(1-smooth((u-.63)/.37))
           runner.root.position.x+=arc*(2-bag)
           runner.root.position.z-=arc*Number(bag===2)
         }
@@ -800,6 +840,7 @@ export class View {
     }
     this.park.userData.floodShadows?.(this.crew)
     this.park.userData.visitPlaza?.(this.camera,t)
+    this.park.userData.visitMonuments?.(this.camera,dispose)
     this.park.userData.visitCrew?.(this.camera)
     this.park.userData.visitSeats?.(this.camera,t,this.economy)
     this.renderer.render(this.scene,this.camera)

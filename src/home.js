@@ -14,6 +14,7 @@ const v=(...p)=>new Vector3(...p)
 let lastMode=''
 const modes=[
   ['play-now','Play Now','play','Pick your clubs, uniforms and game length.'],
+  ['universe','League Universe','trophy','Simulate 50 clubs, track your players and visit living cities.'],
   ['season','Franchise','trophy','Build a roster and take it through the postseason.'],
   ['career','Road to Glory','user','Earn a starting job, one at-bat at a time.'],
   ['derby','Home Run Derby','ball','Take on seven sluggers or swing for a solo record.'],

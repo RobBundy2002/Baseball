@@ -55,5 +55,7 @@ const districts={
 
 export function district(team){
   const [name,palette,height,feature,sign]=districts[team.id]
+  if(team.affiliateLevel)return {name:team.city+' · Main Street',palette,height:team.affiliateLevel===2?10:17,
+    feature:team.seed%2?'plaza':'boulevard',sign:team.nickname}
   return {name,palette,height,feature,sign}
 }

@@ -1,6 +1,7 @@
 import {deck,wallPanel,inCove} from './data/parks.js'
 import {seating} from './video-wall.js'
-import {ballRadius,skipHeight,rollDistance} from './fielding.js'
+import {warningTrack,rollPath} from './playing-surface.js'
+import {ballRadius,skipHeight} from './fielding.js'
 import {blueprint} from './park-venue.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -30,7 +31,8 @@ export function conditions(team,angle,time=0,wet=0){
   const seed=team.index+1
   const bearing=Math.sin(seed*7.31)*2.6
   const wind=(2.4+1.25*Math.sin(seed*3.4)+.62*Math.cos(time*.25))*Math.cos(bearing-angle)
-  return {wind,grass:1+.078*Math.sin(seed*2.21)-wet*.13,dirt:1+.06*Math.cos(seed*3.1)-wet*.19}
+  const edge=Math.min(1,Math.abs(angle)*4/Math.PI)
+  return {wind,track:warningTrack(team),lip:46.8-10.6*edge**2,cutout:35-12*edge,grass:1+.078*Math.sin(seed*2.21)-wet*.13,dirt:1+.06*Math.cos(seed*3.1)-wet*.19}
 }
 
 export function trajectory(speed,degrees,initial,wall,env={}){
@@ -45,12 +47,12 @@ export function trajectory(speed,degrees,initial,wall,env={}){
   const travel=t=>breeze*t-(vx-breeze)*Math.expm1(-drag*t)/drag
   const distance=travel(air)
   const roll=clamp((breeze+(vx-breeze)*Math.exp(-drag*air))*(.74-lift*.13),0,27)
-  // Blend the two surfaces around the infield cutout.
-  const grass=env.grass??1,dirt=env.dirt??1
-  const mix=clamp((distance-22)/19,0,1)
-  const speedFactor=dirt+(grass-dirt)*mix
-  const up=Math.min(4.6,(gravity*air-vy)*.39)
-  const flight=t=>t<=air?travel(t):distance+rollDistance(t-air,roll*speedFactor)
+  const track=env.track??warningTrack({})
+  const onTrack=distance>=wall-track.width
+  const hop=onTrack?track.hop:distance>(env.cutout??28)&&distance<(env.lip??44)?1.11:1
+  const up=Math.min(4.6,(gravity*air-vy)*.39*hop)
+  const after=rollPath(distance,roll*(onTrack?.87:1),wall,env)
+  const flight=t=>t<=air?travel(t):distance+after(t-air)
   const range=t=>Math.min(wall-.55,flight(t))
   const elev=t=>t<=air?initial+vy*t-gravity*t*t/2:skipHeight(t-air,up)
   return {flight,elev,range,distance,air}

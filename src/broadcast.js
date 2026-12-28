@@ -205,6 +205,16 @@ export function situation(g){
     if(p?.runs&&!p.homer)return play(28)
   }
   if(g.phase==='change'&&g.runs[1-g.half]>g.runs[g.half]&&g.inning>=g.opts.innings)return 'host-8'
+  // A short booth note after the first pitch, clear of the PA introduction.
+  // Only reuse the multi-hit calls while the stated totals are still true.
+  if(g.phase==='ready'&&g.balls+g.strikes===1&&!g.opts.practice){
+    const prior=g.atBats?.find(a=>a.half===g.half&&a.id===g.hitter?.id)
+    if(prior){
+      const line=g.stat(g.hitter)
+      if(line.hr===2&&/home run|grand slam/i.test(prior.what))return live(19)
+      if(line.h===2&&g.hitter.model!=='woman')return 'host-10'
+    }
+  }
   if(g.phase==='ready'&&g.strikes===2&&g.opts.championship&&g.balls!==3)return 'host-22'
   if(g.phase==='change'&&!g.half&&g.inning>g.opts.innings)return play(36)
   if(g.phase==='change'&&g.perfectFrame)return 'host-26'

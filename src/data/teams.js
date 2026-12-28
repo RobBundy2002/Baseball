@@ -74,7 +74,7 @@ const firstNames = ['Mason','Jordan','Kai','Dylan','Eli','Cameron','Micah','Noah
 const womenNames = ['Naomi','Olivia','Maya','Carmen','Evelyn','Samira','Keira','Valeria','Hannah','Alina','Avery','Brooke','Reese','Riley','Keiko','Elise','Sydney','Taylor','Lily','Mia']
 const lastNames = ['Mercer','Delgado','Bishop','Hollis','Maddox','Navarro','Keane','Ellis','Sato','Cruz','Hendrix','Wilder','Bennett','Reyes','Foster','Parks','Kim','Burke','Dawson','Vega','Tucker','Fields','Price','Hawkins'];
 
-export function makeRoster(seed, count=10) {
+function baseRoster(seed, count=10) {
   const used = new Set()
   const nums = new Set()
   return Array.from({ length: count }, (_, index) => {
@@ -101,6 +101,57 @@ export function makeRoster(seed, count=10) {
       arm: 44 + ((n >>> 22) % 54)
     };
   });
+}
+
+// Use the booth's recorded names for the opening rosters, including
+// surnames that also work as given names. Assign once in stable club order.
+const recordedLast=[...lastNames,...'Carter Taylor Cole Avery Logan Cameron Jordan Miles Reese Mason Riley Dylan Sydney Archer'.split(' ')]
+const recordedMen=[...firstNames,...'Bennett Ellis Tucker Maddox Cruz Dawson Foster Wilder Hendrix Burke'.split(' ')]
+const recordedWomen=[...womenNames,...'Ellis Kim Vega'.split(' ')]
+const moreMen='Adrian Alan Alec Amir Antonio Asa Asher Austin Basil Beau Ben Blake Brandon Brett Caleb Calvin Carlos Casey Cedric Charlie Chase Christian Clay Cody Colin Connor Cooper Cristian Darius David Declan Derek Devin Diego Dominic Drew Edgar Eduardo Elijah Emilio Eric Everett Ezra Felix Fernando Finn Francisco Gabriel George Grant Harrison Hector Henry Hugo Hunter Isaac Isaiah Ivan Jake James Javier Jay Jeremy Joel John Jonah Jonathan Jorge Jose Joseph Josiah Julian Justin Kaito Kevin Leo Liam Louis Lucas Luis Marco Marcus Mateo Max Miguel Nathan Oliver Omar Oscar Owen Parker Patrick Paul Pedro Quentin Ramon Raul Rhys Ricardo Roman Ruben Ryan Santiago Sean Seth Simon Spencer Stefan Takumi Tanner Tariq Thomas Tyler Victor Vincent Wesley Wyatt Xavier Zachary'.split(' ')
+const moreWomen='Ada Adriana Aiko Alejandra Alex Alicia Amara Amelia Ana Andrea Anika Aria Audrey Autumn Bianca Blair Brianna Brielle Camila Carla Cassidy Celeste Chloe Clara Daisy Dana Daniela Delilah Elena Ella Emilia Emily Emma Erika Eva Faith Fatima Fiona Francesca Gabriela Grace Hailey Harper Hazel Helena Imani Ines Isabel Jade Jasmine Jenna Jessica Julia June Kaia Karen Karina Kate Kennedy Kiara Kira Layla Leah Lena Leona Lucia Luna Mackenzie Maeve Maria Marina Marisol Martina Mina Natalia Nina Nora Paige Paloma Peyton Phoebe Priya Quinn Rachel Reina Remi Renata Rosa Ruby Sabrina Sadie Sara Selena Sienna Simone Sofia Stella Talia Tessa Valentina Vanessa Vera Victoria Violet Vivian Willow Yuna Zara Zoe'.split(' ')
+const surnames='Abbott Alvarez Anders Archer Armstrong Arnold Ayala Bailey Baker Banks Barrett Baxter Beck Bell Benson Blake Bowen Bradley Brooks Bryant Caldwell Campbell Carrillo Castellanos Castillo Chen Choi Clark Collins Cook Costa Crawford Curtis Davis Diaz Dixon Dominguez Edwards Emerson Evans Fernandez Flores Ford Freeman Garcia Gardner Gibson Gilbert Gomez Gordon Graham Grant Greene Griffin Guerrero Hall Hamilton Harper Harris Hayes Hill Holland Howard Hughes Ito Jackson Jimenez Johnson Jones Kang Kelly Khan King Kline Knight Lee Lewis Lin Lopez Martin Martinez Mason Matthews Medina Mendoza Miller Mitchell Morales Moreno Morgan Murphy Nelson Nguyen Nishida Ortiz Owens Palmer Park Patel Patterson Perez Perry Phillips Pierce Porter Powell Ramirez Ramos Reed Rivera Robinson Rodriguez Rogers Romero Ross Ruiz Russell Salazar Sanchez Santos Schmidt Scott Shah Shaw Singh Smith Soto Spencer Stewart Sullivan Suzuki Tanaka Taylor Thomas Torres Turner Valdez Vargas Walker Walsh Wang Ward Watson Weaver West White Williams Wilson Wood Wright Young Zimmerman Acevedo Adachi Aguilar Allen Alvarado Andersen Aquino Arai Bailey Barnes Bellini Berg Blair Brooks Caldwell Campos Castillo Chang Cho Conway Cortez Cross Daniels Desai Duarte Dunn Estrada Fisher Flynn Franklin Fujita Gallagher Garner Gil Gomez Guzman Hoffman Howard Hunt Ibarra Inoue James Jay Jordan Kennedy Lane Lawson Liu Long Mack Marshall Matsuda McCoy Montgomery Moore Murray Nakamura Newman Ochoa Olson Ortega Page Park Pearson Quinn Reyes Rhodes Rios Santos Shah Silva Stone Tan Thornton Tran Valdez Wagner Wells Wu Yamamoto Yang Zhang'.split(' ')
+const familyPool=[...new Set(surnames)]
+const openingNames=new Map(),usedNames=new Set()
+for(const [state,,nickname] of rows){
+  const seed=state+'-'+nickname
+  const givenUsed=new Set(),familyUsed=new Set()
+  for(const p of baseRoster(seed,16)){
+    const given=p.model==='woman'?recordedWomen:recordedMen
+    const start=hash(p.id+'-name'),n=given.length*recordedLast.length
+    let best,score=-1
+    for(let j=0;j<n;j++){
+      const k=(start+j*53)%n
+      const first=given[k%given.length],last=recordedLast[Math.floor(k/given.length)]
+      const name=first+' '+last
+      if(first===last||usedNames.has(name))continue
+      const fit=Number(!givenUsed.has(first))+Number(!familyUsed.has(last))
+      if(fit>score){best={name,first,last};score=fit}
+      if(score===2)break
+    }
+    openingNames.set(p.id,best.name)
+    givenUsed.add(best.first);familyUsed.add(best.last);usedNames.add(best.name)
+  }
+}
+// Full-cycle probing keeps late draft classes deterministic even after a collision.
+export function freshName(p,taken){
+  const given=p.model==='woman'?moreWomen:moreMen
+  const count=given.length*familyPool.length,start=hash(p.id+'-new')
+  for(let i=0;i<count;i++){
+    const k=(start+211*i)%count
+    const first=given[k%given.length],last=familyPool[Math.floor(k/given.length)]
+    const name=first+' '+last
+    if(first!==last&&!taken.has(name))return name
+  }
+  return given[start%given.length]+' '+familyPool[start%familyPool.length]+' '+String.fromCharCode(65+start%26)+'.'
+}
+export function makeRoster(seed,count=10){
+  const taken=new Set()
+  return baseRoster(seed,count).map(p=>{
+    p.name=openingNames.get(p.id)??freshName(p,taken)
+    taken.add(p.name)
+    return p
+  })
 }
 
 // The first eight batting slots are the fielders in scorekeeping order.

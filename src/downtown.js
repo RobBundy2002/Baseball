@@ -1,3 +1,5 @@
+import {createFan} from './plaza-fans.js'
+import {dressCity} from './universe-city.js'
 import * as T from 'three'
 import {cityModel,cityView} from './city.js'
 import {townOrigin,arteryZ,sideRoad} from './park-approach.js'
@@ -27,6 +29,7 @@ export function downtown(team,time){
   const glass=palette==='glass',coast=['river','harbor'].includes(feature)
   const plaza=mall||['circle','rail','tram'].includes(feature)||['plaza','market','canopy','balcony','green','skyway'].includes(feature)
   const palms=feature==='palm'||['FL','HI','SC','NV'].includes(team.id)
+  const paradeDay=team.universeCity?.parade
   const avenue=mall?10:feature==='boulevard'?17:plaza?11:13
   const pick=a=>a[Math.floor(rng()*a.length)]
   const horizon=night?'#544465':sunset?'#ffcb96':'#cce7f7'
@@ -131,7 +134,7 @@ export function downtown(team,time){
     }
   }
   const site={...cityView(team,120,1),x:0,z:-86}
-  cityModel(site,{put,box,cylinder,beam,night,sign})
+  if(!team.affiliateLevel)cityModel(site,{put,box,cylinder,beam,night,sign})
   // The civic district is shared by the standalone downtown shot and
   // the flyover. Its local coordinates meet the stadium road at z=159.5.
   const limit=Math.max(19,(site.width??33)*.5+3)
@@ -242,7 +245,18 @@ export function downtown(team,time){
   paving.wrapS=paving.wrapT=T.RepeatWrapping;paving.repeat.set(9,28)
   const floor=new T.Mesh(new T.PlaneGeometry(40,101),new T.MeshLambertMaterial({map:paving}))
   floor.rotation.x=-pi/2;floor.position.z=-1.5;scene.add(floor)
-  if(!plaza){
+  if(paradeDay){
+    box('#464953',0,.022,-1,9,.029,95)
+    for(const side of sides){
+      box(cream,side*4.55,.046,-1,.12,.071,94)
+      box('#eac067',side*.14,.038,-1,.067,.002,95)
+      for(let j=-35;j<=28;j+=2.6){
+        box(metal,side*4.52,.59,j,.054,1.08,.048)
+        box(metal,side*4.52,1.1,j,.092,.06,2.6)
+        box(j%2?team.primary:cream,side*4.52,.62,j,.035,.71,2.51)
+      }
+    }
+  }else if(!plaza){
     box('#474951',0,.009,-1,14,.014,109)
     for(const s of sides){
       box('#e1d5bd',s*7,.08,-1,.2,.17,100)
@@ -342,7 +356,7 @@ export function downtown(team,time){
       put('spire',metal,lamp,4.53,z-1,.78,.36,.78)
       if(i%2===1)panel(lamp+s*.58,2.85,z-.97,1,.68,team.id,team.primary,cream)
     }
-    if(plaza&&i%3===0){
+    if(!paradeDay&&plaza&&i%3===0){
       const u=path-s*1.64
       for(let k=0;k<2;k++){
         const a=z-2-k*3.6
@@ -356,7 +370,7 @@ export function downtown(team,time){
       }
     }
   }
-  if(mall||feature==='circle'||feature==='green'){
+  if(!paradeDay&&(mall||feature==='circle'||feature==='green')){
     const x=mall?-1.55:0,z=mall?-.5:-19
     cylinder('#746456',x,.28,z,5,.56);cylinder(cream,x,.56,z,5.2,.21)
     cylinder(water,x,.68,z,4.83,.08)
@@ -367,7 +381,7 @@ export function downtown(team,time){
     cylinder('#986445',x,1,z,.63,1.26);cylinder(water,x,1.71,z,1.55,.18)
     put('globe','#c1e9e7',x,1.99,z,.52,.8,.52)
   }
-  if(['rail','tram'].includes(feature)){
+  if(!paradeDay&&['rail','tram'].includes(feature)){
     for(const x of [-2.4,-.85,.85,2.4])box('#aeb1ae',x,.043,0,.13,.08,108)
     for(let j=0;j<3;j++){
       const z=-42+11*j
@@ -390,31 +404,21 @@ export function downtown(team,time){
   }
   // Shoppers stay on the sidewalks, clear of the road and tram tracks.
   const people=[]
-  for(let i=0;i<36;i++){
-    const side=i%2?1:-1,x=side*(plaza?1.3+rng()*1.75:7.52+rng()*.92)
-    const z=-49+rng()*60
-    if(mall&&side<0&&Math.abs(z)<13)continue
-    const skin=pick(['#ebbc8b','#b87957','#794837','#e2a576'])
-    const coat=pick([team.primary,team.secondary,'#e7dcc7','#2b525e','#883d37'])
-    const pants=pick(['#415273','#63483c',metal])
-    const person=new T.Object3D()
-    const pieces=[]
-    const limb=(color,a,b,c,w,h,d,step=0)=>{
-      pieces.push({color,a,b,c,w,h,d,step})
+  for(let i=0;i<(paradeDay?32:22);i++){
+    const side=i%2?1:-1,dir=i%4<2?1:-1
+    const gathering=paradeDay||i%5===0
+    const lane=paradeDay?3.25:plaza?1.66:7.31
+    const x=side*(lane+(gathering?1.83:dir===1?.08:1.05)+.25*rng())
+    const z=paradeDay?-20+Math.floor(i/2)*2.12:-32+Math.floor(i/2)*4.27+rng()
+    if(!paradeDay&&mall&&side<0&&Math.abs(z)<13)continue
+    const speed=.91+.245*rng()
+    const fan=createFan(team,{id:2210+i,x,y:.024,z,speed,
+      act:paradeDay?'cheer':gathering?'talk':'walk',yaw:gathering?-side*pi/2:dir===1?0:pi})
+    if(fan){
+      people.push({...fan,z,velocity:gathering?0:speed*dir})
+      scene.add(fan.mesh)
     }
-    limb(coat,0,1.19,0,.42,.64,.31)
-    limb(skin,0,1.65,0,.3,.32,.3)
-    limb(metal,0,1.81,0,.32,.12,.32)
-    for(const s of sides){
-      limb(pants,.108*s,.49,0,.18,.86,.19,s)
-      limb(coat,.264*s,1.2,0,.129,.54,.14,-s)
-    }
-    people.push({x,z,person,pieces,dir:i%3?1:-1})
   }
-  const pedestrians=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),people.length*7)
-  pedestrians.frustumCulled=false;scene.add(pedestrians)
-  let slot=0
-  for(const p of people)for(const part of p.pieces)pedestrians.setColorAt(slot++,new T.Color(part.color))
   // The east-west artery runs behind the pedestrian district.
 
   for(const side of sides){
@@ -422,10 +426,11 @@ export function downtown(team,time){
     cylinder(metal,side*9,2.6,-52.3,.15,5.2)
     box(metal,side*9,4.72,-52.3,.62,1.48,.46)
     put('lit','#fd5d41',side*9,5.1,-52,.34,.34,.14)
-    panel(side*avenue-side*.64,4.2,9,7,1,side===1?'THE BALLPARK GRILL':team.city.toUpperCase()+' KITCHEN',team.primary,cream,-side*pi/2)
+    panel(side*avenue-side*.64,4.2,9,7,1,team.universeCity?(side===1?team.universeCity.farm:'CLUB MUSEUM'):side===1?'THE BALLPARK GRILL':team.city.toUpperCase()+' KITCHEN',team.primary,cream,-side*pi/2)
   }
+  const parade=dressCity(team,{scene,avenue,box,panel})
   const cars=[]
-  for(let n=0;n<(plaza?8:16);n++){
+  for(let n=0;n<(plaza||paradeDay?8:16);n++){
     const side=n%2?1:-1
     const car=new T.Group(),paint=pick([team.primary,cream,'#bc4239','#5695b8','#eeb448'])
     function part(color,x,y,z,w,h,d){
@@ -448,18 +453,12 @@ export function downtown(team,time){
     scene.add(car)
   }
   function walk(t){
+    parade?.(t)
     cars.forEach(fn=>fn(t))
-    let index=0
-    for(const {x,z,person,pieces,dir} of people){
-      const swing=.42*Math.sin(t*5.8+z)
-      for(const {a,b,c,w,h,d,step} of pieces){
-        person.scale.set(w,h,d)
-        person.rotation.x=step*swing
-        person.position.set(x+a,b,c+z+dir*t*.95-step*swing*h*.5)
-        person.updateMatrix();pedestrians.setMatrixAt(index++,person.matrix)
-      }
+    for(const {mesh,z,velocity,pose} of people){
+      mesh.position.z=z+velocity*t
+      pose(t)
     }
-    pedestrians.instanceMatrix.needsUpdate=true
   }
   const shapes={
     box:()=>new T.BoxGeometry(),lit:()=>new T.BoxGeometry(),
@@ -485,16 +484,29 @@ export function downtown(team,time){
   const aim=path([[mall?5:0,7,mall?271:231],[1,10,236],[19*turn,12,208],[53*turn,9,159],[31*turn,8,104],[0,9,55],[0,6,4],[0,3,-28],[0,3,-45]])
   function fly(view,t){
     walk(t+4)
-    const p=Math.min(1,t/9)
+    const u=Math.max(0,Math.min(1,t/9))
+    // Match the street lens at the handoff and ease into the bowl.
+    const p=u*(.62+u*(1.14-.76*u))
     view.scene.add(blocks);blocks.position.z=townOrigin
-    view.shot(eye.getPoint(p),aim.getPoint(p),Math.max(55,Math.min(82,66/view.camera.aspect)))
+    const lens=Math.max(55,Math.min(82,66/view.camera.aspect))
+    const blend=T.MathUtils.smoothstep(p,0,.118)
+    const [start,focus]=[new T.Vector3(mall?-.8:-2,5.4,townOrigin+24),new T.Vector3(mall?5.3:0,mall?7.35:Math.min(15,site.top*.31),townOrigin+(mall?-4:-44))]
+    const field=mall?60:56
+    view.shot(start.lerp(eye.getPoint(p),blend),focus.lerp(aim.getPoint(p),blend),T.MathUtils.lerp(Math.min(90,Math.max(field,field*1.35/view.camera.aspect)),lens,blend))
     view.renderer.render(view.scene,view.camera)
     scene.add(blocks);blocks.position.z=0
   }
   function shot(camera,t){
     const wide=t<4,k=wide?t/4:(t-4)/5.5
     walk(t)
-    if(wide&&coast){
+    if(parade){
+      const z=-14+1.42*t
+      camera.position.set(3.72*Math.cos(t*.43),2.61+.69*Math.sin(t*.57),z+12.1)
+      camera.lookAt(0,2.28,z+2.5)
+    }else if(team.universeCity){
+      camera.position.set(Math.sin(t*.37)*2.7,5.4,16+Math.cos(t*.32)*2)
+      camera.lookAt(0,parade?4:5.8,-8)
+    }else if(wide&&coast){
       camera.position.set(-32+k*24,17-k*4,-58.5)
       camera.lookAt(1,site.top*.39,-86)
     }else if(wide){

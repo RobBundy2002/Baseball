@@ -1,3 +1,4 @@
+import {affiliate} from './universe-data.js'
 import {circuit,promenades,skywalk,wayPoint} from './concourse.js'
 import {canopyTravel} from './park-canopy.js'
 import {upgrades} from './park-season.js'
@@ -6,8 +7,10 @@ import {waterfront} from './riverfront.js'
 import {district} from './data/districts.js'
 import {design,classic,harbor,fence} from './data/parks.js'
 import {flagShot} from './colors.js'
-import {rotundaCenter,lawnPoint} from './rotunda.js'
-import {Vector3} from 'three'
+import {lawnPoint} from './rotunda.js'
+import {Vector3,Group,Mesh,BoxGeometry,MeshStandardMaterial,MeshBasicMaterial,PlaneGeometry} from 'three'
+import {canvasTex} from './ground.js'
+import {player} from './player.js'
 import {teams} from './data/teams.js'
 import {crest,icon,wordmark} from './art.js'
 import {panorama} from './park-horizon.js'
@@ -16,12 +19,12 @@ import {times} from './park.js'
 import {foulTerritory} from './ground.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam','Rooftop','Cookout','Upper deck','Fans','Concourse','Expansion','The Lawn']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam','Rooftop','Cookout','Upper deck','Fans','Concourse','Expansion','The Lawn','Garden walk']
 const viewGroups=[
   ['Ballpark',[0,1,5,7,12,10,26]],
   ['Field level',[2,3,4,8]],
   ['In the stands',[23,24,18,19,21,25]],
-  ['Landmarks',[11,6,27,9,17]],
+  ['Landmarks',[11,6,27,28,9,17]],
   ['Around town',[13,14,15,16,22]],
   ['Explore freely',[20]]
 ]
@@ -29,6 +32,7 @@ const vector=a=>new Vector3(...a)
 export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
   const slide=Math.sin(t*.16)
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
+  if(angle===28)return frame([10.5+slide*4,17.34,-140],[10.5,16.03,-165],32,46)
   if(angle===27)return frame(lawnPoint(slide*4.2,41+2*slide,74),lawnPoint(0,19.1,23),62,71)
   if(angle===26)return frame([slide*7,31,2],[0,30,41],42,59)
   if(angle===15)return frame([-21+slide*2,3.2,82],[-38,2.75,70],43)
@@ -40,7 +44,7 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
     return frame([2.84+.39*slide,3.91,radius+1.25],[1.68,3.36,radius+3.77],31,49)
   }
   if(angle===23)return frame([10+slide*5,18,-66],[41,10,-17],40,58)
-  if(angle===17)return frame([33+slide*3,3,76],[33,2.9,63],39)
+  if(angle===17)return frame([33+slide*2.6,2.46,75.7],[33,2.65,63.7],36,63)
   if(angle===18)return frame([18.14+slide*.81,27.96,27],[16,27.53,35],35)
   if(angle===19&&harbor(team)){
     const a=harbor(team)*.65,d=fence(team,a)+32
@@ -75,7 +79,7 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
   }
   if(angle===10)return flagShot(screen,t,aspect)
   if(angle===9)return frame([34+slide*3,27,-cf+34],[48,26,-cf-14],38,46)
-  if(angle===6)return frame(lawnPoint(slide*2,23,76),rotundaCenter,31,42)
+  if(angle===6)return frame(lawnPoint(slide*2,23,78),lawnPoint(0,23,0),34,44)
   if(angle===7||angle===8){
     const [pos,focus,fov]=angle===7?arrival(.5-.5*Math.cos(t*.33)):stretch(t)
     return [pos,focus,Math.min(82,Math.max(fov,(angle===7?61:34)/aspect))]
@@ -85,10 +89,11 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
   return frame([slide*4,12.2,6.8],[0,3,-43],53,71)
 }
 
-export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
+export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=null){
   const root=document.createElement('section')
   root.className='park-tour'
   ui.replaceChildren(root)
+  const farm=initial.affiliateLevel||0
   let club=initial,angle=0,old=!!initial.historic
   root.innerHTML=`<div class="tour-top">
     <button type="button" data-tour="exit">${icon('prev')}Back</button>
@@ -156,7 +161,43 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
     drag=[e.clientX,e.clientY]
   }
   root.onlostpointercapture=()=>{drag=null}
+  let induction=null
+  function stageInduction(person){
+    const group=new Group()
+    view.park.add(group)
+    const actor=player(club,true,'lineup',person,true)
+    actor.root.position.set(-.82,.03,-2.1)
+    actor.root.rotation.y=.19
+    group.add(actor.root)
+    const podium=new Mesh(new BoxGeometry(1.45,1.92,.13),new MeshStandardMaterial({color:'#ab8234'}))
+    podium.position.set(.91,.98,-2.16)
+    const plaque=canvasTex(768,1024,c=>{
+      c.fillStyle='#091b30';c.fillRect(0,0,768,1024)
+      c.strokeStyle='#ffc964';c.lineWidth=9;c.strokeRect(19,19,730,986)
+      c.textAlign='center';c.fillStyle='#ffc964';c.font='bold 85px "Barlow Condensed"'
+      c.fillText('HALL OF FAME',384,147,678)
+      c.font='bold 61px Barlow';c.fillStyle='#fff'
+      c.fillText(club.nickname.toUpperCase(),384,245,667)
+      c.font='italic 900 424px "Barlow Condensed"';c.fillText('#'+person.number,384,649,654)
+      c.font='bold 83px Barlow';c.fillText(person.name.toUpperCase(),384,790,679)
+      c.fillStyle='#ffc964';c.font='bold 60px Barlow';c.fillText('CLASS OF '+(person.inducted??person.retired),384,917)
+    })
+    const face=new Mesh(new PlaneGeometry(1.42,1.89),new MeshBasicMaterial({map:plaque}))
+    face.position.z=.068;podium.add(face);group.add(podium)
+    let start=null
+    return (t,aspect)=>{
+      group.visible=angle===0
+      if(!group.visible)return
+      start??=t
+      const age=(t-start)%13
+      podium.rotation.y=-.16+Math.max(0,1-age/2)*1.22
+      actor.pose(t,{salute:age<4?age/4:-1,waveHello:Math.sin(Math.PI*Math.max(0,Math.min(1,(age-5)/4))),emotion:.86})
+      return [vector([.86*Math.cos(age*.477),1.54,3.46-1.2*Math.sin(age*.24)]),vector([.02,1.14,-2]),Math.max(38,Math.min(87,47/aspect))]
+    }
+  }
   view.tourShot=(t,aspect)=>{
+    const ceremony=induction?.(t,aspect)
+    if(ceremony)return ceremony
     if(!walking()&&view.park.userData.preview?.moment==='rain'&&angle===0)
       return [vector([14,33,13]),vector([0,0,-19]),Math.max(65,Math.min(86,75/aspect))]
     if(angle===5&&canopyTravel(club)&&view.park.userData.preview?.weather==='storm')
@@ -184,6 +225,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
     dir.multiplyScalar(Math.cos(pitch));dir.y=Math.sin(pitch)
     return [camera.clone(),camera.clone().addScaledVector(dir,12),64]
   }
+  if(farm)select.innerHTML=teams.map(t=>`<option value="${t.index}">${affiliate(t.index,farm).city} · ${t.id}</option>`).join('')
   const options=root.querySelector('.tour-options')
   function atmosphere(){
     const value=name=>options.querySelector('[name='+name+']').value
@@ -223,12 +265,12 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
     cut(views[(views.indexOf(angle)+step+views.length)%views.length])
   }
   function change(i){
-    club=teams[(i+teams.length)%teams.length]
+    club=affiliate((i+teams.length)%teams.length,farm)
     const archive=root.querySelector('[data-tour="classic"]')
-    archive.hidden=!classic(club)
+    archive.hidden=!!farm||!classic(club)
     if(old&&classic(club))club=classic(club)
     archive.textContent=club.historic?'Modern':'Historic'
-    const available=i=>i===19?harbor(club):i===26?!club.historic:[6,9,27].includes(i)?club.id==='VA':true
+    const available=i=>farm?[0,1,2,3,4,5,10,12,13,14,24].includes(i):i===19?harbor(club):i===26?!club.historic:[6,9,27,28].includes(i)?club.id==='VA':true
     angleMenu.innerHTML=viewGroups.map(([group,views])=>
       `<optgroup label="${group}">${views.filter(available).map(i=>`<option value="${i}">${angles[i]}</option>`).join('')}</optgroup>`
     ).join('')
@@ -236,13 +278,18 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
     if(host)root.querySelector('[data-tour="host"]').textContent='Host with '+club.id
     select.value=(club.historic?'old-':'')+club.index
     light.value=time
+    if(city){
+      club={...club,universeCity:city(club.index)}
+      root.querySelector('[name=season]').value=club.universeCity.season.toLowerCase()
+    }
     view.setPark(club,time)
+    induction=club.universeCity?.honoree?stageInduction(club.universeCity.honoree):null
     view.park.userData.tourSeats=true
     root.querySelector('[name=year]').disabled=!!club.historic
     atmosphere()
     root.querySelector('.tour-caption').innerHTML=`${crest(club)}
       <div><small>${club.city}, ${club.id} &nbsp; / &nbsp; ${angle===11?view.park.userData.tour.site.name:panorama(club).name}</small>
-      <h1>${club.stadium}</h1>
+      <h1>${club.universeCity?.honoree?'Hall of Fame induction':club.stadium}</h1>
       <p>${design(club.id,club.historic).stakes.filter((_,i)=>i%2===0).map((d,j)=>['LF','LC','CF','RC','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
       <div class="tour-wordmark">${wordmark(club)}</div>`
     cut(angle)

@@ -86,7 +86,7 @@ export class Replay {
         const p=g.play
         clip.duration+=p.followTime||0
         const peak=p.speed*Math.sin(p.launch*Math.PI/180)/10.6
-        clip.arc={landing:p.landing?.point,height:Math.round(p.elev(peak)/.3048),distance:p.rangeFeet,
+        clip.arc={air:p.landing?.time??p.air,landing:p.landing?.point,height:Math.round(p.elev(peak)/.3048),distance:p.rangeFeet,
           points:Array.from({length:81},(_,i)=>{
             const t=i*(p.landing?.time??p.air)/80,d=p.flight(t)
             return [d*Math.sin(p.angle)+p.sourceX*clamp(1-t*2),p.elev(t),-d*Math.cos(p.angle)]

@@ -47,7 +47,7 @@ export function dress(template,kit){
   const iris=rgb(({Hazel:'#927440',Green:'#54705a',Blue:'#4f7493',Gray:'#687781'})[kit.features?.eyeColor]??'#694122')
   const expression=mat.userData.expression=new Vector3()
   const uniforms={
-    iris,expression,wearMarks:kit.wearMarks??new Vector3(),
+    iris,expression,eyeAim:mat.userData.eyeAim=new Vector3(),wearMarks:kit.wearMarks??new Vector3(),
     lowerShape:new Vector3(jaw,chin,nose),upperShape:new Vector3(brow,bridge,eyes),
     shirtArt:shirt,jerseyTint:rgb(cloth),trouserTint:rgb(pants),teamTrim:rgb(trim),
     beltTint:rgb(kit.belt||kit.socks||ink),wool:vintage?1:0,sockTint:rgb(kit.socks||ink),skinTint:rgb(skin),hairTint:rgb(hair),sleeveTint:rgb(armSleeve||skin),
@@ -58,7 +58,7 @@ export function dress(template,kit){
   }
   mat.onBeforeCompile=shader=>{
     for(const [name,value] of Object.entries(uniforms))shader.uniforms[name]={value}
-    shader.vertexShader='varying vec4 garment; uniform float buildType; uniform vec3 bodyStyle,lowerShape,upperShape,expression; attribute float sleeveWeight;\n'+shader.vertexShader
+    shader.vertexShader='varying vec4 garment; uniform vec3 eyeAim; uniform float buildType; uniform vec3 bodyStyle,lowerShape,upperShape,expression; attribute float sleeveWeight;\n'+shader.vertexShader
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         garment=vec4(position,sleeveWeight);
         // Sculpt the front of the head only, before skeletal deformation.
@@ -94,6 +94,9 @@ export function dress(template,kit){
         transformed.z*=1.+.026*upper*(1.-sleeveWeight);
         float waist=smoothstep(.05,.185,position.y)*(1.-smoothstep(.19,.34,position.y))*(1.-sleeveWeight);
         transformed.z*=1.-.064*waist;
+        float pleat=sin(103.*position.y+21.*position.x+6.*position.z);
+        transformed.z+=waist*pleat*(.0014+.001*eyeAim.z);
+        transformed.x+=waist*.0022*eyeAim.z;
         transformed.x*=1.-.035*waist;
         float cheek=smoothstep(.565,.626,position.y)*(1.-smoothstep(.663,.72,position.y));
         transformed.x*=mix(bodyStyle.x,1.+cheek*bodyStyle.y,smoothstep(.4,.58,position.y));
@@ -101,7 +104,7 @@ export function dress(template,kit){
       `)
     shader.fragmentShader=`varying vec4 garment;
       uniform sampler2D shirtArt;
-      uniform vec3 expression,iris,wearMarks;
+      uniform vec3 expression,iris,wearMarks,eyeAim;
       uniform vec3 jerseyTint,trouserTint,teamTrim,sockTint,beltTint,skinTint,hairTint,sleeveTint,faceStyle,bodyStyle;
       uniform float buildType,shaved,wool;
       `+shader.fragmentShader
@@ -150,8 +153,11 @@ export function dress(template,kit){
         float front=smoothstep(.044,.078,z);
         vec2 socket=vec2(side-.031,y-eyeY);
         float eye=(1.-smoothstep(.80,1.25,length(socket/vec2(.016,.0063))))*front;
-        float pigment=1.-smoothstep(.004,.0065,length(socket));
+        vec2 pupil=socket-vec2(sign(x)*eyeAim.x*.0038,eyeAim.y*.00165)*(1.-expression.x);
+        float pigment=1.-smoothstep(.0037,.006,length(pupil));
         vec3 eyeDetail=mix(source,iris*(.34+2.7*l),pigment*.48*smoothstep(.005,.024,l));
+        eyeDetail*=1.-.54*(1.-smoothstep(.0017,.0029,length(pupil)));
+        eyeDetail+=vec3(.29)*(1.-smoothstep(.0003,.00095,length(pupil-vec2(-.0012,.0016))));
         float lash=1.-smoothstep(.0005,.0018,abs(socket.y+.0018-8.*socket.x*socket.x));
         eyeDetail=mix(eyeDetail,skinTint*(.83-.61*lash),expression.x);
         complexion=mix(complexion,eyeDetail,eye*.95);

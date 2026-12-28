@@ -1,4 +1,4 @@
-import {teams,makeRoster,positionCodes} from './data/teams.js'
+import {teams,makeRoster,freshName,positionCodes} from './data/teams.js'
 import {customize,originalRoster} from './rosters.js'
 import {accumulate,statKeys,unpack,rates} from './franchise-stats.js'
 
@@ -7,9 +7,14 @@ export const traits=['contact','power','speed','field','arm']
 // Only numeric IDs travel with a save. Club names and customized profiles resolve locally.
 const pool=teams.flatMap(t=>t.roster).concat(teams.flatMap(t=>originalRoster(t).slice(10)))
 const attributes=p=>traits.map(k=>p[k])
+const usedNames=new Set(pool.map(p=>p.name))
 function expand(count){
   while(pool.length<count){
-    pool.push(...makeRoster('Academy-'+pool.length,10).map(p=>({...p,hometown:'State League Academy'})))
+    for(const p of makeRoster('Academy-'+pool.length,10)){
+      p.name=freshName(p,usedNames)
+      usedNames.add(p.name)
+      pool.push({...p,hometown:'State League Academy'})
+    }
   }
 }
 export const isReserve=id=>id>=500&&id<800

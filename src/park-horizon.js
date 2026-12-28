@@ -96,6 +96,7 @@ const companions={
 
 
 export function horizon(team,{box,beam,cylinder,put,night,sunset,animated=false}){
+  if(team.affiliateLevel)return
   if(team.id==='VA'){
     rotunda({box,beam,put,night})
     return

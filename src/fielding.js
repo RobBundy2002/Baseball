@@ -17,10 +17,13 @@ export function throwSetup(distance,arm){
   return (.222+.118*smooth(distance/32)+.084*smooth((distance-33)/35))*(1+(70-arm)*.002)
 }
 
-export function throwPath(start,target,side,first=false){
+export function armRelease(slot=0){
+  return [throwRelease[0]-.27*slot,throwRelease[1]-.31*slot,throwRelease[2]-.12*slot]
+}
+export function throwPath(start,target,side,first=false,slot=0){
   const dx=target[0]-start[0],dz=target[1]-start[1]
   const length=Math.max(.001,Math.hypot(dx,dz))
-  const [x,y,z]=throwRelease.map(n=>n*fieldScale)
+  const [x,y,z]=armRelease(slot).map(n=>n*fieldScale)
   const reach=Math.min(first?1.24:.69,length*.24)
   return {
     release:[start[0]+(dz*x*side+dx*z)/length,y+.01,start[1]+(dz*z-dx*x*side)/length],
@@ -81,10 +84,10 @@ export function rollDistance(age,speed){
 
 export function carom(wall,time,impact){
   const age=Math.max(0,time-impact.time)
-  const range=wall-rollDistance(age,impact.speed*.37)
+  const range=wall-rollDistance(age,impact.speed*({metal:.54,brick:.46}[impact.material]??.37))
   const bounce=age-impact.land
   const fall=Math.max(ballRadius,impact.height-impact.down*age-4.905*age*age)
-  const up=Math.min(2.65,(impact.down+9.81*impact.land)*.36)
+  const up=Math.min(2.65,(impact.down+9.81*impact.land)*({metal:.49,brick:.41}[impact.material]??.36))
   return {range,y:bounce>=0?skipHeight(bounce,up):fall}
 }
 

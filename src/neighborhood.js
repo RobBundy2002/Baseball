@@ -1,3 +1,4 @@
+import {player} from './player.js'
 import {parkApproach} from './park-approach.js'
 import {heritage,rivalry,rival} from './data/heritage.js'
 import {diningDeck,suiteLounge} from './club-terrace.js'
@@ -7,7 +8,7 @@ import {plazaFans} from './plaza-fans.js'
 import {canvasTex} from './ground.js'
 import {fence,harbor,bayAngle} from './data/parks.js'
 
-const ivory='#fff3d6',steel='#162939',gold='#edbb61',bronze='#846137'
+const ivory='#fff3d6',steel='#162939',gold='#edbb61'
 const v=(...p)=>new T.Vector3(...p)
 function lettering(label,bg,ink=ivory,square=false){
   return canvasTex(512,square?512:104,(c,w,h)=>{
@@ -158,7 +159,50 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
   parkingLot(team,{root,put,box,beam,cylinder,sign,fan,motion})
   // A fictional ring of honor. Never reuse an active uniform number.
   const used=new Set(team.roster.map(p=>+p.number))
-  const archive=heritage[team.id]
+  const archive=heritage[team.id],honors=[]
+  // Only build detailed casts on a visit to the plaza. Use league uniforms
+  // and fictional honorees even when local roster overrides are installed.
+  const plaza=new T.Group()
+  plaza.name='Founders court'
+  root.add(plaza)
+  root.userData.visitMonuments=(camera,dispose)=>{
+    plaza.visible=Math.hypot(camera.position.x-33,camera.position.z-64)<62
+    if(!plaza.visible||plaza.children.length)return
+    const bronze=new T.MeshStandardMaterial({color:'#95754d',metalness:.46,roughness:.47,side:T.DoubleSide})
+    for(const [i,{x,z,name,num}] of honors.entries()){
+      const actor=player(team,true,['pitch','bat','glove'][i],{
+        id:'honor-'+team.id+i,number:num,staff:true,name,lastName:name,bats:'R',throws:'R',
+        model:i===2?'woman':'man',height:74,weight:198
+      })
+      actor.pose(2.4,[{wind:.41},{swing:.08},{receive:{x:.66,y:1.62,z:.44},reach:.88,live:true}][i])
+      actor.root.updateMatrixWorld(true)
+      const positions=[],indices=[],p=v()
+      actor.root.traverseVisible(o=>{
+        if(!o.isMesh||o.geometry.type==='CircleGeometry'||!o.material.visible)return
+        const offset=positions.length/3,geometry=o.geometry
+        const count=geometry.attributes.position.count
+        for(let j=0;j<count;j++){
+          o.getVertexPosition(j,p).applyMatrix4(o.matrixWorld)
+          positions.push(p.x,p.y,p.z)
+        }
+        const index=geometry.index
+        for(let j=0;j<(index?.count??count);j++)indices.push(offset+(index?index.getX(j):j))
+      })
+      dispose(actor.root)
+      const geometry=new T.BufferGeometry()
+      geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+      geometry.setIndex(indices)
+      geometry.computeVertexNormals()
+      const cast=new T.Mesh(geometry,bronze)
+      geometry.rotateY([.31,-.38,-.24][i])
+      geometry.computeBoundingBox()
+      const bounds=geometry.boundingBox,scale=i===1?1.93:1.59
+      cast.scale.setScalar(scale)
+      cast.position.set(x-scale*(bounds.min.x+bounds.max.x)*.5,1.41-scale*bounds.min.y,z)
+      cast.castShadow=true;cast.receiveShadow=true
+      plaza.add(cast)
+    }
+  }
   used.add(archive.number)
   const names=['LOWELL','VALE','PAIGE','SANTOS','KIM','HARPER','NASH','BANKS','MONROE','COLE','VEGA','HART','BELL']
   for(let i=0;i<3;i++){
@@ -170,18 +214,27 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
     const banner=lettering(String(num),hue,ivory,true)
     sign((i-1)*3.4,26.95,30.97,2.86,2.86,Math.PI,banner)
     box(hue,(i-1)*3.4,26.95,31.1,3,3,.2)
-    box(steel,x,.7,z,2.7,1.3,2.45);box('#baa88e',x,1.46,z,2.94,.25,2.68)
-    sign(x,.75,z+1.24,2.43,.62,0,lettering(num+'   '+name,gold,steel))
-    for(const s of [-1,1]){
-      beam(bronze,[x+s*.52,1.55,z],[x+s*.16,2.94,z],.32)
-      box(bronze,x+s*.52,1.68,z+.09,.39,.2,.6)
-      const end=[x+s*.88,3.72+(i===1?.55:s*(i-1)*.8),z+.35]
-      beam(bronze,[x+s*.38,3.78,z],end,.25)
-      ball(bronze,...end,s<0?.51:.32)
+    honors.push({x,z,num,name})
+    const stone='#b6ab95'
+    box(stone,x,.116,z,3.38,.23,3)
+    box('#827767',x,.298,z,3.1,.134,2.76)
+    box('#303637',x,.804,z,2.73,.916,2.41)
+    box('#9d875d',x,1.262,z,2.83,.061,2.51)
+    box(stone,x,1.347,z,2.97,.127,2.63)
+    const plate=canvasTex(768,224,(c,w,h)=>{
+      c.fillStyle='#192526';c.fillRect(0,0,w,h)
+      c.strokeStyle=c.fillStyle='#eec588'
+      c.lineWidth=4;c.strokeRect(10,10,w-20,h-20)
+      c.textAlign='center';c.font='bold 86px Georgia, serif'
+      c.fillText(num+'   '+name,w/2,108,w-72)
+      c.font='bold 34px Barlow, sans-serif'
+      c.fillText(['PITCHING','FOUNDING CAPTAIN   •   '+archive.year,'FIELDING'][i],w/2,176)
+    })
+    sign(x,.82,z+1.214,2.42,.706,0,plate)
+    for(const side of [-1,1]){
+      cylinder(steel,x+side*1.37,.27,z+1.32,.19,.203)
+      put('lit','#ffdc95',x+side*1.37,.385,z+1.32,.139,.06,.139)
     }
-    ball(bronze,x,3.35,z,1.03,1.54,.79);ball(bronze,x,4.32,z,.6,.77,.64)
-    cylinder(bronze,x,4.64,z,.71,.22);box(bronze,x,4.57,z+.34,.67,.08,.51)
-    if(i===1)beam(bronze,[x+.88,4.27,z+.35],[x+.28,6.12,z-.25],.16)
   }
   // The winner of the local exhibition series displays the cup in the plaza.
   const derby=rivalry(team.id)

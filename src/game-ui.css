@@ -142,9 +142,20 @@ html:not([data-contrast]) :is(.menu,.league-home,dialog,.final) button:not(:focu
 #match-tools button:focus-visible{outline-offset:-2px}
 
 .hud .scoreboard{transform-origin:top left}
-html:not([data-contrast]) .hud .scoreboard{opacity:.93}
+html:not([data-contrast]) .hud .scoreboard{opacity:.97}
 @media(min-width:801px) and (min-height:530px){
-  html:not([data-largetext]) .hud .scoreboard{scale:.93}
+  .hud .scoreboard{scale:1.14}
+  .hud .broadcast-card{top:calc(2.7vh + 104px)}
+  .hud:has(.last-pitch) .broadcast-card{top:calc(2.7vh + 133px)}
+}
+@media(min-width:1280px) and (min-height:720px){
+  .hud .scoreboard{scale:1.22}
+  .hud .broadcast-card{top:calc(2.7vh + 110px)}
+  .hud:has(.last-pitch) .broadcast-card{top:calc(2.7vh + 144px)}
+}
+@media(max-width:800px) and (min-width:360px){
+  .hud .scoreboard{scale:1.08}
+  .hud .broadcast-card{top:calc(2.7vh + 87px)}
 }
 .hud .scoreboard .ruling{
   grid-column:1/-1;padding:5px 10px;
@@ -163,3 +174,9 @@ html:not([data-contrast]) .hud .scoreboard{opacity:.93}
 .replay-controls :is(button,select){min-width:48px;padding:5px 8px;min-height:32px}
 .replay-controls .timeline button{min-height:0}
 @media(pointer:coarse){.replay-controls :is(button,select){min-height:40px}}
+
+.hud.finals .inning-strip{background:linear-gradient(115deg,#392c18f7,#0c192fff 50%);border-block:1px solid #e9be7677}
+@media(prefers-reduced-motion:no-preference){
+  .hud .inning-strip{animation:inning-enter .38s ease-out both}
+}
+@keyframes inning-enter{from{opacity:0;translate:-16px 0}to{opacity:1;translate:0 0}}

@@ -9,6 +9,7 @@
     "build": "vite build",
     "test": "node --test",
     "test:games": "node scripts/full-games.mjs",
+    "test:parks": "node scripts/browser-check.mjs parks",
     "test:visual": "node scripts/browser-check.mjs visual",
     "benchmark": "node scripts/browser-check.mjs benchmark",
     "preview": "vite preview --host 127.0.0.1",

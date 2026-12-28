@@ -52,7 +52,9 @@ export function playerName(person){
   const parts=name.split(' ')
   if(parts.length!==2)return []
   const a=first.indexOf(parts[0]),b=last.indexOf(parts[1])
-  return a<0||b<0?[]:['given-'+a,'family-'+b]
+  const given=a>=0?'given-'+a:last.includes(parts[0])?'family-'+last.indexOf(parts[0]):null
+  const family=b>=0?'family-'+b:first.includes(parts[1])?'given-'+first.indexOf(parts[1]):null
+  return given&&family?[given,family]:[]
 }
 
 export function playerCall(person,role,variation=0){

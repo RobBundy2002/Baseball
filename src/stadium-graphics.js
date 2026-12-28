@@ -319,6 +319,11 @@ export function scoreboard(team) {
     texture.needsUpdate=true
   }
   function update(game,message){
+    const other=game?.opts?.leagueScores
+    const town=other?.length?{label:'Live · Inn '+game.inning,games:other.map(m=>{
+      const total=side=>m.innings[side].slice(0,Math.max(0,game.inning-1+(!side&&game.half?1:0))).reduce((n,v)=>n+v,0)
+      return {away:m.away,home:m.home,awayRuns:total(0),homeRuns:total(1)}
+    })}:game?.opts?.outOfTown
     const hitter=game?.replay?null:game?.hitter
     const homeRun=game?.play?.homer||game?.play?.insideHomer
     const festival=['result','final'].includes(game?.phase)&&game.half===1&&(homeRun||game.walkoff)&&hitter?
@@ -326,7 +331,7 @@ export function scoreboard(team) {
         homeRun&&game.play?.rangeFeet?Math.round(game.play.rangeFeet)+' FT   •   '+team.nickname:team.city+'  •  '+team.nickname,
         game.walkoff?homeRun?'WALK-OFF HR':'WALK-OFF':'HOME RUN']:null
     state=game&&{festival,cage:game.cage,drill:game.drill,challenge:game.challenge,teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
-      town:game.opts?.outOfTown,start:3*Math.floor(((game.score?.[0]?.pitches||0)+(game.score?.[1]?.pitches||0))/2),
+      town,start:3*Math.floor(((game.score?.[0]?.pitches||0)+(game.score?.[1]?.pitches||0))/2),
       hitter,line:game.stats?.get(hitter?.id)??{ab:0,h:0,hr:0,bb:0},
       pitcher:game.pitcher,on:game.on,score:game.score,
       last:game.heat?.at(-1)?.pitcherId===game.pitcher?.id?game.heat?.at(-1):null,

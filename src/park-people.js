@@ -92,7 +92,7 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     positions.quaternion.setFromUnitVectors(up,axis.normalize())
     stamp(rod,color)
   }
-  function actor(xyz,yaw,kit,n,{crouch=0,step=0,rake=false,camera=false,vendor=false,sale=0,pull=false,clock=0,waiting=false,signal}={}){
+  function actor(xyz,yaw,kit,n,{crouch=0,step=0,rake=false,camera=false,vendor=false,snack=false,sale=0,pull=false,clock=0,waiting=false,signal}={}){
     origin=xyz;cs=Math.cos(yaw);sn=Math.sin(yaw);scale=waiting?1:.91+.13*(n%5)/4
     const skin=skinTones[n%skinTones.length],amt=signal?.weight||0
     const rock=Math.sin(clock*2.37+n)*.018
@@ -194,7 +194,15 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         hand.copy(s>0?local(.269+.19*sale,h+.085+.34*sale,.45):local(-.338,h-.03,.458))
       }
       if(camera)hand.copy(local(s*.106,h+.57,lean+(s>0?.27:.456)))
-      if(!rake&&!signal&&step)hand.addScaledVector(local(0,0,1).sub(local(0,0,0)),-s*step*.26)
+      if(snack&&s===1){
+        const sip=.021*Math.sin(clock*4.25+n)
+        hand.copy(local(.204,h+.149+sip,.347))
+        elbow.copy(local(.254,h+.065,.143))
+        dot(.204,h+.156+sip,.347,.067,.121,.067,trim)
+        dot(.204,h+.26+sip,.347,.078,.017,.078,white)
+        link(local(.204,h+.26+sip,.347),local(.181,h+.364+sip,.347),.009,white)
+      }
+      if(!rake&&!signal&&!vendor&&!(snack&&s===1)&&step)hand.addScaledVector(local(0,0,1).sub(local(0,0,0)),-s*step*.26)
       link(shoulder,elbow,.079,jersey)
       link(elbow.clone().lerp(shoulder,.11),elbow,.081,trim)
       link(elbow,hand,.054,skin)
@@ -267,13 +275,14 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     }
     for(const [i,[a,b]] of aisles.entries()){
       if(economy&&i%2)continue
-      const phase=time*.29+i*2.44
+      const phase=time*(.159+(i%7)*.013)+i*2.44
       const leaving=departures(g)||(!g&&root.userData.preview?.moment==='exit'?.37:0)
       const exit=i%2&&leaving>0
       const sale=i%2?0:ease((Math.abs(Math.sin(phase))-.84)/.14)
       const meters=Math.hypot(...b.map((v,j)=>v-a[j]))
       const cycle=(time*1.29/Math.max(1,meters)+i*.17)%1
-      const f=exit?cycle:.5+.47*Math.sin(phase)
+      // Let spectators pause at the rail and turn toward their row.
+      const f=exit?cycle:.5+.466*T.MathUtils.clamp(Math.sin(phase)*(i%2?1.24:1.04),-1,1)
       const pos=a.map((x,j)=>x+(b[j]-x)*f)
       const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+sale*1.44+(exit?0:Math.PI)*poseWindow((phase+Math.PI*2)%(2*Math.PI)-1.43,3.44)
       if(exit&&leaving>.12){
@@ -282,8 +291,9 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
           actor(a.map((x,k)=>x+(b[k]-x)*u),yaw,arrivals[(i+j)%6],i+j,{clock:time,step:Math.sin(time*7.16+i+j)})
         }
       }
-      const walk=exit?Math.sin(time*7.16+i):Math.sin(f*meters*5.32)*(1-sale)
-      actor(pos,yaw,i%2?arrivals[i%6]:concessions,i,{clock:time,sale,step:walk,vendor:i%2===0})
+      const walking=ease((.96-Math.abs(Math.sin(phase)))*6)
+      const walk=exit?Math.sin(time*7.16+i):Math.sin(f*meters*5.32)*(1-sale)*walking
+      actor(pos,yaw,i%2?arrivals[i%6]:concessions,i,{clock:time,sale,step:walk,vendor:i%2===0,snack:!exit&&i%4===1})
     }
     if(!economy)for(const side of [-1,1]){
       const x=side*46,z=-31

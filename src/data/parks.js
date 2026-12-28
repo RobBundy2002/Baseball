@@ -96,14 +96,21 @@ export function cap(team,i){
   // Level sections with short sloping transitions between different heights.
   return .3048*(h[k]+(h[k+1]-h[k])*Math.max(0,Math.min(1,(i-k*6-2)/2)))
 }
+export function wallSurface(team,i){
+  if(i===1||i===22)return 'metal'
+  if(team.historic||['brick','city','industrial'].includes(team.biome)||['MA','MD','NY','IL','PA','VA'].includes(team.id))
+    if(i===5||i===20)return 'brick'
+  return 'padding'
+}
 export function wallPanel(team,angle){
   const q=Math.min(24,Math.max(0,12+angle/bayAngle)),i=Math.min(23,Math.floor(q))
   const a=bearing(i),b=bearing(i+1),l=fence(team,a),r=fence(team,b)
   const dx=r*Math.sin(b)-l*Math.sin(a),dz=l*Math.cos(a)-r*Math.cos(b)
   const u=Math.sin((q-i)*bayAngle)*fence(team,angle)/(r*Math.sin(bayAngle))
-  return {i,u,length:Math.hypot(dx,dz),normal:Math.atan2(dz,dx),height:cap(team,i)*(1-u)+cap(team,i+1)*u}
+  return {i,u,material:wallSurface(team,i),length:Math.hypot(dx,dz),normal:Math.atan2(dz,dx),height:cap(team,i)*(1-u)+cap(team,i+1)*u}
 }
 export function deck(team,i){
+  if(team.affiliateLevel)return {upper:false,rows:(team.affiliateLevel===2?9:11)+team.seed%2}
   const {left,right}=design(team.id,team.historic)
   const rows=14+team.seed%3
   const outside=i<0||i>=24

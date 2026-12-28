@@ -132,7 +132,7 @@ function addDetails(mesh,kit,team){
 
 // Bone transforms are expressed in mesh space. Every lower arm begins at
 // the posed elbow and the hand continues the wrist rotation.
-function createFan(team,spec){
+export function createFan(team,spec){
   const kit=fanLook(team,spec.id),make=leagueUniform(kit.woman)?.spectator
   if(!make)return
   kit.shirt=supporterShirt(team,kit)
@@ -177,6 +177,26 @@ function createFan(team,spec){
   }
   function pose(t){
     const phase=t+kit.phase,beat=Math.sin(phase*1.7),breath=Math.cos(phase*2.14)
+    if(spec.act==='walk'){
+      const stride=t*spec.speed*5.07+kit.phase
+      const cycle=Math.sin(stride)
+      mesh.position.y=spec.y+size*(.968+.023*Math.cos(2*stride))
+      bones[3].quaternion.setFromEuler(new T.Euler(.042,.098*cycle,.037*Math.cos(stride)))
+      bones[4].position.copy(bind[4]).applyQuaternion(bones[3].quaternion)
+      bones[4].quaternion.setFromEuler(new T.Euler(.015*beat,.23*Math.sin(.9*phase),.013*cycle))
+      for(const side of [-1,1]){
+        const leg=side<0?5:11,arm=leg+3
+        const step=side*cycle,lift=Math.max(0,side*Math.cos(stride))
+        point(leg,side*.03,-1,.32*step+.21*lift)
+        point(leg+1,0,-1,.27*step-.46*lift)
+        bones[leg+2].quaternion.setFromEuler(new T.Euler(.32*lift-.11*step,-side*.085,0))
+        bones[arm].position.copy(bind[arm]).applyQuaternion(bones[3].quaternion)
+        point(arm,.19*side,-1,-.275*step-.087)
+        point(arm+1,.014*side,-1,.164-.342*step)
+        bones[arm+2].quaternion.copy(bones[arm+1].quaternion)
+      }
+      return
+    }
     const {act,lane}=spec,playing=act==='throw'||act==='receive'
     const busy=act==='grill'
     const wave=act==='cheer'?Math.pow(.5+.5*Math.sin(phase*1.35),2):0

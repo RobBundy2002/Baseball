@@ -91,7 +91,7 @@ export function rates(st){
 }
 
 // Simulate each trip to the plate, advancing real lineup slots and crediting the same lines as live games.
-export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf){
+export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,tracking){
   const clubs=[away,home],score=[0,0],order=[0,0],stats=new Map()
   const stat=p=>{
     if(!stats.has(p.id))stats.set(p.id,newStatLine())
@@ -103,10 +103,16 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf){
   while(++inning<=innings+10){
     for(let side=0;side<2;side++){
       if(side===1&&inning>=innings&&score[1]>score[0])break
-      const offense=clubs[side].roster,defense=clubs[1-side].roster
+      const offense=clubs[side].roster,defense=clubs[1-side].fielders??clubs[1-side].roster
       const mound=clubs[1-side]
-      if(inning>6&&mound.reserves?.length&&stat(pitchers[1-side]).pitches>90){
-        const arm=mound.reserves.find(p=>p.relief&&!stats.has(p.id))
+      const lead=score[1-side]-score[side]
+      const role=lead>=1&&lead<=3&&inning>=innings?'Closer':
+        lead>=0&&lead<=3&&inning===innings-1?'Setup':'Long relief'
+      const pool=mound.reserves?.filter(p=>p.relief&&!stats.has(p.id))||[]
+      const specialist=pool.find(p=>p.penRole===role)
+      const tired=stat(pitchers[1-side]).pitches>90
+      if((inning>6&&tired)||(specialist&&(role!=='Long relief'||tired||inning>=5&&lead<=-5))){
+        const arm=specialist??pool.find(p=>!p.penRole||p.penRole==='Middle')??pool[0]
         if(arm)pitchers[1-side]=arm
       }
       const pitcher=pitchers[1-side],p=stat(pitcher)
@@ -117,9 +123,10 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf){
       while(outs<3){
         if(side===1&&inning>=innings&&score[1]>score[0])break
         const batter=offense[order[side]++%9],b=stat(batter)
+        tracking?.plate?.(batter,pitcher)
         const draw=++batters>24?.082:rng()
         const k=.235+(pitcher.arm-batter.contact)*.002
-        const reach=.337+(batter.contact-70)*.002+(batter.power-70)*.0013-(pitcher.arm-70)*.0016
+        const reach=.337+(tracking?.park??0)+(batter.contact-70)*.002+(batter.power-70)*.0013-(pitcher.arm-70)*.0016
         p.pitches+=3+pick(3)
         function run(player,rbi=true){
           score[side]++;stat(player).r++;p.ra++
@@ -148,7 +155,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf){
           }else{
             b.h++;p.ha++;earned.add(batter)
             const power=rng()
-            if(power<.114+(batter.power-70)*.0028){distance=4;b.hr++;p.hra++}
+            if(power<.114+(tracking?.park??0)+(batter.power-70)*.0028){distance=4;b.hr++;p.hra++}
             else if(power<.141){distance=3;b.triples++}
             else if(power<.36){distance=2;b.doubles++}
           }
@@ -162,6 +169,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf){
           }
           if(distance===4)run(batter)
           else bases[distance-1]=batter
+          if(!error)tracking?.hit?.(batter,pitcher,distance,inning,side)
           if(onHit&&!error)onHit({inning,side,batter:batter.name,distance,score:[...score]})
           if(distance===1&&!bases[1]&&rng()<.08){
             if(rng()<.72+(batter.speed-70)*.006){bases[1]=batter;b.sb++}
@@ -185,6 +193,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf){
         }
       }
       onHalf?.(inning,side,[...score])
+      if(tracking?.stopAfter===2*inning-1+side)return {runs:score,stats,order,inning,side}
     }
     if(inning>=innings&&score[0]!==score[1])break
   }

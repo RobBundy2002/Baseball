@@ -1,0 +1,603 @@
+import {headshot} from './portrait.js'
+import './universe.css'
+import {logo,icon} from './art.js'
+import {teams} from './data/teams.js'
+import {heritage} from './data/heritage.js'
+import {innings} from './franchise-stats.js'
+import {ballot,milestones,leagueTicker,nextArm,depth,uniqueNames,assessTrade,trade,editCard,isReserve,cardFor,hallThreshold,createWorld,updateRotation,syncLocalStarters,advanceDay,range,fixtures,rank,stats,role,value,nextYear,swap,lineup,runMatch,rating,seeds} from './universe-engine.js'
+import {affiliate,levels,locations,stages,groups,division,divisions,conferences,dateLabel,occasions,calendar} from './universe-data.js'
+import {civicData} from './universe-city.js'
+import {loadSlot,saveSlot} from './universe-save.js'
+
+const modes=['Today','My players','Standings','Schedule','Leaders','Cities','Farm system','Postseason','All-Stars','Front office','History']
+const escape=v=>String(v).replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';')
+const button=(key,label,cls='')=>`<button type="button" data-u="${key}" class="${cls}">${label}</button>`
+const select=(name,values,selected)=>`<select data-filter="${name}" aria-label="${name}">${values.map(([v,title])=>`<option value="${v}" ${v==selected?'selected':''}>${escape(title)}</option>`).join('')}</select>`
+const table=(cols,rows)=>`<div class="u-scroll" tabindex="0"><table><thead><tr>${cols.split('|').map(k=>'<th>'+k+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
+const panel=(title,content,extra='')=>`<section class="u-panel"><header><h3>${title}</h3>${extra}</header>${content}</section>`
+const club=(i,label)=>button('city '+i,logo(teams[i])+(label||teams[i].state),'u-link')
+const num=n=>n==null?'–':n.toFixed(3).replace(/^0/,'')
+const stamp=s=>s.winner!==null?'Offseason':s.day>=100?stages[s.rounds.length-1]:occasions[s.day]||'Game '+(s.day+1)+' of 100'
+const delay=()=>new Promise(resolve=>setTimeout(resolve,0))
+const clubs=teams.map(t=>[t.index,t.state])
+const posOptions=[['h','Hitters'],['p','Pitchers']]
+const years=[['lines','Regular season'],['post','Playoffs'],['career','Career']]
+const lineText=st=>st.outs?innings(st.outs)+' IP · '+st.so+' K · '+(st.era?.toFixed(2)??'–')+' ERA':st.h+' H · '+st.hr+' HR · '+st.rbi+' RBI · '+num(st.avg)+' AVG'
+function boxTable(s,players,player){
+  return table('Player|AB|H|HR|RBI|R|BB|K|IP|ER|SO',players.map(([id,,ab,h,hr,rbi,out,er,k,bb,so,r])=>[player(id),ab,h,hr,rbi,r,bb,so,innings(out),er,k]))
+}
+let current,slot=1,cityLevel=0,busy=false,saving=Promise.resolve(),error='',tab='Today',clubId=45,playerId,previous='Today',gameday=null,gameId=0
+const persist=()=>{
+  const state=current,n=slot
+  saving=saving.catch(()=>{}).then(()=>saveSlot(n,state)).then(()=>{error=''}).catch(e=>{error=e.message})
+  return saving
+}
+export function recordWorldGame(game){
+  const s=current
+  if(!s||game.opts.universe!==[slot,s.year,s.day].join('-'))return 'Schedule changed · result not recorded'
+  const [away,home]=game.teams
+  const players=game.players
+  const result={a:away.index,b:home.index,runs:game.runs,stats:game.stats,
+    teams:game.teams.map((team,i)=>({roster:players[i]})),innings:game.score.map(team=>team.byInning),
+    hits:game.opts.leadIn?.hits||[],duels:game.opts.leadIn?.duels||[]}
+  advanceDay(s,result)
+  gameday=s.day-1;tab='Schedule';persist()
+  return 'League Universe · '+s.year+' · Full slate complete'
+}
+export function startInning(g){
+  const preview=g.opts.leadIn
+  if(!preview)return
+  g.inning=preview.inning+1
+  g.stats=new Map(preview.stats)
+  g.score.forEach((line,i)=>{
+    line.runs=preview.runs[i];line.byInning=[...preview.innings[i]];line.order=preview.order[i]
+    line.hits=g.players[i].reduce((n,p)=>n+(g.stats.get(p.id)?.h||0),0)
+    line.pitches=line.stint=g.players[i].reduce((n,p)=>n+(g.stats.get(p.id)?.pitches||0),0)
+  })
+  g.prepare()
+}
+
+export async function universe(ui,{exit,tour,play}){
+  const root=document.createElement('section')
+  root.className='universe'
+  ui.replaceChildren(root)
+  let focus='h',period='lines',metric='h',level=1,filter='',dayRange='all',mode='Divisions',notice='',yearIndex=-1
+  let stopped=false,showContenders=false
+  const person=id=>current.people[id]
+  const player=id=>button('player '+id,escape(person(id).name)+(current.watch.includes(id)?' ★':''),'u-name')
+  const teamPick=()=>select('Team',clubs,clubId)
+  const watch=id=>button('watch '+id,current.watch.includes(id)?'★ Following':'☆ Follow')
+  function bio(id){
+    const p=person(id)
+    return `<div class="u-byline">${p.retired?'Retired':p.level<0?'Alumni':levels[p.level]} · ${role(p)} · Age ${p.age} · ${p.trait} · ${value(p)} OVR · ${p.potential} POT${p.injury?' · Injured for '+p.injury+' games':''}</div>`
+  }
+  function playerTable(ids,log='lines',pitch=false){
+    return table(pitch?'Pitcher|Club|G|GS|W|L|IP|ERA|WHIP|SO|BB':'Hitter|Club|G|H|AB|AVG|HR|RBI|R|OBP|SLG|OPS|SB|BB|K',ids.map(id=>{
+      const p=person(id),l=stats(current,id,log)
+      return [player(id),teams[p.club].id,l.g,...pitch?[l.gs||0,l.w,l.l,innings(l.outs),l.era?.toFixed(2)??'–',l.whip?.toFixed(2)??'–',l.so,l.bba]:
+        [l.h,l.ab,num(l.avg),l.hr,l.rbi,l.r,num(l.obp),num(l.slg),num(l.ops),l.sb,l.bb,l.k]]
+    }))
+  }
+  function board(ids,l=0){
+    const rows=rank(current,ids,l)
+    return table('Club|W|L|Pct|GB|Diff|Form',rows.map(i=>{
+      const row=current.table[l][i],diff=row.rf-row.ra
+      return [club(i,l?affiliate(i,l).city:null),row.w,row.l,num(row.w/(row.w+row.l||1)),current.table[l][rows[0]].w-row.w||'–',
+        (diff>0?'+':'')+diff,row.streak?(row.streak>0?'W':'L')+Math.abs(row.streak):'–']
+    }))
+  }
+  function feed(entries){
+    return entries.map(n=>`<article class="u-news"><small>${dateLabel(n.year,n.day)} · ${n.kind}</small>
+      <h4>${n.player!=null?button('player '+n.player,escape(n.title),'u-name'):escape(n.title)}</h4><p>${escape(n.detail)}</p></article>`).join('')||'<p>Updates appear after the first game.</p>'
+  }
+  function watchlist(s){
+    const watched=s.watch
+    const clubPlayers=s.clubs[clubId][0]
+    const today=(s.boxes.at(-1)||[]).flatMap(g=>g.players).filter(([id])=>watched.includes(id))
+    return panel('My players',`<p>Custom players are followed automatically at the start of each league. Choose anyone below to add them.</p>
+      <div class="u-tools">${teamPick()}${select('Roster',clubPlayers.map(id=>[id,person(id).name]),clubPlayers[0])}${button('open','View player')}
+      ${button('pin',s.locked?'✓ Protect custom players from automatic moves':'Allow custom player movement')}</div>`)+
+      (watched.length?panel('Batting',playerTable(watched.filter(id=>person(id).pos!==9),period),select('Period',years,period))+
+      panel('Pitching',playerTable(watched.filter(id=>person(id).pos===9),period,true))+
+      (today.length?panel('Latest box scores',boxTable(s,today,player)):'')+
+      panel('Milestones & updates',feed(s.news.filter(n=>watched.includes(n.player)).slice(0,12))):panel(teams[clubId].state+' roster',playerTable(clubPlayers.slice(0,9))+playerTable([clubPlayers[9]],'lines',true)))
+  }
+  function collection(s,id){
+    const timeline=milestones(s,id)
+    const shelf=timeline.filter(e=>!['Traded','Signed','Retired'].includes(e.title))
+    return '<details class="u-collection"><summary>Career timeline · '+timeline.length+' events</summary>'+
+      (timeline.length?table('Year|Event|Details',timeline.map(e=>[e.year,e.title,e.detail])):'<p>Events appear as the career progresses.</p>')+'</details>'+
+      '<details class="u-collection"><summary>Souvenir shelf · '+shelf.length+'</summary><div class="u-grid">'+
+      (shelf.map(e=>'<article class="u-medal"><small>'+e.year+'</small><h3>'+e.title+'</h3>'+e.detail+'</article>').join('')||'<p>The first hit, home run, win or strikeout earns a souvenir.</p>')+'</div></details>'
+  }
+  function profile(s){
+    const p=person(playerId),id=p.uid,l=stats(s,id),career=stats(s,id,'career')
+    const history=s.history.flatMap(h=>h.lines.filter(([n])=>n===id).map(([,i,row])=>[h.year,teams[i].id,lineText(stats({old:{[id]:row}},id,'old'))]))
+    const logbook=s.boxes.flatMap((day,j)=>day.flatMap(g=>g.players.filter(([n])=>n===id).map(row=>[dateLabel(s.year,j),teams[g.a].id+' at '+teams[g.b].id,row[3],row[2],row[4],row[5],innings(row[6]),row[8],button('box '+j+' '+day.indexOf(g),'Box score')]))).reverse()
+    const attacks=s.hits[id]||[]
+    const war=p.pos===9?(l.outs*5.4/27-l.er)/10:((l.h*.77+l.doubles*.31+l.triples*.66+l.hr*1.24+l.bb*.56)-l.pa*.27)/10
+    return button('back','← '+previous)+`<article class="u-card" style="--team:${teams[p.club].primary}">
+      <div class="u-headshot" role="img" aria-label="${escape(p.name)} in uniform">${logo(teams[p.club])}</div><div><small>${teams[p.club].city} · #${p.number} · ${escape(p.hometown)}</small><h2>${escape(p.name)}</h2>${bio(id)}<strong>${lineText(l)}</strong></div>
+      <div class="u-tools">${watch(id)}${club(p.club)}${p.level===0&&s.day<50?button('vote '+id,s.votes[id]?'✓ Voted':'All-Star vote'):''}</div></article>`+
+      collection(s,id)+panel('Season splits',playerTable([id],p.level>0?'farm':period,p.pos===9),select('Period',years,period))+
+      `<div class="u-columns">${panel('Career',`<p>${lineText(career)}</p><p>${s.streak[id]||0} game hit streak · ${s.hall.includes(id)?'Hall of Fame':p.retired?'Retired '+p.retired:'$'+p.salary+'M · '+p.years+' years'}</p><p>Estimated wins above replacement · ${war.toFixed(1)} (simplified run model)</p>`+table('Year|Club|Totals',history))}
+      ${p.pos===9?panel('Opposing hitters',table('Player|PA|H|HR',Object.entries(s.meet).filter(([,m])=>m[id]).map(([k,m])=>[player(+k),...m[id]]).sort((a,b)=>b[1]-a[1]).slice(0,15))):
+        panel('Batted balls',`<svg viewBox="0 0 320 175" class="u-spray"><path fill="#22563e" stroke="#7dbe81" d="M160 164L50 54Q160 -31 270 54Z"/><path stroke="#dfc898" fill="none" d="M160 164l-30 -30 30 -30 30 30Z"/>${attacks.map(([d,a,r])=>`<circle cx="${160+Math.sin(a*Math.PI/180)*r*.32}" cy="${164-Math.cos(a*Math.PI/180)*r*.32}" r="${d===4?3:2}" fill="${d===4?'#ffc15f':'#fff'}"><title>${r} ft</title></circle>`).join('')}</svg><p>Simulated locations · Gold marks home runs · Longest ${Math.max(0,...attacks.filter(h=>h[0]===4).map(h=>h[2]))} ft</p>`)}</div>`+
+      (p.pos!==9?panel('Pitcher matchups',table('Pitcher|PA|H|HR',Object.entries(s.meet[id]||{}).map(([k,v])=>[player(+k),...v]))):'')+
+      panel('Game log',table('Date|Matchup|H|AB|HR|RBI|IP|SO|',logbook))
+  }
+  function slate(s){
+    const i=gameday??s.day,done=s.boxes[i]
+    const games=done?.map(g=>[g.a,g.b])??(i===s.day?fixtures(s):calendar(s.year)[i]||[])
+    const days=range(Math.max(100,s.day+Number(s.winner===null)))
+    const rows=games.map(([a,b],n)=>[a,b,n]).filter(([a,b])=>dayRange==='all'||[a,b].includes(clubId))
+    return panel('Scoreboard',`<div class="u-tools">${select('Date',days.map(d=>[d,dateLabel(s.year,d)+(d===s.day?' · Next':'')]),i)}
+      ${select('Schedule',[['all','All teams'],['one','Selected team']],dayRange)}${teamPick()}${button('now','Today')}</div>`+
+      table('Away|Home|Ballpark|Game',rows.map(([a,b,n])=>[club(a),club(b),teams[b].stadium,done?button('box '+i+' '+n,done[n].runs.join(' – ')+'  /  Final'):i===s.day?`<div class="u-tools">${button('select '+n,'Watch or play') }${button('single '+n,'Sim day & see box')}</div>`:'Scheduled'])))+
+      (!done&&games[gameId]&&i===s.day?matchup(s,gameId):'')
+  }
+  function matchup(s,index){
+    const [a,b]=fixtures(s)[index]||[]
+    if(a==null)return ''
+    const away=lineup(s,a,0,nextArm(s,b).throws),home=lineup(s,b,0,nextArm(s,a).throws)
+    return panel(teams[a].state+' at '+teams[b].state,`<p>${escape(away.roster[9].name)} vs. ${escape(home.roster[9].name)} · ${home.stadium}</p>
+      <div class="u-tools">${select('Start inning',range(9).map(i=>[i,i?'Inning '+(i+1):'First pitch']),0)}
+      ${button('play '+index+' 0','Play away') }${button('play '+index+' 1','Play home','u-primary') }${button('play '+index+' 2','Watch broadcast')}</div>
+      <p>The rest of the slate finishes with this game. Earlier innings are simulated if you start late.</p>`)
+  }
+  function box(s){
+    const g=s.boxes[gameday][gameId]
+    return button('tab 3','← Scoreboard')+panel(teams[g.a].nickname+' '+g.runs[0]+'  •  '+teams[g.b].nickname+' '+g.runs[1],
+      table('Club|'+range(Math.max(...g.innings.map(row=>row.length))).map(i=>i+1).join('|')+'|R',
+        [g.a,g.b].map((c,k)=>[club(c),...range(Math.max(...g.innings.map(row=>row.length))).map(i=>g.innings[k][i]??'×'),g.runs[k]])))+
+      [g.a,g.b].map((c,side)=>panel(teams[c].state,boxTable(s,g.players.filter(p=>p[1]===side),player))).join('')+
+      panel('Scoring highlights',g.hits.filter(h=>h[2]===4).map(([id,p,,n,,,d])=>'<p>Inning '+n+' · '+player(id)+' homered off '+player(p)+' · '+d+' ft</p>').join('')||'<p>No simulated home runs.</p>')
+  }
+
+  function cities(s){
+    const i=clubId,t=affiliate(i,cityLevel),c=civicData(s,i,cityLevel),q=division(i),legend=heritage[t.id]
+    const pickCity=`<div class="u-tools">${select('City level',levels.slice(0,3).map((v,j)=>[j,v]),cityLevel)}
+      ${select('City',teams.map(x=>[x.index,affiliate(x.index,cityLevel).city+', '+x.id]).sort((a,b)=>a[1].localeCompare(b[1])),i)}</div>`
+    const org=s.clubs[i],titles=c.champs.join(' · ')
+    const last=s.boxes.flatMap(slate=>slate.filter(g=>[g.a,g.b].includes(i))).slice(-5).reverse()
+    const map=pickCity+`<div class="u-columns u-map">${panel('United States',`<div class="u-mapfield">${locations.map(([x,y],j)=>`<button data-u="map ${j}" style="left:${x}%;top:${y}%;--color:${teams[j].primary}" class="${j===i?'picked':''}" title="${teams[j].state} · ${affiliate(j,cityLevel).city}">${teams[j].id}</button>`).join('')}</div><p>Choose a state to follow its season. Alaska and Hawaii appear in the inset.</p>`)}
+      <article class="u-card tall" style="--team:${t.primary}">${logo(t)}<div><small>${divisions[q]} · #${c.place} · ${c.record}</small><h2>${t.city}</h2><strong>${t.nickname}</strong><p>${t.stadium}</p><p>${c.season} · ${s.year}</p></div>
+      <div class="u-tools">${button('tour 13',c.parade?'Victory parade':'Visit downtown','u-primary') }${button('tour 14','Fly to the park') }${cityLevel?'':button('tour 17','Monuments') }${button('tour 0','Ballpark')}</div></article></div>`
+    if(cityLevel){
+      const games=s.minor.slice(-6).reverse().map(day=>day.find(g=>g[0]===i||g[1]===i))
+      return map+`<div class="u-columns">${panel(levels[cityLevel]+' · '+t.nickname,
+        '<p>Parent club · '+club(i)+'</p><p>Featured prospect · '+player(c.star)+'</p>'+button('org '+cityLevel,'Manage affiliate'))}
+        ${panel('Recent finals',table('Away|Home|Runs',games.map(g=>[affiliate(g[0],cityLevel).city,affiliate(g[1],cityLevel).city,g[cityLevel+1].join(' – ')])))}</div>`+
+        panel('Batting',playerTable(org[cityLevel].slice(0,9),'farm'))+panel('Pitching',playerTable([org[cityLevel][9]],'farm',true))
+    }
+    return map+`<div class="u-columns">${panel('Club museum' ,`<p>Established ${legend.year} · Founding captain #${legend.number} ${legend.legend}</p><p>${escape(legend.origin??legend.story??'')}</p>
+      <p>States Cup · ${titles||'No titles yet'}</p><p>Retired numbers · #${legend.number} ${c.retired.map(p=>' · #'+p.number+' '+escape(p.name)).join('')}</p>
+      ${button('hall','Hall of Fame')}<p>Manager · ${escape(s.coaches[i]!=null?person(s.coaches[i]).name:t.manager)}</p><p>Player spotlight · ${player(c.star)}</p><p>${c.farm}</p>`,teamPick())}
+      ${panel('Recent games',last.map(g=>`<p>${club(g.a,teams[g.a].id)} ${g.runs[0]} – ${g.runs[1]} ${club(g.b,teams[g.b].id)}</p>`).join('')||'<p>Opening Day awaits.</p>',button('clubGames','Schedule'))}</div>`+
+      panel('Starting rotation',table('Pitcher|Assignment|Starts|IP|ERA',cardFor(s,i).pitching.map(k=>{
+        const id=org[0][k],l=stats(s,id)
+        return [player(id),lineup(s,i).roster[9].uid===id?'Next start':person(id).injury?'Injured':'Resting',l.gs||0,innings(l.outs),l.era?.toFixed(2)??'–']
+      })))+
+      panel('Active roster',players(org[0]),button('tab 6','Farm system'))+
+      panel('Local headlines',feed(s.news.filter(n=>n.club===i).slice(0,5)))
+  }
+  function players(ids){
+    return table('Name|Pos|Age|OVR|Potential|Club|Contract|Status',ids.map(id=>{
+      const p=person(id)
+      return [player(id),role(p),p.age,value(p),p.potential,teams[p.club].id,'$'+p.salary+'M / '+p.years+' yr',p.injury?p.injury+' games out':watch(id)]
+    }))
+  }
+  function farm(s){
+    const team=affiliate(clubId,level),org=s.clubs[clubId]
+    const roster=org[level],leaders=s.people.filter(p=>p.level===level).sort((a,b)=>b.potential-a.potential||value(b)-value(a)).slice(0,12)
+    const opposition=s.minor.slice(-6).reverse().map(slate=>slate.find(g=>g[0]===clubId||g[1]===clubId))
+    return panel(team.city+' '+team.nickname,`<p>${team.stadium} · ${teams[clubId].nickname} organization · ${level===3?'Development camp':'50-game season'}</p>
+      <div class="u-tools">${teamPick()}${select('Level',[1,2,3].map(l=>[l,levels[l]]),level)}</div>`+
+      table('Prospect|Pos|Age|OVR|POT|Season|Assignment',roster.map((id,j)=>{
+        const p=person(id),above=person(org[level-1][j])
+        return [player(id),role(p),p.age,value(p),p.potential,lineText(stats(s,id,'farm')),s.locked&&above.custom?'Protected starter':
+          button('swap '+id+' '+above.uid,'Swap with '+escape(above.name))]
+      })))+
+      `<div class="u-columns">${panel('Top prospects',table('Name|Org|Pos|POT',leaders.map(p=>[player(p.uid),teams[p.club].id,role(p),p.potential])))}
+      ${level<3?panel('Latest finals',table('Away|Home|Runs',opposition.map(g=>[affiliate(g[0],level).city,affiliate(g[1],level).city,g[level+1].join(' – ')]))):panel('Academy',feed(s.news.filter(n=>n.kind==='Farm report').slice(0,3)))}</div>`+
+      (level<3?panel('Affiliate standings',board(range(50),level)):'')
+  }
+  function leaders(s){
+    const pitching=focus==='p'
+    const categories=pitching?['so','w','era','whip','outs']:['h','avg','hr','rbi','ops','sb','bb','r','streak']
+    if(!categories.includes(metric))metric=categories[0]
+    const score=id=>metric==='streak'?s.streak[id]||0:stats(s,id,period)[metric]
+    const direction=['era','whip'].includes(metric)?1:-1
+    const ids=Object.keys(s[period]).map(Number).filter(id=>{
+      const row=s[period][id],p=person(id),min=period==='lines'?s.day:1
+      return (pitching?row.outs:row.ab)&&(!['avg','ops','era','whip'].includes(metric)||(pitching?row.outs:row.ab)>=min*1.5)&&
+        (!filter||p.name.toLowerCase().includes(filter.toLowerCase()))
+    }).sort((a,b)=>(score(a)-score(b))*direction).slice(0,60)
+    return panel('League leaders',`<div class="u-tools">${select('Type',posOptions,focus)}${select('Period',years,period)}
+      ${select('Rank by',categories.map(v=>[v,v==='outs'?'IP':v.toUpperCase()]),metric)}
+      <input placeholder="Search players" aria-label="Search players" value="${escape(filter)}" data-filter="Search"></div>`+
+      (!ids.length?'<p>No qualifying performances yet.</p>':metric==='streak'?table('Player|Hit streak',ids.map(id=>[player(id),s.streak[id]||0])):playerTable(ids,period,pitching)))
+  }
+  function series(rounds){
+    return '<div class="u-grid">'+rounds.map((r,i)=>panel(stages[i],r.map(m=>`<div class="u-series">${club(m.high,teams[m.high].id)} <strong>${m.a} – ${m.b}</strong> ${club(m.low,teams[m.low].id)}</div>`).join(''))).join('')+'</div>'
+  }
+  function october(s){
+    return (s.winner!=null?panel(s.year+' States Cup champions',club(s.winner,teams[s.winner].nickname)+' '+button('parade','Watch the parade','u-primary')+
+      table('Award|Winner',s.awards.map(([award,id])=>[award,player(id)]))):'')+
+      (s.rounds.length?series(s.rounds):'<p>Five division winners and three wild cards per conference qualify. Series are best of three, five, seven and seven.</p>')+
+      '<div class="u-columns">'+conferences.map((name,i)=>panel(name+' seeds',table('Seed|Team|W|L',seeds(s,i).map((j,k)=>[k<5?k+1:'WC '+(k-4),club(j),s.table[0][j].w,s.table[0][j].l])))).join('')+'</div>'
+  }
+  function allstars(s){
+    if(!s.stars)return panel('All-Star week',`<p>After game 50 the conferences meet. Vote for a player on their profile. Each vote adds ten selection points to that player’s season performance.</p>
+      <p>Eight home run leaders enter the Derby. The Futures Game features the best AAA prospects at each position.</p>`+players(s.clubs[clubId][0].slice(0,10)),teamPick())
+    return panel('Home Run Derby',table('Place|Player|HR',s.stars.derby.map(([id,n],i)=>[i+1,player(id),n])))+
+      [s.stars.all,s.stars.future].map((event,j)=>panel((j?'Futures':'All-Star')+' Game · '+event.runs.join(' – '),
+        table('Pos|American|National',event.teams[0].map((id,i)=>[role(person(id)),player(id),player(event.teams[1][i])])))).join('')
+  }
+  const sections=['Lineup','Pitching','Roster moves','Trades','Activity']
+  let hand='batting'
+  let office=0,partner=0,offer=[[],[]],pending=false,moveId=null,moveTo=null
+  const clearOffer=()=>{offer=[[],[]];pending=false}
+  const money=v=>(v<0?'−':'')+'$'+Math.abs(v).toFixed(1)+'M'
+  const assignment=p=>levels[p.level]+' · '+(isReserve(p.slot)&&p.pos!==9?'Bench':role(p))
+  const payroll=ids=>ids.reduce((n,id)=>n+person(id).salary,0)
+  function cardView(s,pitch){
+    const team=s.clubs[clubId][0],card=cardFor(s,clubId)
+    const order=pitch?card.pitching:card[hand]??card.batting
+    const next=lineup(s,clubId).roster
+    const rows=order.map((k,i)=>{
+      const id=team[k],p=person(id),l=stats(s,id)
+      const status=p.injury?p.injury+' games out':pitch?(id===next[9].uid?'Next start':'Resting'):role(p)
+      const move=select('Order '+i,order.map((slot,j)=>[j,(pitch?'SP ':'')+(j+1)]),i)
+      return [move,player(id),status,value(p),...pitch?[l.gs||0,innings(l.outs),l.era?.toFixed(2)??'–',l.so]:[p.contact,p.power,p.speed,num(l.avg),l.hr],
+        button('manage '+id,'Change')]
+    })
+    const reserves=team.filter(id=>isReserve(person(id).slot)&&(person(id).pos===9)===pitch)
+    const cover=pitch?[]:order.map(k=>{
+      const starter=person(team[k]),sub=depth(s,clubId,k)
+      return [role(starter),player(starter.uid),player(sub.uid),player(s.clubs[clubId][1][k])]
+    })
+    return panel(pitch?'Starting rotation':'Batting order',
+      (pitch?'':select('Facing',[['batting','vs right-handed pitchers'],['left','vs left-handed pitchers']],hand))+
+      '<p>'+(pitch?'Next start · '+player(next[9].uid)+' · The rotation advances every game.':'Move a player by selecting a new spot. Defensive positions stay in place.')+'</p>'+
+      table(pitch?'Slot|Pitcher|Status|OVR|GS|IP|ERA|K|Role':'Order|Batter|Pos|OVR|Contact|Power|Speed|AVG|HR|Role',rows),
+      button('resetCard','Restore default order'))+
+      panel(pitch?'Bullpen':'Bench',table('Player|Role|OVR|Age|Potential|Salary|Assignment',reserves.map(id=>{
+        const p=person(id)
+        return [player(id),pitch?select('Pen '+p.slot,['Middle','Long relief','Setup','Closer'].map(k=>[k,k]),card.roles?.[p.slot]||'Middle'):role(p),value(p),p.age,p.potential,money(p.salary),button('manage '+id,'Change')]
+      })))+(pitch?'<p>Simulation uses setup arms in the eighth, closers with a one to three run lead in the ninth and long relief when the starter tires early.</p>':
+        panel('Depth chart',table('Position|Starter|First backup|AAA',cover)))
+
+  }
+  const option=id=>{
+    const p=person(id)
+    return [id,p.name+' · '+assignment(p)+' · '+value(p)+(p.custom?' ★':'')]
+  }
+  function moves(s){
+    const ids=s.clubs[clubId].flat()
+    if(!ids.includes(moveId))moveId=ids[0]
+    const p=person(moveId),partners=ids.filter(id=>id!==moveId&&(person(id).pos===9)===(p.pos===9))
+    if(!partners.includes(moveTo))moveTo=partners.find(id=>person(id).level===0&&isReserve(person(id).slot))??partners[0]
+    const q=person(moveTo)
+    const block=p.injury||q.injury?'Wait for injured players to recover.':s.locked&&p.level!==q.level&&(p.custom||q.custom)?'Turn off custom protection to move a custom player between levels.':''
+    return panel('Switch assignments','<div class="u-tools">'+select('Move player',ids.map(option),moveId)+select('Swap with',partners.map(option),moveTo)+'</div>'+
+      table('Player|From|To|Age|OVR|Potential|Contract',[[p,q],[q,p]].map(([x,y])=>[player(x.uid),assignment(x),assignment(y),x.age,value(x),x.potential,money(x.salary)+' · '+x.years+' yr']))+
+      (block?'<p>'+block+'</p>':button('moveNow','Confirm move','u-primary')))+
+      panel('Active roster',players(s.clubs[clubId][0]),button('tab 6','Farm system'))
+  }
+  function market(s){
+    if(partner===clubId)partner=(clubId+1)%teams.length
+    const teamsInDeal=[clubId,partner]
+    const sides=teamsInDeal.map((i,j)=>{
+      const ids=s.clubs[i].flat(),picked=offer[j]
+      const inputs=[0,1].map(k=>select('Package '+j+' '+k,[[-1,k?'Add a second player':'Select a player'],...ids.filter(id=>id!==picked[1-k]).map(option)],picked[k]??-1))
+      const active=s.clubs[i][0]
+      return panel(teams[i].nickname,'<div class="u-picks">'+inputs.join('')+'</div>'+
+        picked.filter(id=>id!=null).map(id=>{
+          const p=person(id)
+          return '<div class="u-asset"><div>'+player(id)+' · '+role(p)+' · Age '+p.age+'</div><strong>'+value(p)+' OVR · '+p.potential+' POT</strong><p>'+money(p.salary)+' / '+p.years+' yr · '+lineText(stats(s,id,p.level?'farm':'lines'))+(p.injury?' · Out '+p.injury+' games':'')+'</p></div>'
+        }).join(''),'<small>'+money(payroll(active))+' active payroll</small>')
+    })
+    const [left,right]=offer.map(ids=>ids.filter(id=>id!=null))
+    const deal=assessTrade(s,left,right)
+    const complete=left.length&&right.length
+    let review=''
+    if(complete&&deal.ours){
+      const rows=teamsInDeal.flatMap((i,j)=>{
+        const org=[deal.ours,deal.theirs][j]
+        return org.flatMap((row,level)=>row.flatMap((id,k)=>{
+          const p=person(id)
+          if(p.club===i&&p.level===level&&p.slot===k)return []
+          const roleNext=assignment({...p,level,slot:k,pos:k<9?k:p.pos})
+          return [[player(id),teams[p.club].id+' · '+assignment(p),teams[i].id+' · '+roleNext]]
+        }))
+      })
+      const summary=teamsInDeal.map((i,j)=>teams[i].id+' · '+money(payroll(s.clubs[i][0])+deal.change[j])+' ('+(deal.change[j]>0?'+':'')+money(deal.change[j])+')').join(' &nbsp; / &nbsp; ')
+      const confirm=deal.custom&&s.locked
+      review=panel(teams[partner].nickname+(deal.accepted?' would accept':' would decline'),
+        '<p>'+deal.reason+'</p><p>Offer '+deal.offered.toFixed(1)+' · Asking '+deal.asking.toFixed(1)+' · Roster fit '+deal.fit.toFixed(1)+' · Net value '+deal.margin.toFixed(1)+'</p>'+
+        '<strong>'+summary+'</strong>'+table('Player|Current role|After the trade',rows)+
+        (deal.accepted?'<div class="u-tools">'+(pending?button('finalTrade',confirm?'Confirm including custom players':'Confirm trade','u-primary')+button('cancelTrade','Cancel'):button('sendTrade','Submit offer','u-primary'))+'</div>':''),
+        '<small>'+(deal.contending?'Win now':'Building for the future')+'</small>')
+    }else if(complete)review=panel('Deal unavailable','<p>'+deal.reason+'</p>')
+    return panel('Trade desk','<div class="u-tools">Trade with '+select('Trade partner',clubs.filter(([i])=>i!==clubId),partner)+button('clearTrade','Clear offer')+'</div>'+
+      '<p>Offer up to two players per club from any level. The receiving club weighs production, potential, age, team control, payroll and depth.</p>')+
+      '<div class="u-columns">'+sides.join('')+'</div>'+review
+  }
+  function desk(s){
+    const org=s.clubs[clubId][0],last=s.history.at(-1)
+    const head=panel(teams[clubId].state+' '+teams[clubId].nickname,
+      '<div class="u-tools">'+sections.map((title,j)=>button('office '+j,title,office===j?'active':'')).join('')+'</div>'+
+      '<p>'+org.length+' active · '+money(payroll(org))+' payroll · '+org.filter(id=>person(id).injury).length+' injured · '+(s.winner!=null?'Offseason trades open':s.day<75?'Trade deadline after game 75':'Trades closed until offseason')+'</p>',
+      '<div class="u-tools">'+teamPick()+button('pin',s.locked?'✓ Custom protection on':'Custom protection off')+'</div>')
+    if(office<2)return head+cardView(s,office===1)
+    if(office===2)return head+moves(s)
+    if(office===3)return head+market(s)
+    return head+panel('League transactions',feed(s.news.filter(n=>['Trade','Trade watch','Medical','Farm report'].includes(n.kind)).slice(0,20)))+
+      (s.draft.length?panel('Draft class',`<p>Clubs draft by potential in reverse standings order when you advance the year. Unprotected players with expired contracts enter automatic free agency.</p>`+players([...s.draft].sort((a,b)=>person(b).potential-person(a).potential).slice(0,50))):'')+
+      (last?panel('Draft results',table('Pick|Club|Player',last.picks.map(([i,id],j)=>[j+1,club(i),player(id)])))+
+        panel('Free agency',table('Player|From|To|Salary',last.signings.map(([id,i,j,c])=>[player(id),club(i),club(j),'$'+c+'M']))):'')
+  }
+  function history(s){
+    const h=s.history[yearIndex]||s.history.at(-1)
+    const eligible=ballot(s)
+    const points=id=>rating(s.career[id]||{})
+    const contenders=Object.keys(s.career).map(Number).filter(id=>person(id).level>=0&&points(id)>0)
+      .sort((a,b)=>points(b)-points(a)).slice(0,10)
+    if(showContenders)return panel('Hall of Fame watch',
+      '<p>Active career leaders · '+hallThreshold+' points needed at retirement. Choose a name to see the player’s career.</p>'+
+      (contenders.length?table('Rank|Player|Club|Points|Needed|Career',contenders.map((id,i)=>
+        [i+1,player(id),club(person(id).club),points(id).toFixed(1),points(id)>=hallThreshold?'On track':Math.ceil(hallThreshold-points(id)),lineText(stats(s,id,'career'))])):
+        '<p>No points recorded yet. Simulate the first game to start the watch list.</p>'),
+      button('contenders','Back to Hall of Fame','u-primary'))
+    return panel('Hall of Fame','<p>Election requires 75% of the vote. A career score of '+hallThreshold+' guarantees election at retirement.</p>'+
+      (s.hall.length?table('Inductee|Final club|Retired|Points|Career|Ceremony',s.hall.slice().reverse().map(id=>
+        [player(id),club(person(id).club),person(id).retired,points(id).toFixed(1),lineText(stats(s,id,'career')),button('induct '+id,'Watch induction')])):'<p>No inductees yet.</p>'),
+      button('contenders','Hall of Fame watch','u-primary'))+
+      panel('Annual ballot · '+s.year,'<p>Retirees with 300+ points stay on the ballot for up to five years. Your vote adds ten percentage points. Elections run when you advance the season.</p>'+
+        (eligible.length?table('Candidate|Career points|Last club|Vote',eligible.map(({p,points,vote})=>[player(p.uid),points.toFixed(1),club(p.club),button('ballot '+p.uid,vote?'✓ Voted':'Vote',vote?'active':'')])):'<p>No eligible retirees yet.</p>'))+
+      (h?.ballot?.length?panel(h.year+' voting results',table('Candidate|Share|Result',h.ballot.map(([id,pct])=>[player(id),pct+'%',pct>=75?'Elected':'Below threshold']))):'')+
+      panel('League records',table('Record|Player|Total|Year',Object.entries(s.records).map(([title,v])=>[title,player(v.id),v.amount,v.year])))+
+      (h?panel('Yearbook · '+h.year,club(h.winner,teams[h.winner].nickname+' · Champions')+table('Award|Winner',h.awards.map(([title,id])=>[title,player(id)]))+
+        series(h.rounds)+table('Retirements|Last club',h.retired.map(id=>[player(id),club(person(id).club)])),
+        select('Year',s.history.map((v,i)=>[i,v.year]),s.history.indexOf(h))):'<p>The first yearbook is saved when you advance to a new season.</p>')
+  }
+  function today(s){
+    const champ=s.winner!=null,i=champ?s.winner:clubId,t=teams[i],row=s.table[0][i],q=division(i)
+    const next=fixtures(s).findIndex(pair=>pair.includes(i))
+    const matchupNow=fixtures(s)[next]
+    const featured=matchupNow?teams[matchupNow[0]===i?matchupNow[1]:matchupNow[0]]:null
+    const last=s.boxes.at(-1)||[]
+    const top=last.flatMap(g=>g.players).filter(([id])=>s.watch.includes(id)).sort((a,b)=>b[3]+b[8]-a[3]-a[8]).slice(0,5)
+    return `<div class="u-hero" style="--team:${t.primary}"><div><small>${divisions[q]} · ${row.w}–${row.l} · #${rank(s,groups[q]).indexOf(i)+1}</small>
+      <h2>${champ?'States Cup champions':t.nickname}</h2><p>${champ?t.state+' '+t.nickname:featured?(matchupNow[0]===i?'At ':'Hosting ')+featured.nickname+' · '+teams[matchupNow[1]].stadium:'Season complete'}</p>
+      <div class="u-tools">${button('city '+i,champ?'Visit champions':'Explore '+t.city,'u-primary')}${champ?button('parade','Victory parade'):teamPick()}</div></div>
+      ${logo(t)}</div>
+      <div class="u-columns"><div>${top.length?panel('My players · latest games',boxTable(s,top,player),button('tab 1','All')):''}
+      ${panel('State League Daily',feed(s.news.slice(0,8)),button('weekly','Week in review'))}</div>
+      <div>${next>=0?matchup(s,next):''}${panel(divisions[q],board(groups[q]),button('tab 2','Standings'))}
+      ${panel('Scoreboard',last.length?last.slice().sort((a,b)=>Number([b.a,b.b].includes(i))-Number([a.a,a.b].includes(i))).slice(0,8).map(g=>`<div class="u-series">${club(g.a,teams[g.a].id)}${button('box '+(s.day-1)+' '+last.indexOf(g),g.runs.join(' – '))}${club(g.b,teams[g.b].id)}</div>`).join(''):'<p>Simulate a day for live scores and box scores.</p>',button('tab 3','All games'))}</div></div>`
+  }
+
+  const screens=[today,watchlist,s=>select('Standings',['Divisions','Conferences','Overall','Power rankings'].map(k=>[k,k]),mode)+
+    (mode==='Divisions'?'<div class="u-columns">'+groups.map((g,i)=>panel(divisions[i],board(g))).join('')+'</div>':
+      mode==='Conferences'?conferences.map((title,i)=>panel(title,board(groups.slice(i*5,i*5+5).flat()))).join(''):
+      mode==='Overall'?panel('All teams',board(range(50))):panel('Power rankings',table('Rank|Club|Last 10|Preseason',rank(s).sort((a,b)=>{
+        const power=i=>s.table[0][i].last.reduce((a,b)=>a+b,0)*.9+s.table[0][i].w
+        return power(b)-power(a)
+      }).map((i,j)=>[j+1,club(i),s.table[0][i].last.map(x=>x?'W':'L').join(''),s.forecast.indexOf(i)+1])))),slate,leaders,cities,farm,october,allstars,desk,history]
+  function render(scroll=false){
+    if(!root.isConnected)return
+    const s=current
+    const top=root.scrollTop
+    const page=modes.indexOf(tab)
+    const screen=screens[page]??(tab==='Profile'?profile:tab==='Box score'?box:
+      s=>panel('Week in review',feed(s.news.filter(n=>n.day>=s.day-7))))
+    const simulation=s?.winner!=null?button('roll','Advance to '+(s.year+1),'u-primary'):
+      button('sim 1','Sim day','u-primary')+button('sim 7','Week')+button('sim 30','Month')+
+      (s?.day<100?button('sim '+(100-s.day),'To playoffs'):'')+button('sim 130','To champion')
+    root.innerHTML=`<div class="u-shell"><div class="u-mast">${button('exit',icon('prev')+' Menu')}
+      <h1>League <i>Universe</i></h1><span class="u-save">${busy?'Saving…':error?'Unsaved':'Local save'}</span>
+      ${select('Save slot',range(10).map(i=>[i+1,'League '+(i+1)]),slot)}</div>
+      ${error?'<p class="u-error" role="alert">'+escape(error)+'</p>':''}
+      ${!s?`<article class="u-welcome"><small>Commissioner mode · Local league ${slot}</small><h2>All 50 states.<br>Your season.</h2><p>Start with the current rosters. Custom players stay on their teams and appear under My players. Pick a club to follow or oversee everyone.</p><div class="u-tools">${teamPick()}${button('create','Create league','u-primary')}</div></article>`:
+      `<nav>${modes.map((m,i)=>button('tab '+i,m,m===tab?'active':'')).join('')}</nav>
+      <div class="u-desk"><div><small>${stamp(s)}</small><strong>${dateLabel(s.year,Math.min(s.day,s.winner!=null?s.day-1:s.day))}, ${s.year}</strong></div><div class="u-tools">${simulation}</div></div>
+      <div class="u-report" aria-live="polite">${notice}</div>
+      <div class="u-page">${screen(s)}</div>`}</div>`
+    const portrait=root.querySelector('.u-headshot')
+    if(portrait){
+      const p=person(playerId),photo=headshot(teams[p.club],p,true)
+      if(photo){
+        const canvas=document.createElement('canvas')
+        canvas.width=photo.width;canvas.height=photo.height
+        canvas.getContext('2d').drawImage(photo,0,0)
+        portrait.prepend(canvas)
+      }
+    }
+    root.scrollTop=scroll?0:top
+    const active=root.querySelector('nav .active')
+    if(active)active.parentElement.scrollLeft=Math.max(0,active.offsetLeft-root.clientWidth/2)
+  }
+  function get(name){return root.querySelector('[data-filter="'+name+'"]')?.value}
+  async function load(n){
+    clearOffer();office=0;moveId=moveTo=null
+    busy=true
+    root.innerHTML='<div class="u-shell"><h2>Opening league…</h2></div>'
+    try{
+      const s=await loadSlot(n)
+      if(s){
+        const migrate=s.rotation!==3
+        updateRotation(s)
+        const added=syncLocalStarters(s)
+        if(added)notice=added+' new local players added. Prior stats stay with each roster slot.'
+        const renamed=uniqueNames(s)
+        if(added||migrate||renamed)await saveSlot(n,s)
+      }
+      slot=n;current=s;error='';clubId=s?.favorite??45;gameday=null;tab='Today';yearIndex=-1
+    }catch(e){error=e.message;current=null}
+    busy=false;render(true)
+  }
+  async function commit(scroll=false){
+    busy=true
+    try{await persist()}finally{busy=false;render(scroll)}
+  }
+  async function simulate(days,open){
+    const s=current,first=s.day
+    clearOffer();stopped=false;busy=true
+    root.querySelector('.u-page').inert=true
+    const prompt=root.querySelector('.u-report')
+    try{
+      while(!stopped&&s.day-first<days&&advanceDay(s)){
+        const scores=s.boxes.at(-1)
+        prompt.innerHTML=`<strong>${dateLabel(s.year,s.day-1)} · ${scores.length} finals</strong> ${button('stop','Stop after today')}
+          <div class="u-ticker">${scores.map(g=>`<span>${teams[g.a].id} ${g.runs[0]} – ${g.runs[1]} ${teams[g.b].id}</span>`).join('')}</div>`
+        if(s.day%2===0)await delay()
+      }
+      gameday=null;gameId=0
+      if(s.winner!==null)tab='Postseason'
+      else if(open!=null){gameday=first;gameId=open;tab='Box score'}
+      else if(s.day===100)tab='Postseason'
+      else if(tab==='Box score')tab='Schedule'
+      notice=(s.day-first)+' game days complete · '+escape(s.news[0].title)
+      await persist()
+    }finally{busy=false;render(true)}
+  }
+  root.onchange=async e=>{
+    if(busy)return
+    const name=e.target.dataset.filter,v=e.target.value
+    if(name==='Save slot')return load(+v)
+    pending=false
+    if(name==='Facing'){hand=v;render();return}
+    if(name.startsWith('Pen ')){
+      const card=cardFor(current,clubId)
+      const roles=card.roles??={}
+      for(const k of Object.keys(roles))if(roles[k]===v&&v==='Closer')delete roles[k]
+      roles[name.slice(4)]=v
+      ;(current.cards??={})[clubId]=card
+      return commit()
+    }
+    if(name.startsWith('Order ')){
+      if(editCard(current,clubId,office===1?'pitching':hand,+name.split(' ')[1],+v))return commit()
+    }
+    if(name.startsWith('Package ')){
+      const [,j,k]=name.split(' ')
+      offer[j][k]=+v<0?null:+v
+      offer[j]=offer[j].filter(id=>id!=null)
+    }
+    else if(name==='Trade partner'){partner=+v;offer[1]=[]}
+    else if(name==='Move player'){moveId=+v;moveTo=null}
+    else if(name==='Swap with')moveTo=+v
+    else if(name==='Team'){
+      clearOffer()
+      clubId=+v
+      if(current){current.favorite=clubId;return commit()}
+    }
+    else if(name==='City level')cityLevel=+v
+    else if(name==='City')clubId=+v
+    else if(name==='Type')focus=v
+    else if(name==='Period')period=v
+    else if(name==='Rank by')metric=v
+    else if(name==='Date'){gameday=+v;gameId=0}
+    else if(name==='Schedule')dayRange=v
+    else if(name==='Standings')mode=v
+    else if(name==='Search')filter=v
+    else if(name==='Level')level=+v
+    else if(name==='Year')yearIndex=+v
+    else return
+    render()
+  }
+  root.onclick=async e=>{
+    const key=e.target.closest('[data-u]')?.dataset.u
+    if(!key)return
+    const [cmd,...args]=key.split(' '),[a,b]=args.map(Number),s=current
+    if(cmd==='stop'){stopped=true;return}
+    if(busy)return
+    notice=''
+    if(cmd==='exit')return exit()
+    if(cmd==='create'){current=createWorld();current.favorite=clubId;return commit(true)}
+    if(cmd==='tab'){showContenders=false;clearOffer();tab=modes[a];gameday=null;gameId=0}
+    if(cmd==='ballot'){
+      const votes=s.hallVotes??={}
+      votes[a]=!votes[a]
+      return commit()
+    }
+    if(cmd==='induct'&&s.hall.includes(a)){
+      const honoree=person(a)
+      return tour(teams[honoree.club],0,i=>({...civicData(s,i),honoree:i===honoree.club?honoree:null}))
+    }
+    if(cmd==='hall'){showContenders=false;tab='History'}
+    if(cmd==='contenders'){
+      showContenders=!showContenders
+      render()
+      const title=root.querySelector('.u-page h3')
+      title.tabIndex=-1
+      title.focus({preventScroll:true})
+      root.querySelector('.u-page').scrollIntoView({block:'start'})
+      return
+    }
+    if(cmd==='org'){level=a;tab='Farm system'}
+    if(cmd==='map'){clearOffer();clubId=a;tab='Cities'}
+    if(cmd==='city'||cmd==='parade'){clearOffer();cityLevel=0;clubId=cmd==='parade'?s.winner:a;tab='Cities'}
+    if(cmd==='weekly')tab='Week in review'
+    if(cmd==='tour'||cmd==='parade')return tour(affiliate(clubId,cityLevel),cmd==='parade'?13:a,i=>civicData(s,i,cityLevel))
+    if(cmd==='sim'||cmd==='single')return simulate(cmd==='single'?1:a,cmd==='single'?a:null)
+    if(cmd==='now'){gameday=null;gameId=0}
+    if(cmd==='clubGames'){gameday=null;dayRange='one';tab='Schedule'}
+    if(cmd==='select'){gameId=a;render();root.querySelector('.u-page section:last-child').scrollIntoView({block:'center'});return}
+    if(cmd==='box'){tab='Box score';gameday=a;gameId=b}
+    if(cmd==='roll'){
+      root.querySelector('.u-report').innerHTML='Archive the season and run the draft, retirements and free agency? Individual game logs reset. '+button('next','Advance season','u-primary')+button('cancel','Cancel')
+      return
+    }
+    if(cmd==='next'&&nextYear(s)){clearOffer();tab='Today';period='lines';yearIndex=-1;gameday=null;return commit(true)}
+    if(cmd==='watch'||cmd==='pin'||cmd==='vote'){
+      if(cmd==='watch')s.watch=s.watch.includes(a)?s.watch.filter(id=>id!==a):[...s.watch,a]
+      if(cmd==='pin'){pending=false;s.locked=!s.locked}
+      if(cmd==='vote')s.votes[a]=!s.votes[a]
+      return commit()
+    }
+    if(cmd==='office'){office=a;pending=false}
+    if(cmd==='manage'){office=2;moveId=a;moveTo=null}
+    if(cmd==='moveNow'){
+      const moved=swap(s,moveId,moveTo,true)
+      notice=moved?'Assignments updated.':'Move unavailable. Check injuries and custom protection.'
+      if(moved)office=person(moveId).pos===9?1:0
+      return commit(true)
+    }
+    if(cmd==='resetCard'){
+      const field=office===1?'pitching':hand
+      if(s.cards?.[clubId])s.cards[clubId][field]=office===1?[9,13,14]:range(9)
+      return commit()
+    }
+    if(cmd==='clearTrade')clearOffer()
+    if(cmd==='sendTrade'||cmd==='cancelTrade'){pending=cmd==='sendTrade';render();return}
+    if(cmd==='finalTrade'&&pending){
+      const [left,right]=offer
+      const done=person(left[0])?.club===clubId&&person(right[0])?.club===partner&&trade(s,left,right,true)
+      notice=done?escape(s.news[0].title+' · '+s.news[0].detail):'The clubs need a revised proposal.'
+      clearOffer()
+      return commit(true)
+    }
+    if(cmd==='swap'){
+      notice=swap(s,a,b)?escape(s.news[0].title):'This move is unavailable.'
+      return commit()
+    }
+    if(cmd==='back')tab=previous
+    if(cmd==='open'||cmd==='player'){
+      if(tab!=='Profile')previous=tab
+      playerId=cmd==='open'?+get('Roster'):a;tab='Profile'
+    }
+    if(cmd==='play'){
+      const [away,home]=fixtures(s)[a],skip=+get('Start inning')
+      const leadIn=skip?runMatch({...s},away,home,0,skip*2):null
+      return play({leagueScores:leagueTicker(s,away),away:lineup(s,away,0,nextArm(s,home).throws),home:{...lineup(s,home,0,nextArm(s,away).throws),universeCity:civicData(s,home)},
+        user:b%2,watching:b===2,innings:9,level:1,time:s.day%3,championship:s.rounds.length===4,
+        universe:[slot,s.year,s.day].join('-'),leadIn})
+    }
+    render(true)
+  }
+  await saving
+  if(current)render(true)
+  else await load(slot)
+}

@@ -10,7 +10,7 @@ const mode=process.argv[2],update=process.argv.includes('--update')
 const baseline='test/visual',output='node_modules/.cache/baseball-checks'
 const samples=Number(process.env.FRAMES||24)
 const threshold=Number(process.env.VISUAL_THRESHOLD||.003)
-assert.ok(['visual','benchmark'].includes(mode),'Choose visual or benchmark')
+assert.ok(['visual','benchmark','parks'].includes(mode),'Choose visual, parks or benchmark')
 assert.ok(Number.isInteger(samples)&&samples>=6&&samples<=500,'FRAMES must be 6–500')
 assert.ok(threshold>=0&&threshold<=1,'VISUAL_THRESHOLD must be a fraction between 0 and 1')
 
@@ -42,6 +42,35 @@ async function snapshot(page,name){
     await writeFile(join(output,name+'.diff.png'),PNG.sync.write(diff))
     console.error('Visual mismatch. Review '+name+' artifacts in '+output)
   }
+}
+
+async function parkChecks(page){
+  await page.setViewportSize({width:640,height:360})
+  const ids=await page.evaluate(()=>window.fixture.parks)
+  assert.equal(new Set(ids).size,50)
+  const file=join(baseline,'stadiums.png')
+  const sheet=new PNG({width:128*5,height:72*10})
+  const reference=update?null:PNG.sync.read(await readFile(file))
+  const failures=[]
+  for(const [index,id] of ids.entries()){
+    const frame=PNG.sync.read(Buffer.from(await page.evaluate(i=>window.fixture.stadium(i),index),'base64'))
+    const x=index%5*128,y=Math.floor(index/5)*72
+    PNG.bitblt(frame,sheet,0,0,128,72,x,y)
+    let changed=0,low=255,high=0
+    for(let row=0;row<72;row++)for(let col=0;col<128;col++){
+      const k=(row*128+col)*4,offset=((row+y)*sheet.width+x+col)*4
+      const v=frame.data[k+1]
+      low=Math.min(low,v);high=Math.max(high,v)
+      if(reference&&[0,1,2].some(c=>Math.abs(reference.data[offset+c]-frame.data[k+c])>24))changed++
+    }
+    assert.ok(high-low>48,id+' has a blank or low-contrast frame')
+    const rate=changed/(128*72)
+    if(rate>threshold)failures.push(id+' '+(rate*100).toFixed(2)+'%')
+    console.log(id+' '+(index+1)+'/50 · '+changed+' changed pixels')
+  }
+  await writeFile(join(output,'stadiums.actual.png'),PNG.sync.write(sheet))
+  if(update)await writeFile(file,PNG.sync.write(sheet))
+  assert.deepEqual(failures,[],'Changed stadiums: '+failures.join(', '))
 }
 
 async function visuals(page){
@@ -131,6 +160,7 @@ try{
   })
   console.log('Chromium '+browser.version()+' · '+mode)
   if(mode==='benchmark')await performanceCheck(page)
+  else if(mode==='parks')await parkChecks(page)
   else await visuals(page)
   assert.deepEqual(errors,[],'Unexpected browser errors: '+errors.join(' | '))
 }finally{

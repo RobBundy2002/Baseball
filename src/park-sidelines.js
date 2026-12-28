@@ -98,6 +98,10 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
     block('#3d4b4c',0,.22,3.04,2*L,.37,.11)
     block('#060f19',door,1.11,2.95,2.22,2.17,.19)
     block(primary,door,2.19,2.83,2.4,.11,.13)
+    for(let j=0;j<3;j++){
+      block('#394353',door,.044+.076*j,2.506+j*.163,1.98,.088+j*.152,.16)
+      block('#d8bd94',door,.089+.152*j,2.426+j*.163,1.97,.022,.044)
+    }
     for(const s of [-1,1]){
       block(frame,door+s*1.13,1.12,2.82,.12,2.2,.18)
       block(frame,s*L,1.19,1.98,.085,2.35,2.46)
@@ -145,6 +149,19 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
           block(trim,px,y-.066,2.718,.26,.036,.153)
         }
       }
+      // Spare rosin, tape and folded towels share a shelf under the lockers.
+      for(const s of [-1,1]){
+        const u=x+s*w*.306
+        block(wood,u,.91,2.92,1.94,.058,.46)
+        for(let k=0;k<3;k++){
+          block(k===1?trim:chalk,u-.53,.965+k*.066,2.89,.51,.062,.31)
+          cylinder(k===2?trim:chalk,...P(u+.12+.214*k,1.014,2.86),.13,.15)
+          cylinder(ink,...P(u+.12+.214*k,1.092,2.86),.056,.015)
+        }
+        block(primary,u,.35,2.92,1.74,.635,.42)
+        block(steel,u,.66,2.92,1.79,.048,.44)
+        for(const j of [-1,1])block(chalk,u+j*.42,.48,2.692,.233,.044,.05)
+      }
       const rack=x+(i===1?-1:1)*w*.45
       for(let j=0;j<5;j++){
         const px=rack+.121*(j-2)
@@ -162,6 +179,10 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
       for(const d of [2,2.235])block(wood,x,.432,d,w-.27,.081,.21)
       block(wood,x,.751,2.39,w-.29,.34,.064)
       block(primary,x,1.155,-.044,w,.162,.236)
+      // Stitched pad covers return around the sides of the walkout.
+      block(trim,x,1.207,-.166,w,.012,.014)
+      block(ink,x,1.093,-.166,w,.016,.015)
+      for(let j=1;j<n;j++)block(ink,a+j*w/n,1.156,-.044,.031,.169,.244)
       nets.face(P(a,.591,0),P(b,.591,0),P(b,1.116,0),P(a,1.116,0),w,.53)
       for(let i=0;i<=n;i++){
         const px=a+(w-.135)*i/n+.067

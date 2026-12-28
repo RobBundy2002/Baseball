@@ -124,6 +124,39 @@ export function rotunda({beam,put:instance,night}){
         block(stone,side*10.3,level+.08-.14*k,z+3.55+.24*k,1.68,.15,.25)
     }
   }
+  // Field-facing interpretation of the 1910 Ezekiel memorial.
+  const bronze='#34453e',patina='#536b59',shadow='#273834'
+  const cast=(shape,color,x,y,z,w,h,d,angle=0,rx=0,rz=0)=>
+    put(shape,color,...local(x,12.16+y,28.75+z),w,h,d,yaw+angle,rx,rz)
+  for(const [y,r,h,color] of [[.014,4.15,.09,walk],[.099,3.44,.099,stone],[.22,2.89,.16,'#918674'],
+    [.36,2.59,.14,stone],[.51,2.35,.16,'#aa9d88'],[.62,2.45,.08,ivory],
+    [.713,2.14,.12,shadow],[2.24,1.15,.15,bronze],[2.35,.91,.1,patina]])
+    cast('drum',color,0,y,0,r,h,r)
+  cast('bell',bronze,0,.76,0,2,1.46,2)
+  for(let k=0;k<4;k++){
+    const a=k*Math.PI/2,x=Math.sin(a),z=Math.cos(a)
+    cast('coat',patina,x*.78,.83,z*.78,.53,.88,.39,a)
+    cast('globe',patina,x*.75,1.794,z*.75,.202,.26,.217)
+    for(const s of [-1,1])cast('globe',bronze,x*.77+s*z*.178,1.47,z*.77-s*x*.178,.105,.51,.131,a,.27,s*.37)
+  }
+  const oval=(x,y,z,w,h,d,rx=0,rz=0,col=bronze)=>cast('globe',col,x,y,z,w,h,d,0,rx,rz)
+  for(const s of [-1,1]){
+    cast('globe',shadow,.161*s,2.466,.07,.21,.16,.43,-s*.21)
+    oval(.16*s,2.86,0,.188,.89,.232,0,.051*s)
+    oval(s*.336,3.958,0,.23,.59,.261,-.18,s*.23)
+    oval(s*.36,3.617,.237,.184,.503,.198,-1.13,-.37*s,patina)
+  }
+  cast('coat',bronze,0,3.04,-.05,.795,1.21,.524)
+  oval(0,3.48,-.224,.654,1.52,.239,.11,0,shadow)
+  oval(0,4.13,.13,.184,.31,.096,0,0,patina)
+  cast('round',bronze,0,4.27,0,.21,.26,.21)
+  oval(0,4.506,.029,.339,.465,.369,0,0,patina)
+  oval(-.036,4.607,-.056,.389,.362,.374)
+  oval(-.066,4.452,-.175,.306,.378,.229)
+  oval(.052,4.515,.2,.073,.11,.09,0,0,patina)
+  oval(-.157,3.58,.419,.238,.177,.158)
+  oval(.25,3.568,.434,.193,.191,.157)
+  cast('round','#85927a',.087,3.64,.466,.091,.674,.091,0,0,1.3)
   for(const side of [-1,1]){
     // Shaded student rooms, a covered walk and tall pavilion porches.
     // Local +z faces the green on both sides.

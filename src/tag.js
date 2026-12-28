@@ -17,7 +17,10 @@ export function tagAttempt(p,fielders,r,t){
   const length=(style==='hook'?.59:style==='head'?.76:low?.867:.938)*sweep
   const reach=Math.min(length,distance)
   const q=reach/Math.max(.001,distance)
-  const glove=[loc[0]+(x-loc[0])*q,low?.26:.86,loc[1]+(z-loc[1])*q]
+  const cross=Math.sin(sweep*Math.PI)*(low?.17:.11)
+  const lift=smooth(age/.145)
+  const glove=[loc[0]+(x-loc[0])*q-cross*(z-loc[1])/Math.max(.01,distance),
+    1.22+((low?.26:.86)-1.22)*lift,loc[1]+(z-loc[1])*q+cross*(x-loc[0])/Math.max(.01,distance)]
   const touch=sweep>.8&&Math.hypot(glove[0]-x,glove[2]-z)<=(low?.19:.244)
   return {touch,glove,at:t,sweep,runner:r.start,owner:p.holder,target:[x,z]}
 }

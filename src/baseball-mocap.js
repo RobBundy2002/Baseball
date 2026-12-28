@@ -236,11 +236,11 @@ export function recordedSwing(take,sockets,fists,poles,upper,lower,release){
     // then move the bat and both grip targets by the same residual. Never
     // leave the hand behind when the reach or flexion limit is active.
     let elbow,wrist
-    for(let k=0;k<5;k++){
+    for(let k=0;k<8;k++){
       wrist=position.clone().add(V(0,-.044,-.012).applyQuaternion(q))
       // Scapular travel is bounded even at the corners of the zone.
       const reach=wrist.clone().sub(anchor)
-      const shift=clamp(reach.length()-upper-lower+.0004,0,.023)
+      const shift=clamp(reach.length()-upper-lower+.0004,0,i?.023:.031)
       shoulder.copy(anchor).addScaledVector(reach.normalize(),shift)
       elbow=elbowAt(shoulder,wrist,poles[i],upper,lower)
       limited(q,wrist.clone().sub(elbow).normalize())

@@ -36,7 +36,7 @@ function pattern(woman){
     const torso=(1-sleeve)*smoothstep(y,.067,.1)*(1-smoothstep(y,.285,.372))
     const seam=smoothstep(Math.abs(x),.052,.156)
     const fold=torso*(.0039*Math.sin(13*Math.atan2(z,x)+y*18)*Math.exp(-(((y-.105)/.067)**2))+
-      .0032*seam*Math.sin(91*y+14*z+2*Math.sin(25*y))+.0017*Math.sin(49*y+28*x+21*z))
+      .0032*seam*Math.sin(91*y+14*z+2*Math.sin(25*y))+.0017*Math.sin(49*y+28*x+21*z)+.00125*seam*Math.cos(111*y-29*z+7*x))
     xyz[3*i]+=fold*x/.155
     xyz[3*i+2]+=fold*z/.116
     const shade=.985-.32*pit-.21*tuck-.12*Math.max(0,-normals[3*i+1])+fold*22

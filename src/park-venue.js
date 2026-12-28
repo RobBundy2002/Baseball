@@ -52,14 +52,14 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     if(previous<0||elapsed<previous||!g)sunTime=target
     else sunTime+=Math.max(0,Math.min(target-sunTime,(elapsed-previous)*.012))
     previous=elapsed
-    const clock=sunTime
+    const clock=sunTime*(.64+sunTime*(1.08-.72*sunTime))
     const front=.5+.3*Math.sin(elapsed*.037+seed)+.2*Math.cos(elapsed*.097+seed)
     const cloud=front*(dry?.28:stormy?.94:.68)
-    const dusk=time===0?clock:time===1?clock*.23:0
+    const dusk=time===0?clock:time===1?clock*.32:0
     uniforms.drift.value.set(elapsed*.024,elapsed*.006)
     uniforms.cover.value=cloud
     if(uniforms.night)uniforms.night.value=time===2?1:time===0?dusk*dusk:0
-    key.shadow.intensity=.84-.34*cloud-.19*dusk
+    key.shadow.intensity=time===2?.48:.84-.34*cloud-.19*dusk
     uniforms.hi.value.copy(firstSky).lerp(twilight,dusk).lerp(clouds,cloud*.22)
     const after=Math.max(0,(dusk-.46)/.54)
     uniforms.lo.value.copy(firstHorizon).lerp(amber,Math.min(1,dusk*2.4)).lerp(afterglow,after)
@@ -69,9 +69,10 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
       key.color.copy(startKey).lerp(warm,dusk).lerp(moon,after)
       key.position.y+=after*46
     }
-    key.intensity=time===2?1.31:1.82*(1-cloud*.48-dusk*.22)
+    const stadiumFill=time===0?after*after*(3-2*after):0
+    key.intensity=time===2?1.31:1.82*(1-cloud*.48-dusk*.22)+.16*stadiumFill
     fill.intensity=(time===2?1.19:2.06)*(1-dusk*.2)
-    rim.intensity=time===2?1.13:1.07-cloud*.31+dusk*.37
+    rim.intensity=time===2?1.13:1.07-cloud*.31+dusk*.37+.19*stadiumFill
     if(time===0)rim.color.set(0xffb267).lerp(moon,after)
     fog.density=(time===2?.0037:.00335)+cloud*.0009
     fog.color.copy(haze).lerp(clouds,time===2?cloud*.05:cloud*.39).lerp(twilight,dusk*.49)

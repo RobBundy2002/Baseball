@@ -204,7 +204,8 @@ export function fieldEffects(park){
         const base=p.dash?.to||r.slide.base
         const [x,z]=bases[base],from=bases[p.dash?.pickoff?base+1:base-1]
         const angle=Math.atan2(x-from[0],z-from[1])
-        burst([x-1.18*Math.sin(angle),z-1.18*Math.cos(angle)],t-r.slide.start-r.slide.duration*.42,angle,1)
+        burst([x-1.18*Math.sin(angle),z-1.18*Math.cos(angle)],t-r.slide.start-r.slide.duration*.42,angle,Math.max(.48,Math.min(1.32,(r.slide.pace||8)/7.8))*(1-(g.wet||0)*.58))
+        burst([x-.42*Math.sin(angle),z-.42*Math.cos(angle)],t-r.slide.start-r.slide.duration*.84,angle+.12,.42*(1-(g.wet||0)*.72))
       }
       if(r.turn)burst(bases[r.turn.base],t-r.turn.at,r.turn.base*Math.PI/2+.785,.72)
     }

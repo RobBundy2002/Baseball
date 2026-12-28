@@ -1,3 +1,4 @@
+import {chantRate} from './field-audio.js'
 import {billPoint} from './headwear.js'
 import * as T from 'three'
 import {seatVisitors} from './seat-visitors.js'
@@ -45,7 +46,10 @@ export function attendance(g){
   const away=g.opts?.records?.[0]
   const draw=away?.w+away?.l?away.w/(away.w+away.l):.5
   const rivalry=g.rivalry
-  const seats=g.opts?.championship?1:Math.min(1,interest+.13*(draw-.5)+(rivalry?.035:0))
+  const primetime=g.opts?.time===2?.024:0
+  const races=played>=32&&record.w>=played*.51?.04:0
+  const weekday=played?0:(((g.opts?.home?.index??0)*7+(g.opts?.away?.index??0)*3)%11)*.006
+  const seats=g.opts?.championship||g.opts?.postseason?1:Math.min(1,interest+.13*(draw-.5)+(rivalry?.061:0)+primetime+races-weekday)
   return seats*(1-departures(g))*(g.warming?.63+.37*Math.min(1,(g.time||0)/45):1)
 }
 
@@ -101,7 +105,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     const lineup=g?.teams?.[1]?.roster
     if(lineup)numbers.value.set(lineup[0].number,lineup[3].number,lineup[9].number)
     standing.value+=(Number(standFor(g)&&(g.phase!=='change'||g.inning===7)||moment==='playoffs'||moment==='tension'||moment==='stretch'||moment==='homer'&&cycle<4.5)-standing.value)*(1-Math.exp(-dt*4.7))
-    const chantAge=t-(root.userData.chantAt??-10)
+    const chantAge=(t-(root.userData.chantAt??-10))*chantRate(g?.teams?.[1]?.index??0)
     chant.value=chantAge>=0&&chantAge<6.3?chantAge:moment==='stretch'||moment==='playoffs'?cycle:g?.phase==='change'&&g.half===1&&g.inning===7?g.age*(.86+(g.teams[1].index%5)*.12):0
     rally.value=moment==='stretch'?cycle:g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
@@ -123,6 +127,12 @@ export function populate(root,fans,tint,hue,id='SLB'){
     else impact.value.z=-1
     if(play&&ball&&!play.throw&&play.holder<0&&ball[1]>1.7){
       target.value.set(...ball)
+      if(play.foul){
+        const h=Math.max(1,Math.hypot(ball[0],ball[2]))
+        const anticipate=Math.min(2.9,h*.14)
+        target.value.x+=ball[0]/h*anticipate
+        target.value.z+=ball[2]/h*anticipate
+      }
       contact.value=1
     }else if(g?.msg?.includes('Foul')&&g.phase==='result'){
       const side=(g.pitch?.x||0)<0?-1:1
@@ -224,7 +234,9 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float enthusiasm=fract(phase*3.718);
         float impulse=max(0.,sin(phase+stadiumTime*(4.9+enthusiasm*2.6)));
         vec3 toward=hitPoint-instanceMatrix[3].xyz;
-        float reach=contactStrength*(1.-smoothstep(3.,12.,length(toward)));
+        float reach=contactStrength*(1.-smoothstep(2.,15.,length(toward)));
+        float flinch=reach*(1.-smoothstep(.9,3.5,length(toward)))*step(enthusiasm,.43);
+        reach*=1.-.86*flinch;
         float surge=0.;
         if(homerImpact.z>=0.){
           float delay=distance(instanceMatrix[3].xz,homerImpact.xy)/66.;
@@ -323,6 +335,9 @@ export function populate(root,fans,tint,hue,id='SLB'){
         if(legs)transformed.z-=stand*.18*smoothstep(.24,.32,position.z);
         float lift=legs?0.:smoothstep(.24,.74,position.y)*(1.-catchWeight);
         transformed.x+=wave*.019*lift;
+        float brace=smoothstep(.25,.97,transformed.y)*flinch;
+        transformed.y-=brace*.18;
+        transformed.z-=brace*.135;
         transformed.y+=wave*.007*lift;
         float chat=(1.-energy)*(1.-standing)*smoothstep(.54,.92,sin(phase+stadiumTime*.69));
         float turn=.49*chat*sign(sin(phase))*smoothstep(.762,.855,position.y);
