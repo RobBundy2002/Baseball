@@ -39,3 +39,12 @@ export async function saveSlot(slot,s){
     tx.onabort=()=>reject(tx.error||Error('The league could not be saved.'))
   })
 }
+
+export async function deleteSlot(slot){
+  const database=await db()
+  return new Promise((resolve,reject)=>{
+    const tx=database.transaction('seasons','readwrite'),store=tx.objectStore('seasons')
+    store.delete(slot);store.delete('revision-'+slot)
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)
+  })
+}

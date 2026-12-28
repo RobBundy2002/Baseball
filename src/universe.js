@@ -350,11 +350,11 @@ export async function universe(ui,{exit,tour,play}){
         [i+1,player(id),club(person(id).club),points(id).toFixed(1),points(id)>=hallThreshold?'On track':Math.ceil(hallThreshold-points(id)),lineText(stats(s,id,'career'))])):
         '<p>No points recorded yet. Simulate the first game to start the watch list.</p>'),
       button('contenders','Back to Hall of Fame','u-primary'))
-    return panel('Hall of Fame','<p>Election requires 75% of the vote. A career score of '+hallThreshold+' guarantees election at retirement.</p>'+
+    return panel('Hall of Fame','<p>Every candidate is decided by the annual vote. Players need 75% of votes to enter. '+hallThreshold+' career points makes a player eligible.</p>'+
       (s.hall.length?table('Inductee|Final club|Retired|Points|Career|Ceremony',s.hall.slice().reverse().map(id=>
         [player(id),club(person(id).club),person(id).retired,points(id).toFixed(1),lineText(stats(s,id,'career')),button('induct '+id,'Watch induction')])):'<p>No inductees yet.</p>'),
       button('contenders','Hall of Fame watch','u-primary'))+
-      panel('Annual ballot · '+s.year,'<p>Retirees with 300+ points stay on the ballot for up to five years. Your vote adds ten percentage points. Elections run when you advance the season.</p>'+
+      panel('Annual ballot · '+s.year,'<p>Retirees with 180+ points stay on the ballot for up to five years. Your vote adds seventeen percentage points. Elections run when you advance the season.</p>'+
         (eligible.length?table('Candidate|Career points|Last club|Vote',eligible.map(({p,points,vote})=>[player(p.uid),points.toFixed(1),club(p.club),button('ballot '+p.uid,vote?'✓ Voted':'Vote',vote?'active':'')])):'<p>No eligible retirees yet.</p>'))+
       (h?.ballot?.length?panel(h.year+' voting results',table('Candidate|Share|Result',h.ballot.map(([id,pct])=>[player(id),pct+'%',pct>=75?'Elected':'Below threshold']))):'')+
       panel('League records',table('Record|Player|Total|Year',Object.entries(s.records).map(([title,v])=>[title,player(v.id),v.amount,v.year])))+
@@ -398,7 +398,7 @@ export async function universe(ui,{exit,tour,play}){
       (s?.day<100?button('sim '+(100-s.day),'To playoffs'):'')+button('sim 130','To champion')
     root.innerHTML=`<div class="u-shell"><div class="u-mast">${button('exit',icon('prev')+' Menu')}
       <h1>League <i>Universe</i></h1><span class="u-save">${busy?'Saving…':error?'Unsaved':'Local save'}</span>
-      ${select('Save slot',range(10).map(i=>[i+1,'League '+(i+1)]),slot)}</div>
+      ${select('Save slot',range(10).map(i=>[i+1,'League '+(i+1)]),slot)}${button('newLeague','New league')}${s?button('deleteLeague','Delete league','u-danger'):''}</div>
       ${error?'<p class="u-error" role="alert">'+escape(error)+'</p>':''}
       ${!s?`<article class="u-welcome"><small>Commissioner mode · Local league ${slot}</small><h2>All 50 states.<br>Your season.</h2><p>Start with the current rosters. Custom players stay on their teams and appear under My players. Pick a club to follow or oversee everyone.</p><div class="u-tools">${teamPick()}${button('create','Create league','u-primary')}</div></article>`:
       `<nav>${modes.map((m,i)=>button('tab '+i,m,m===tab?'active':'')).join('')}</nav>
@@ -466,7 +466,7 @@ export async function universe(ui,{exit,tour,play}){
   root.onchange=async e=>{
     if(busy)return
     const name=e.target.dataset.filter,v=e.target.value
-    if(name==='Save slot')return load(+v)
+    if(name==='Save slot'){slot=+v;return load(slot)}
     pending=false
     if(name==='Facing'){hand=v;render();return}
     if(name.startsWith('Pen ')){
@@ -515,7 +515,18 @@ export async function universe(ui,{exit,tour,play}){
     if(busy)return
     notice=''
     if(cmd==='exit')return exit()
-    if(cmd==='create'){current=createWorld();current.favorite=clubId;return commit(true)}
+    if(cmd==='create'||cmd==='newLeague'){
+      if(cmd==='newLeague'){
+        const open=await Promise.all(range(10).map(i=>loadSlot(i+1)))
+        const available=open.findIndex((v,i)=>i+1>slot&&!v)
+        if(available<0){notice='All ten league slots are in use. Delete a league to create another.';render();return}
+        slot=available+1
+      }
+      current=createWorld();current.favorite=clubId;return commit(true)
+    }
+    if(cmd==='deleteLeague'){root.querySelector('.u-report').innerHTML='Delete League '+slot+' from this browser? '+button('confirmDelete','Delete league','u-danger')+button('cancelDelete','Cancel');return}
+    if(cmd==='cancelDelete'){render();return}
+    if(cmd==='confirmDelete'){await deleteSlot(slot);current=await loadSlot(slot);notice='League '+slot+' deleted.';return render(true)}
     if(cmd==='tab'){showContenders=false;clearOffer();tab=modes[a];gameday=null;gameId=0}
     if(cmd==='ballot'){
       const votes=s.hallVotes??={}
