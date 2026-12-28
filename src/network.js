@@ -60,10 +60,9 @@ export function openingGraphic(event,network=ident(),game){
 }
 export function replayHeader(clip,index,total,network=ident()){
   const tonight=total>0
-  const sponsor=tonight?'High Tide':network.includes('Coast')?'Seabird':network.includes('Night')?'Neon Rail':'Northline'
   return `<div class="film-header">
     <div class="film-network">${tonight?'<b>SLB <i>Tonight</i></b>':network}
-      <small>${tonight?'Highlight '+index+' / '+total:'Replay'} &nbsp; · &nbsp; Presented by ${sponsor}</small>
+      <small>${tonight?'Highlight '+index+' / '+total:'Replay'}</small>
     </div><div class="replay-title">${clip.label}</div>
   </div>`
 }

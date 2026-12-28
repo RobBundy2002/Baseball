@@ -1,9 +1,10 @@
+import {heritage} from './data/heritage.js'
 import {Vector3} from 'three'
 import {player} from './player.js'
 import {positionAt,defensiveSlot} from './lineup.js'
 import {flagShot} from './colors.js'
 import {smooth} from './fielding.js'
-import {moundHeight} from './pitching.js'
+import {moundHeight,releaseFor} from './pitching.js'
 import {anthemLength,flyoverAt} from './pregame-plan.js'
 import {homeDrills,starter} from './warmup.js'
 import {flyover} from './flyover.js'
@@ -148,8 +149,38 @@ function plateMeeting(view,g,c,flag){
   else view.shot(v(-.86+1.72*turn,1.61,-4.16-.87*faceFlag),v(.34*sign*(1-faceFlag)*weight,1.14,-.12),width)
 }
 
+function firstPitch(view,g,c){
+  const team=g.teams[1],h=heritage[team.id],key='finish|firstPitch-'+team.id
+  if(!view.models.has(key)){
+    const person={...g.pitcher,id:'honoree-'+team.id,name:h.legend,number:h.number,throws:'R',hairColor:8,model:'man',staff:true}
+    const guest=player(team,true,'pitch',person,true,0)
+    view.models.set(key,guest);view.crew.add(guest.root)
+  }
+  const guest=view.models.get(key),catcher=view.fielders[1],t=c.age
+  const wind=Math.max(0,t-1.65),f=Math.max(0,Math.min(1,(wind-1)/.86))
+  guest.root.visible=catcher.root.visible=true
+  guest.root.position.set(0,.013,-13.5);guest.root.rotation.y=0
+  guest.pose(c.elapsed,{wind,waveHello:smooth(t/.37)*(1-smooth((t-.84)/.63)),emotion:.77})
+  catcher.root.position.set(0,.012,.83);catcher.root.rotation.y=Math.PI
+  catcher.pose(c.elapsed,{receive:v(.055,1.04,.49),reach:smooth((t-2.85)/.66),catchAge:t-3.51})
+  const ball=view.baseball
+  ball.visible=t>1.67&&f<1
+  ball.scale.setScalar(.047)
+  if(ball.visible){
+    if(!f)ball.position.copy(guest.ballPosition())
+    else{
+      ball.position.lerpVectors(v(...releaseFor(g.pitcher.armSlot)).add(guest.root.position),v(-.055,1.05,.34),f)
+      ball.position.y+=4.5*f*(1-f)
+    }
+  }
+  if(t<2.16)view.shot(v(2.52-.45*t,1.49,-9.96),v(0,1.24,-13.5),Math.max(29,44/view.camera.aspect))
+  else if(t<3.84)view.shot(v(5.5,2.61,5.4),v(0,1.12,-4.34),Math.max(49,65/view.camera.aspect))
+  else view.shot(v(-2.43,1.64,-9.52),v(0,1.12,-13.5),Math.max(32,46/view.camera.aspect))
+}
+
 export function pregameField(view,g,c){
   const {part,age:t,elapsed}=c,aspect=view.camera.aspect
+  if(part==='firstPitch')return firstPitch(view,g,c)
   if(part==='field')return entrance(view,g,t)
   if(c.side!=null)return introductions(view,g,c)
   const flag=view.park.userData.colors.position

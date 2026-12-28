@@ -5,7 +5,7 @@ export const commands={
   1:'Pitch 1 / First',2:'Pitch 2 / Second',3:'Pitch 3 / Third',4:'Pitch 4 / Home',
   f:'Alignment / Runner camera',r:'Replay',t:'Substitution',p:'Pause'
 }
-const defaults={station:'Auto',presentation:'Full',uiScale:'100%',captionSize:'100%',quality:'Auto',camera:'Broadcast',adaptive:false,announcer:true,pad:true,bindings:{}}
+const defaults={station:'Auto',presentation:'Full',hints:false,autoReplay:false,pureBroadcast:false,showVelocity:false,uiScale:'100%',captionSize:'100%',quality:'Auto',camera:'Broadcast',adaptive:false,announcer:true,pad:true,bindings:{}}
 const storage='slb:controls:1'
 export function preferences(){
   try{return {...defaults,...JSON.parse(localStorage.getItem(storage))}}catch{return {...defaults}}
@@ -44,10 +44,10 @@ export function controlsMarkup(options,music=1){
   const fader=(name,label,value)=>'<label>'+label+'<input type="range" min="0" max="100" data-level="'+name+'" value="'+value+'"><output>'+value+'%</output></label>'
   return '<div class="play-options"><section><h3>Picture &amp; broadcast</h3><div class="preferences"><label>Graphics '+select('quality',['Auto','Performance','High'])+'</label>'+
     '<label>Camera '+select('camera',['Broadcast','Behind plate','Wide','Tight'])+'</label><label>TV network '+select('station',stations)+'</label><label>Pregame '+select('presentation',['Full','Abbreviated','Instant'])+'</label></div>'+
-    '</section><section><h3>Audio</h3><div class="mixers">'+toggle('announcer','Announcer')+
+    '<div class="toggles">'+toggle('pureBroadcast','Pure Broadcast')+toggle('showVelocity','Pitch velocity')+toggle('autoReplay','Automatic replays and postgame highlights')+'</div></section><section><h3>Audio</h3><div class="mixers">'+toggle('announcer','Announcer')+
     fader('commentary','Booth &amp; PA',options.commentary??100)+fader('crowd','Crowd',options.crowd??100)+fader('tracks','Walk-up music',Math.round(music*100))+'</div></section>'+
     '<section><h3>Accessibility</h3><div class="toggles">'+toggle('quiet','Reduce menu motion')+toggle('contrast','High contrast')+toggle('largeText','Larger text')+'</div><div class="preferences"><label>Interface size '+select('uiScale',['90%','100%','110%','120%'])+'</label><label>Interview subtitles '+select('captionSize',['100%','125%','150%','175%'])+'</label></div></section>'+
-    '<section><h3>Controls &amp; difficulty</h3><div class="toggles">'+toggle('adaptive','Adaptive difficulty')+toggle('pad','Controller')+'</div>'+
+    '<section><h3>Controls &amp; difficulty</h3><div class="toggles">'+toggle('adaptive','Adaptive difficulty')+toggle('pad','Controller')+toggle('hints','On-screen control hints')+'</div>'+
     '<details><summary>Xbox &amp; PlayStation</summary><p>Use the left stick to aim, move or run. The D-pad selects pitches and bases in diamond order. A / Cross swings, pitches or chases. B / Circle swings for power. X / Square bunts. Y / Triangle switches players.</p>'+
     '<p>LB dives, RB steals, and the triggers adjust your lead. Click the left stick for a pickoff or the right stick to shift. View / Create replays. Start / Options pauses or resumes.</p></details>'+
     '<h3>Keyboard</h3><p>Choose a command and press a letter, number, Shift or Space. Used keys swap places. Escape cancels.</p><div class="bindings">'+

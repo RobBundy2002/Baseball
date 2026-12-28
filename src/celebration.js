@@ -135,20 +135,39 @@ export function finishScene(view,g,t,dt){
   const arrival=age-rally
   const dump=arrival-(homer?2.26:1.55)-rng()*.48
   const lift=smooth((dump+1.09)/.59)*(1-smooth((dump-1.56)/.6))
+  // Let the last drops clear the hitter before the break. Each pursuit
+  // follows a separate lane to a fixed landing mark on the grass.
+  const chase=g.walkoff?dump-1.21:-10
+  const style=seed%4
+  const headingOut=sign*(1.10+.085*style)
+  const away=forward(headingOut),across=vec(away.z,0,-away.x)
+  const mark=(along,side)=>center.clone().addScaledVector(away,along).addScaledVector(across,-side*sign)
+  const runOut=smooth((chase+.12)/1.68)
+  const tumble=smooth((chase-.92)/.61)
+  const cameraTrack=smooth((chase+.15)/1.95)
+  // Forward and lateral offsets in the hitter's frame, facing, arrival, pose.
+  // Two diving players land in sequence. The rest brace, kneel or stay up.
+  const marks=[
+    [-.32,-.49,.76,1.91,'cross'],[.13,.51,-1.04,2.23,'top'],
+    [.93,-.73,2.37,2.06,'knee'],[-1.02,.49,-.35,2.42,'knee'],
+    [-1.34,-.68,.57,2.15,'stand'],[.17,-1.55,1.62,2.55,'stand'],
+    [1.32,-.06,-2.81,2.69,'bend'],[1.16,-1.36,2.22,2.87,'stand']
+  ]
   const duck=g.walkoff?smooth((dump+.1)/.28)*(1-smooth((dump-1)/.46)):0
   // Select a response per play. No prescribed pair of contacts or pauses.
-  const style=seed%4
-  const pose=(person,position,turn,pace,celebrate=0,gesture=0,carrySide=0,duck=0,burst=null)=>{
+  const pose=(person,position,turn,pace,celebrate=0,gesture=0,carrySide=0,duck=0,burst=null,pile=null)=>{
     const key='finish|'+person.id
     let actor=view.models.get(key)
     if(!actor){
-      actor=player(g.offense,g.half===1,'run',person,true)
+      const onBase=person.id===hero.id||p?.runners.some(r=>r.player.id===person.id)
+      actor=player(g.offense,g.half===1,onBase?'run':'lineup',person,true)
       view.models.set(key,actor);view.crew.add(actor.root)
     }
     actor.root.visible=true
     actor.root.position.copy(position)
     actor.root.rotation.y=turn
-    actor.pose(t,{speed:dt*pace,celebrate,gesture,carrySide,lift,duck,burst})
+    actor.pose(t,{speed:dt*pace,celebrate,gesture,carrySide,lift,duck,burst,pile,
+      sprint:pile?{pace,meters:pile.meters,top:6.4,scale:1}:null})
   }
   const lap=(person,f)=>{
     const pos=roundBases(f),ahead=roundBases(f+.007).sub(pos)
@@ -176,8 +195,14 @@ export function finishScene(view,g,t,dt){
     const drift=2.9*step*(1-step/.56)*(1-smooth((arrival-.36)/.66))
     subject.x+=drift;subject.z+=drift
     const pulse=arrival-(style===2?.39:.15)
-    pose(hero,subject,turn*(1-smooth((arrival-.78)/.51)),speed+(homer?5*(1-smooth(arrival/.33)):0),
-      cheer,[6,7,8,9][style],0,duck,{age:pulse,power:g.walkoff?1:.82,side:sign,hero:true})
+    const startTurn=turn*(1-smooth((arrival-.78)/.51))
+    const plant=smooth((chase+.32)/.39)
+    const out=heading(startTurn,headingOut,plant)
+    const drive=sat((chase+.12)/1.68)
+    subject.addScaledVector(away,5.85*runOut)
+    pose(hero,subject,out,speed+(homer?5*(1-smooth(arrival/.33)):0)+20.89*drive*(1-drive)*(1-tumble),
+      cheer*(1-plant),[7,1,8,4][style],0,duck,{age:pulse,power:g.walkoff?1:.82,side:sign,hero:true},
+      chase>-.32?{role:'slide',weight:tumble,meters:runOut*5.85,age:chase-1.53}:null)
   }
 
   const mates=g.offense.roster.filter(person=>person.id!==hero.id)
@@ -199,6 +224,7 @@ export function finishScene(view,g,t,dt){
       const yaw=heading(angle(center.clone().sub(dugout)),0,smooth((f-.65)/.35))
       const anchor=dugout.clone().lerp(center,f)
       anchor.x+=sign*Math.sin(Math.PI*f)*1.8
+      anchor.addScaledVector(away,-1.8*smooth((dump-1.54)/1.25))
       bucket.root.visible=true;bucket.root.position.copy(anchor)
       bucket.root.rotation.y=yaw
       const hitter=view.models.get('finish|'+hero.id)
@@ -207,7 +233,7 @@ export function finishScene(view,g,t,dt){
       for(let i=0;i<2;i++){
         const side=i?1:-1
         const offset=vec(side*.66,0,-.85).applyAxisAngle(vec(0,1,0),yaw)
-        pose(carriers[i],anchor.clone().add(offset),yaw,f>0&&f<1?7.8:0,0,0,side)
+        pose(carriers[i],anchor.clone().add(offset),yaw,f>0&&f<1?7.8:1.8*Math.sin(Math.PI*sat((dump-1.54)/1.25)),0,0,side)
       }
     }
   }
@@ -252,10 +278,37 @@ export function finishScene(view,g,t,dt){
     const crowdIn=gather*((closeMate?.34:.25)+.075*Math.sin(phase*.75)-recoil*.39)
     spot.addScaledVector(forward(facing),crowdIn)
     const shout=smooth((f-.72)/.28)*(.89+.11*Math.sin(phase))
-    const reaction=closeMate?(i===style%2?10:2):[6,7,2,9,8][(i+style+person.number)%5]
+    const reaction=[7,1,2,4,5,7,2][(i+style)%7]
     const burst={age:since-wait*.74,power:.6+.4*rng(),side,hero:false}
-    pose(person,spot,facing+.12*settle*Math.sin(phase),pace,shout,reaction,0,
-      g.walkoff?recoil*(closeMate?.37:.11):0,burst)
+    let yaw=facing+.12*settle*Math.sin(phase),speed=pace,cheer=shout,landing=null
+    if(g.walkoff){
+      const [dx,dz,rot,end,role]=marks[i]||[-1.8,-.9-(i-8)*.75,.7,3.1,'stand']
+      const target=mark(5.85+dx,dz)
+      const launchTime=.06+.063*i+.09*wait
+      const q=sat((chase-launchTime)/(end-launchTime))
+      const stride=smooth(q)
+      const weight=smooth((q-.69)/.31)
+      const chaseTurn=smooth((chase-launchTime+.21)/.43)
+      const offset=target.clone().sub(spot)
+      const curve=(i%2?1:-1)*(.68+.1*i)*sign
+      const line=offset.clone().addScaledVector(across,curve*Math.PI*Math.cos(Math.PI*stride))
+      yaw=heading(yaw,angle(line),chaseTurn)
+      yaw=heading(yaw,headingOut-rot*sign,smooth((q-.50)/.50))
+      spot.lerp(target,stride).addScaledVector(across,curve*Math.sin(Math.PI*stride))
+      const meters=offset.length()*stride
+      speed+=line.length()*6*q*(1-q)/(end-launchTime)
+      cheer*=1-chaseTurn
+      if(chaseTurn>0)landing={role,weight,meters,age:chase-end}
+    }else{
+      // Meet a routine homer on the move, then peel off toward the dugout.
+      const awayTime=sat((arrival-1.15-wait*.9)/1.94)
+      const depart=smooth(awayTime)
+      spot.addScaledVector(lane,depart*(3.8+i*.28))
+      yaw=heading(yaw,angle(lane),smooth(awayTime*2.75))
+      speed+=6*awayTime*(1-awayTime)*(3.8+i*.28)/1.94
+      cheer*=1-smooth(awayTime*3)
+    }
+    pose(person,spot,yaw,speed,cheer,reaction,0,recoil*(closeMate?.37:.11),burst,landing)
   }
   const aspect=view.camera.aspect
   if(homer&&arrival< -1.72){
@@ -267,11 +320,11 @@ export function finishScene(view,g,t,dt){
     view.shot(camera,subject.clone().lerp(next,.38).setY(.95),Math.max(31,44/aspect))
   }else{
     const close=smooth((arrival+1.48)/2.74)
-    const focus=subject.clone().lerp(center,follow?.1:.24)
-    const angle=sign*(-.5+.66*close+.075*Math.sin(age*1.8))
+    const focus=subject.clone().lerp(center,follow?.1:.24*(1-cameraTrack))
+    const angle=sign*(-.5+.66*close+.075*Math.sin(age*1.8)-.37*cameraTrack)
     const camera=focus.clone().addScaledVector(forward(angle),11.3-5.94*close+.61*smooth((arrival-1.1)/1.42))
-    if(p?.caught)camera.x-=3.15
-    camera.y=3.06-1.59*close+.056*Math.sin(age*4.4)
-    view.shot(camera,focus.setY(1.12),Math.max(36,55/aspect))
+    if(p?.caught)camera.x-=3.15*(1-cameraTrack)
+    camera.y=3.06-1.59*close+.056*Math.sin(age*4.4)+1.39*cameraTrack
+    view.shot(camera,focus.setY(1.12-.45*tumble),Math.max(36,55/aspect))
   }
 }

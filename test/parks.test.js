@@ -41,13 +41,17 @@ test('scoreboard and every roof ad clear the back row and the upper decks',()=>{
   for(const team of teams){
     const {screen,ads,open}=seating(team)
     for(const item of [screen,...ads]){
-      const {a,d,h,y,bays}=item
+      const {yaw=item.a,h,y,bays}=item
+      const [sx,,sz]=item.point(0,0)
+      const depth=([x,,z])=>(sx-x)*Math.sin(yaw)-(sz-z)*Math.cos(yaw)
       assert.ok(bays.length>0)
+      const left=rearRail(team,bays[0]),right=rearRail(team,bays.at(-1)+1)
+      assert.ok(Math.abs(depth(left)-depth(right))<1e-6,team.id)
       for(const i of bays){
         assert.ok(open.has(i))
         for(const k of [i,i+1]){
-          const [x,top,z]=rearRail(team,k)
-          assert.ok(d-.4>x*Math.sin(a)-z*Math.cos(a),team.id)
+          const rail=rearRail(team,k),top=rail[1]
+          assert.ok(depth(rail)>(item===screen?1.3:.4),team.id)
           if(item===screen)assert.ok(y-h/2>top+1.2,team.id)
           else assert.ok(Math.abs(y-h/2-top)<1e-6,team.id)
         }

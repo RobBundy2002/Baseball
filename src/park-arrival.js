@@ -99,7 +99,7 @@ export function entrance(team,{root,box,beam,cylinder,put,sign,night}){
     c.fillStyle=primary;c.fillRect(0,0,186,224)
     c.fillStyle=ivory;c.textAlign='center'
     c.font='italic 900 112px sans-serif';c.fillText(team.id,90,151,146)
-    c.font='900 99px "Barlow Condensed",sans-serif';c.fillText(team.stadium.toUpperCase(),869,124,1260)
+    c.font='900 82px "Barlow Condensed",sans-serif';c.fillText(team.stadium.toUpperCase(),869,119,1200)
     c.fillStyle='#efe2af';c.font='bold 34px sans-serif'
     c.fillText((team.city+'   /   '+team.state).toUpperCase().split('').join(' '),869,182,1210)
   })

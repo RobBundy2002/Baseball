@@ -1,5 +1,4 @@
 import {forecast} from './coverage.js'
-import {attendance} from './crowd.js'
 import {repertoire} from './strategy.js'
 import {rates,newStatLine} from './franchise-stats.js'
 
@@ -34,16 +33,14 @@ export function milestones(g){
 }
 
 export function gameSummary(g,weather,time){
-  const home=winEstimate(g),marks=milestones(g)
+  const marks=milestones(g)
   const clouds=weather.wet>.1?'Rain':weather.cover>.69?'Overcast':weather.cover>.4?'Partly cloudy':'Clear'
-  const occupancy=Math.round(attendance(g)*100)
-  return `<div class="pause-field"><span>${time} · ${clouds}</span><span>${occupancy}% seats filled</span></div>
+  return `<div class="pause-field"><span>${time} · ${clouds}</span></div>
     <div class="pause-pair">${[g.hitter,g.pitcher].map((p,i)=>`<div style="--club:${(i?g.defense:g.offense).primary}"><div>
     <small>${i?p.throws+'HP · '+Math.round(g.energy)+'% energy':'At bat · '+g.stat(p).h+' for '+g.stat(p).ab}</small>
     <strong>${p.name}</strong></div></div>`).join('')}</div>
     ${marks.length?'<h3>Season milestones</h3><p>'+marks.join('<br>')+'</p>':''}
-    ${g.opts.practice?'':`<div class="preview-odds"  style="--away:${g.teams[0].primary};--home:${g.teams[1].primary};--split:${100-home}%">
-    <div><b>${g.teams[0].id} ${100-home}%</b><small title="Based on ratings, score, outs remaining and runners">Estimated win chance</small><b>${home}% ${g.teams[1].id}</b></div><i></i></div>`}`
+    `
 }
 
 export function pitchingPreview(p,readiness){

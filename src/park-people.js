@@ -55,8 +55,8 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
   const athletes=sidelineCrew(root,home,dugouts,pens)
   // Only park workers, equipment and distant visitors use these batches.
   const mat=new T.MeshLambertMaterial()
-  const ball=new T.InstancedMesh(new T.SphereGeometry(1,8,5),mat,2700)
-  const rod=new T.InstancedMesh(new T.CylinderGeometry(.87,1,1,7),mat,2200)
+  const ball=new T.InstancedMesh(new T.SphereGeometry(1,8,5),mat,4200)
+  const rod=new T.InstancedMesh(new T.CylinderGeometry(.87,1,1,7),mat,3600)
   const caps=new T.InstancedMesh(headwear({cap:'#ffffff',detail:false}),new T.MeshLambertMaterial({vertexColors:true}),256)
   caps.name='Aisle and gate fitted caps'
   for(const mesh of [ball,rod,caps]){
@@ -244,8 +244,15 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         }
       }
     }
-    if(g?.phase==='change'&&g.rainDelay){
-      const x=tarpFront(g.age)
+    if(!g&&root.userData.walk?.visible){
+      for(let j=0;j<48;j++){
+        const s=j%2?1:-1,a=j*Math.PI/24+s*time*.012,r=96+s*1.6
+        actor([Math.sin(a)*r,29,Math.cos(a)*r-51],a+s*pi/2,arrivals[j%6],j,{clock:time,step:.82*Math.sin(time*6+j)})
+      }
+    }
+    if((g?.phase==='change'&&g.rainDelay)||(!g&&root.userData.preview?.moment==='rain')){
+      const age=g?.age??root.userData.preview.cycle
+      const x=tarpFront(age)
       for(let j=0;j<13;j++){
         const z=3-j*3.65
         actor([x+.74,.012,z],-pi/2,attendants,j,{pull:true,crouch:.62,step:.88*Math.sin(time*10+j),clock:time})
@@ -261,13 +268,20 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
     for(const [i,[a,b]] of aisles.entries()){
       if(economy&&i%2)continue
       const phase=time*.29+i*2.44
-      const exit=i%2&&departures(g)>0
+      const leaving=departures(g)||(!g&&root.userData.preview?.moment==='exit'?.37:0)
+      const exit=i%2&&leaving>0
       const sale=i%2?0:ease((Math.abs(Math.sin(phase))-.84)/.14)
       const meters=Math.hypot(...b.map((v,j)=>v-a[j]))
       const cycle=(time*1.29/Math.max(1,meters)+i*.17)%1
       const f=exit?cycle:.5+.47*Math.sin(phase)
       const pos=a.map((x,j)=>x+(b[j]-x)*f)
       const yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+sale*1.44+(exit?0:Math.PI)*poseWindow((phase+Math.PI*2)%(2*Math.PI)-1.43,3.44)
+      if(exit&&leaving>.12){
+        for(let j=1;j<=2;j++){
+          const u=(cycle+j*.24)%1
+          actor(a.map((x,k)=>x+(b[k]-x)*u),yaw,arrivals[(i+j)%6],i+j,{clock:time,step:Math.sin(time*7.16+i+j)})
+        }
+      }
       const walk=exit?Math.sin(time*7.16+i):Math.sin(f*meters*5.32)*(1-sale)
       actor(pos,yaw,i%2?arrivals[i%6]:concessions,i,{clock:time,sale,step:walk,vendor:i%2===0})
     }

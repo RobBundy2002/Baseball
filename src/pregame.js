@@ -185,7 +185,8 @@ export function warmup(view,g,progress,dt){
   if(chapter===6){
     // A quiet bullpen cutaway before the lineups. The visiting relief
     // staff follow the action from the seats beside the throwing lanes.
-    const {P,len,rot}=view.park.userData.tour.pens.find(b=>!b.side)
+    const {P,len,rot,layout}=view.park.userData.tour.pens.find(b=>!b.side)
+    const depth=layout.right.depth
     const x=(len*1.5+10.42)/2
     g.teams[0].pen.forEach((pitcher,i)=>{
       const key='finish|relief-'+i
@@ -195,11 +196,11 @@ export function warmup(view,g,progress,dt){
       }
       const model=view.models.get(key)
       model.root.visible=true
-      model.root.position.set(...P(x+(i-1)*1.03,.05,3.21))
+      model.root.position.set(...P(x+(i-1)*1.03,.05,depth))
       model.root.rotation.y=rot
       model.pose(age+i*2.2,{seated:true})
     })
-    view.shot(v(...P(x-1.1+t*.56,1.25,.46)),v(...P(x-.16+.09*t,1.06,3.19)),Math.max(39,67/aspect))
+    view.shot(v(...P(x-1.1+t*.56,1.25,.46)),v(...P(x-.16+.09*t,1.06,depth)),Math.max(39,67/aspect))
   }else{
     const angle=cue?.angles[chapter]??[7,5,g.opts.home.id==='VA'?6:1,0,4,8,3,0,0,0,0,0][chapter]
     const shot=parkCamera(view.park.userData.tour,angle,chapter===0?t*.83:(t-1.8)*2.2,aspect)

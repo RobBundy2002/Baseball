@@ -38,7 +38,6 @@ button.groundname:hover{background:#152941}
 .tour-landmark .tour-caption{display:none}
 .tour-landmark{background:linear-gradient(#020b19b5,transparent 17%,transparent 82%,#030d1aba)}
 .tour-nav>div{justify-content:center;flex-wrap:wrap}
-.tour-nav button[data-tour="7"]{border-color:var(--lime)}
 @media(max-width:1280px){
   .tour-nav button{padding:8px 11px}
   .tour-nav>div{gap:5px}
@@ -47,7 +46,7 @@ button.groundname:hover{background:#152941}
   .tour-nav button{min-height:29px;padding:5px 7px}
 }
 
-.park-tour.tour-landmark:has([data-tour="11"][aria-pressed=true]) .tour-caption{display:flex}
+.park-tour.tour-site .tour-caption{display:flex}
 .park-tour button[data-tour="rally"]{background:var(--lime);color:var(--bg)}
 @media(max-width:740px){
   .tour-top{flex-wrap:wrap}
@@ -69,3 +68,19 @@ button.groundname:hover{background:#152941}
 .park-tour.tour-legend .tour-caption{display:flex}
 .tour-legend .tour-caption h1{font-size:clamp(22px,4vw,50px)}
 @media(max-width:940px),(max-height:650px){.tour-options summary{font-size:13px;padding:8px}}
+.walk-nav:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 auto 16px;width:fit-content;padding:8px 12px;background:#061528df;border-radius:12px;font-weight:700}
+.walk-nav small{color:#d5e4ed}
+.walk-nav select,.walk-nav button{padding:6px 12px;min-height:34px}
+.walk-nav select{margin-left:8px}
+@media(max-width:760px){.walk-nav small{display:none}.walk-nav:not([hidden]){margin-bottom:5px;padding:4px;justify-content:center}}
+
+.park-tour .tour-camera{gap:0;flex-wrap:nowrap;border-radius:7px;overflow:hidden;border:1px solid #ffffff42;background:#041426e8}
+.park-tour .tour-camera :is(button,select){height:40px;min-height:0;border:0;border-radius:0;background:transparent;padding:0 12px}
+.park-tour .tour-camera select{font-weight:700;text-align:center;color:var(--lime);width:min(42vw,188px);border-inline:1px solid var(--line)}
+.park-tour .tour-camera button:hover{background:#20344e;color:white}
+.park-tour .tour-camera :focus-visible{outline-offset:-3px}
+.park-tour .tour-nav>button{padding-inline:12px}
+@media(max-width:660px){
+  .tour-nav>button span{display:none}
+  .park-tour .tour-camera :is(button,select),.park-tour .tour-nav>button{padding-inline:7px}
+}

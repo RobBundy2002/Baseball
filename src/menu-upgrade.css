@@ -11,7 +11,6 @@
 .home-host button{border-left:1px solid var(--line);padding:7px 0 7px 15px;font-size:14px}
 .home-host button .icon{color:var(--gold)}
 .game-list button{transition:transform .16s ease-out,color .14s}
-.league-home .home-star{border-radius:3px;box-shadow:0 9px 35px #03162c33}
 .league-home .home-hint{color:#e1eaf7;text-shadow:0 1px 4px #000}
 @media(prefers-reduced-motion:no-preference){
  html:not([data-quiet]) dialog[open]>.sheet{animation:desk-slide .18s ease-out}
@@ -183,8 +182,6 @@ html[data-largetext]:root{font-size:calc(118% * var(--ui-scale,1))}
 .league-home .home-hint{margin-top:7px}
 .league-home .home-host{top:1%;max-width:30%;padding:7px 12px}
 .league-home .home-host b{font-size:clamp(14px,2.25vh,24px)}
-.league-home .home-star{bottom:0;max-width:48%}
-.league-home .home-star strong{font-size:min(4.3vw,4.9vh)}
 .menu .stage{position:relative;gap:clamp(8px,1.85vh,28px)}
 .selection-strip{display:flex;align-items:center;justify-content:center;gap:8px;color:white;flex-wrap:wrap;background:#04142be8;text-align:center;max-width:94vw}
 .selection-strip .mascot{width:22px}
@@ -225,8 +222,6 @@ dialog .sheethead h2{overflow-wrap:anywhere;min-width:0}
 dialog .sheethead .close{flex-shrink:0}
 @media(max-width:760px),(max-height:600px){
  .league-home .home-nav{width:55vw}
- .league-home .home-star{max-width:38%;bottom:4%;padding:6px}
- .league-home .home-star .star-stats{display:none}
  .league-home .game-list button{height:max(28px,4.8vh);font-size:clamp(15px,4vw,22px)}
  .home-shortcuts{flex-wrap:wrap}
  .league-home .home-host{display:none}
@@ -244,7 +239,6 @@ dialog .sheethead .close{flex-shrink:0}
 @media(max-width:450px){
  .league-home .home-nav{width:57vw;padding-right:6px}
  .league-home .game-list button{padding:3px;gap:4px}
- .league-home .home-star strong{font-size:1rem}
  .hud .bottom .left{max-width:82vw}
  dialog .sheet{padding:12px}
  .settings .ed-actions>div{gap:4px}

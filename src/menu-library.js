@@ -108,6 +108,7 @@ export function openFinder(show,close,modes,choose){
 }
 
 export function openPresets(show,close,card,times,levels,apply){
+  const recent=lastMatch()?.opts
   const data=readLibrary()
   const equal=p=>Object.keys(card).every(key=>card[key]===p[key])
   function render(){
@@ -115,6 +116,7 @@ export function openPresets(show,close,card,times,levels,apply){
     show('presets',`<div class="sheethead"><h2>My matchups</h2>${close}</div>
       <p>Save teams, side, difficulty, innings and first pitch on this device. Lineups and uniforms stay separate.</p>
       <button class="primary" data-add ${saved||data.presets.length>=8?'disabled':''}>${saved?'Matchup saved':data.presets.length>=8?'8 of 8 saved':'Save '+card.away+' at '+card.home}</button>
+      ${recent?`<button class="last-match" data-action="last-match">${icon('replay')} Replay last matchup · ${recent.away.id} at ${recent.home.id}</button>`:''}
       <div class="preset-list">${data.presets.map((p,i)=>{
         const a=club(p.away),h=club(p.home)
         return `<div class="jump-row" style="--club:${h.primary}"><button class="jump-team" data-load="${i}">${logo(a)}${logo(h)}<span>

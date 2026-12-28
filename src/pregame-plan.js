@@ -1,3 +1,4 @@
+import {heritage} from './data/heritage.js'
 import {playerName} from './pa.js'
 import {positionAt} from './lineup.js'
 import {innings} from './franchise-stats.js'
@@ -18,6 +19,8 @@ export function planFor(g,mode,variation,calls){
   if(short)return {duration:17.3,calls:calls.slice(0,2),angles,segments}
   const schedule=calls.filter(([time])=>time<27)
   let at=insertion
+  segments.push({at,part:'firstPitch'})
+  at+=5.6
   for(let side=0;side<2;side++){
     if(side){
       segments.push({at,part:'meeting'})
@@ -62,6 +65,10 @@ export function pitcherLine(p){
     (p.throws==='L'?'Left':'Right')+' arm · '+p.arm+' arm strength'
 }
 export function ceremonyCard(g,c){
+  if(c.part==='firstPitch'){
+    const team=g.teams[1],h=heritage[team.id]
+    return [team,'Ceremonial first pitch',h.legend,team.city+' · Founding captain · #'+h.number]
+  }
   if(c.part==='throwdown')return [g.defense,'Last warmup','Down to second',g.defender(1).lastName+' to '+g.defender(5).lastName]
   if(c.part==='team'){
     const team=g.teams[c.side]

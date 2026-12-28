@@ -6,31 +6,31 @@ Choose from 50 fictional state clubs and play an exhibition or manage a franchis
 
 ## Where to start
 
-Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a controller to pick a mode. **Play Now** opens the team picker. The matchup in the footer picks both teams for you. **Continue** appears when a saved game is available.
+Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a controller to pick a mode. **Play Now** opens the team picker. Choose your side on the team card. **Options** lets you swap sides or pick a random matchup or rivalry. **Options → Scout** compares ratings, starting pitchers and park dimensions. **My matchups** saves combinations and lets you replay your last exhibition. **Continue** appears when a saved game is available.
 
 - **Play Now → Edit lineup** on either team card lets you select a starting pitcher, swap players, use the bench and change the batting order. The arrows move a hitter with their defensive position. Choose **Use lineup** on each club, then **Play ball**. Matchup changes follow a club when you swap sides and clear when you return to the main menu. Saved games keep their lineups.
 - **Full pregame** opens with a park tour and the visiting lineup. The managers meet the umpire at home plate. Both clubs line up for the anthem, with five jets arriving 51 seconds in. Home starters warm up as the PA calls their names. The first baseman sends grounders around the infield while outfielders play catch. After the manager is introduced, the catcher throws to the shortstop covering second. Relievers stay seated until you choose **Subs → Warm up**. Press **N** for the next scene or **Space** to skip. Choose Abbreviated or Instant in settings for a shorter start.
-- **Stadium Explorer** or **Tour park** on either team opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). The Chapel tour uses [UVA Today's exterior photograph](https://news.virginia.edu/content/renovations-slated-university-chapel) as a modeling reference. All venues and sponsor brands are fictional.
+- **Stadium Explorer** or the park name below **Play ball** opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). The Chapel tour uses [UVA Today's exterior photograph](https://news.virginia.edu/content/renovations-slated-university-chapel) as a modeling reference. All venues and sponsor brands are fictional.
 - **Derby** gives one hitter ten outs against a pitcher. A home run keeps the round going. A miss, foul or ball in the park costs an out. Takes are free. Play solo or draw an eight-hitter bracket. Win three matchups for the title. CPU hitters use their own ratings, with longest homer breaking a tie. The leaderboard stays in this browser.
-- **Road to Glory** follows a single hitter from a pinch-hitting role to the starting lineup. Spend training points between games. **Rivalry** sets up a nearby opponent and tracks your exhibition series.
-- **League Central** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. Pick a franchise save for season and career statistics.
+- **Road to Glory** follows a single hitter from a pinch-hitting role to the starting lineup. Spend training points between games. **Play Now → Options → Rivalry** sets up a nearby opponent and tracks your exhibition series.
+- **Extras → League Central** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. Pick a franchise save for season and career statistics.
 
 - **Practice → Guided tutorial** runs four live drills. Practice batting and pitching separately with unlimited pitches.
-- **Controls → Graphics, sound & controls** changes graphics quality, camera distance, commentary, adaptive difficulty, controller input and key assignments. In a game, use **Esc → Game settings**.
-- **Rosters** edits players. Open **Franchise** for a season, lineup and front office.
+- **Customize → Settings** changes graphics quality, camera distance, commentary, adaptive difficulty, controller input and key assignments. In a game, use **Esc → Game settings**.
+- **Customize → Rosters** edits players. Open **Franchise** for a season, lineup and front office.
 - **Continue** reopens an unfinished game. Exhibition and the three franchise slots have separate checkpoints. The game saves between pitches, when the page closes if possible, and on **Esc → Save & leave**. A manual save can capture a live throw. Browser storage must be available. Finish or abandon a game to clear its checkpoint. Replays and uniform stains last only for the open session.
 
 ## SLB Sports
 
-The title screen and menu rotate through ballparks every 12 seconds. The featured player belongs to the host club. Play Now keeps your chosen teams. Reduced motion pauses the rotation.
+The title screen rotates through ballparks every 12 seconds. The featured player belongs to the host club. Play Now keeps your chosen teams. Reduced motion pauses the rotation.
 
-The **Game of the Week** in the main menu changes each Monday at 00:00 UTC and visits all 50 stadiums. Choose that matchup to open team selection. Rivalry games and the franchise championship have their own broadcast graphics.
+Rivalry games and the franchise championship have their own broadcast graphics.
 
 Choose SLB Sports, Coastline or Night Shift in settings, or let Auto match the presentation to the game. Franchise home and road splits start accumulating with newly played games.
 
-**Pause → Scoreboard** shows both lineups and the current hitter. Scroll below it for pitch counts by location and projected hit directions. The white square marks the strike zone. Each chart covers the team at bat.
+**Pause → More → Scoreboard & charts** shows both lineups and the current hitter. Scroll below it for pitch counts by location and projected hit directions. The white square marks the strike zone. Each chart covers the team at bat.
 
-The score display tracks the current pitcher's pitch count. The ticker shows club and ballpark information plus results from the active franchise when available. Choose **SLB Tonight** on the final score screen to review up to five highlights from that game.
+The score display tracks the current pitcher's pitch count. Home run distances use the ball’s first landing point. Replay shows launch angle and hang time. In **Customize → Settings → Broadcast**, turn on **Pure Broadcast** to keep the score, essential controls and major highlights while hiding routine player cards and giving the crowd more airtime. **Pitch velocity** and **Automatic replays** are separate options. All three start off. The strike zone clears at release. Rookie timing assistance stays visible. **Settings → Controls** restores on-screen hints. Choose **More → SLB Tonight** on the final score screen to review up to five highlights from that game.
 
 ## First game
 
@@ -44,7 +44,7 @@ Try one inning on Rookie as the away team. Space skips the lineup and flyover. T
 | Hold runners | K throws to the lead runner's bag when a steal is possible. The catcher throws automatically on a steal. Press the target base key early to speed up the transfer. |
 | Pitch | 1–4 select the four pitches shown for this pitcher. Aim with mouse or WASD. An inside pitch that hits a batter who takes it awards first base. Space starts the meter. Press Space again in the green band. |
 | Set the defense | F cycles through standard, infield in, guard lines and deep positioning before starting the meter. |
-| Field | WASD moves the marked fielder. Space chases the intercept point. Rookie chases automatically until you steer. Q switches fielders. Shift dives and J jumps for a catch at the wall. |
+| Field | WASD moves the marked fielder. Space chases the intercept point. Rookie shows the landing circle and chases automatically until you steer. Q switches fielders. Shift dives and J jumps for a catch at the wall. |
 | Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. Fielders run to the bag when that is faster. Outfielders have to get the ball back in. If you leave it in their hands, they make a backup throw after a short delay. |
 | Run | Runners start automatically. Tap W at a bag to advance one base. Hold W to keep rounding and release it to stop at the next bag. S holds at the next bag, A returns when allowed and Q cycles through runners. F switches between the runner camera and overhead view. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. X selects a headfirst slide, B a hook slide and D a feet-first slide. |
 | Substitute | Press T between pitches to bring in a pinch hitter or relief pitcher. Start a reliever warming up about 26 seconds of game time before bringing them in. A cold arm loses speed and command for six pitches. |
@@ -63,7 +63,7 @@ Each pitcher has four offerings drawn from eight pitch types. The CPU considers 
 
 ## Personal rosters
 
-Choose **Settings → Rosters**, pick any club, then select a player. Edit the name, hometown, jersey number, player model and ratings, then choose **Save player**. Each team has nine batters, a starting pitcher, three bench players and three relievers. Men's and women's models use identical gameplay and rating rules.
+Choose **Customize → Rosters**, pick any club, then select a player. Edit the name, hometown, jersey number, player model and ratings, then choose **Save player**. Each team has nine batters, a starting pitcher, three bench players and three relievers. Men's and women's models use identical gameplay and rating rules.
 
 **Bats** and **Throws** control handedness independently. Left-handed hitters use the opposite batter's box. Left-handed pitchers use a mirrored camera, release point and pitch break. Pick Balanced, Open, Compact or Upright under **Stance**. These choices follow the player in exhibitions, franchise games and replays. CSV files use `L` or `R` in the `bats` and `throws` columns, plus the stance name in `stance`.
 
@@ -108,11 +108,11 @@ Open [the local game](http://127.0.0.1:5173/Baseball/) or use the address Vite p
 
 ### Broadcast and replay studio
 
-Choose **Full** presentation for studio projections, situational analysis, a midgame interview with the home manager in solo games, and a postgame interview followed by the highlight reel. The forecast uses the current lineups, starting arms and home advantage. The simulated score feed advances with each half inning independently of franchise results.
+Choose **Full** presentation for a narrated stadium opening, situational analysis, a midgame interview with the home manager in solo games, and a postgame interview. Automatic replays and the postgame highlight reel are off by default. During celebrations, move the pointer or tap the field to reveal **Skip**.
 
-After a play press **R** or open **SLB Tonight** on the final screen. Compare the current and prior pitch from the same pitcher with **Pitch tunnel**. Select **Walk-off** for automatic camera cuts on a winning play, or pick a camera and speed yourself.
+After a play press **R** or open **More → SLB Tonight** on the final screen. Compare the current and prior pitch from the same pitcher with **Pitch tunnel**. Select **Walk-off** for automatic camera cuts on a winning play, or pick a camera and speed yourself.
 
-Open **Replay studio**, enter start and end times in seconds, then **Preview** or **Export clip**. Keep the tab visible. Recording takes place in real time and saves an MP4 or WebM with the score and player label. Supported browsers include the stadium crowd, play effects and selected recap calls once loaded. No microphone or music is recorded. Replay Library stores the last 12 exports in this browser, subject to available storage. Check the player names before sharing a recording made with a personal lineup.
+Open **Replay studio**, enter start and end times in seconds, then **Preview** or **Export clip**. Keep the tab visible. Recording takes place in real time and saves an MP4 or WebM with the score and player label. Supported browsers include the stadium crowd, play effects and selected recap calls once loaded. No microphone or music is recorded. **Extras → Replay Library** stores the last 12 exports in this browser, subject to available storage. Check the player names before sharing a recording made with a personal lineup.
 
 ### Play with a friend
 
@@ -144,7 +144,7 @@ Run `npm run dev:multiplayer` after installing dependencies. Open [the multiplay
 
 The home side pitches first. Aim with the mouse or WASD. Press Space to start the meter and again to release. The other player swings with Space, X or B and controls runners after contact. Both players can pause with P. Keep the tab open through a brief disconnect. The server holds the game for 90 seconds and the browser retries automatically. Closing the game or restarting the server ends the room.
 
-The Node server runs one simulation per room using league rosters. Private matches have a studio opening and an option for full pregame ceremonies. Both players must finish or skip it before the first pitch. Replays are available after the game. Substitutions and single-player saves are disabled. For internet play, run a single Node 24 instance with `npm ci`, `npm run build` and `npm start`. Route HTTPS and WebSocket upgrades for `/multiplayer` to the same port (default 3001 or `PORT`). Serve the game at `/Baseball/`. The GitHub Pages workflow connects to the same Render server, so both sites share rooms. To connect another static site, set `VITE_MULTIPLAYER_URL` to its full secure WebSocket URL before building.
+The Node server runs one simulation per room using league rosters. Private matches have a narrated stadium opening and an option for full pregame ceremonies. Both players must finish or skip it before the first pitch. Replays are available after the game. Substitutions and single-player saves are disabled. For internet play, run a single Node 24 instance with `npm ci`, `npm run build` and `npm start`. Route HTTPS and WebSocket upgrades for `/multiplayer` to the same port (default 3001 or `PORT`). Serve the game at `/Baseball/`. The GitHub Pages workflow connects to the same Render server, so both sites share rooms. To connect another static site, set `VITE_MULTIPLAYER_URL` to its full secure WebSocket URL before building.
 
 ### Private local defaults
 

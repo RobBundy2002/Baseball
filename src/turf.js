@@ -14,7 +14,7 @@ export const turfCut=team=>turfCuts.includes(team.turfCut)?team.turfCut:cuts.get
 
 export function mowOutfield(c,team){
   const style=turfCut(team),width=5.8+(team.seed%7)*.28
-  const light='#b4df6880'
+  const light='#b5ce8680'
   function passes(rotate,spacing,alpha){
     c.save()
     c.rotate(rotate);c.globalAlpha=alpha;c.fillStyle=light
@@ -22,9 +22,9 @@ export function mowOutfield(c,team){
     c.restore()
   }
   c.save()
-  c.fillStyle='#307843';c.fillRect(-128,-153,256,192)
-  c.fillStyle=c.strokeStyle='#a2d85852'
-  const line=(points,weight,color='#a2d85852')=>{
+  c.fillStyle='#40744e';c.fillRect(-128,-153,256,192)
+  c.fillStyle=c.strokeStyle='#a4c67b52'
+  const line=(points,weight,color='#a4c67b52')=>{
     c.beginPath()
     for(const [x,z] of points)c.lineTo(x,z)
     c.strokeStyle=color;c.lineWidth=weight;c.stroke()
@@ -35,7 +35,7 @@ export function mowOutfield(c,team){
       c.beginPath();c.moveTo(-110,z)
       c.bezierCurveTo(-48,z+32,-28,z-19,12,z-7)
       c.bezierCurveTo(47,z+4,62,z+6,110,z-20)
-      c.lineWidth=6.9;c.strokeStyle='#afd76266';c.stroke()
+      c.lineWidth=6.9;c.strokeStyle='#aac47a66';c.stroke()
     }
   }else if(style==='Ridgeline'){
     c.lineJoin='round'
@@ -59,7 +59,7 @@ export function mowOutfield(c,team){
     passes(Math.PI/4,width,.28);passes(-Math.PI/4,width,.28)
     for(const r of [10,21,32,43,54,65,76,87,98]){
       line([[0,-76-r],[r*1.25,-76],[0,-76+r],[-r*1.25,-76],[0,-76-r]],4.6,
-        r%2?'#124f3199':'#b4df6877')
+        r%2?'#124f3199':'#b5ce8677')
     }
   }else if(style==='Pinwheel'){
     for(let i=0;i<24;i++){
@@ -88,7 +88,7 @@ export function mowOutfield(c,team){
       c.beginPath();c.moveTo(0,0);c.lineTo(-4,-7);c.lineTo(0,-radius)
       c.fillStyle='#143a26a6';c.fill()
       c.beginPath();c.moveTo(0,0);c.lineTo(4,-7);c.lineTo(0,-radius)
-      c.fillStyle='#b6da6a99';c.fill()
+      c.fillStyle='#b0cb8399';c.fill()
       c.rotate(Math.PI/4)
     }
     if(style==='North star')passes(Math.PI/4,width,.23)
@@ -144,7 +144,7 @@ export function mowOutfield(c,team){
           const a=j*Math.PI/5,rad=r*(j%2?.47:1)
           c.lineTo(Math.sin(a)*rad,-Math.cos(a)*rad)
         }
-        c.closePath();c.strokeStyle=r===29?'#103f29a0':'#a9d867b0';c.lineWidth=3.1;c.stroke()
+        c.closePath();c.strokeStyle=r===29?'#103f29a0':'#a4c47cb0';c.lineWidth=3.1;c.stroke()
       }
     }
   }

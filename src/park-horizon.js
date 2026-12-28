@@ -93,8 +93,13 @@ const companions={
   GA:['wheel',32],IL:['wheel',-77],MD:['cranes',25],
   NV:['pyramid',-27],OK:['derrick',32]
 }
+
+
 export function horizon(team,{box,beam,cylinder,put,night,sunset,animated=false}){
-  if(team.id==='VA')return rotunda({box,beam,put,night})
+  if(team.id==='VA'){
+    rotunda({box,beam,put,night})
+    return
+  }
   const feature=companions[team.id]
   if(!feature)return
   const [type,x]=feature,z=type==='lift'?-197:-182,s=Math.sign(x)

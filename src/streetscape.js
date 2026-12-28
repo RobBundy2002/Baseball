@@ -104,6 +104,7 @@ export function streetscape(root,team,site,sky,parts){
       if(id==='NY'&&(Math.abs(a-54/175)<.085||Math.abs(a+40/173)<.10))h=Math.min(h,19)
       if(!water&&[-175,-109,103,174].some(road=>Math.abs(x-road)<w/2+3))continue
       if(parkland)h=Math.min(h,16+rng()*8)
+      if(id==='VA')h=Math.min(h,13)
       if(id==='HI'&&a<-.08)h*=.65
       if(id==='TX'&&row&&a<.06&&a>-.28){
         // Stepped glass along Congress Avenue.
@@ -151,6 +152,8 @@ export function streetscape(root,team,site,sky,parts){
 
   for(let i=0;i<(parkland?280:144);i++){
     const x=(rng()-.5)*400,z=water?-232-rng()*3:-196+rng()*13
+    // Leave the UVA terraces and the portico clear of background trees.
+    if(id==='VA'&&x> -92&&x< -9)continue
     const a=x/-z,near=Math.abs(a-site.x/-site.z)<.166
     const h=mainStreet?8+6*rng():(near&&!parkland?12:14)+rng()*(parkland?12:7)+2*Math.cos(x*.1)
     const shade=['#30553c','#385c33','#285446','#4a6d3a'][i%4]

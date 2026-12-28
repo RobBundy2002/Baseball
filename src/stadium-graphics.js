@@ -342,32 +342,36 @@ export function scoreboard(team) {
 // message changes, and scroll with UV offsets between updates.
 export function ribbonFeed(team,plan){
   const colors=['#071931',team.primary,'#201945','#113e40']
-  const sponsors=['NORTHLINE   /   EQUIPMENT','JETSTREAM   /   REGIONAL AIR','NIGHT OWL   /   COFFEE','HIGH TIDE   /   OUTFITTERS']
   const maps=[0,1].map(()=>canvasTex(1024,96,()=>{}))
   for(const map of maps)map.wrapS=RepeatWrapping
-  let last=''
+  let last='',previous=0,offset=0
   const update=(t,g)=>{
+    // Pause the physical scroll clock too, so resuming never skips a length of ribbon.
+    const delta=Math.max(0,Math.min(.15,t-previous))
+    previous=t
+    if(last&&(g?.phase==='meter'||g?.phase==='delivery'))return
     const homer=g?.half===1&&g.phase==='result'&&(g.play?.homer||g.play?.insideHomer)
     const rally=g?.half===1&&g.on?.[2]&&g.phase!=='change'
     const step=g?.score&&!g.warming?g.score[0].order+g.score[1].order+g.inning:Math.floor(Math.abs(t)/7)
     const rivalry=g?.rivalry&&g.teams?.[0]&&step%3===1
     const key=[homer,rally,step,g?.phase==='change',rivalry].join('/')
+    offset=(offset+delta*(homer?.44:rally?.19:.046))%1
     for(const [i,map] of maps.entries()){
-      map.offset.x=(i?-1:1)*t*(homer?.44:rally?.19:.088)
+      map.offset.x=(i?-1:1)*offset
       if(key===last)continue
-      const sponsor=(step+team.index+i)%4
+      const stripe=(team.index+i)%4
       const title=g?.phase==='change'&&g.half&&g.inning===7?tradition(team).name+'  •  '+team.nickname:homer?(i?team.nickname+'  •  HOME RUN':plan.show+'  /  '+team.id+'  •  HOME RUN'):
         rally?'MAKE SOME NOISE   •   '+team.id:g?.phase==='change'?team.city+'  •  '+team.nickname:
         rivalry?g.teams[0].id+'  •  '+(rivalryFor(team.id)?.trophy||'Rivalry night')+'  •  '+team.id:
-        (step+i)%3?sponsors[sponsor]:team.stadium
+        i?team.city+'  •  '+team.nickname:team.stadium
       const c=map.image.getContext('2d')
-      c.fillStyle=homer||rally?team.primary:colors[sponsor];c.fillRect(0,0,1024,96)
+      c.fillStyle=homer||rally?team.primary:colors[stripe];c.fillRect(0,0,1024,96)
       c.fillStyle='#ffd77b'
       for(let x=24;x<63;x+=19){
         c.beginPath();c.moveTo(x,13);c.lineTo(x+12,13);c.lineTo(x+28,48);c.lineTo(x+12,83);c.lineTo(x,83);c.lineTo(x+16,48);c.fill()
       }
-      c.fillStyle='#ffffff';c.font='italic 900 77px "Barlow Condensed"';c.textAlign='center'
-      c.fillText(title.toUpperCase(),557,74,892)
+      c.fillStyle='#ffffff';c.font='italic 900 61px "Barlow Condensed"';c.textAlign='center'
+      c.fillText(title.toUpperCase(),557,69,852)
       c.fillStyle='#040f2150'
       for(let y=3;y<96;y+=5)c.fillRect(0,y,1024,1)
       c.fillStyle=homer?'#ffc555':rally?'#dbff8d':team.secondary

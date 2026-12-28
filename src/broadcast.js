@@ -125,6 +125,12 @@ export function createBooth(mix=1){
 }
 
 // Evaluate the play once at contact, again at release and then at the ruling.
+export function closeThrow(p){
+  const th=p.throw
+  return !!th&&!th.carry&&p.runners.some(r=>!r.out&&!r.scored&&r.rate>0&&
+    (r.retouch?r.start===th.base:r.goal>=th.base&&r.pos<th.base)&&
+    Math.abs(Math.abs(th.base-r.pos)/r.rate-th.duration-(th.relayTime||0))<.32)
+}
 export function liveCall(g){
   const p=g.play
   if(!g.active||!p||p.dash)return
@@ -133,11 +139,7 @@ export function liveCall(g){
     if(p.throw.relay){
       // Save urgency for a genuine race. The cutoff and the final throw
       // belong to one play, so leave room for the call at the bag.
-      const th=p.throw
-      const race=p.runners.some(r=>!r.out&&!r.scored&&r.rate>0&&
-        (r.retouch?r.start===th.base:r.goal>=th.base&&r.pos<th.base)&&
-        Math.abs(Math.abs(th.base-r.pos)/r.rate-th.duration-(th.relayTime||0))<.32)
-      if(race)return play(18-th.base)
+      if(closeThrow(p))return play(18-p.throw.base)
       if((g.score[1-g.half].pitches+g.inning)%4===0)return 'analyst-5'
       return
     }

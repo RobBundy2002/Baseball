@@ -2,7 +2,7 @@
  --gold:#ffd577;--lime:var(--gold);position:fixed;inset:0;width:100%;height:100%;pointer-events:auto;
  background:linear-gradient(90deg,#040f21 0%,#071528ee 19%,#06152891 39%,transparent 68%),linear-gradient(180deg,#03152ec4,transparent 27%,transparent 54%,#041426e6 91%,#040f20)
 }
-.league-home{display:grid;grid-template-rows:12% 1fr 10% clamp(34px,5.6vh,58px);overflow:auto}
+.league-home{display:grid;grid-template-rows:12% 1fr 12%;overflow:auto}
 .league-home header{height:auto;padding:0 5vw}
 .league-home .brand{font-size:clamp(19px,3.6vh,42px)}
 .league-home .toolbar button{border-radius:3px}
@@ -17,7 +17,7 @@
 @keyframes start-glow{from{opacity:.35;transform:scaleX(.62)}to{box-shadow:0 1px 14px #ffcc6188}}
 .home-body{position:relative;display:flex;align-items:center;min-height:0;margin:0 5vw}
 .home-nav{width:clamp(295px,32vw,590px)}
-.home-eyebrow,.home-star small,.home-match small,.home-help{font:700 clamp(11px,1.5vh,17px)/1.2 Barlow;text-transform:uppercase;letter-spacing:.17em}
+.home-eyebrow,.home-match small{font:700 clamp(11px,1.5vh,17px)/1.2 Barlow;text-transform:uppercase;letter-spacing:.17em}
 .home-eyebrow{display:flex;align-items:center;color:var(--gold);gap:1em;margin-bottom:1.6vh}
 .home-eyebrow:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#f4cf785c,transparent)}
 .game-list{display:grid;gap:.25vh}
@@ -30,14 +30,7 @@
 .game-list button.current:after{content:"";position:absolute;width:5px;right:1px;height:100%;background:#ffe59a;transform:skewX(-17deg)}
 .game-list button.current .icon{opacity:1}
 .home-hint{font:500 clamp(13px,1.94vh,21px)/1.25 Barlow;color:#bbcde1;margin-top:1.6vh;min-height:2.5em}
-.home-star{position:absolute;display:flex;right:2%;bottom:3%;align-items:center;gap:1rem;filter:drop-shadow(0 3px 9px #051322);text-transform:uppercase}
-.home-star small{display:block;color:var(--gold);text-shadow:0 1px 3px #000}
-.home-star strong{display:block;font:italic 900 min(5vw,7vh)/.98 var(--display);text-shadow:0 3px 2px #001429}
-.home-star svg{height:min(9vw,11vh);width:min(9vw,11vh)}
 .league-home footer{display:flex;justify-content:space-between;align-items:center;padding:0 5vw}
-.home-help{display:flex;gap:6px;align-items:center;color:#d0d9e4;letter-spacing:.06em}
-.home-help kbd{padding:5px 8px;background:#25374b;border:1px solid #ffffff3b;border-radius:4px;color:white}
-.home-help kbd:last-of-type{margin-left:1rem}
 .home-match{font:italic 800 clamp(18px,3vh,32px) var(--display);gap:.4em}
 .home-match small{color:#c7d8ea;margin-right:1em}
 .home-match em{font:700 .52em Barlow;color:#bed2ea}
@@ -54,15 +47,13 @@
 @keyframes slb-scroll{to{transform:translateX(-100%)}}
 @media(max-aspect-ratio:1/1){
  .home-nav{width:51vw}.game-list button{font-size:min(4.7vw,3.55vh);height:5.2vh;padding-left:.45em;gap:.45em}
- .home-star{right:0;bottom:12%;flex-direction:column;text-align:right;align-items:end;gap:4px;max-width:30vw}
- .home-star small{font-size:10px;line-height:1.5}.home-star svg{width:16vw;height:16vw}
- .home-help{display:none}.home-match{margin:auto}.home-match small{margin-right:.3em}
+ .home-match{margin:auto}.home-match small{margin-right:.3em}
  .home-hint{font-size:13px}.league-home header .brand{font-size:4.1vw}
 }
 @media(max-height:585px){
- .league-home{grid-template-rows:54px 1fr 42px 30px}
+ .league-home{grid-template-rows:54px 1fr 46px}
  .home-nav{width:42vw}.game-list{gap:0}.game-list button{font-size:clamp(16px,4.3vh,25px);height:max(24px,5.9vh)}
- .home-hint,.home-eyebrow,.home-help{display:none}
+ .home-hint,.home-eyebrow{display:none}
  .home-body{min-height:max-content}
 }
 @media(prefers-reduced-motion:reduce){
@@ -72,9 +63,6 @@
 
 .league-home .home-profile{padding:0 .7em;gap:.5em;white-space:nowrap}
 .home-profile .mascot{width:2em}
-.home-star{padding:1.2vh 2.4vw 1.4vh 1.2vw;max-width:55%;background:linear-gradient(112deg,#041325ed 56%,color-mix(in srgb,var(--club) 44%,#071427ee));border-right:5px solid var(--club)}
-.home-star>div{min-width:0;animation:star-rise .36s both}
-.home-star strong{font-size:min(4.4vw,6vh);overflow-wrap:anywhere}
 .star-stats,.star-stats span,.featured-controls{display:flex;align-items:center}
 .star-stats{margin-top:.9vh;gap:1.2em}
 .star-stats span{gap:.5em;font:700 clamp(10px,1.28vh,15px) Barlow;color:#ced9e5;letter-spacing:.09em}
@@ -93,17 +81,15 @@
  @keyframes nav-enter{from{opacity:0;translate:-4vw 0}}
 }
 @media(max-width:960px){
- .league-home .home-profile span,.home-help{display:none}
+ .league-home .home-profile span{display:none}
  .featured-controls{margin:auto}
  .league-home .toolbar{gap:4px}
 }
 @media(max-aspect-ratio:1/1){
- .home-star{max-width:35vw;padding:9px;gap:6px}
  .star-stats{display:grid;gap:.22rem;justify-items:end}
 }
 @media(max-width:630px),(max-height:505px){
  .home-match>small{display:none}
- .home-star .mascot{width:10vw;height:10vw}
  .league-home .toolbar .weekly-button{padding:0 6px;letter-spacing:0}
  .league-home .home-profile{padding:0}
 }
@@ -111,6 +97,4 @@
  .league-home header{padding:0 3vw}
  .league-home header .brand span{display:none}
  .league-home header .brand svg{height:2em}
- .home-star small{letter-spacing:.07em}
 }
-@media(prefers-reduced-motion:reduce){.home-star>div{animation:none}}

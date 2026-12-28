@@ -46,6 +46,13 @@ export function roofMascot(root,team,dugouts){
   const badge=new T.Mesh(new T.PlaneGeometry(.53,.35),new T.MeshBasicMaterial({map:logo,transparent:true,depthWrite:false}))
   badge.position.set(0,1.048,depth*(sea?1.1:1.02)+.016)
   suit.add(badge)
+  root.userData.chant=()=>{
+    const now=root.userData.clock??0
+    if(now-(root.userData.chantAt??-10)<6.3)return
+    root.userData.chantAt=now
+    root.userData.rally()
+    window.dispatchEvent(new Event('slb-chant'))
+  }
   root.userData.rally=()=>{root.userData.rallyAt=root.userData.clock??0}
   root.userData.stretch=t=>[new T.Vector3(...P(x+Math.sin(t*.75)*1.28,4.1,-5.13)),new T.Vector3(...P(x,4.12,1.43)),40]
   return (time,g)=>{

@@ -73,7 +73,7 @@ export function bullpenScene(view,g,age,dt){
 export function onField(view,g){
   for(const o of view.crew.children)o.visible=false
   const {age:t,player:star,side,lines}=g.interview
-  const host=actor(view,g,{id:'broadcast',model:'man',number:0,skinTone:2,hairColor:1,
+  const host=actor(view,g,{id:'broadcast',staff:true,model:'man',number:0,skinTone:2,hairColor:1,
     facialHair:'Stubble',height:72,weight:175,eyeWear:'None',sleeves:'Short'},side,'reporter')
   const coach=g.interview.manager
   const guest=coach?manager(view,g,side):actor(view,g,star,side,'guest')
@@ -110,12 +110,12 @@ export function onField(view,g){
   const close=smooth((t-begin+.3)/.89)*(1-smooth((t-end+.42)/.64))
   if(coach){
     const {P}=bay(view,side)
-    view.shot(v(...P(.08,1.6,-5.62+.78*close)),v(...P(.4*close,1.38,-2.25)),Math.max(26,39/view.camera.aspect))
+    view.shot(v(...P(.08,1.6,-5.62+.28*close)),v(...P(.11*close,1.38,-2.25)),Math.max(26,43/view.camera.aspect))
     return
   }
   const aspect=view.camera.aspect
-  view.shot(v(x+.16-.31*close,1.58,z+3.35-.78*close),
-    v(x+.43*close,1.36+.087*close,z),Math.max(25,39/aspect))
+  view.shot(v(x+.16-.22*close,1.58,z+3.35-.28*close),
+    v(x+.09*close,1.36+.05*close,z),Math.max(26,45/aspect))
 }
 
 export function ceremony(view,g,age,dt){

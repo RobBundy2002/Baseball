@@ -22,7 +22,10 @@ test('scouting follows lineup changes, relief starters and sort order',()=>{
   assert.equal(all[0].id,'AL')
   const report=comparisonSheet([club,all[1]],all[1],'Night game','')
   assert.ok(report.includes(club.roster[9].name))
-  assert.match(report,/Win projection/)
+  assert.doesNotMatch(report,/Win projection|preview-odds/)
+  for(const metric of ['Contact','Power','Starter arm','Speed','Defense'])assert.ok(report.includes('<strong>'+metric+'</strong>'))
+  const [left,center,right]=all[1].dims
+  assert.ok(report.includes(`LF ${left}′ · CF ${center}′ · RF ${right}′`))
 })
 
 test('hosting at the visiting park swaps sides, preserves club and uses selected lighting and era',()=>{

@@ -91,9 +91,9 @@ export async function loadLikenesses(clubs,slots){
   }catch{console.warn('Local models unavailable. Using the standard players.')}
 }
 export function likenessFor(team,person){
-  if(!models.size||!person.id)return
+  if(!models.size||!person.id||!person.name||person.staff)return
   const entry=models.get(team.id+':'+String(person.id).split('-').at(-1))
-  return entry?.name===person.name?entry.model:undefined
+  return entry&&entry.name===person.name?entry.model:undefined
 }
 
 export function sculptedFace(head,data){

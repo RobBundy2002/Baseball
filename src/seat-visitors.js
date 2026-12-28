@@ -51,8 +51,11 @@ export function seatVisitors(root,groups,makeMiddle,makeFan=seatedFan){
     for(const actor of actors)actor.row=null
   }
   function update(camera,t,economy){
-    if(!root.userData.tourSeats)return hide()
-    const budget=economy?18:32
+    const catchSpot=root.userData.catchSpot
+    if(!root.userData.tourSeats&&!catchSpot)return hide()
+    // Keep the actual catching glove and the visible ball on the same
+    // instanced animation instead of replacing it with an idle spectator.
+    const budget=catchSpot||root.userData.preview?.moment==='playoffs'?0:economy?18:32
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     const occupancy=root.userData.occupancy??1
     if(!shown||prevBudget!==budget||occupancy!==prevOccupancy||!clip.equals(oldClip)){

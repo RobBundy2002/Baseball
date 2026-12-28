@@ -1,5 +1,5 @@
 import {boardLayout,signLocations,rearRail,towerX} from './video-wall.js'
-import {rotundaCenter} from './rotunda.js'
+import {rotundaCenter,campusScale} from './rotunda.js'
 import {bases,foulTerritory} from './ground.js'
 import {clamp} from './game.js'
 export function foulLimit(angle,pole,team){
@@ -80,7 +80,7 @@ export function landmark(g){
     return hi
   }
   const team=g.opts.home,cf=team.dims[1]*.3048
-  const {a,w,h,d,y}=boardLayout(team)
+  const {yaw,w,h,point,y}=boardLayout(team)
   const light=towerX(team)
   const hits=[]
   function face(x,z,rot,width,low,high,name){
@@ -92,10 +92,11 @@ export function landmark(g){
     if(Math.abs((X-x)*v-(Z-z)*u)<=width/2&&height>=low&&height<=high)
       hits.push({name,time,point:[X,height,Z],normal:[u,v]})
   }
-  face((d-.9)*Math.sin(a),-(d-.9)*Math.cos(a),-a,w+1.6,y-h/2-.8,y+h/2+.8,'Scoreboard')
+  const [boardX,,boardZ]=point(0,y,.9)
+  face(boardX,boardZ,-yaw,w+1.6,y-h/2-.8,y+h/2+.8,'Scoreboard')
   face(0,-cf-1.1,0,16,0,rearRail(team,12)[1],'Batter’s eye')
   for(const x of [-light,light])face(x,-122,Math.atan2(-x,110),11,30.55+team.seed%6,35.45+team.seed%6,'Light tower')
-  if(team.id==='VA')face(rotundaCenter[0]+4,rotundaCenter[2]+11,0,32,7,37,'Rotunda')
+  if(team.id==='VA')face(rotundaCenter[0]+4*campusScale,rotundaCenter[2]+11*campusScale,0,32*campusScale,7*campusScale,37*campusScale,'Rotunda')
   for(const {point,y,a,w,h} of signLocations(team)){
     const [x,,z]=point(0,y,.393)
     face(x,z,-a,w,y-h/2,y+h/2,'Roof sign')

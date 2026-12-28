@@ -182,7 +182,7 @@ dialog.derby-draw{width:min(94vw,980px)}
 .play-options details{margin:12px 0}
 .play-options summary{cursor:pointer;padding:9px 0;color:#d7e5f8}
 html[data-contrast]{--lime:#e4ff54;--mist:#fff;--line:#c3d6ed}
-html[data-contrast] :is(dialog,.sheet,.play-options label,.game-list button,.ed-card,.ed-side,.kit-club,.home-star,.home-hint,.bug){background:#031020;color:white;border-color:#daefff}
+html[data-contrast] :is(dialog,.sheet,.play-options label,.game-list button,.ed-card,.ed-side,.kit-club,.home-hint,.bug){background:#031020;color:white;border-color:#daefff}
 html[data-contrast] :is(button,input,select):focus-visible{outline:3px solid #ffe75b;outline-offset:2px}
 html[data-largetext]{font-size:118%}
 html[data-largetext] :is(.sheet p,.sheet label,.sheet button,.ed-card label,.ed-card select,.ed-card input,.home-hint){font-size:1rem}

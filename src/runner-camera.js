@@ -63,11 +63,12 @@ export function basepathGuide(labels){
     node.setAttribute('transform','translate('+(75+x*scale)+' '+(106+z*scale)+')')
   }
   return (g,runner,screen)=>{
-    marker.hidden=map.hidden=!runner
+    marker.hidden=!runner||g.play.holder>=0
+    map.hidden=!runner||!g.play.runners.some(r=>inPlay(r)&&Math.abs(r.pos-(r.retouch?r.start:r.goal))>.01)
     if(!runner)return
     const x=clamp(screen.x,19,innerWidth-19),y=clamp(screen.y,20,innerHeight-104)
     marker.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)'
-    marker.classList.toggle('held',g.play.holder>=0)
+    if(map.hidden)return
     g.fielders.forEach(([x,z],i)=>plot(fielders[i],x,z))
     runners.forEach((node,i)=>{
       const r=g.play.runners[i]

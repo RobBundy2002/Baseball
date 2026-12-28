@@ -1,15 +1,24 @@
 // Virginia's left-center landmark, facing home plate across the terraces.
 // The portico, clock and dome reference UVA's Historic Structure Report,
 // figures 172–173. All geometry is original and shares the park batches.
-export const rotundaCenter=[-43,26.6,-166]
-export function rotunda({box,beam,put,night}){
-  const [cx,cy,cz]=rotundaCenter
+// Scale about home plate to preserve the dome's angular size and bearing.
+// The extra setback opens a strip of ground between the steps and the seats.
+export const campusScale=1.23
+const foundation=.36
+const yaw=.27,s=Math.sin(yaw),c=Math.cos(yaw)
+export const lawnPoint=(x,y,z)=>[
+  -43+c*x+s*z,y+foundation,-166-s*x+c*z
+].map(n=>n*campusScale)
+export const rotundaCenter=lawnPoint(0,25,0)
+export function rotunda({beam,put:instance,night}){
+  const local=lawnPoint
+  const put=(shape,color,x,y,z,w,h,d,angle=0,rx=0,rz=0)=>
+    instance(shape,color,x,y,z,w*campusScale,h*campusScale,d*campusScale,angle,rx,rz)
+  const box=(...args)=>put('box',...args)
   const ivory='#fffdf3',stone='#d4c9b8',brick='#963927',shade='#69271c'
   const glass=night?'#ffcf80':'#2e4050'
-  const yaw=.27,s=Math.sin(yaw),c=Math.cos(yaw)
-  const local=(x,y,z)=>[cx+c*x+s*z,y+cy-25,cz-s*x+c*z]
   const block=(color,x,y,z,w,h,d,rot=0)=>box(color,...local(x,y,z),w,h,d,yaw+rot)
-  const rod=(color,a,b,r)=>beam(color,local(...a),local(...b),r)
+  const rod=(color,a,b,r)=>beam(color,local(...a),local(...b),r*campusScale)
   const disc=(color,y,d,h)=>put('drum',color,...local(0,y,0),d,h,d)
   const column=(x,y,z,d,h)=>put('round',ivory,...local(x,y,z),d,h,d)
   const lit=(x,y,z,w,h,a=0)=>put('lit',glass,...local(x,y,z),w,h,.09,yaw+a)
@@ -98,4 +107,115 @@ export function rotunda({box,beam,put,night}){
   }
   rod(ivory,[0,31.02,18],[-.64,31.37,18],.15)
   rod(ivory,[0,31.02,18],[.39,31.78,18],.15)
+
+  // Compress the Lawn into three terraces. Leave the central axis open
+  // from the edge of the upper deck to the bottom step of the portico.
+  const green=['#598241','#527b3d','#4b733b'],walk='#ab6250',slate='#4e5354'
+  for(let j=0;j<3;j++){
+    const level=12.1-j*.42,z=29.6+7.2*j
+    block('#5d4938',0,level/2,z,49,level,7.22)
+    block(green[j],0,level,z,49,.09,7.21)
+    for(let k=-3;k<=3;k+=2)block(['#537b38','#4f773a','#497037'][j],k*2.32,level+.047,z,2.32,.009,7.18)
+    block(walk,0,level+.06,z-3.05,28,.075,1.11)
+    for(const side of [-1,1]){
+      block(walk,side*10.3,level+.06,z,1.49,.084,7.21)
+      block(stone,side*11.12,level+.09,z,.14,.125,7.2)
+      if(j<2)for(let k=0;k<3;k++)
+        block(stone,side*10.3,level+.08-.14*k,z+3.55+.24*k,1.68,.15,.25)
+    }
+  }
+  for(const side of [-1,1]){
+    // Shaded student rooms, a covered walk and tall pavilion porches.
+    // Local +z faces the green on both sides.
+    const rot=-side*Math.PI/2
+    const row=(color,u,y,v,w,h,d)=>block(color,side*(16-v),y,u,w,h,d,rot)
+    const post=(u,y,v,r,h)=>column(side*(16-v),y,u,r,h)
+    const pane=(u,y,v,w,h)=>lit(side*(16-v),y,u,w,h,rot)
+    row(brick,29,6.01,-4.5,37,12,8)
+    row('#813629',29,13.72,-3.9,37,4.22,6.4)
+    row(ivory,29,15.89,.16,37,.29,2.84)
+    row(slate,29,16.16,-2.92,37.4,.24,9.42)
+    row(stone,29,12.11,.3,37,.22,2.83)
+    for(let j=0;j<20;j++){
+      const u=11.1+j*1.88
+      post(u,13.95,1.38,.22,3.58)
+      row(ivory,u,15.63,1.38,.4,.24,.39)
+      row(stone,u,12.29,1.38,.4,.18,.39)
+      if(j===19)continue
+      row(ivory,u+.94,13.62,-.65,.97,2.94,.19)
+      if(j%2)pane(u+.94,13.9,-.52,.78,2.03)
+      else row('#332622',u+.94,13.54,-.51,.82,2.68,.13)
+    }
+    for(const [i,station] of [18.2,34.7].entries()){
+      const u=station+side*.63
+      const width=i?8.3:9.3,top=i?20.25:21.38
+      const facade=i?'#9a4834':'#943c2e'
+      row(facade,u,(top+11.77)/2,-3.84,width,top-11.77,9.5)
+      row(stone,u,12.33,.73,width+.44,.44,3.65)
+      row(ivory,u,top,.5,width+.54,.53,4.19)
+      row(slate,u,top+.4,-2.98,width+.75,.31,11.52)
+      for(const k of [-1,0,1]){
+        const at=u+k*width*.297
+        for(const level of [14.16,top-2.07]){
+          row(ivory,at,level,.99,1.27,2.89,.14)
+          pane(at,level,1.11,1,2.58)
+          row(ivory,at,level,1.18,.067,2.58,.08)
+          row(ivory,at,level,1.18,1,.09,.08)
+          for(const flank of [-1,1])row('#243e36',at+.82*flank,level,.99,.31,2.68,.11)
+        }
+      }
+      for(let k=0;k<4;k++){
+        const at=u+(k-1.5)*width*.278
+        post(at,(top+12.4)/2,2.13,.49,top-12.4)
+        for(const h of [12.6,top-.54])row(ivory,at,h,2.13,.75,.34,.77)
+      }
+      // Continue the sash windows around the otherwise blank end wall.
+      const end=u+width/2
+      for(const j of [-1,0,1]){
+        const x=side*(19.78+j*2.54)
+        for(const h of [14.33,top-2.02]){
+          block(ivory,x,h,end+.09,1.36,2.59,.17)
+          lit(x,h,end+.21,1.1,2.35)
+          block(stone,x,h,end+.29,.069,2.4,.078)
+          block(stone,x,h,end+.29,1.14,.088,.078)
+        }
+      }
+      block(stone,side*19.84,top-.22,end+.11,9.6,.33,.25)
+      if((side>0)===!!i){
+        put('pediment',ivory,...local(side*13.27,top+.53,u),width+.67,1.77,11.35,yaw+rot)
+        put('pediment',facade,...local(side*13.2,top+.72,u),width-.88,1.23,.14,yaw+rot)
+      }else{
+        for(let k=-10;k<=10;k++)post(u+k*width/21,top+.9,2.37,.13,.78)
+        row(ivory,u,top+1.31,2.37,width+.39,.19,.39)
+        row(ivory,u,16.21,1.8,width,.25,1.57)
+      }
+    }
+    // South-facing ends of the Range. Keep the masonry trim visible from the field.
+    const x=side*20.55
+    block(ivory,x,15.29,47.59,7.96,.22,.33)
+    block(stone,x,11.98,47.58,8.05,.34,.38)
+    for(const offset of [-2.42,0,2.42]){
+      const u=x+offset
+      block(ivory,u,13.72,47.58,1.47,2.41,.19)
+      lit(u,13.72,47.71,1.23,2.17)
+      block(stone,u,13.72,47.79,.06,2.17,.08)
+      block(stone,u,13.72,47.79,1.22,.07,.08)
+    }
+    // Small trees bracket the views between pavilions.
+    for(const [j,u] of [29.1,41.83].entries()){
+      const x=side*(j?8.68:12.03),h=j?11.28:12.12
+      put('round','#5b4230',...local(x,h+2.84,u),.43,5.64,.43)
+      for(let k=0;k<6;k++){
+        const a=k*2.4+j,dx=Math.sin(a)*1.28,dz=Math.cos(a)*1.29
+        rod('#503f34',[x,h+3.26,u],[x+dx,h+5.49,u+dz],.145)
+        put('leaf',['#365a31','#507538','#41683d'][k%3],...local(x+dx,h+5.7+.57*(k%3),u+dz),2.94,3.16,3.02,a)
+      }
+      for(const end of [-1,1]){
+        const z=u+end*2.6
+        put('round','#233035',...local(side*11.38,h+1.55,z),.095,3.22,.095)
+        put('lit',night?'#ffe4ac':'#eee5ce',...local(side*11.38,h+3.39,z),.36,.52,.36)
+        put('spire',slate,...local(side*11.38,h+3.78,z),.62,.32,.62)
+      }
+    }
+  }
 }

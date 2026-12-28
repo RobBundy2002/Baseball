@@ -14,7 +14,7 @@ export function rakePass(g){
 }
 
 export function departures(g){
-  if(!g?.runs||g.warming||g.opts?.championship||g.inning<Math.max(2,g.opts.innings-1))return 0
+  if(!g?.runs||g.warming||g.opts?.championship||g.opts?.postseason||g.inning<Math.max(2,g.opts.innings-1))return 0
   return smooth((Math.abs(g.runs[0]-g.runs[1])-4)/6)*(g.inning>=g.opts.innings?.37:.19)
 }
 

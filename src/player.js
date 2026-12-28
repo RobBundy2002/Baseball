@@ -427,7 +427,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   const pitchAngle=league?-.077:-.053
   const fit=league?1/skullScale:1
   hat.position.z=hatOffset
-  hat.scale.set(fit*(woman?1:.956),fit,fit*(woman?1:.969))
+  hat.scale.set(fit*(woman?.91:.87),fit*.96,fit*(woman?.93:.90))
   if(league)head.matrixAutoUpdate=false
   const capMat=detail?new T.MeshStandardMaterial({vertexColors:true,
     roughness:helmet?(helmetFinish==='Matte'?.72:helmetFinish==='Satin'?.48:.29):.83}):fabric
@@ -628,13 +628,15 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   }
   wear.sync()
   const held=point()
+  const headHome=head.position.clone(),pivotOffset=point(0,.126,.014)
+  const neutralHead=new T.Quaternion()
   const ballPosition=()=>body.localToWorld(held.clone())
   let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
   let walkedIn=false
   let staining=''
   const signature=((seed>>>8)%997)/997
-  function pose(t,{capturePose=null,anticipation=0,wind=0,portrait=false,studio=false,showcase=false,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    replay=false,calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,sideline=null,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,burst=null,gesture=0,lift=0,carrySide=0,duck=0,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
+  function pose(t,{plateRise=1,postPitch=1,capturePose=null,anticipation=0,wind=0,portrait=false,studio=false,showcase=false,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
+    replay=false,calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,sideline=null,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,burst=null,gesture=0,lift=0,carrySide=0,duck=0,pile=null,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
     const stain=slide>.62?'slide':dive>.72?'dive':''
     if(!replay&&stain&&stain!==staining)wear.stain(stain)
     staining=stain
@@ -685,7 +687,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     arms=null
     const batting=hit&&!bunt&&!walk
     const pitching=pitch&&!live&&!studio
-    const moving=(run||fielder)&&jog>0&&!slide&&!dive&&!tag&&!jump&&!celebrate&&!reach&&!transfer&&!throwing&&!calling&&!stumble
+    const moving=(run||fielder)&&jog>0&&!slide&&!dive&&!tag&&!jump&&!celebrate&&!pile&&!reach&&!transfer&&!throwing&&!calling&&!stumble
     if(!driver&&(hit||pitching||throwing||moving)){
       driver=motionRig()
       body.add(driver.root)
@@ -1337,6 +1339,40 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       hip.x+=celebrate*.024*sway
       hip.y-=celebrate*.013*(1+beat)
     }
+    if(pile?.weight){
+      const {weight:w,role:landing,age}=pile
+      const flat=landing==='slide',cross=landing==='cross',top=landing==='top'
+      const prone=flat||cross||top
+      const kneel=landing==='knee',bent=landing==='bend'
+      const beat=Math.sin(age*6.3+signature*9)
+      const land=Math.sin(pi*clamp((age+.14)/.34))
+      const settle=ease(age,.02,.47)
+      const h=flat?.168:cross?.426:top?.655:kneel?.518:bent?.736:.94
+      const angle=flat?1.42:cross?1.29:top?1.21:kneel?.72:bent?.86:.14
+      hip.y=mix(hip.y,h+.018*beat-.047*land,w)
+      hip.z=mix(hip.z,0,w)
+      lean=mix(lean,angle-.085*settle+.033*beat,w)
+      hipYaw*=1-w;turn=mix(turn,.045*beat,w)
+      tilt=mix(tilt,(signature-.5)*.2,w)
+      nod=mix(nod,prone?.36-.18*settle:kneel?.65:.41,w)
+      gaze=mix(gaze,flat?-.59+.19*beat:.13*beat,w)
+      for(let i=0;i<2;i++){
+        const side=i?1:-1
+        const brace=i===(signature<.5?0:1)
+        const leg=prone?point(side*.16,.105+(brace?.12:.03)+.17*(1-settle),flat?-.86:cross?-.77:-.64):
+          kneel?point(side*.22,.079,brace?.23:-.50):point(side*.23,.075,brace?.11:-.24)
+        feet[i].lerp(leg,w)
+        knees[i].lerp(point(side*(prone?.3:.56),prone?-1:0,prone?.25:1),w)
+        roll[i]=mix(roll[i],prone?1.24:kneel&&!brace?1.12:.05,w)
+        footYaw[i]=mix(footYaw[i],side*.23,w)
+        const tap=.12*Math.max(0,beat)*settle
+        const arm=prone?point(side*.32,flat?.09:cross?.24+tap:.45+tap,flat?.83:.72):
+          kneel||bent?point(side*.22,brace?.74+tap:.5,.68):
+          brace?point(side*.19,1.65+.23*beat,.34):point(side*.25,1.01+.12*beat,.22)
+        fists[i].lerp(arm,w)
+        poles[i].lerp(point(side*.64,-.31,-.69),w)
+      }
+    }
     for(const [i,palm] of palms.entries()){
       palm.scale.set(1,1,1)
       palm.userData.presentation=null
@@ -1347,7 +1383,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       else if(pitch&&!i&&!live)grip=1-ease(wind,.955,1.09)*.86
       else if(!i&&throwing)grip=.91-.71*ease(throwing,.975,1.12)+.37*ease(throwing,1.46,2.4)
       else if(i&&pocket)grip=.76
-      else if(run)grip=.61+.08*jog+.19*jog*gait.run
+      else if(run)grip=mix(.61+.08*jog+.19*jog*gait.run,.16,pile?.weight||0)
       grips[i]?.(mix(grip,.04,open))
     }
     if(cup!=null){
@@ -1545,6 +1581,19 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       mitt.flex()
       glove.scale.set(size*(1-.22*close),size*(1-.109*close),size*(1+.12*close))
     }
+    if(catcher&&plateRise<1){
+      if(live){
+        hip.lerp(point(0,.469+breathe,-.18),1-plateRise)
+        lean=mix(.288,lean,plateRise)
+        for(let i=0;i<2;i++){
+          const s=i?1:-1
+          feet[i].x=mix(s*.296,feet[i].x,plateRise)
+          knees[i].lerp(point(s*.42,.12,1),1-plateRise)
+          fists[i].lerp(i?point(.019,.92,.5):point(-.30,.48,-.076),1-plateRise)
+          footYaw[i]=mix(s*.57,footYaw[i],plateRise)
+        }
+      }else if(plateRise>0)hip.lerp(point(0,.925,0),plateRise)
+    }
     if(!captureGrip)hip.y+=height*.606*ease(hip.y,.22,.92)
     // Bring the shoulder into range before extending the arm. The
     // outgoing ball stays at the same physics origin for every height.
@@ -1565,8 +1614,19 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         poles[i].normalize().lerp(u.clone().sub(f).normalize(),w)
       }
     }
+    if(pitch&&!live&&postPitch<1){
+      // Keep the release and original arm track. Finish over the front
+      // leg before planting at field depth after the ball is in play.
+      const recover=ease(postPitch,.02,.999)
+      hip.lerp(point(0,.94+height*.606,0),recover)
+      lean=mix(lean,.19,recover);tilt*=1-recover;turn*=1-recover;hipYaw*=1-recover
+      for(let i=0;i<2;i++){
+        feet[i].lerp(point(i?.2:-.2,.069,0),recover)
+        footYaw[i]=mix(footYaw[i],i?.18:-.18,recover);roll[i]*=1-recover
+      }
+    }
     pelvis.position.copy(hip)
-    pelvis.rotation.set(lean*.76*followThrough+(hit?.115+.21*lean:0),hipYaw*(1-.44*followThrough),tilt*.28*followThrough+pelvicRoll,'YXZ')
+    pelvis.rotation.set(lean*(.76*followThrough+.72*(pile?.weight||0))+(hit?.115+.21*lean:0),hipYaw*(1-.44*followThrough),tilt*.28*followThrough+pelvicRoll,'YXZ')
     trunk.position.copy(hip);trunk.rotation.set(lean,turn,tilt,'YXZ')
     head.rotation.set(-lean*.81+nod,Math.max(-1.42,Math.min(1.61,gaze-turn)),-tilt*.77,'YXZ')
     if(role==='lineup'){
@@ -1581,11 +1641,25 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       const look=new T.Quaternion().setFromEuler(new T.Euler(nod,yaw,tilt*.31,'YXZ'))
       head.quaternion.copy(trunk.quaternion).invert().multiply(look)
     }
-    if(pitch&&!live){
+    head.position.copy(headHome)
+    const throwingPose=pitch||throwing>0
+    if(throwingPose){
       // Counter-rotate in world space to keep the eyes on the mitt as the
       // shoulders turn sideways and the trunk folds over the stride leg.
-      const look=new T.Quaternion().setFromEuler(new T.Euler(nod,gaze+turn*.075,tilt*.19,'YXZ'))
+      const look=new T.Quaternion().setFromEuler(new T.Euler(nod+.12*lean,gaze+turn*.12,tilt*.26,'YXZ'))
       head.quaternion.copy(trunk.quaternion).invert().multiply(look)
+      // The eyes can finish tracking the target. Share the last few
+      // degrees with the chest instead of wringing the neck around.
+      const angle=head.quaternion.angleTo(neutralHead)
+      if(angle>.78){
+        const limit=.78+.38*Math.tanh((angle-.78)/.38)
+        head.quaternion.slerp(neutralHead,1-limit/angle)
+      }
+      if(league){
+        // Rotate about the neck socket, not the center of the skull.
+        const offset=pivotOffset.clone().applyQuaternion(head.quaternion).sub(pivotOffset)
+        head.position.add(offset.divide(trunk.scale))
+      }
     }
     // Resolve the equipment transform only after the final gaze correction.
     // The GLB skull and the hat must read exactly the same quaternion.
@@ -1600,10 +1674,10 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       // small phase lag at the tip. It stays deterministic during replays.
       const follow=hit?Math.sin(pi*clamp(swing)):pitch&&!live?Math.sin(pi*clamp((wind-.75)/.72)):0
       const bounce=jog*Math.sin(2*stride)
-      tail.rotation.x=.1+.2*lean+.112*bounce+.39*follow+.37*dive
-      tail.rotation.z=.17*breeze*Math.sin(t*5.4+variant)+.13*motion-.2*tilt-.24*follow
-      tip.rotation.x=.077+.08*jog*Math.sin(2*stride-.83)-.075*follow
-      tip.rotation.z=.136*jog*Math.sin(stride-.78)-.18*follow
+      tail.rotation.x=.1+.2*lean+.112*bounce+(hit?.13:.39)*follow+.37*dive
+      tail.rotation.z=.17*breeze*Math.sin(t*5.4+variant)+.13*motion-.2*tilt-(hit?.085:.24)*follow
+      tip.rotation.x=.077+.08*jog*Math.sin(2*stride-.83)-(hit?.028:.075)*follow
+      tip.rotation.z=.136*jog*Math.sin(stride-.78)-(hit?.06:.18)*follow
     }
     // Keep the glove within the arm span, including high catches and dives.
     if(!run&&!hit&&live){
@@ -1619,7 +1693,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     if(pitch&&!live&&!studio)fists[0].addScaledVector(point(...ballOffset),throwGrip)
     const socketAt=i=>point((i?1:-1)*shoulderWidth,.401*torsoScale,0).applyQuaternion(trunk.quaternion).add(hip)
     const upper=.311*torsoScale,lower=.272*torsoScale
-    if(run&&celebrate)for(let i=0;i<2;i++){
+    if(run&&(celebrate||pile))for(let i=0;i<2;i++){
       const origin=socketAt(i)
       fists[i].sub(origin).clampLength(0,upper+lower+.024).add(origin)
     }
@@ -1701,7 +1775,8 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       ball.position.set(0,.001,.039).applyQuaternion(hand.quaternion).add(hand.position)
       if(mirrored)ball.position.x*=-1
     }
-    imported(capturePose?.bindPose,shut,clamp(mood+syllable*.56+((studio||portrait)?.56:.08)),focusEyes)
+    imported(capturePose?.bindPose,shut,clamp(mood+syllable*.56+((studio||portrait)?.56:.08)),focusEyes,
+      throwingPose?ease(throwing||wind,0,.35)*(1-ease(throwing||wind,1.55,2.21)):0)
     syncDistant?.()
   }
   // Expose body-space bat coordinates for replay tools and contact tests.

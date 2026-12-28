@@ -13,13 +13,6 @@ export function forecast(clubs){
   const home=Math.round(100/(1+Math.exp((value(ratings[0])-value(ratings[1])-1.2)/13)))
   return {ratings,odds:[100-home,home]}
 }
-export function matchup(clubs){
-  const {ratings,odds}=forecast(clubs)
-  return `<section class="slb-forecast"><span>Win projection · Lineups and home advantage</span>
-    <div><b>${clubs[0].id} ${odds[0]}%</b><i style="--split:${odds[0]}%"></i><b>${odds[1]}% ${clubs[1].id}</b></div>
-    <div class="match-ratings">${['Contact','Power','Fielding','Starter arm'].map((key,i)=>`<span>${ratings[0][i]} <em>${key}</em> ${ratings[1][i]}</span>`).join('')}</div></section>`
-}
-
 // One simulated day per match, independent of live play and franchise saves.
 const slates=new WeakMap()
 export function scoreSlate(g,day=dayNumber()){
@@ -57,7 +50,7 @@ export function hitNumbers(p){
 export function contactGraphic(p){
   const n=hitNumbers(p)
   if(!n)return ''
-  return `<aside class="slb-impact"><b>Ball tracking</b><span>Exit velocity<strong>${n.exit} mph</strong></span><span>Launch<strong>${n.angle}°</strong></span><span>Hang time<strong>${n.hang.toFixed(2)} s</strong></span>${Number.isFinite(p.rangeFeet)?'<span>Projected<strong>'+p.rangeFeet+' ft</strong></span>':''}</aside>`
+  return `<aside class="slb-impact"><b>Ball tracking</b><span>Exit velocity<strong>${n.exit} mph</strong></span>${Number.isFinite(p.rangeFeet)?'<span>'+(p.landing?'Distance':'Projected')+'<strong>'+p.rangeFeet+' ft</strong></span>':''}</aside>`
 }
 export function coachBreak(g){
   if(g.phase!=='change'||g.rainDelay||!g.half||g.inning!==Math.ceil(g.opts.innings/2))return

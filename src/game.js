@@ -7,7 +7,7 @@ import {contactPoint} from './ball-contact.js'
 import {enterShowcase,countAppearance} from './showcase.js'
 import {resultTime,plateTime} from './finish.js'
 import {battedBall,conditions,trajectory,landing,homerPosition} from './flight.js'
-import {smooth,ballRadius,carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
+import {coverPlate,smooth,ballRadius,carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
 import {planSwing,impactTime,batPhase,breakChance} from './batting.js'
 import {bases,positions,names} from './ground.js'
 import {direction} from './ground.js'
@@ -552,6 +552,10 @@ export class Game {
     p.homer=p.hit=true
     p.landmark=landmark(this)
     p.landing=landing(p,this.opts.home)
+    // The flight estimate assumes level ground. Record the horizontal carry to
+    // first contact with a seat, a structure, water or the ground instead.
+    const [x,,z]=p.landing.point
+    p.rangeFeet=Math.round(Math.hypot(x,z)/.3048)
     p.followTime=Math.max(.92,p.landing.time-p.elapsed+(p.landing.kind==='water'?2.7:p.landing.kind==='structure'?1.17:.54))
   }
   startPlay(angle,speed,degrees,q){
@@ -656,6 +660,7 @@ export class Game {
         this.spaceRunners()
       }
     }else if(k==='c'&&!p.throw){
+      p.routeChangedAt=this.age
       p.route=p.route==='direct'?'cutoff':p.route==='cutoff'?undefined:'direct'
     }else if(k==='j'&&p.holder<0&&!p.throw&&!p.ground&&!p.jump){
       p.jump={index:p.selected,at:this.age,plant:p.selected>=6&&p.wall-Math.hypot(...this.fielders[p.selected])<2.35}
@@ -879,7 +884,10 @@ export class Game {
           }
           const target=[0,0,1,2,3,2][j]
           if(j===5&&i!==3&&relay!==3)continue
-          this.fielders[j]=toward(this.fielders[j],bases[target],dt*7)
+          const bag=bases[target]
+          // Cover from the infield side, clear of the incoming baseline.
+          const cover=target?[bag[0]-Math.sign(bag[0])*.53,bag[1]+(target===2?.53:0)]:bag
+          this.fielders[j]=toward(this.fielders[j],cover,j===1?coverPlate(t,dt):dt*7)
         }else if(j>=6){
           if(!p.callOff&&i>=6&&!p.ground&&p.air-t<1.7&&gap(this.fielders[j],p.target)<16&&gap(prior,p.target)<11){
             p.callOff={index:i,other:j,at:t,word:i===7?'I got it!':p.wall-gap(prior,[0,0])<8?'Wall!':'Mine!'};this.revision++
@@ -1109,6 +1117,7 @@ export class Game {
       th.scoop=true;th.pocket[1]=.29
     }
     p.route=undefined
+    p.routeChangedAt=undefined
     if(!th.carry)p.delivery={index:i,at:this.age+th.setup-(th.motion??th.setup),setup:th.motion??th.setup,destination:th.destination}
     p.holder=-1;p.selected=th.receiver
     this.revision++
@@ -1141,6 +1150,7 @@ export class Game {
       const margin=timeLeft-(toe+.19)/(27.432*r.velocity)-Math.max(0,p.pickup.at-(this.age-1/120))
       if(timeLeft<.145)beforeCall(this,'first',margin)
     }
+    if(force&&base===1&&!r.start&&!r.retouch&&!p.caught)r.throughFirst=true
     r.out=true;r.outAt=this.age;p.outs++;this.outs++
     if(r===p.runners[p.focus])p.focus=-1
     const ruling=(r.retouch?'Appeal at ':force?'Force at ':'Tag at ')+atBase[base]

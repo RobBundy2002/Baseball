@@ -196,14 +196,25 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
   clay.build('Bullpen mounds',new T.MeshBasicMaterial({color:'#bc7850',side:T.DoubleSide}))
 }
 
-function bullpen({P,rot},len,{primary,secondary},{box,beam,cylinder,paint,nets,clay,frame}){
+// Store the same coordinates on the tour bay for the relief staff and cameras.
+export function penLayout(team,side){
+  const style=((team.index??0)*3+side+(team.historic?1:0))%5
+  const lanes=[laneDepth(0),laneDepth(1)]
+  const bay=sign=>{
+    const type=(style+(sign>0?1:0))%4
+    return {depth:[3.24,2.94,3.37,3.07][type],roof:['awning','open','slats','deep'][type]}
+  }
+  return {lanes,active:style%2,left:bay(-1),right:bay(1)}
+}
+function bullpen(pen,len,team,{box,beam,cylinder,paint,nets,clay,frame}){
+  const {P,rot,side}=pen,{primary,secondary}=team
+  const layout=pen.layout=penLayout(team,side)
   const L=len*1.5-.1
   const block=(c,x,y,d,w,h,z)=>box(c,...P(x,y,d),w,h,z,rot)
   const bar=(c,a,b,width)=>beam(c,P(...a),P(...b),width)
   block('#427049',0,.03,2.36,2*L,.04,4.42)
   block('#30573d',0,.055,2.17,21,.018,.16)
-  for(let lane=0;lane<2;lane++){
-    const d=laneDepth(lane)
+  for(const d of layout.lanes){
     block('#945e42',0,.053,d,20.87,.022,1.21)
     block('#ae6f49',0,.063,d,20.69,.012,.97)
     // Taper the raised clay surface from the rubber into the landing strip.
@@ -245,12 +256,27 @@ function bullpen({P,rot},len,{primary,secondary},{box,beam,cylinder,paint,nets,c
   // Open grass apron behind the screen leads to a hinged service gate.
   for(const s of [-1,1]){
     const a=10.69,b=L-.17,w=b-a,x=s*(a+b)/2
-    block(frame,x,1.27,4.08,w,2.47,.178)
-    block(ink,x,2.54,3.29,w+.1,.17,1.78)
-    block(secondary,x,2.55,2.39,w+.11,.14,.074)
-    block(wood,x,.44,3.24,w-.45,.088,.48)
-    block(wood,x,.78,3.53,w-.45,.39,.066)
-    for(const end of [-1,1])block(steel,x+end*w*.4,.24,3.23,.08,.41,.49)
+    const {roof,depth}=s<0?layout.left:layout.right
+    const reach=roof==='deep'?2.72:1.91
+    const cap=roof==='deep'?2.76:2.54
+    block(roof==='open'?primary:frame,x,cap/2,4.08,w,cap,.178)
+    if(roof==='open'){
+      block(secondary,x,cap,4.08,w,.1,.22)
+    }else{
+      const front=4.18-reach
+      for(const end of [-1,1]){
+        const post=x+end*(w/2-.1)
+        bar(steel,[post,1.74,3.94],[post,cap,front+.17],.094)
+        block(frame,post,cap,4.18-reach/2,.11,.11,reach)
+      }
+      if(roof==='slats'){
+        for(let i=0;i<9;i++)block(wood,x,cap+.07,front+reach*i/9,w,.085,.126)
+      }else block(roof==='deep'?primary:ink,x,cap,4.18-reach/2,w+.1,.17,reach)
+      block(secondary,x,cap,front,w+.11,.14,.074)
+    }
+    block(wood,x,.44,depth,w-.45,.088,.48)
+    block(wood,x,.78,depth+.29,w-.45,.39,.066)
+    for(const end of [-1,1])block(steel,x+end*w*.4,.24,depth,.08,.41,.49)
     paint.face(P(x-1.15,1.69,3.957),P(x+1.15,1.69,3.957),P(x+1.15,2.26,3.957),P(x-1.15,2.26,3.957))
     if(s<0)hotline(block,bar,s*(a+.34),3.89)
     cylinder('#d85530',...P(s*(b-.47),.419,2.02),.52,.698)

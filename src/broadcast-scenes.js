@@ -178,9 +178,10 @@ export function insert(view,g,dt){
   const p=g.play,t=g.age-cutAt(g)
   const visit=g.moundVisit&&g.age>1.3
   const big=p?.outs>1||p?.robbed||p?.runs>=2
-  const toss=p?.homer&&g.hitter.celebration==='Bat toss'
+  const toss=view.autoReplay&&p?.homer&&g.hitter.celebration==='Bat toss'
   const gift=p?.firstHomer&&!g.walkoff&&g.age>plateTime(g)+1.61
-  if(visit||gift||p?.homer&&t>=0&&t<4.98||big&&!g.walkoff&&!p?.homer&&!p?.insideHomer&&t>.55&&t<2.51){
+  const cutaway=p?.homer?t>=0&&t<4.98:big&&!g.walkoff&&!p?.insideHomer&&t>.55&&t<2.51
+  if(visit||gift||view.autoReplay&&cutaway){
     clear(view)
     if(visit)mound(view,g,g.age-1.3,dt,true)
     else if(gift)souvenir(view,g,g.age-plateTime(g)-1.61)

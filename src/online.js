@@ -157,11 +157,14 @@ export function overlayNet(g){
   const timer=g.opts.clock&&g.phase==='ready'&&!g.opts.onlineDerby?'<b id="net-seconds"></b>':''
   return `<div class="net-bar"><span id="net-ping">${latency()}</span>${timer}${net.spectating?'Spectating':`<details><summary>Quick chat</summary>${['Good luck!','Nice pitch!','Great play!','What a catch!','Close one!','Good game!','One more?','Back in a minute.'].map((msg,i)=>'<button data-net="chat" data-index="'+i+'">'+msg+'</button>').join('')}</details>`}</div>`
 }
-export function gameOver(g){
+export function gameOver(g,section='all'){
   if(!g.opts.multiplayer||net.spectating)return ''
   const row=net.result
-  return `<div class="actions">${!g.opts.ranked&&!g.opts.round?'<button data-net="rematch">Rematch</button>':''}
-    ${row?'<button data-net="friend" data-id="'+escape(row.id)+'">Add opponent</button>':''}
-    ${g.opts.ranked&&row?(row.change>0?'+':'')+row.change+' Elo':''}
-    ${g.opts.round==='Semifinal'&&row?.win?'Waiting for the other semifinal':''}</div>`
+  const rematch=!g.opts.ranked&&!g.opts.round?'<button class="primary" data-net="rematch">Rematch</button>':''
+  const friend=row?`<button data-net="friend" data-id="${escape(row.id)}">Add opponent</button>`:''
+  const status=g.opts.ranked&&row?(row.change>0?'+':'')+row.change+' Elo':
+    g.opts.round==='Semifinal'&&row?.win?'Waiting for the other semifinal':''
+  if(section==='primary')return rematch+status
+  if(section==='more')return friend
+  return '<div class="actions">'+rematch+friend+status+'</div>'
 }

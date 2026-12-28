@@ -50,6 +50,7 @@ export function attendance(g){
 }
 
 export function populate(root,fans,tint,hue,id='SLB'){
+  const playoffs={value:0},homeColor={value:new T.Color(hue)}
   const numbers={value:new T.Vector3(7,23,42)}
   const occupied={value:1},standing={value:0},chant={value:0},rally={value:-1}
   const clock={value:0},cheers={value:0}
@@ -69,10 +70,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
     if(last!==(p.token||p)){
       last=p.token||p
       const point=catchable?p.landing.point:[g.ball[0]+Math.sign(g.ball[0])*5,g.ball[1],g.ball[2]+3]
-      recipient=crowdSeat(fans,point,catchable?1.65:12,occupied.value,catchable)
+      recipient=crowdSeat(fans,point,catchable?2.3:12,occupied.value,catchable)
     }
     if(!recipient)return null
     const age=catchable?g.age+p.elapsed-p.landing.time:g.age-.67
+    root.userData.catchSpot=recipient.pos
     return souvenirHand(recipient.pos,recipient.dir,recipient.size,age)
   }
   root.userData.animate=(t,cheer=0,g,economy=false)=>{
@@ -80,7 +82,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
     const dt=Math.max(0,Math.min(.1,t-clock.value))
     const preview=!g&&root.userData.preview
     const rain=g&&!g.opts?.championship?Math.max(root.userData.wet||0,g.rainDelay?1:0):0
-    const turnout=preview?preview.occupancy:attendance(g)*(1-.136*rain)
+    playoffs.value=Number(!!(g?.opts?.postseason||g?.opts?.championship||preview?.moment==='playoffs'))
+    const turnout=preview?preview.occupancy*(preview.moment==='exit'?1-.37*T.MathUtils.smoothstep(preview.cycle,0,6):1):playoffs.value?1:attendance(g)*(1-.136*rain)
     clock.value=t
     occupied.value+=(turnout-occupied.value)*(g?.warming||!g?1:1-Math.exp(-dt*.21))
     root.userData.occupancy=occupied.value
@@ -89,6 +92,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     if(moment==='homer')cheer=1-T.MathUtils.smoothstep(cycle,3.7,6.2)
     if(moment==='stretch')cheer=.4+.2*Math.sin(cycle*6)
     if(moment==='tension')cheer=.25
+    if(moment==='playoffs')cheer=.74+.22*Math.cos(cycle*7)
     root.userData.reaction=cheer
     const rival=g?.teams?.[0]
     if(rival)visitors.value.set(rival.primary)
@@ -96,14 +100,16 @@ export function populate(root,fans,tint,hue,id='SLB'){
     awayPlay.value=g?.half===0?1:0
     const lineup=g?.teams?.[1]?.roster
     if(lineup)numbers.value.set(lineup[0].number,lineup[3].number,lineup[9].number)
-    standing.value+=(Number(standFor(g)||moment==='tension'||moment==='stretch'||moment==='homer'&&cycle<4.5)-standing.value)*(1-Math.exp(-dt*4.7))
-    chant.value=moment==='stretch'?cycle:g?.phase==='change'&&g.half===1?g.age*(.86+(g.teams[1].index%5)*.12):0
+    standing.value+=(Number(standFor(g)&&(g.phase!=='change'||g.inning===7)||moment==='playoffs'||moment==='tension'||moment==='stretch'||moment==='homer'&&cycle<4.5)-standing.value)*(1-Math.exp(-dt*4.7))
+    const chantAge=t-(root.userData.chantAt??-10)
+    chant.value=chantAge>=0&&chantAge<6.3?chantAge:moment==='stretch'||moment==='playoffs'?cycle:g?.phase==='change'&&g.half===1&&g.inning===7?g.age*(.86+(g.teams[1].index%5)*.12):0
     rally.value=moment==='stretch'?cycle:g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
     cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
     // The nearest sections stand and track the ball over the railing.
     const play=g?.play,ball=g?.ball,hit=moment==='homer'?{x:7,z:-114,age:cycle}:homeRunWave(g)
     const landing=g?.phase==='result'&&play&&(play.foul||play.homer&&g.age+play.elapsed>play.landing?.time-.31)&&root.userData.souvenir(g)
     winner.value.w=0
+    if(!landing)root.userData.catchSpot=null
     showSigns(t,cheers.value,hit,occupied.value)
     if(landing){
       const age=play.homer?g.age+play.elapsed-play.landing.time:g.age-.67
@@ -154,7 +160,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
       shader.uniforms.spectators={value:atlas}
       shader.fragmentShader='uniform sampler2D spectators,lettering; varying vec3 portraitUV; varying vec4 shirtTexel;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+portraitFragment)
     }
-    shader.uniforms.visitors=visitors
+    shader.uniforms.visitors=visitors;shader.uniforms.playoffs=playoffs;shader.uniforms.homeColor=homeColor
     shader.uniforms.awaySection=awaySection
     shader.uniforms.awayPlay=awayPlay
     shader.uniforms.favorites=numbers
@@ -173,7 +179,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
       attribute vec2 part;
       uniform float occupied, stadiumTime, cheers, contactStrength, standing, chant, rallyTime;
       uniform vec3 hitPoint,homerImpact,favorites,visitors;
-      uniform float awaySection,awayPlay;
+      uniform float awaySection,awayPlay,playoffs; uniform vec3 homeColor;
     `+shader.vertexShader
       .replace('#include <color_vertex>',`
         vec3 accent=part.y>0.5 ? headwear.rgb : vec3(.019,.033,.065);
@@ -184,6 +190,10 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float visitorsBay=1.-smoothstep(8.,23.,distance(instanceMatrix[3].xz,vec2(-29.,-6.)));
         float visitor=step(style,awaySection*(.54+1.2*visitorsBay))*step(6.,-instanceMatrix[3].x)*step(-36.,instanceMatrix[3].z);
         if(visitor>.5&&(color.r>.92||(part.y>.5&&part.y<2.5&&headwear.a>.5)))vColor.rgb=visitors;
+        if(playoffs>.5&&visitor<.5&&color.r>.92&&part.y<.5&&style<.94){
+          float bay=mod(floor(atan(instanceMatrix[3].z+49.,instanceMatrix[3].x)*4.),3.);
+          vColor.rgb=bay<1.?vec3(.95,.93,.86):homeColor;
+        }
         if(color.r>.92&&part.y<.5){
           if(style<.19&&part.x!=0.)vColor.rgb=mix(vColor.rgb,vec3(.94),.51);
           if(style>.7&&part.x!=0.)vColor.rgb=mix(vColor.rgb,headwear.rgb,.75);
@@ -211,19 +221,20 @@ export function populate(root,fans,tint,hue,id='SLB'){
           vColor.rgb=vec3(.012,.024,.044);
         }
         float wave=sin(phase+stadiumTime*(1.6+fract(phase)));
-        float impulse=max(0.,sin(phase+stadiumTime*6.3));
+        float enthusiasm=fract(phase*3.718);
+        float impulse=max(0.,sin(phase+stadiumTime*(4.9+enthusiasm*2.6)));
         vec3 toward=hitPoint-instanceMatrix[3].xyz;
         float reach=contactStrength*(1.-smoothstep(3.,12.,length(toward)));
         float surge=0.;
         if(homerImpact.z>=0.){
           float delay=distance(instanceMatrix[3].xz,homerImpact.xy)/66.;
-          float lag=homerImpact.z-delay;
+          float lag=homerImpact.z-delay-.23*enthusiasm;
           surge=smoothstep(0.,.32,lag)*(1.-smoothstep(1.09,1.95,lag));
         }
         float backing=abs(visitor-awayPlay);
         float section=fract(sin(dot(floor(instanceMatrix[3].xz/8.),vec2(5.7,13.1)))*123.);
-        float lag=.29*section+.14*fract(phase*.71);
-        float ordinary=smoothstep(lag,lag+.57,cheers)*smoothstep(.1,.78,fract(phase*.47))*(1.-.56*backing);
+        float lag=.21*section+.31*fract(phase*.71);
+        float ordinary=smoothstep(lag,lag+.57,cheers)*smoothstep(.21,.86,fract(phase*.47))*(1.-.56*backing);
         float energy=max(reach,max(surge,ordinary*(homerImpact.z>=0.?.34:1.)));
         float stand=smoothstep(lag,lag+.55,standing)*smoothstep(.05,.64,fract(phase*.314));
         if(rallyTime>=0.&&rallyTime<6.){
@@ -235,7 +246,9 @@ export function populate(root,fans,tint,hue,id='SLB'){
           stand=max(stand,waveFront);
         }
         if(chant>0.){
-          float call=sin(chant*6.25-1.1-instanceMatrix[3].x*.087)*.5+.5;
+          float call=sin(chant*6.25-1.1+enthusiasm*1.62-instanceMatrix[3].x*.087)*.5+.5;
+          float response=sin(chant*3.14+enthusiasm*1.14+sign(instanceMatrix[3].x)*1.57)*.5+.5;
+          stand=max(stand,response*smoothstep(.12,.68,enthusiasm)*smoothstep(.0,.32,chant)*(1.-smoothstep(5.7,6.3,chant)));
           energy=max(energy,stand*(.26+.74*call));
         }
         if(part.y>1.5&&part.y<2.5&&headwear.a<.5)transformed=vec3(0.,.951,.036);
@@ -272,7 +285,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
           if(part.y==28.){
             // The short edge stays in the raised hand. Let the loose
             // corner lag behind the wrist as this section rallies.
-            float show=step(.75,fract(phase*.359))*(1.-clapFan)*(1.-reach)*smoothstep(.19,.66,energy);
+            float show=step(.75-.59*playoffs,fract(phase*.359))*(1.-clapFan)*(1.-reach)*smoothstep(.19,.66,energy);
             float u=clamp((position.y-.4)*2.5,0.,1.);
             float spin=stadiumTime*7.4+phase-u*1.12;
             vec3 ribbon=vec3(cos(spin)*u*.31+position.x,sin(spin)*u*.34+.13*u,position.z+.064*sin(spin*2.)*u);
@@ -436,6 +449,7 @@ function spectator(close){
       form([.5,0,.28],[[.003,.07,.111,.359],[.049,.072,.116,.353],[.092,.056,.058,.313]],6,s*.116)
     }
   }else{
+    form([1,.92,.76],[[.4,.018,.003],[.797,.069,.005]],3,0,-1,28)
     form(shirt,[[.06,.188,.16],[.65,.237,.148],[.775,.112,.093]],5)
     form(face,[[.75,.073,.078,.036],[.964,.129,.127,.035]],5)
     form([.28,.094,.023],[[.36,.038,.032,.116],[.438,.071,.046,.124],[.48,.066,.051,.127]],4,.164,1,3)
@@ -466,6 +480,7 @@ function terrace(){
     }
     indices.push(n,n+1,n+2,n,n+2,n+3)
   }
+  panel(0,.4,0,.048,.4,[1,.92,.76],-1,28)
   panel(0,.05,0,.206,.71,[1,0,0])
   panel(0,.75,.044,.102,.225,[0,1,0])
   panel(0,.95,.06,.108,.073,[0,0,1],0,1)

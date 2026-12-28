@@ -1,9 +1,12 @@
+import {circuit,promenades,skywalk,wayPoint} from './concourse.js'
+import {canopyTravel} from './park-canopy.js'
+import {upgrades} from './park-season.js'
 import {heritage,rival} from './data/heritage.js'
 import {waterfront} from './riverfront.js'
 import {district} from './data/districts.js'
 import {design,classic,harbor,fence} from './data/parks.js'
 import {flagShot} from './colors.js'
-import {rotundaCenter} from './rotunda.js'
+import {rotundaCenter,lawnPoint} from './rotunda.js'
 import {Vector3} from 'three'
 import {teams} from './data/teams.js'
 import {crest,icon,wordmark} from './art.js'
@@ -13,11 +16,21 @@ import {times} from './park.js'
 import {foulTerritory} from './ground.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam','Rooftop','Cookout','Upper deck','Fans']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam','Rooftop','Cookout','Upper deck','Fans','Concourse','Expansion','The Lawn']
+const viewGroups=[
+  ['Ballpark',[0,1,5,7,12,10,26]],
+  ['Field level',[2,3,4,8]],
+  ['In the stands',[23,24,18,19,21,25]],
+  ['Landmarks',[11,6,27,9,17]],
+  ['Around town',[13,14,15,16,22]],
+  ['Explore freely',[20]]
+]
 const vector=a=>new Vector3(...a)
 export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
   const slide=Math.sin(t*.16)
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
+  if(angle===27)return frame(lawnPoint(slide*4.2,41+2*slide,74),lawnPoint(0,19.1,23),62,71)
+  if(angle===26)return frame([slide*7,31,2],[0,30,41],42,59)
   if(angle===15)return frame([-21+slide*2,3.2,82],[-38,2.75,70],43)
   if(angle===16)return frame([39.5+slide*1.7,2.69,95.9],[42,1.57,86.1],33,55)
   if(angle===21)return frame([-32.76+slide*.54,10.65,60.55],[-46,9.59,62],39,55)
@@ -49,9 +62,9 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
     return frame(P(-3.8+slide*.88,1.92,-2.34),P(-.36,1.26,1.55),33,52)
   }
   if(angle===3){
-    const {P,len}=pens.find(b=>b.side===1)
+    const {P,len,layout}=pens.find(b=>b.side===1)
     const x=-(len*1.5+10.42)/2
-    return frame(P(x+1.7+slide*.48,1.42,.41),P(x-.02,1.02,3.21),39,63)
+    return frame(P(x+1.7+slide*.48,1.42,.41),P(x-.02,1.02,layout.left.depth),39,63)
   }
   if(angle===11&&site?.style==='grounds')return frame([slide*3,22,-18],[0,21,-150],34,56)
   if(angle===11&&site){
@@ -62,7 +75,7 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
   }
   if(angle===10)return flagShot(screen,t,aspect)
   if(angle===9)return frame([34+slide*3,27,-cf+34],[48,26,-cf-14],38,46)
-  if(angle===6)return frame([-24+slide*2,28,-79],rotundaCenter,28,35)
+  if(angle===6)return frame(lawnPoint(slide*2,23,76),rotundaCenter,31,42)
   if(angle===7||angle===8){
     const [pos,focus,fov]=angle===7?arrival(.5-.5*Math.cos(t*.33)):stretch(t)
     return [pos,focus,Math.min(82,Math.max(fov,(angle===7?61:34)/aspect))]
@@ -82,7 +95,6 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
     <select aria-label="Choose ballpark" name="park"><optgroup label="Historic ballparks">${teams.map(classic).filter(Boolean).map(t=>`<option value="old-${t.index}">${t.state} · ${t.stadium}</option>`).join('')}</optgroup><optgroup label="Modern ballparks">${teams.map(t=>`<option value="${t.index}">${t.state} · ${t.stadium}</option>`).join('')}</optgroup></select>
     ${host?'<button type="button" data-tour="host"></button>':''}
     <button type="button" data-tour="classic" hidden>Historic</button>
-    <button type="button" data-tour="rally" hidden>Start the wave</button>
     <select name="light" aria-label="Lighting">${times.map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select>
     <details class="tour-options">
       <summary>Atmosphere</summary>
@@ -90,42 +102,80 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
         <label>Game moment<select name="moment">
           <option value="quiet">Between pitches</option><option value="stretch">Seventh inning stretch</option>
           <option value="tension">Two outs in the ninth</option><option value="homer">Home run celebration</option>
+          <option value="playoffs">Playoff crowd</option><option value="exit">Blowout departures</option>
+          <option value="rain">Rain delay · Field crew</option>
         </select></label>
         <label>Attendance<select name="crowd"><option value="1">Full house</option><option value=".75">75% full</option><option value=".45">45% full</option><option value=".15">Early arrivals</option></select></label>
+        <label>Weather<select name="weather"><option value="auto">Live weather</option><option value="clear">Clear skies</option><option value="storm">Thunderstorm</option></select></label>
+        <label>Franchise year<select name="year">${upgrades.map((s,i)=>'<option value="'+(i+1)+'">'+(i+1)+' · '+s+'</option>').join('')}</select></label>
         <label>Season<select name="season"><option value="summer">Summer</option><option value="spring">Spring</option><option value="autumn">Autumn</option></select></label>
+        <button type="button" data-tour="rally" hidden>Start the wave</button>
+        <button type="button" data-tour="chant" hidden>Lead chant</button>
       </div>
     </details>
   </div>
   <div class="tour-bottom">
+    <div class="walk-nav" hidden>
+      <label>Concourse <select name="station">${promenades.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')}</select></label>
+      <button data-tour="stroll">Auto walk</button>
+      <button data-tour="inward">Face field</button>
+      <button data-tour="outward">Face shops</button>
+      <small>WASD move · Drag to look · Shift sprint</small></div>
     <div class="tour-caption" aria-live="polite"></div>
-    <div class="tour-nav"><button type="button" data-tour="prev" aria-label="Previous park">${icon('prev')}</button>
-    <div>${angles.map((name,i)=>`<button type="button" data-tour="${i}">${name}</button>`).join('')}</div>
-    <button type="button" data-tour="next" aria-label="Next park">${icon('next')}</button></div>
+    <div class="tour-nav"><button type="button" data-tour="prev" aria-label="Previous park">${icon('prev')}<span>Previous park</span></button>
+    <div class="tour-camera">
+      <button type="button" data-tour="prior-view" aria-label="Previous view">${icon('prev')}</button>
+      <select name="angle" aria-label="Camera view"></select>
+      <button type="button" data-tour="next-view" aria-label="Next view">${icon('next')}</button>
+    </div>
+    <button type="button" data-tour="next" aria-label="Next park"><span>Next park</span>${icon('next')}</button></div>
   </div>`
   const select=root.querySelector('[name=park]'),light=root.querySelector('[name=light]')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.hasAttribute('data-quiet')
   const camera=new Vector3(0,3.3,4),pressed=new Set()
-  let yaw=0,pitch=.03,last=0,drag
+  let yaw=0,pitch=.03,last=0,drag,meters=0,offset=0,strolling=false
+  const station=root.querySelector('[name=station]')
+  const stroll=root.querySelector('[data-tour=stroll]')
+  const walking=()=>angle===25||angle===20
+  function setWalk(on){
+    strolling=on;stroll.textContent=on?'Stop walking':'Auto walk'
+    if(on){yaw=Math.PI/2;pitch=-.07}
+  }
+  station.onchange=()=>{meters=Number(station.value)*circuit/8;offset=0;setWalk(false);yaw=Math.PI-.53;pitch=0}
   const keyUp=e=>pressed.delete(e.key.toLowerCase()),clear=()=>{pressed.clear();drag=null}
   window.addEventListener('keyup',keyUp);window.addEventListener('blur',clear)
   const limit=(x,v)=>Math.min(v,Math.max(-v,x))
   root.onpointerdown=e=>{
-    if(angle!==20||e.target.closest('button,select,.tour-nav'))return
+    if(!walking()||e.target.closest('button,select,.tour-nav,.tour-options'))return
     root.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]
   }
   root.onpointermove=e=>{
-    if(angle!==20||!drag)return
+    if(!walking()||!drag)return
     yaw-=(e.clientX-drag[0])*.004
     pitch=limit(pitch+(e.clientY-drag[1])*.004,1.49)
     drag=[e.clientX,e.clientY]
   }
   root.onlostpointercapture=()=>{drag=null}
   view.tourShot=(t,aspect)=>{
-    if(angle!==20)return parkCamera(view.park.userData.tour,angle,reduced?0:t,aspect)
+    if(!walking()&&view.park.userData.preview?.moment==='rain'&&angle===0)
+      return [vector([14,33,13]),vector([0,0,-19]),Math.max(65,Math.min(86,75/aspect))]
+    if(angle===5&&canopyTravel(club)&&view.park.userData.preview?.weather==='storm')
+      return [vector([101,169,143]),vector([0,25,-51]),Math.max(59,Math.min(86,80/aspect))]
+    if(!walking())return parkCamera(view.park.userData.tour,angle,reduced?0:t,aspect)
     const now=performance.now(),dt=Math.min(.07,(now-last)/1000);last=now
     const axis=(a,b)=>Number(pressed.has(a))-Number(pressed.has(b))
     yaw+=dt*1.53*axis('arrowright','arrowleft')
     pitch=limit(pitch+dt*1.1*axis('arrowup','arrowdown'),1.49)
+    if(angle===25){
+      const speed=dt*(pressed.has('shift')?16:4.2),f=axis('w','s'),r=axis('d','a')
+      meters+=speed*(Math.sin(yaw)*f+Math.cos(yaw)*r)+(strolling?dt*4.4:0)
+      offset=limit(offset+speed*(-Math.cos(yaw)*f+Math.sin(yaw)*r),2.85)
+      const bearing=yaw-meters/(circuit/(2*Math.PI))
+      const pos=wayPoint(meters,offset)
+      const dir=new Vector3(Math.sin(bearing)*Math.cos(pitch),Math.sin(pitch),-Math.cos(bearing)*Math.cos(pitch))
+      if(document.activeElement!==station)station.value=String((Math.round(meters/circuit*8)%8+8)%8)
+      return [pos,pos.clone().addScaledVector(dir,8),70]
+    }
     const speed=dt*(pressed.has('shift')?40:13)
     const dir=new Vector3(Math.sin(yaw),0,-Math.cos(yaw))
     camera.addScaledVector(dir,speed*axis('w','s')).addScaledVector(new Vector3(-dir.z,0,dir.x),speed*axis('d','a'))
@@ -139,12 +189,19 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
     const value=name=>options.querySelector('[name='+name+']').value
     const moment=value('moment')
     const park=view.park.userData
-    park.preview={moment,season:value('season'),occupancy:+value('crowd'),reduced,
+    park.preview={moment,weather:value('weather'),year:Number(value('year')),walk:angle===25,season:value('season'),occupancy:+value('crowd'),reduced,
       celebration:{age:0,half:1,phase:'result',play:{homer:true}}}
+    const roof=canopyTravel(club)
+    options.querySelector('[value=rain]').disabled=!!roof
+    if(roof&&moment==='rain'){
+      options.querySelector('[name=moment]').value='quiet'
+      options.querySelector('[name=weather]').value='storm'
+      return atmosphere()
+    }
     if(moment==='quiet'&&angle!==12)return park.board()
     // These snapshots never enter the scoring engine or save data.
     const away=teams.find(team=>team.id===rival(club.id))
-    const homer=moment==='homer',late=moment==='tension'
+    const homer=moment==='homer',late=moment==='tension'||moment==='playoffs'
     const hitter=club.roster[late?3:homer?2:0]
     const boxes=late?[[1,0,0,1,0,0,0,2,0],[0,2,0,0,1,0,1,0,0]]:
       [[0,0,1,0,0,0,homer?1:0],[1,0,0,0,2,0,homer?2:0]]
@@ -152,25 +209,36 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
       heat:late?[{type:'Slider',mph:87,pitcherId:away.roster[9].id}]:[],runs:late?[4,4]:homer?[2,5]:[1,3],
       inning:late?9:7,half:1,outs:late?2:0,balls:late?3:0,strikes:late?2:0,
       phase:homer?'result':'ready',play:{homer},score:boxes.map((byInning,i)=>({byInning,pitches:i?84:late?123:91,hits:i?8:6,errors:0}))},
-      late?'TWO OUTS   •   FULL COUNT':homer?'HOME RUN':moment==='quiet'?'':'SEVENTH INNING STRETCH')
+      moment==='rain'?'RAIN DELAY':moment==='playoffs'?'POSTSEASON':moment==='exit'?'FINAL INNING':late?'TWO OUTS   •   FULL COUNT':homer?'HOME RUN':moment==='quiet'?'':'SEVENTH INNING STRETCH')
   }
-  options.onchange=atmosphere
+  options.onchange=e=>{
+    if(e.target.name==='moment'&&e.target.value==='rain')cut(0)
+    if(e.target.name==='weather'&&e.target.value==='storm'&&canopyTravel(club))cut(5)
+    atmosphere()
+  }
+  const angleMenu=root.querySelector('[name=angle]')
+  angleMenu.onchange=()=>{cut(+angleMenu.value);angleMenu.blur()}
+  function cycleView(step){
+    const views=Array.from(angleMenu.options,o=>+o.value)
+    cut(views[(views.indexOf(angle)+step+views.length)%views.length])
+  }
   function change(i){
     club=teams[(i+teams.length)%teams.length]
     const archive=root.querySelector('[data-tour="classic"]')
     archive.hidden=!classic(club)
     if(old&&classic(club))club=classic(club)
     archive.textContent=club.historic?'Modern':'Historic'
-    root.querySelector('[data-tour="19"]').hidden=!harbor(club)
-    if(angle===19&&!harbor(club))angle=0
-    root.querySelector('[data-tour="6"]').hidden=club.id!=='VA'
-    root.querySelector('[data-tour="9"]').hidden=club.id!=='VA'
-    if((angle===6||angle===9)&&club.id!=='VA')cut(1)
+    const available=i=>i===19?harbor(club):i===26?!club.historic:[6,9,27].includes(i)?club.id==='VA':true
+    angleMenu.innerHTML=viewGroups.map(([group,views])=>
+      `<optgroup label="${group}">${views.filter(available).map(i=>`<option value="${i}">${angles[i]}</option>`).join('')}</optgroup>`
+    ).join('')
+    if(!available(angle))angle=1
     if(host)root.querySelector('[data-tour="host"]').textContent='Host with '+club.id
     select.value=(club.historic?'old-':'')+club.index
     light.value=time
     view.setPark(club,time)
     view.park.userData.tourSeats=true
+    root.querySelector('[name=year]').disabled=!!club.historic
     atmosphere()
     root.querySelector('.tour-caption').innerHTML=`${crest(club)}
       <div><small>${club.city}, ${club.id} &nbsp; / &nbsp; ${angle===11?view.park.userData.tour.site.name:panorama(club).name}</small>
@@ -182,9 +250,23 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
   function cut(index){
     clear()
     const changeBoard=(angle===12)!==(index===12)
-    angle=index
+    angleMenu.value=String(index)
+    if(angleMenu.selectedIndex<0)angleMenu.value='1'
+    angle=+angleMenu.value
+    index=angle
     if(changeBoard)atmosphere()
-    root.classList.toggle('free-roam',angle===20)
+    root.classList.toggle('free-roam',walking())
+    root.querySelector('.walk-nav').hidden=angle!==25
+    if(angle===25){
+      skywalk(view.park,club)
+      yaw=1.8;pitch=-.07;meters=-8;offset=0;setWalk(false)
+    }
+    if(view.park.userData.walk)view.park.userData.walk.visible=angle===25
+    if(view.park.userData.preview)view.park.userData.preview.walk=angle===25
+    if(index===26&&options.querySelector('[name=year]').value==='1'){
+      options.querySelector('[name=year]').value='4'
+      atmosphere()
+    }
     root.classList.toggle('tour-legend',angle===17)
     const legend=heritage[club.id]
     root.querySelector('.tour-caption p').hidden=angle===17
@@ -194,15 +276,26 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
     const label=root.querySelector('.tour-caption small')
     if(label)label.textContent=club.city+', '+club.id+'   /   '+(index===20?'WASD move · Drag or arrows to look · Q/E altitude · Shift sprint':index===13?'Downtown':index===11?view.park.userData.tour.site.name:panorama(club).name)
     if(angle===17)label.textContent=club.nickname+' · Founding captain · '+legend.year
-    root.querySelector('[data-tour="rally"]').hidden=angle!==8||reduced
+    for(const id of ['rally','chant'])root.querySelector('[data-tour="'+id+'"]').hidden=![0,8,23,24,25].includes(angle)||reduced
     root.classList.toggle('tour-landmark',angle>=6)
-    for(const b of root.querySelectorAll('.tour-nav div button'))b.setAttribute('aria-pressed',+b.dataset.tour===angle)
+    root.classList.toggle('tour-site',angle===11)
   }
   function act(action){
     if(action==='classic'){old=!old;return change(club.index)}
-    if(action==='rally')return view.park.userData.rally()
+    if(action==='stroll')return setWalk(!strolling)
+    if(action==='inward'||action==='outward'){
+      setWalk(false)
+      if(action==='inward'){yaw=0;pitch=-.31;offset=-2.82}
+      else{meters=Math.round(meters/circuit*8)*circuit/8;yaw=Math.PI;pitch=.12;offset=-2.42}
+      return
+    }
+    if(action==='chant'||action==='rally'){
+      options.open=false
+      return view.park.userData[action]()
+    }
     if(action==='exit'||action==='host'&&host){
       window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyUp);window.removeEventListener('blur',clear)
+      if(view.park.userData.walk)view.park.userData.walk.visible=false
       view.tourShot=null;view.downtownTour=null
       view.park.userData.board()
       delete view.park.userData.preview
@@ -211,19 +304,17 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
       return action==='host'?host(club,time):onExit()
     }
     if(action==='prev'||action==='next')return change(club.index+(action==='prev'?-1:1))
-    if(angles[+action])cut(+action)
+    if(action==='prior-view'||action==='next-view')cycleView(action==='next-view'?1:-1)
   }
   function keydown(e){
     if(e.target.tagName==='SELECT'&&e.key!=='Escape')return
-    if(angle===20&&['w','a','s','d','q','e','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(e.key.toLowerCase())){
+    if(walking()&&['w','a','s','d','q','e','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(e.key.toLowerCase())){
       pressed.add(e.key.toLowerCase());e.preventDefault();return
     }
     if(e.key==='Escape'&&options.open){options.open=false;return}
     if(e.key==='Escape')act('exit')
     else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-      const actions=angles.map((_,i)=>i).filter(i=>!root.querySelector('[data-tour="'+i+'"]').hidden)
-      const next=actions.indexOf(angle)+(e.key==='ArrowRight'?1:-1)
-      cut(actions[(next+actions.length)%actions.length])
+      cycleView(e.key==='ArrowRight'?1:-1)
     }
   }
   root.onclick=e=>act(e.target.closest('button')?.dataset.tour)
@@ -233,5 +324,5 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null){
   }
   light.onchange=()=>{time=+light.value;change(club.index)}
   window.addEventListener('keydown',keydown)
-  change(club.index);cut(opening)
+  angle=opening;change(club.index)
 }

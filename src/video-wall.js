@@ -10,21 +10,44 @@ export function rearRail(team,i){
 }
 function mount(team,a,w,h){
   const sin=Math.sin(a),cos=Math.cos(a)
-  const point=(u,height,v=0)=>[(d-v)*sin+u*cos,height,-(d-v)*cos+u*sin]
-  const bays=[]
-  let d=0,top=0
+  // Bearing a keeps the center of the video face on its original sightline.
+  // The screen itself follows the chord of the occupied seating sections.
   const rails=Array.from({length:25},(_,i)=>rearRail(team,i))
   const across=([x,,z])=>x*cos+z*sin
+  const bays=[]
   for(let i=0;i<24;i++){
-    const ends=[rails[i],rails[i+1]]
-    if(Math.min(...ends.map(across))>w/2+4||Math.max(...ends.map(across))< -w/2-4)continue
-    bays.push(i)
-    for(const [x,y,z] of ends){
-      d=Math.max(d,x*sin-z*cos+1.32)
-      top=Math.max(top,y)
+    if(across(rails[i])<=w/2+4&&across(rails[i+1])>=-w/2-4)bays.push(i)
+  }
+  const span=rails.slice(bays[0],bays.at(-1)+2)
+  const [x,,z]=span[0],[X,,Z]=span.at(-1)
+  const yaw=Math.atan2(Z-z,X-x),s=Math.sin(yaw),c=Math.cos(yaw)
+  const depth=Math.max(...span.map(([x,,z])=>x*s-z*c))
+  const top=Math.max(...span.map(p=>p[1]))
+  const radius=(depth+.53)/Math.cos(a-yaw)
+  const point=(u,height,v=0)=>[radius*sin+(.9-v)*s+u*c,height,-radius*cos-(.9-v)*c+u*s]
+  return {a,yaw,w,h,d:radius+.9,y:top+1.27+h/2,point,bays}
+}
+
+// Fill the space between a planar sign and the segmented back rail, including
+// the two short returns. Clip each strip at the jambs, clear of the next bay.
+export function signApron(team,layout,{panel,beam}){
+  const {point,yaw=layout.a,bays,w}=layout
+  const [x,,z]=point(0,0)
+  const u=([X,,Z])=>(X-x)*Math.cos(yaw)+(Z-z)*Math.sin(yaw)
+  const width=w/2+(layout.yaw==null?0:.89)
+  for(const i of bays){
+    const a=rearRail(team,i),b=rearRail(team,i+1),l=u(a),r=u(b)
+    if(r<=-width||l>=width)continue
+    const edge=t=>a.map((v,k)=>v+(b[k]-v)*(t-l)/(r-l))
+    const L=Math.max(l,-width),R=Math.min(r,width)
+    const A=edge(L),B=edge(R),C=point(R,B[1],0),D=point(L,A[1],0)
+    panel('#485360',A,B,C,D)
+    for(const [t,p,q] of [[L,A,D],[R,B,C]]){
+      if(Math.abs(t)<width)continue
+      panel('#283946',p,q,[q[0],0,q[2]],[p[0],0,p[2]])
+      beam('#879096',p,q,.14)
     }
   }
-  return {a,w,h,d,y:top+1.27+h/2,point,bays}
 }
 export function boardLayout(team){
   const {angle,width}=design(team.id,team.historic)
@@ -62,7 +85,7 @@ export function seating(team){
 }
 
 export function videoWall(team,layout,plan,{box,beam,put,night}){
-  const {a,w,h,y,point}=layout
+  const {yaw:a,w,h,y,point}=layout
   const top=y+h/2,bottom=y-h/2,trim=team.secondary
   if(team.historic){
     for(const side of [-1,1]){

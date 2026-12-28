@@ -4,7 +4,6 @@ import {releaseFor,moundHeight} from './pitching.js'
 import {repertoire} from './strategy.js'
 import {rosterFor} from './rosters.js'
 import {arrange,positionAt} from './lineup.js'
-import {forecast} from './coverage.js'
 import {attendance} from './crowd.js'
 import {logo,icon} from './art.js'
 
@@ -56,11 +55,6 @@ export function attendanceLabel(opts,rivalry){
   return Math.round(100*attendance({opts,rivalry}))+'% projected occupancy'
 }
 
-export function previewOdds(clubs){
-  const {odds}=forecast(clubs)
-  return `<div class="preview-odds" style="--away:${clubs[0].primary};--home:${clubs[1].primary};--split:${odds[0]}%">
-    <small>Win projection</small><div><b>${clubs[0].id} ${odds[0]}%</b><b>${odds[1]}% ${clubs[1].id}</b></div><i></i></div>`
-}
 function releaseChart(pitcher){
   const [x,y]=releaseFor(pitcher.armSlot)
   const side=x*(pitcher.throws==='L'?-1:1),height=moundHeight+y
@@ -74,13 +68,13 @@ function releaseChart(pitcher){
     <div><small>From the plate</small><b>${high} · ${distance}</b></div></div>`
 }
 export function comparisonSheet(clubs,venue,conditions,close,time){
-  const metrics=[['Hitting',t=>Math.round((t.ratings[0]+t.ratings[1])/2)],['Starter arm',t=>t.ratings[2]],['Speed',t=>t.ratings[3]],['Defense',t=>t.ratings[4]]]
+  const metrics=[['Contact',t=>t.ratings[0]],['Power',t=>t.ratings[1]],['Starter arm',t=>t.ratings[2]],['Speed',t=>t.ratings[3]],['Defense',t=>t.ratings[4]]]
   const comparison=metrics.map(([label,value])=>{
     const [a,b]=clubs.map(value)
     return `<div><b>${a}</b><i style="--rate:${a}%;--fill:${clubs[0].secondary}"></i><strong>${label}</strong><i style="--rate:${b}%;--fill:${clubs[1].secondary}"></i><b>${b}</b></div>`
   }).join('')
   return `<div class="sheethead"><h2>Matchup report</h2>${close}</div>
-    ${previewOdds(clubs)}<div class="rating-pairs">${comparison}</div>
+    <div class="rating-pairs">${comparison}</div>
     <div class="scout-pair">${clubs.map((team,i)=>{
       const pitcher=team.roster[9]
       const slugger=team.roster.slice(0,9).reduce((a,b)=>a.power>=b.power?a:b)
@@ -94,7 +88,7 @@ export function comparisonSheet(clubs,venue,conditions,close,time){
         <button data-action="lineup-${i}">Edit lineup ${icon('next')}</button></section>`
     }).join('')}</div>
     <div class="park-summary">${parkMap(venue,time)}<div><h3>${venue.stadium}</h3><p>${conditions}</p>
-    <p>Outfield seating · <b>Lower</b> / <em>Upper</em><br>Fence markers in feet</p>
+    <p>LF ${venue.dims[0]}′ · CF ${venue.dims[1]}′ · RF ${venue.dims[2]}′</p><p>Outfield seating · <b>Lower</b> / <em>Upper</em><br>Fence markers in feet</p>
     <button data-action="tour-1">Preview ballpark ${icon('next')}</button></div></div>`
 }
 
@@ -109,13 +103,13 @@ export function choiceList(clubs,query,key){
 }
 
 export function menuPad(root,key){
-  const items=[...root.querySelectorAll('button:enabled,select:enabled')].filter(el=>el.getClientRects().length)
+  const items=[...root.querySelectorAll('button:enabled,select:enabled,summary')].filter(el=>el.getClientRects().length)
   const active=document.activeElement
   const index=items.indexOf(active)
   if(!items.length)return
   if(key===' '||key==='p'){
     if(index<0)return (root.querySelector('.start')||items[0]).focus()
-    if(active.tagName==='BUTTON')active.click()
+    if(active.tagName==='BUTTON'||active.tagName==='SUMMARY')active.click()
     return
   }
   const direction=['a','3','w','2'].includes(key)?-1:['d','1','s','4'].includes(key)?1:0

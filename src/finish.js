@@ -18,9 +18,9 @@ export function resultTime(g){
   if(!g.walkoff&&(g.canReview||g.reviewResult||g.pitch?.reviewed))return 4.5
   if(g.moundVisit)return 7.3
   if(hasFinish(g)){
-    if(g.play?.homer)return plateTime(g)+(g.walkoff?5.65:g.play.firstHomer?4.98:3.12)
-    if(g.play?.insideHomer)return g.walkoff?6.15:3.85
-    return 8.6
+    if(g.play?.homer)return plateTime(g)+(g.walkoff?8.46:g.play.firstHomer?4.98:3.12)
+    if(g.play?.insideHomer)return g.walkoff?8.8:3.85
+    return 12.4
   }
   return g.play?.homer?4.3:g.play?2.75:1.66
 }
@@ -60,4 +60,20 @@ export function celebrationStart(g){
   const pos=p?.finishPos??finishSpot(g)
   const [x,z]=bases[Math.floor(pos)], [u,v]=bases[Math.ceil(pos)]
   return [x+(u-x)*(pos%1),z+(v-z)*(pos%1)]
+}
+
+// Continue the stride beyond the force without changing the scoring position.
+// Integrate speed analytically so replay scrubbing and live play agree.
+export function runThroughFirst(run,clock){
+  if(!run?.throughFirst||!run.out||run.start!==0||run.slide)return null
+  const elapsed=Math.max(0,clock-run.outAt)
+  const speed=Math.max(.12,run.velocity||run.rate)*27.432
+  const toBag=(1-run.pos)*27.432
+  const brakeAt=(toBag+1.65)/speed
+  const coast=Math.min(1.65,Math.max(0,elapsed-brakeAt))
+  const distance=speed*(Math.min(elapsed,brakeAt)+coast*(1-coast/3.3))
+  const forward=(distance-toBag)/Math.SQRT2
+  const turn=smooth((distance-toBag-1.1)/7)
+  return {position:[bases[1][0]+forward+turn,bases[1][1]-forward+turn],
+    pace:speed*(1-coast/1.65),meters:(run.meters||0)+distance,brake:coast/1.65,turn}
 }

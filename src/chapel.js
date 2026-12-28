@@ -2,9 +2,11 @@ import {random} from './ground.js'
 
 // Front elevation reference: UVA Today, "Renovations Slated for University Chapel".
 // All distances are scaled to the right-field plaza.
+const yaw=-.25,c=Math.cos(yaw),s=Math.sin(yaw)
+export const chapelPoint=(cf,x,y,z)=>[46+c*x+s*z,y+3.06,-cf-32.4-s*x+c*z]
 export function chapel(cf,{box,beam,put,night}){
-  const yaw=-.25,c=Math.cos(yaw),s=Math.sin(yaw),rng=random(1889)
-  const P=(x,y,z)=>[46+c*x+s*z,y+3.5,-cf-30-s*x+c*z]
+  const rng=random(1889)
+  const P=(x,y,z)=>chapelPoint(cf,x,y,z)
   const B=(color,x,y,z,w,h,d,roll=0)=>box(color,...P(x,y,z),w,h,d,yaw,0,roll)
   const trim='#c8b595',wall='#79695c',iron='#262833',slate='#404856'
   const bar=(a,b,w=.16,col=trim)=>beam(col,P(...a),P(...b),w)
@@ -84,8 +86,8 @@ export function chapel(cf,{box,beam,put,night}){
   B(trim,0,37.1,11.8,.21,2.38,.27)
   B(trim,0,37.55,11.8,1.44,.24,.27)
   // A raised forecourt separates the entry from the last occupied row.
-  B('#776d62',3,4.32,16.7,25.6,8.64,4.4)
-  B(trim,3,8.7,16.7,25.8,.27,4.5)
+  B('#776d62',3,4.32,4.4,34,8.64,29)
+  B(trim,3,8.7,4.4,34.2,.27,29.2)
   for(let i=0;i<6;i++)B(i%2?'#b6a997':'#cdc2b2',0,9.92-i*.195,15.3+i*.47,5,.195,.52)
   for(const k of [-1,1]){
     B(iron,k*.84,10.98,15.34,1.62,2.02,.18)

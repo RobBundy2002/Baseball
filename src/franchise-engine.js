@@ -132,7 +132,7 @@ export function nextMatch(s){
   const table=standings(s)
   const records=[a,h].map(id=>table.find(row=>row.club===id))
   return {records,away:teamFor(s,a,true),home:teamFor(s,h,true),user:s.club===a?0:1,level:s.level,innings:s.innings,time:s.time,
-    franchise:true,championship:s.bracket.length===2,fixtureId,outOfTown:outOfTown(s)}
+    franchise:true,seasonYear:s.year,postseason:s.days.length===rounds,championship:s.bracket.length===2,fixtureId,outOfTown:outOfTown(s)}
 }
 
 

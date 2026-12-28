@@ -208,7 +208,7 @@ export async function loadUniform(buffer,type){
       bone.matrix.multiply(align.makeRotationFromQuaternion(q.invert()))
       bone.matrixWorldNeedsUpdate=true
     }
-    return (bindPose,blink,smile,focus)=>{
+    return (bindPose,blink,smile,focus,delivery=0)=>{
       if(type)player.material.userData.expression.set(blink,smile,focus)
       if(type)bindPose=0
       if(bindPose>=1){
@@ -223,7 +223,10 @@ export async function loadUniform(buffer,type){
       for(let j=0;j<4;j++){
         const b=bones[j]
         b.position.lerpVectors(pelvis.position,trunk.position,j/3)
-        b.quaternion.slerpQuaternions(pelvis.quaternion,trunk.quaternion,j/3)
+        // Carry the rotation through the lower ribs before the shoulders
+        // come around. Both end bones and arm transforms remain untouched.
+        const rib=j===1?.1:j===2?.085:0
+        b.quaternion.slerpQuaternions(pelvis.quaternion,trunk.quaternion,j/3+delivery*rib)
       }
       bones[4].position.copy(headBase).applyQuaternion(trunk.quaternion).add(trunk.position)
       if(type){

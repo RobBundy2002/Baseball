@@ -87,3 +87,12 @@ export function carom(wall,time,impact){
   const up=Math.min(2.65,(impact.down+9.81*impact.land)*.36)
   return {range,y:bounce>=0?skipHeight(bounce,up):fall}
 }
+
+// Coverage starts after reading contact. A catcher fielding the ball or
+// receiving a throw keeps the normal pursuit and receiving logic.
+export function coverPlate(age,dt){
+  return dt*2.62*smooth((age-.32)/.21)*(1-.7*smooth((age-.71)/.33))
+}
+export function batteryExit(age){
+  return {rise:smooth((age-.075)/.41),scale:smooth((age-.24)/.62),mound:smooth((age-.29)/.56)}
+}

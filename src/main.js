@@ -6,9 +6,9 @@ import '@fontsource/barlow-condensed/latin-800-italic.css'
 import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
 import './gameday.css'
-import {prepareHistory,recordHistory,rematch,careerLine,comparison} from './game-history.js'
-import {desk,deskCue,intermission,report,weekly} from './telecast.js'
-import {coachBreak,colorCall,contactGraphic,wire} from './coverage.js'
+import {prepareHistory,recordHistory,rematch,careerLine} from './game-history.js'
+import {desk,deskCue,report,weekly} from './telecast.js'
+import {coachBreak,colorCall,contactGraphic} from './coverage.js'
 import {studyControls,startStudy,newRecording,studioControls,trimRange,walkoffShot} from './replay-studio.js'
 import './coverage.css'
 import {analysisCall,micLine} from './telecast-data.js'
@@ -31,7 +31,7 @@ import {openClubGuide} from './club-guide.js'
 import {openKits,savedKits} from './kits.js'
 import './kits.css'
 import {stationFor,ident,telecast,openingGraphic,replayHeader} from './network.js'
-import {launchMenu,ticker} from './home.js'
+import {launchMenu} from './home.js'
 import {View} from './view.js'
 import {Game,atBase,names,clamp} from './game.js'
 import {times} from './park.js'
@@ -39,14 +39,12 @@ import {replayTools,reviewFrame,reviewAction} from './replay-tools.js'
 import {hasFinish,visibleRuns,finishHero,trot,resultTime} from './finish.js'
 import {crowdLevel} from './ball-contact.js'
 import {showcaseUI,rival,interview} from './showcase.js'
-import {coachSignal} from './plays.js'
 import {runnerToWatch} from './runner-camera.js'
 import {Replay} from './replay.js'
 import {openSettings} from './settings.js'
 import {transferRoster} from './roster-transfer.js'
-import {createWalkups,trackName} from './walkups.js'
+import {createWalkups} from './walkups.js'
 import {teamPreview,hostPark,comparisonSheet,choiceList,menuPad,attendanceLabel} from './matchup.js'
-import {repertoire} from './strategy.js'
 import {scoreRibbon,boxTables,switchPanels} from './score-desk.js'
 import {gameSummary,pitchingPreview,timeline,pitchPath} from './game-panels.js'
 import './matchup.css'
@@ -55,13 +53,14 @@ import {broadcastPanel,scouting,contactLabel,story,portrait} from './match-repor
 import {playerCall} from './pa.js'
 import {planFor,frameAt,ceremonyCard,flyoverAt} from './pregame-plan.js'
 import {chapters,introCard} from './pregame.js'
-import {createBooth,cue,starOfGame,opening,liveCall,situation} from './broadcast.js'
+import {createBooth,cue,starOfGame,opening,liveCall,closeThrow,situation} from './broadcast.js'
 import {lessons,feedLesson} from './lessons.js'
 import {command,padState,controlsMarkup,binding,keyName,remap,persist,preferences} from './controls.js'
 import './broadcast.css'
 import './network.css'
 import {lastMatch,rememberMatch,openFinder,readLibrary,pinButton,togglePin,filterClubs,rememberClubs,resultKeys,matchupCard,openPresets} from './menu-library.js'
 import './menu-upgrade.css'
+import './game-ui.css'
 import {openFranchise,completeFranchiseGame,canResumeFranchise} from './franchise.js'
 
 const $=q=>document.querySelector(q)
@@ -113,19 +112,21 @@ for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>{
   if(config.announcer){booth.unlock();fieldMic.unlock()}
   if(game&&!overlay&&game.phase==='ready'&&music.failed)music.play(game.hitter)
 },{capture:true})
-const clips=Object.fromEntries(['bat','mitt','crowd','cheer','swoosh','slide','organ-0','organ-1','organ-2'].map(k=>[k,new Audio(import.meta.env.BASE_URL+'sounds/'+k+'.wav')]))
+const clips=Object.fromEntries(['bat','mitt','crowd','cheer','rally','swoosh','slide','organ-0','organ-1','organ-2'].map(k=>[k,new Audio(import.meta.env.BASE_URL+'sounds/'+k+'.wav')]))
 clips.swoosh.volume=.46;clips.slide.volume=.58
 clips.crowd.loop=true;clips.crowd.volume=.36*(config.crowd??100)/100;clips.cheer.volume=.68
 function sound(key){
   if(muted)return
   const clip=clips[key]
   if(!clip)return
+  if(key==='rally')clip.volume=.77*(config.crowd??100)/100
   if(key.startsWith('organ-'))clip.volume=.42
   if(key==='cheer')clip.volume=(game?.play?.homer||game?.walkoff||game?.phase==='final'?.98:game?.active?.38:.6)*(config.crowd??100)/100
   if(key==='bat'||key==='mitt')clip.playbackRate=.96+Math.abs(Math.sin(game?.time||0))*.08
   if(key!=='crowd')clip.currentTime=0
   clip.play().catch(()=>{})
 }
+window.addEventListener('slb-chant',()=>sound('rally'))
 let network=ident()
 function tuneIn(){
   const station=stationFor(opts,config.station)
@@ -146,7 +147,6 @@ function updateOnlineIntro(age){
   const stage=age<3.91?0:age<7.54?1:2
   if(scene.stage!==stage){
     scene.stage=stage
-    $('.tv-desk').dataset.host=stage
     announce(deskCue(game,stage),true)
   }
 }
@@ -161,7 +161,6 @@ function stopCeremony(){anthem.pause();jets.pause()}
 let last=performance.now(),lastPaint=0,steps=0
 const keys=new Set()
 const slot=i=>i===0?'away':'home'
-const ratings=t=>'<div class="ratings">'+['Contact','Power','Arm','Speed','Field'].map((s,i)=>'<div><b>'+t.ratings[i]+'</b><span>'+s+'</span><em><u style="width:'+t.ratings[i]+'%"></u></em></div>').join('')+'</div>'
 const teamStyle=t=>'--club:'+t.primary+';--second:'+t.secondary
 function teamPanel(i){
   const team=opts[slot(i)],mine=opts.user===i
@@ -169,7 +168,7 @@ function teamPanel(i){
   const prefix=slot(i)
   return `<section class="club ${mine?'mine':''}" style="${teamStyle(team)}">
     <div class="clubtop"><span>${prefix}</span>
-      ${btn('user'+i,'Play as '+prefix,icon(mine?'user':'cpu')+(mine?'You':'CPU'),'owner')}</div>
+      ${btn('user'+i,'Play as '+prefix,icon(mine?'user':'cpu')+(mine?'You':'Play as '+prefix),'owner')}</div>
     <div class="mark" data-id="${team.id}">
       ${btn('prev'+i,'Previous '+prefix+' team',icon('prev'),'step')}
       ${btn('pick'+i,'Choose '+prefix+' team',logo(team),'markbutton')}
@@ -177,13 +176,11 @@ function teamPanel(i){
     </div>
     ${btn('pick'+i,'Choose '+prefix+' team, '+team.state+' '+team.nickname,
       '<span>'+team.state+'</span><strong style="--count:'+team.nickname.length+'">'+team.nickname+icon('down')+'</strong>','clubname')}
-    ${ratings(preview)}
     <button data-action="scout" class="starter" aria-label="Compare starters and lineups, ${pitcher.name}">
-      <small>${pitcher.throws}HP</small><span>${pitcher.name}</span><b>${repertoire(pitcher)[0].name} · ${repertoire(pitcher)[0].speed} mph</b>${icon('next')}</button>
+      <small>${pitcher.throws}HP</small><span>${pitcher.name}</span>${icon('next')}</button>
     <div class="club-actions">
       <button class="edit-card" data-action="lineup-${i}" aria-label="Edit ${prefix} lineup and starting pitcher">
         ${icon('user')}${lineupCards.has(team.id)?'1 · '+preview.roster[0].lastName+' ✓':'Edit lineup'}</button>
-      <button class="groundname" data-action="tour-${i}" aria-label="Tour ${team.stadium}">${icon('pin')}<small>Tour park ›</small></button>
     </div>
   </section>`
 }
@@ -253,27 +250,27 @@ function setup(){
   if(heritage!==opts.home.id)heritage=''
   const venue=heritage?classic(opts.home):opts.home
   ui.innerHTML=`<div class="menu${fromMenu?'':' arriving'}">
-  <header>${btn('home','Main menu',icon('prev')+' Main menu','menu-back')}<div class="toolbar">${btn('presets','Saved matchups',icon('replay')+'<span>My matchups</span>','help')}${btn('season','Franchise',icon('trophy')+'Franchise','season-link')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
+  <header>${btn('home','Main menu',icon('prev')+' Main menu','menu-back')}<div class="toolbar">${btn('presets','Saved matchups',icon('replay')+'<span>My matchups</span>','help')}${btn('kits','Choose uniforms','Uniforms','choose-uniforms')}${btn('settings','Settings and rosters',icon('settings')+'<span>Settings</span>','help')}${tools()}</div></header>
   <div class="stage">
-    <div class="selection-strip">${logo(opts[slot(opts.user)])} You · ${opts[slot(opts.user)].nickname} (${slot(opts.user)})<em>at</em>${venue.stadium}</div>
-    <div class="headline"><nav class="mode-picker" aria-label="Play modes"><span>Exhibition</span>${btn('multiplayer','Host or join a lobby','Play with a friend','friend-mode')}${btn('career','Batter career','Career')}${btn('derby','Home Run Derby','Derby')}${btn('training','Open practice and tutorial','Practice')}${btn('kits','Choose uniforms','Kits')}${btn('leaders','League leaders','Leaders')}${saves.length?btn('continue','Resume a saved game','Resume ('+saves.length+')'):''}</nav><h1>Team select</h1></div>
+    <div class="headline"><h1>Team select</h1></div>
     <div class="matchup">
       ${teamPanel(0)}
-      <div class="center"><strong>${isRivalry(opts)?'Rivals':'VS'}</strong>
+      <div class="center"><strong>VS</strong>
+        <button class="swap match-options" popovertarget="match-tools">Options ${icon('down')}</button>
+        <div id="match-tools" popover aria-label="Matchup options">
         ${btn('swap','Swap home and away',icon('swap')+'Swap sides','swap')}
         ${btn('random','Random matchup',icon('shuffle')+'Random','swap')}
         ${btn('rivals','Choose your rival','Rivalry','swap')}
-        ${btn('scout','Compare teams, pitchers and ballpark','Scout','swap scout-button')}</div>
+        ${btn('scout','Compare teams, pitchers and ballpark','Scout','swap scout-button')}</div></div>
       ${teamPanel(1)}
     </div>
     <div class="options">
-      ${setting('Play as','user',[[0,'Away'],[1,'Home']])}
       ${setting('Difficulty','level',levels.map((s,i)=>[i,s]))}
       ${setting('Innings','innings',[1,3,5,7,9].map(i=>[i,i]))}
       ${setting('First pitch','time',times.map((s,i)=>[i,s]))}
       ${btn('start','Play ball','Play ball'+icon('play'),'primary start')}
     </div>
-    <div class="venue"><button data-action="tour-1">${icon('pin')} <b>${venue.stadium}</b>${icon('next')}</button> ${classic(opts.home)?btn('classic','Change ballpark era',heritage?'Modern park':'Historic park','era-toggle'):''} <span>·</span> ${opts.home.city}, ${opts.home.state} <span>·</span> ${venue.dims.join(' / ')} ft</div>
+    <div class="venue"><button data-action="tour-1">${icon('pin')} <b>${venue.stadium}</b>${icon('next')}</button> ${classic(opts.home)?btn('classic','Change ballpark era',heritage?'Modern park':'Historic park','era-toggle'):''} <span>·</span> ${opts.home.city}, ${opts.home.state}</div>
   </div></div>`
   clearTimeout(parkTimer)
   $('.menu').scrollTop=scroll
@@ -471,7 +468,7 @@ function picker(i){
     count.textContent=choices.length+(choices.length===1?' club':' clubs')
     grid.innerHTML=choices.map(t=>`<div class="club-entry"><button class="choice ${t.id===current.id?'current':''}" style="${teamStyle(t)}" data-action="team${i}-${t.index}" ${t.id===other.id?'disabled':''}>
       ${logo(t)}<span><b>${t.state} ${t.nickname}</b><small>${t.city} · ${t.stadium}</small><small>${t.id===other.id?'Opponent':t.roster[9].throws+'HP · '+t.roster[9].name}</small></span>
-      ${key>=0?'<strong>'+t.ratings[key]+'</strong>':''}</button>${pinButton(t,library)}</div>`).join('')||
+      </button>${pinButton(t,library)}</div>`).join('')||
       '<p>'+(!$('#search').value&&group==='favorites'?'Star a club in All to keep it here.':!$('#search').value&&group==='recent'?'Start an exhibition to see recent clubs here.':'No matching clubs.')+'</p>'
     grid.scrollTop=0
   }
@@ -491,7 +488,7 @@ function picker(i){
 function quickFind(){
   openFinder(showOverlay,closeButton(),homeScreen.modes,(action,club)=>{
     hide()
-    if(!club)return ui.querySelector('.game-list [data-action="'+action+'"]').click()
+    if(!club)return homeScreen.launch(action)
     if(action==='park')return tourClub(club,mainMenu)
     if(action==='guide'){
       leaveHome()
@@ -668,7 +665,7 @@ function runPregame(){
      ${openingGraphic(eventTitle,network,game)}<div class="lineups">${lineup(game.teams[0])}<i>VS</i>${lineup(game.teams[1])}</div>
      <h3>${series(opts)||opts.home.stadium}</h3><span>${opts.home.city}, ${opts.home.state} · ${opts.innings} inning${opts.innings===1?'':'s'} · ${times[opts.time]}</span>
      <div class="progress" role="progressbar" aria-label="Pregame" aria-valuemin="0" aria-valuemax="100"><b></b></div>${btn('skip','Skip intro','Skip intro '+keycap('Space'),'skip')}
-     <div class="venue-intro">${logo(opts.home)}<div><small>${opts.home.city} · ${opts.home.state}</small><h2>${opts.home.stadium}</h2><strong>${opts.away.id} at ${opts.home.id} · ${opts.home.dims.join(' / ')} ft</strong></div></div>
+     <div class="venue-intro">${logo(opts.home)}<div><small>${opts.home.city} · ${opts.home.state}</small><h2>${opts.home.stadium}</h2><strong>${opts.away.id} at ${opts.home.id}</strong></div></div>
     </div>`
   view.setPark(opts.home,opts.time)
   openTime=performance.now()
@@ -720,14 +717,17 @@ function pause(){
         ${scoreRibbon(game)}
         <div class="break-park">${icon('pin')}${opts.home.stadium}</div>
         ${gameSummary(game,view.park.userData,times[opts.time])}${lineScore()}
-        <div class="plays"><h3>Recent at-bats</h3>${(game.atBats||[]).slice(0,5).map(e=>'<p>'+e.inning+' · '+e.name+'<b>'+e.what+(e.runs?' · '+e.runs+' R':'')+'</b></p>').join('')||'<p>No completed at-bats yet.</p>'}</div>
+        ${game.atBats?.length?`<div class="plays"><h3>Recent at-bats</h3>${game.atBats.slice(0,5).map(e=>'<p>'+e.inning+' · '+e.name+'<b>'+e.what+(e.runs?' · '+e.runs+' R':'')+'</b></p>').join('')}</div>`:''}
       </section>
       <nav class="break-controls" aria-label="Game controls">
         ${btn('close','Resume game',icon('play')+'Resume','primary')}
         ${game.canSub?btn('dugout','Substitutions',icon('swap')+'Substitutions'):''}${replayButton()}
-        ${btn('box','View box score',icon('ball')+'Box score')}${btn('big-board','View stadium scoreboard and scouting charts',icon('cpu')+'Scoreboard & charts')}
-        ${btn('options','Gameplay options',icon('settings')+'Game settings')}${btn('help','How to play',icon('controls')+'Controls')}
-        <label class="music-volume">Walk-up music <output>${Math.round(music.volume*100)}%</output><input type="range" min="0" max="100" value="${Math.round(music.volume*100)}"></label>
+        ${btn('box','View box score',icon('ball')+'Box score')}
+        ${btn('options','Gameplay options',icon('settings')+'Game settings')}
+        <details class="pause-more"><summary>More</summary>
+          ${btn('big-board','View stadium scoreboard and scouting charts',icon('cpu')+'Scoreboard & charts')}
+          <div class="pause-tools">${tools()}</div>
+        </details>
         ${!opts.practice?btn('save-game','Save and leave','Save & leave'):''}${btn('end','End game','End game')}
       </nav>
     </div>`)
@@ -749,7 +749,7 @@ function beginScene(type){
   ui.innerHTML=`<div class="pregame entrance" style="${teamStyle(club)}">
     <div class="venue-intro">${logo(club)}<div><small>${relief?'Pitching change':'State League champions'}</small>
     <h2>${relief?game.pitcher.name:club.state+' '+club.nickname}</h2>
-    <strong>${relief?'#'+game.pitcher.number+' · '+game.pitcher.throws+'HP · '+(game.pitcher.track?trackName(game.pitcher):'The Closer'):game.runs.join(' – ')}</strong></div></div>
+    <strong>${relief?'#'+game.pitcher.number+' · '+game.pitcher.throws+'HP':game.runs.join(' – ')}</strong></div></div>
     ${btn('skip','Skip entrance','Skip '+keycap('Space'),'skip')}</div>`
 }
 function beginDugout(data){
@@ -775,9 +775,6 @@ function beginInterview(){
   clips.crowd.volume=.14*(config.crowd??100)/100;sound('crowd')
   ui.innerHTML=`<div class="pregame field-interview" style="${teamStyle(club)}">
     <div class="field-tag">${network} On the field</div>
-    <div class="award-intro">${logo(club)}<div><small>★ &nbsp; Player of the game &nbsp; ★</small>
-      <strong>#${data.player.number} &nbsp; ${data.player.name}</strong>
-      <span>${data.summary}</span></div></div>
     ${btn('skip','Skip interview','Skip '+keycap('Space'),'skip')}
     <div class="field-strap">${logo(club)}<div><small>Player of the game · ${club.nickname}</small>
       <h2>${data.player.name}</h2><strong>${data.summary}</strong></div></div>
@@ -814,7 +811,7 @@ function endScene(){
   scene=null;keys.clear();last=performance.now();dirty=-1
   if(type==='interview'&&postgame){
     postgame=false
-    if(replay.highlights.length)return startReplay(true)
+    if(config.autoReplay&&replay.highlights.length)return startReplay(true)
   }
   refresh()
 }
@@ -879,10 +876,11 @@ function finish(){
   const who=game.runs[1]>game.runs[0]?1:0,team=game.teams[who]
   const star=starOfGame(game)
   ui.innerHTML=`<div class="pregame final${opts.championship?' finals':''}" style="${teamStyle(team)}"><div class="slb-final">${network} ${eventTitle}</div>${logo(team)}
-    <span>${opts.multiplayer&&net.spectating?'Spectator':who===opts.user?'Victory':'Defeat'} · Final / ${game.inning}</span><h1>${team.nickname} win!</h1>
+    <span>${opts.multiplayer&&net.spectating?'Spectator · ':''}Final / ${game.inning}</span><h1>${team.nickname} win!</h1>
     <div class="star"><small>★ Player of the game</small><strong>${star.player.name}</strong><span>${star.summary}</span></div>
-    ${lineScore()}${gameOver(game)}${seasonResult?'<strong>'+seasonResult+'</strong>':''}
-    <div class="actions">${opts.multiplayer?'':opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${btn('interview','Postgame interview','Interview')}${btn('box','Box score','Box score')}${btn('final-card','Download score card','Save score card')}${!opts.multiplayer&&!opts.practice&&game.runs[0]!==game.runs[1]?btn('victory-photo','View winning lineup photo','Team photo'):''}${!opts.franchise&&!opts.multiplayer&&!opts.practice?btn('final-swap','Swap host and visitor, keep your club','Swap sides')+btn('final-park','Pick a host club and stadium','Change park'):''}${btn('menu','Main menu','Main menu')}</div></div>`
+    ${lineScore()}${seasonResult?'<strong>'+seasonResult+'</strong>':''}
+    <div class="actions">${opts.multiplayer?gameOver(game,'primary'):opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}<button popovertarget="final-tools">More</button>${btn('menu','Main menu','Main menu')}</div>
+    <div id="final-tools" popover aria-label="More postgame options">${gameOver(game,'more')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${btn('box','Box score','Box score')}${btn('interview','Postgame interview','Interview')}${btn('final-card','Download score card','Save score card')}${!opts.multiplayer&&!opts.practice&&game.runs[0]!==game.runs[1]?btn('victory-photo','View winning lineup photo','Team photo'):''}${!opts.franchise&&!opts.multiplayer&&!opts.practice?btn('final-swap','Swap host and visitor, keep your club','Swap sides')+btn('final-park','Pick a host club and stadium','Change park'):''}</div></div>`
 }
 
 function dugout(){
@@ -1026,11 +1024,11 @@ function endReplay(){
 }
 const instruction=(k,txt)=>'<span>'+keycap(k)+' '+txt+'</span>'
 function profile(g){
-  if(g.cage||g.active||g.phase==='change'||hasFinish(g))return ''
+  if(g.cage||!['ready','result'].includes(g.phase)||hasFinish(g))return ''
   const person=g.hitting?g.hitter:g.pitcher
   const stat=g.stat(person)
   const row=g.hitting?
-    stat.h+' FOR '+stat.ab+' <em>·</em> '+person.contact+' CON <em>·</em> '+person.power+' PWR':
+    stat.h+' FOR '+stat.ab+' <em>·</em> '+(stat.rbi||0)+' RBI':
     g.score[1-g.half].stint+' P <em>·</em> '+Math.round(g.energy)+'% ENERGY · '+Math.round(g.confidence)+'% CONF'
   return `<div class="broadcast-card" style="${teamStyle(g.teams[g.opts.user])}"><div><small>${g.hitting?'AT BAT':person.throws+'HP'}</small> ${person.name} <i>#${person.number}</i></div><span>${row}</span></div>`
 }
@@ -1076,10 +1074,27 @@ function walkup(g){
     <span>${h.hometown}${story(g)&&!story(g).includes(h.hometown)?' · '+story(g):''}</span>
     ${careerLine(g)?'<small class="career-line">Career · '+careerLine(g)+'</small>':''}
     ${last.length?'<small class="at-bat-strip">Today · '+last.map(a=>a.what).join(' / ')+'</small>':''}
-    <em>${icon('sound')}${trackName(h)}</em></div></aside>`
+    </div></aside>`
+}
+// Keep ordinary calls in the scorebug. Leave the field clear for the next pitch.
+function highlight(g){
+  const p=g.play
+  return !!(g.walkoff||g.reviewResult||g.walkRun||p?.runs||p?.homer||p?.insideHomer||
+    p?.outs>1||p?.landmark||g.msg==='Hit by pitch'||g.msg==='Grand slam!')
+}
+const lastCall=new WeakMap()
+const roomForComment=(g,pure)=>g.time-(lastCall.get(g)??-Infinity)>(pure?22:13)
+function rememberCall(g,call){
+  lastCall.set(g,g.time)
+  replay.recentCalls=[...(replay.recentCalls||[]),...[call].flat()].slice(-8)
 }
 function hud(){
   const g=game,p=g.play
+  const pure=config.pureBroadcast&&!opts.tutorial
+  const hints=!!(config.hints||opts.tutorial),finishPlay=hasFinish(g)
+  const big=finishPlay||highlight(g)
+  const practice=(opts.practice||opts.tutorial)&&!pure
+  const velocity=config.showVelocity
   dirty=g.revision
   if(g.phase==='visit'){ui.innerHTML='<div class="hud"><div class="verdict"><strong>Mound visit</strong><span>'+g.pitcher.name+' · '+Math.round(g.energy)+'% energy · '+Math.round(g.confidence)+'% confidence</span>'+btn('action','Return','Back to game')+'</div></div>';return}
   if(g.phase==='showcase')return special.summary(g)
@@ -1098,20 +1113,23 @@ function hud(){
     if(g.phase==='ready'&&g.half===1&&!g.strikes&&!g.balls&&g.stat(g.hitter).h>=2)view.park.userData.rally()
     if(g.cage&&g.phase==='result'&&p?.homer)announce(cue(g),true)
     if(!opts.practice){
-      const color=config.presentation==='Full'?colorCall(g,replay.saved):null
-      const analyst=config.presentation==='Full'&&g.score[1-g.half].pitches%3===1?analysisCall(g):null
+      const urgent=big||g.phase==='change'||g.phase==='result'&&(g.outs===3||g.done&&(!p||p.hit||p.dash))
+      const space=roomForComment(g,pure)
+      const analysis=!pure&&config.presentation==='Full'&&(urgent||space)
+      const color=analysis||g.reviewResult?colorCall(g,replay.saved):null
+      const analyst=analysis&&space&&!urgent&&g.score[1-g.half].pitches%3===1?analysisCall(g):null
       if(g.phase==='change'&&!g.rainDelay&&g.half&&g.age<.22){
         if(g.inning===7)view.park.userData.rally()
         if(g.inning===7||g.inning===1||g.inning%3===0)sound('organ-'+(g.teams[1].index%3))
       }
-      if(g.phase!=='change'||config.presentation!=='Full'){
+      if(g.phase!=='change'&&(urgent||space&&!booth.active)){
         const lead=situation(g)??cue(g)
         const fresh=(id)=>!replay.recentCalls?.includes(id)
         const useColor=color&&fresh(color)&&(p||color.startsWith('spots-')||g.score[1-g.half].pitches%2===1)
         const primary=analyst&&fresh(analyst)?analyst:lead
         const call=g.reviewResult?color:useColor?[lead,color].flat().filter(c=>c!=null):primary
-        if(call!=null){
-          replay.recentCalls=[...(replay.recentCalls||[]),...[call].flat()].slice(-8)
+        if(call!=null&&(urgent||[call].flat().every(fresh))){
+          rememberCall(g,call)
           announce(call,!!g.reviewResult||g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
         }
       }
@@ -1125,7 +1143,7 @@ function hud(){
   const runs=visibleRuns(g)
   const previous=[...ui.querySelectorAll('.scoreline strong')].map(n=>Number(n.textContent))
   const score=g.teams.map((t,i)=>`<div class="scoreline${g.half===i?' batting':''}" style="${teamStyle(t)}">
-    ${logo(t)}<b>${t.id}</b><small>${opts.multiplayer&&net.spectating?(i?'HOME':'AWAY'):opts.user===i?'YOU':opts.multiplayer?'P2':'CPU'}</small><strong class="${runs[i]+(g.active&&i===g.half?p.runs:0)>previous[i]?'run-added':''}">${runs[i]+(g.active&&i===g.half?p.runs:0)}</strong></div>`).join('')
+    ${logo(t)}<b>${t.id}</b><strong class="${runs[i]+(g.active&&i===g.half?p.runs:0)>previous[i]?'run-added':''}">${runs[i]+(g.active&&i===g.half?p.runs:0)}</strong></div>`).join('')
   const bases=g.on.map(r=>'<i class="'+(r?'occupied':'')+'"></i>').join('')
   const counts=`<div class="counts">
     <div class="pitch-tally"><small>${g.zoneName} zone · Pitches</small> ${g.score[1-g.half].stint}</div>
@@ -1136,29 +1154,28 @@ function hud(){
   if(g.phase==='change'){
     if(g.rainDelay){
       center=`<div class="verdict"><strong>Rain delay</strong><span>Grounds crew on the infield · ${g.label} to follow</span>${btn('action','Resume','Resume '+keycap('Space'),'primary')}</div>`
-    }else if(config.presentation==='Full'){
-      const cut=intermission(g,btn('action','Continue','Continue '+keycap('Space'),'primary'),network)
-      center=cut.markup
-      if(cut.clip&&g.age<.2)announce(cut.clip,true)
-      else if(!cut.clip)announce(situation(g)??cue(g))
-    }else center=`<div class="change ${g.inning===7&&g.half===1?'seventh':''}" style="${teamStyle(g.offense)}"><div class="inning-sponsor">${network} ${g.half?(g.inning===7?'Seventh-inning stretch':g.offense.mascot+' · Inning break'):'Northline grounds crew'}</div>${logo(g.offense)}<span>${g.label} · ${g.offense.state} at bat</span><h2>${g.hitting?'Your turn to bat':'Take the mound'}</h2>
-      ${lineScore()}${btn('action','Continue','Continue '+keycap('Space'),'primary')}</div>${ticker({away:g.teams[0],home:g.teams[1]})}`
+    }else{
+      if(g.age<.2)announce(situation(g)??cue(g))
+      center=`<div class="inning-strip">${logo(g.offense)}<div><small>${g.inning===7&&g.half?'Seventh-inning stretch':g.label}</small><strong>${g.offense.nickname} at bat</strong></div>${btn('action','Continue','Continue')}</div>`
+    }
   }else if(g.phase==='result'){
     const ms=Math.round(Math.abs(g.feedback?.timing||0)*1000)
     const timing=ms>12?ms+' ms '+(g.feedback.timing>0?'early':'late'):g.feedback?.label
-    const extra=[p?.landmark?.name,timing,contactLabel(g.feedback),p&&!p.dash&&Math.round(p.launch)+'° launch',p?.homer&&p.rangeFeet+' ft projected'].filter(Boolean).join(' · ')
-    center='<div class="verdict"><strong>'+g.msg+'</strong><span>'+g.detail+'</span>'+(extra?'<small>'+extra+'</small>':'')+'</div>'
+    const extra=[p?.landmark?.name,timing,contactLabel(g.feedback)].filter(Boolean).join(' · ')
+    const detail=velocity?g.detail:g.detail?.replace(/\s*·\s*\d+ MPH(?! off the bat)/g,'')
+    if(big||practice)center='<div class="verdict"><strong>'+g.msg+'</strong>'+(detail?'<span>'+detail+'</span>':'')+(extra?'<small>'+extra+'</small>':'')+'</div>'
     action=g.outs>=3?'Side retired':g.done?'Next batter':'Next pitch';sub=keyLabel(' ')+' to skip'
     if(g.cage){action='Next pitch';sub=g.hitter.name}
-    if(hasFinish(g)){
+    if(finishPlay){
       const label=p?.firstHomer?'First career home run':p?.landmark?.name||g.escape||g.msg
-      action=g.walkoff?'Walk-off win':label
-      center='<div class="victory-call" style="'+teamStyle(g.offense)+'">'+logo(g.offense)+'<div><small>'+finishHero(g).name+' · '+label+'</small><strong>'+(g.walkoff?g.offense.nickname+' win':p.insideHomer?'Home run':p.rangeFeet+' FT · '+Math.round(p.speed*2.237)+' MPH')+'</strong></div></div>'
+      action=sub=''
+      const call=g.walkoff?g.offense.nickname+' win':p.insideHomer?'Inside-the-park home run':'Home run'
+      const note=p.firstHomer||p.landmark||g.walkoff&&!p.homer?' · '+label:''
+      center=`<div class="victory-call" style="${teamStyle(g.offense)}">${logo(g.offense)}<div><small>${finishHero(g).name}${note}</small><strong>${call}</strong></div></div>`
     }
-    control=(g.canReview&&canReplay()?btn('challenge-zone','Challenge ruling',(g.play?'Review first · ':'Challenge · ')+(g.reviews??2),'primary'):'')+replayButton()
+    control=(g.canReview&&canReplay()?btn('challenge-zone','Challenge ruling',(g.play?'Review first · ':'Challenge · ')+(g.reviews??2),'primary'):'')+(finishPlay?btn('action','Skip celebration','Skip','finish-skip'):replayButton())
   }else if(g.active&&g.cage){
     action=Math.round(p.speed*2.237)+' MPH'
-    sub=Math.round(p.launch)+'° launch'
   }else if(g.active&&p.dash){
     action=p.dash.pickoff?'Pickoff attempt':'Throw to '+atBase[p.dash.to]
     sub=p.dash.pickoff?'Runner off the bag':p.expedited?'Quick transfer':'Stolen base attempt'
@@ -1167,9 +1184,9 @@ function hud(){
   }else if(g.active){
     const receiver=p.throw?.base||p.queue
     if(g.hitting){
-      action=p.dropped?'Run on strike three':p.caught?'Tag up':p.throw?'Ball coming in':p.holder>=0?'Ball fielded':'Run the bases'
-      sub=p.focus<0?'All runners':p.runners[p.focus].player.name
-      sub+=' <b id="coach"></b>'
+      action=p.dropped?'Run on strike three':''
+      const focus=p.focus<0?(p.runners.length>1?'All runners':''):p.runners[p.focus].player.lastName
+      sub=focus+' <b id="coach"></b>'
       guide=instruction('W','Hold to round')+instruction('S','Hold next')+instruction('A','Return')+instruction('Q','Select')+instruction('F',g.overview?'Runner cam':'Overhead')
       const cards=p.runners.map((r,i)=>{
         if(r.out||r.scored)return ''
@@ -1180,14 +1197,14 @@ function hud(){
       }).join('')
       control=cards?'<div class="runner-list">'+cards+'</div>':''
     }else{
-      action=p.throw?(p.throw.carry?'Running to ':p.throw.relay?'Relay to ':'Throwing to ')+atBase[receiver]:g.needsReturn()?'Get it in':p.holder>=0?'Throw to a base':'Field the ball'
+      action=p.throw?(p.throw.carry?'Running to ':p.throw.relay?'Relay to ':'Throwing to ')+atBase[receiver]:g.needsReturn()?'Get it in':p.holder>=0?'Throw to a base':''
       sub=names[p.selected]+' · '+g.defender(p.selected).lastName+(p.queue?'  ·  Queued '+atBase[p.queue]:'')
       if(p.throw&&!p.throw.carry&&Number.isInteger(p.throw.from))sub=names[p.throw.from]+' → '+names[p.throw.receiver]+' · '+atBase[p.throw.base]
       else if(p.holder>=0)sub='Ball · '+names[p.holder]+' · '+g.defender(p.holder).lastName+(p.queue?' → '+atBase[p.queue]:'')
       if(p.dropped)action='Dropped third strike'
       if(p.callOff)sub+=' · '+g.defender(p.callOff.index).lastName+' · '+p.callOff.word
       else if(p.collision)sub+=' · Mine!'
-      if(!p.throw)sub+=' · C '+(p.route==='direct'?'Direct':p.route==='cutoff'?'Cutoff':'Auto relay')
+      if(!p.throw&&p.routeChangedAt!=null)sub+='<span class="route-status"> · '+(p.route==='direct'?'Direct':p.route==='cutoff'?'Cutoff':'Auto relay')+'</span>'
       if(p.throw?.bag||p.throw?.fumble)action=p.throw.bag?'Off the bag':'Dropped transfer'
       guide=instruction('J','Leap')+instruction('WASD','Move')+(opts.level===0?'<span>Auto chase</span>':instruction('Space','Chase'))+instruction('Q','Switch')+instruction('Shift','Dive')
       control='<div class="throws">'+atBase.slice(1).map((n,i)=>btn('key'+(i+1),'Throw to '+n,instruction(i+1,n),receiver===i+1?'chosen':'')).join('')+'</div>'
@@ -1195,45 +1212,71 @@ function hud(){
   }else if(g.hitting){
     const ready=g.phase==='ready'
     action=ready?opts.multiplayer?'Waiting for pitch':'Pitch incoming':g.swing?g.swing.bunt?'Bunt':'Swing':opts.level===0?'Swing on green':'Track the pitch'
-    sub='Pitching · '+pitcher.name
+    sub=ready?pitcher.name:''
     guide=instruction('Mouse / WASD','Aim')+instruction('Space','Swing')+instruction('X','Power')+instruction('B','Bunt')
     if(g.stealBase)guide+=instruction('E',g.steal?'Cancel steal':'Steal '+atBase[g.stealBase+1])
-    if(g.stealBase&&ready)sub='Lead '+Math.round(g.lead/.3048)+' ft · '+keyLabel('z')+' / '+keyLabel('c')+' adjust'
-    control=ready&&opts.multiplayer?'<strong>Live · '+roomCode+'</strong>':ready?'<div class="pitch-clock"><span>Automatic pitch</span><progress max="1"></progress></div>':btn('action','Swing','Swing','primary compact')
+    if(g.stealBase&&ready)sub='Lead '+Math.round(g.lead/.3048)+' ft'+(hints?' · '+keyLabel('z')+' / '+keyLabel('c')+' adjust':'')
+    control=ready&&opts.multiplayer?'<strong>Live · '+roomCode+'</strong>':ready?'':btn('action','Swing','Swing','swing-cue')
     if(g.swing&&!g.swing.bunt)guide=instruction('C','Check swing')
     if(ready&&g.on[0]&&g.on[1]&&!g.on[2])guide+=instruction('D','Double steal')
     if(g.steal)center='<div class="steal-sign">'+(g.doubleSteal?'Double steal':'Stealing '+atBase[g.steal+1])+'</div>'
   }else{
     const meter=g.phase==='meter',ready=g.phase==='ready'
     action=meter?'Hit the green':ready?'Aim your pitch':g.pitch.name
-    sub='At bat · '+hitter.name+' #'+hitter.number
+    sub=(ready&&!g.balls&&!g.strikes)||(!ready&&!hints)?'':hitter.name
     guide=meter?instruction('Space','Release'):ready?instruction('WASD','Aim')+instruction('Space','Meter')+instruction('F',g.shift):''
     if(ready&&g.stealBase)guide+=instruction('Q',g.deception?'Disguised':'Quick pick')+instruction('K','Pickoff')
     if(g.steal)center='<div class="steal-sign">Runner going · '+atBase[g.steal+1]+'</div>'
     if(meter)control='<div class="meter"><i></i><b></b></div>'
     else if(ready)control='<div class="pitchlist">'+g.arsenal.map((v,i)=>btn('key'+(i+1),v.name,instruction(i+1,v.name),g.pitchId===i?'chosen':'')).join('')+'</div>'
-    else control='<strong class="speed">'+g.pitch.mph+' MPH</strong>'
+    else if(velocity)control='<strong class="speed">'+g.pitch.mph+' MPH</strong>'
   }
   if(opts.multiplayer&&g.phase==='change')center=center.replace(/<button[^>]*data-action="action"[\s\S]*?<\/button>/,'')
   if(opts.multiplayer&&(net.spectating||opts.onlineDerby&&!g.hitting)){
     action='Watching · '+g.hitter.name;guide=control='';sub=g.offense.nickname
   }
-  ui.innerHTML=`<div class="hud${opts.championship?' finals':''}">
+  // Show the short, time-sensitive prompts even when the key guide is off.
+  if(!hints&&g.phase==='ready'&&g.stealBase&&guide){
+    guide=g.hitting?instruction('E',g.steal?'Cancel steal':'Steal '+atBase[g.stealBase+1]):instruction('K','Pickoff')
+  }
+  const showHints=hints||g.phase==='meter'||p?.dash&&g.active||g.phase==='ready'&&g.stealBase
+  const firstPitch=g.phase==='ready'&&!g.balls&&!g.strikes
+  const broadcast=!opts.practice&&config.presentation==='Full'&&g.phase==='ready'&&g.age<.5
+  const dugoutNote=broadcast&&(g.warmingArm||g.on[2]||['Pinch hitter','New pitcher'].includes(g.events[0]?.what))
+  // Walk-up also starts the player's audio. Always run it, even on a clean feed.
+  const introduction=walkup(g)
+  if(!hints&&!(opts.multiplayer&&(net.spectating||opts.onlineDerby&&!g.hitting))){
+    if(g.phase==='result'&&!finishPlay)action=sub=''
+    if(g.hitting&&!g.active&&g.phase==='delivery')action=sub=''
+    if(g.hitting&&g.phase==='ready'&&!g.cage&&!opts.multiplayer)action=''
+  }
+  if(pure&&!hints&&!g.active&&!opts.multiplayer&&(!g.stealBase||g.phase!=='ready'))action=sub=''
+  const lower=action||sub?`<div class="left">${sub?`<small>${sub}</small>`:''}${action?`<h2>${action}</h2>`:''}</div>`:''
+  ui.innerHTML=`<div class="hud${finishPlay?' is-finish':''}${g.active?' live-ball':''}${hints?' with-hints':''}${opts.championship?' finals':''}">
     ${overlayNet(g)}
     ${g.cage?'<div class="cage-board"><b>'+(opts.onlineDerby?g.teams[0].id+' '+runs[0]+' / '+g.teams[1].id+' '+runs[1]:g.opts.derby?.round?g.opts.derby.round+' · Beat '+g.opts.derby.target+' HR':g.opts.derby?'Home Run Derby':'Batting practice')+'</b><strong>'+g.drill.success+' HR</strong><span>'+(g.opts.derby?g.challenge.outs+' / '+(g.opts.onlineDerby&&g.inning>1?'1 OUT':'10 OUTS')+' · '+g.challenge.best+' FT BEST':g.drill.pitches+' PITCHES')+'</span></div>':'<div class="scoreboard"><div>'+score+'</div>'+counts+'</div>'}
-    ${profile(g)}${walkup(g)}${config.presentation==='Full'?comparison(g):''}
-    ${!opts.practice&&config.presentation==='Full'&&g.phase==='ready'&&g.age<.5&&(g.warmingArm||g.on[2]||['Pinch hitter','New pitcher'].includes(g.events[0]?.what))?report(g):''}
+    ${pure||g.phase==='result'&&!practice||firstPitch&&g.hitting&&!dugoutNote?'':profile(g)}
+    ${!pure&&firstPitch&&!dugoutNote?introduction:''}
+    ${!pure&&dugoutNote?report(g):''}
     ${g.cage?'':g.challenge?'<aside class="session-tag">'+(opts.pro?'Career · '+opts.pro.xp+' XP':'Derby · '+g.challenge.hr+' HR')+' · '+(g.challenge.n+1)+' / '+g.challenge.limit+'</aside>':opts.practice?'<aside class="session-tag">'+(opts.tutorial?(opts.lesson+1)+' / 4 · '+lessons[opts.lesson].name:opts.practice==='bat'?'Batting':'Pitching')+' <b>'+g.drill.success+' / '+g.drill.pitches+'</b>'+(!opts.tutorial?(g.hitting?' hits':' strikes'):'')+'</aside>':''}
-    ${opts.adaptive&&!opts.practice?'<span class="adaptive-level">Adaptive · '+levels[opts.level]+'</span>':''}
-    <div class="toolbar">${g.canSub?btn('dugout','Substitutions','Subs '+keycap('T'),'subs'):''}${tools()}${btn('pause','Pause game',icon('pause'))}${!opts.practice?'<div class="slb-live">'+network+'</div>':''}</div>
-    ${g.phase==='result'?contactGraphic(p):''}
-    ${!opts.practice&&config.presentation==='Full'&&g.phase==='ready'&&!g.balls&&!g.strikes?wire(g):''}
+    <div class="toolbar">
+      ${g.canSub?btn('dugout','Substitutions','Subs'+(hints?' '+keycap('T'):''),'subs'):''}
+      ${opts.multiplayer?tools():''}${btn('pause','Pause game',icon('pause'))}
+    </div>
+    ${g.phase==='result'&&(big||practice||!pure&&p?.hit)?contactGraphic(p):''}
     ${center}
-    ${action?`<div class="bottom"><div class="left"><small>${sub}</small><h2>${action}</h2></div><div class="guidebar">${guide}</div>${control}</div>`:''}
+    ${lower||control||guide&&showHints?`<div class="bottom">${lower}${guide&&showHints?`<div class="guidebar">${guide}</div>`:''}${control}</div>`:''}
   </div>`
   const lastPitch=g.heat?.at(-1)
   const bug=ui.querySelector('.scoreboard')
-  if(bug&&lastPitch&&lastPitch.pitcherId===pitcher.id&&g.phase!=='change'){
+  if(bug&&g.phase==='result'&&!big&&!practice&&g.msg&&(!pure||g.done||g.canReview)){
+    const ruling=document.createElement('div')
+    ruling.className='ruling'
+    ruling.setAttribute('role','status')
+    ruling.textContent=g.msg
+    bug.append(ruling)
+  }
+  if(velocity&&bug&&lastPitch&&lastPitch.pitcherId===pitcher.id&&(g.phase==='ready'||g.phase==='result'&&!finishPlay)){
     const strip=document.createElement('div')
     strip.className='last-pitch'
     strip.innerHTML='<small>Last pitch</small><span></span><b></b>'
@@ -1252,7 +1295,6 @@ function refresh(){
   if(dirty!==game.revision)hud()
   if(opts.clock&&$('#net-seconds'))$('#net-seconds').textContent=Math.max(0,Math.ceil(opts.clock-game.age))+'s'
   if(scene)return
-  if(!opts.multiplayer&&game.hitting&&game.phase==='ready')$('.pitch-clock progress').value=clamp(game.age/game.autoDelay)
   if(game.phase==='meter')$('.meter b').style.left=(game.meter*100)+'%'
   if(game.active&&!opts.practice){
     const p=game.play
@@ -1263,18 +1305,29 @@ function refresh(){
     const event=p.throw||p.pickup||p
     if(deliveryCalled!==event){
       deliveryCalled=event
-      announce(liveCall(game))
-      if(!muted&&config.announcer&&config.presentation==='Full'){
+      const keyPlay=closeThrow(p)||!p.throw&&(p.dropped||p.broken||p.homer||p.rangeFeet>360)
+      const space=roomForComment(game,config.pureBroadcast)
+      const call=liveCall(game)
+      if(call!=null&&(keyPlay||space&&!booth.active&&!p.throw&&!replay.recentCalls?.includes(call))){
+        rememberCall(game,call)
+        announce(call)
+      }
+      if(!muted&&config.announcer&&config.presentation==='Full'&&(keyPlay||space&&!p.throw)){
         const call=micLine(p)
         if(call!=null)fieldMic.call('diamondMic-'+call,true)
       }
     }
-    if(!p.throw&&p.holder<0&&p.air>3&&game.age>2.2&&game.age<p.air&&p.rangeFeet>365&&lastAtBat!==p){
+    if(!booth.active&&!p.throw&&p.holder<0&&p.air>3&&game.age>2.2&&game.age<p.air&&p.rangeFeet>365&&lastAtBat!==p){
       lastAtBat=p;announce(game.station==='Coastline'?'host-24':p.rangeFeet>425?'host-23':'calls-13')
     }
   }
   if(game.active&&game.age>=hs){
-    if($('#coach'))$('#coach').textContent=coachSignal(game,runnerToWatch(game))
+    const coach=$('#coach'),route=$('.route-status')
+    if(coach){
+      const runner=runnerToWatch(game)
+      coach.textContent=runner&&(runner.retouch||!game.play.ground&&!game.play.caught&&runner.start&&game.outs<2)?'Tag up':''
+    }
+    if(route)route.hidden=game.age-game.play.routeChangedAt>1.4
     document.querySelectorAll('.scoreboard .bases i').forEach((el,i)=>{
       const runner=game.play.runners.some(r=>!r.out&&!r.scored&&Math.floor(r.pos)===i+1)
       el.classList.toggle('occupied',runner)
@@ -1288,18 +1341,23 @@ function refresh(){
       }
     })
   }
-  if(hasFinish(game)&&game.play?.homer){
-    const n=visibleRuns(game)[game.half]
-    const board=document.querySelectorAll('.scoreline strong')[game.half]
-    if(board&&+board.textContent!==n)board.textContent=n
-    if(trot(game)<4){
+  if(hasFinish(game)){
+    const p=game.play
+    const scoring=p?.homer&&trot(game)>=4
+    if(p?.homer){
+      const n=visibleRuns(game)[game.half]
+      const board=ui.querySelectorAll('.scoreline strong')[game.half]
+      if(board&&+board.textContent!==n)board.textContent=n
       const label=$('.victory-call strong')
-      const text=game.walkoff?'Walk-off homer':game.play.rangeFeet+' FT · '+Math.round(game.play.speed*2.237)+' MPH'
-      if(label.textContent!==text)label.textContent=text
-    }else if(game.walkoff){
-      const label=$('.victory-call strong')
-      if(label.textContent!==game.offense.nickname+' win')label.textContent=game.offense.nickname+' win'
+      if(label&&game.walkoff){
+        const text=scoring?game.offense.nickname+' win':'Walk-off homer'
+        if(label.textContent!==text)label.textContent=text
+      }
     }
+    // Use the play clock so pausing never advances the TV graphics.
+    const hud=ui.querySelector('.is-finish')
+    hud?.classList.toggle('clear-stats',game.age>=2.35)
+    hud?.classList.toggle('clear-call',game.age>=3.2&&!(game.walkoff&&scoring&&trot(game)<4.57))
   }
   if(!game.active)hs=0
   if(opts.tutorial&&game.phase==='result'&&!tutorialPause&&game.age>.55)lessonPrompt(true)
@@ -1341,7 +1399,7 @@ function press(k){
 document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el)return
-  if(networkActions(el,lobbyConnect))return
+  if(networkActions(el,lobbyConnect)){el.closest(':popover-open')?.hidePopover();return}
   if(el.dataset.bind){
     if(listening)$('[data-bind="'+listening+'"] kbd').textContent=keyName(binding(config,listening))
     listening=el.dataset.bind
@@ -1374,8 +1432,10 @@ document.addEventListener('click',e=>{
   if(el.dataset.film&&replay.playing){el.blur();return reviewAction(replay,el.dataset.film,ui)}
   const a=el.dataset.action
   if(!a)return
+  el.closest('[popover]')?.hidePopover()
   el.blur()
-  if(a==='last-match'&&homeScreen){
+  if(a==='last-match'&&overlay==='presets'){
+    hide()
     const match=lastMatch()
     if(!match)return setup()
     Object.assign(exhibition,match.opts)
@@ -1395,7 +1455,6 @@ document.addEventListener('click',e=>{
   }
   if(a==='final-park'&&game?.phase==='final'){setup();return picker(1)}
   if(a==='find')return quickFind()
-  if(a==='spotlight')return tourClub(teams.find(t=>t.id===el.dataset.park),mainMenu)
   if(a==='presets')return openPresets(showOverlay,closeButton(),matchupCard(opts,!!heritage),times,levels,(match,historic)=>{
     hide()
     Object.assign(exhibition,match)
@@ -1425,11 +1484,6 @@ document.addEventListener('click',e=>{
   if(a==='classic'){heritage=heritage?'':opts.home.id;return setup()}
   if(a==='enter-home')return homeScreen.enter()
   if(a==='home'||a==='menu'){hide();return mainMenu()}
-  if(a==='featured'){
-    const [away,home]=homeScreen.feature
-    Object.assign(exhibition,{away,home})
-    return setup()
-  }
   if(a==='play-now')return setup()
   if(handleFeature(a))return
   if(a==='season')return clubhouse()
@@ -1439,7 +1493,10 @@ document.addEventListener('click',e=>{
   }
   const homeReturn=!!homeScreen,scroll=$('.menu')?.scrollTop||$('.league-home')?.scrollTop||0
   const back=()=>{
-    if(homeReturn)mainMenu()
+    if(homeReturn){
+      mainMenu()
+      homeScreen.restore(a)
+    }
     else setup()
     const parent=homeReturn?$('.league-home'):$('.menu')
     if(parent){
@@ -1589,11 +1646,6 @@ document.addEventListener('input',e=>{
     e.target.nextElementSibling.textContent=value+'%'
     return
   }
-  if(e.target.closest('.music-volume')){
-    music.volume=+e.target.value/100
-    if(game&&music.volume&&!music.active&&!muted)music.play(game.hitter)
-    $('.music-volume output').textContent=e.target.value+'%'
-  }
 })
 document.addEventListener('change',e=>{
   if(e.target.id==='restore-profile')return restoreAccount(e.target.files[0])
@@ -1630,6 +1682,7 @@ document.addEventListener('change',e=>{
 })
 const code=e=>command(config,e.key)
 window.addEventListener('keydown',e=>{
+  if(ui.querySelector(':popover-open'))return
   if(homeScreen&&!homeScreen.title&&!overlay&&(e.key==='/'||(e.key.toLowerCase()==='k'&&(e.ctrlKey||e.metaKey)))){
     e.preventDefault()
     if(!e.repeat)quickFind()
@@ -1640,12 +1693,8 @@ window.addEventListener('keydown',e=>{
       e.preventDefault();return beginExhibition()
     }
     if(homeScreen){
+      if(e.key==='Escape')return homeScreen.back()
       if(homeScreen.title&&e.key!=='Tab'&&!e.repeat){e.preventDefault();homeScreen.enter();return}
-      if(!homeScreen.title&&e.key.toLowerCase()==='p'){e.preventDefault();if(!e.repeat)homeScreen.pin();return}
-      if(!homeScreen.title&&['ArrowLeft','ArrowRight'].includes(e.key)){
-        e.preventDefault();if(!e.repeat)homeScreen.cycle(e.key==='ArrowLeft'?-1:1)
-        return
-      }
       if(!homeScreen.title&&['ArrowUp','ArrowDown','w','s'].includes(e.key)){
         e.preventDefault();homeScreen.move(['ArrowUp','w'].includes(e.key)?-1:1);return
       }
@@ -1665,6 +1714,9 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(overlay||e.metaKey||e.ctrlKey||e.altKey||['INPUT','SELECT','BUTTON'].includes(e.target.tagName))return
+  if(game&&!loading&&!replay.playing&&e.key.toLowerCase()==='c'&&e.shiftKey){
+    e.preventDefault();if(!e.repeat)view.park.userData.chant();return
+  }
   if(loading&&e.key.toLowerCase()==='n'){e.preventDefault();if(!e.repeat)nextScene();return}
   const k=code(e)
   if(!game){if(e.key==='Enter'&&!e.repeat&&$('.menu'))beginExhibition();return}
@@ -1684,9 +1736,21 @@ const pointer=e=>{
     if(e.type==='pointerdown'){sendRoom(pointerAim);pointerAim=null}
   }else game.aimAt(x,y)
 }
+let skipHide
+function revealSkip(){
+  const skip=ui.querySelector('.finish-skip')
+  if(!skip)return
+  skip.classList.add('revealed')
+  clearTimeout(skipHide)
+  skipHide=setTimeout(()=>skip.classList.remove('revealed'),1900)
+}
+window.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'&&game&&hasFinish(game))revealSkip()
+})
 canvas.addEventListener('pointermove',pointer)
 canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0||overlay||!game)return
+  if(hasFinish(game)){revealSkip();return}
   pointer(e);keys.add(' ');press(' ')
 })
 window.addEventListener('pointerup',()=>keys.delete(' '))
@@ -1695,11 +1759,15 @@ function pollController(){
   const next=padState(pad)
   for(const key of next){
     if(priorPad.has(key))continue
+    const panel=ui.querySelector(':popover-open')
+    if(panel){
+      if(key==='x')panel.hidePopover()
+      else menuPad(panel,key)
+      continue
+    }
     if(homeScreen&&!overlay){
-      if(key==='q'&&!homeScreen.title)ui.querySelector('[data-pin-mode]')?.click()
+      if(key==='x'&&!homeScreen.title)homeScreen.back()
       if(homeScreen.title){homeScreen.enter();break}
-      if(key==='a'||key==='3')homeScreen.cycle(-1)
-      if(key==='d'||key==='1')homeScreen.cycle(1)
       if(key==='w'||key==='2')homeScreen.move(-1)
       if(key==='s'||key==='4')homeScreen.move(1)
       if(key===' '||key==='p')homeScreen.select()
@@ -1711,6 +1779,7 @@ function pollController(){
       else if(overlay==='paused'&&key==='p')hide()
       else menuPad($('dialog'),key)
     }
+    else if(!overlay&&game?.phase==='final'&&$('.final'))menuPad($('.final'),key)
     else if(!overlay&&game)press(key)
 
   }
@@ -1729,7 +1798,10 @@ function frame(now){
   if(scene){
     const age=Math.max(.001,(now-scene.start)*.001)
     if(age>=scene.duration)return endScene()
-    if(scene.type==='online')return updateOnlineIntro(age)
+    if(scene.type==='online'){
+      updateOnlineIntro(age)
+      return view.openingShot(age,dt)
+    }
     if(scene.type==='interview')updateInterview(age)
     const value=scene.type==='interview'?{...scene,age}:age
     view.render(Object.assign(Object.create(game),{[scene.type]:value}),game.time+age,dt)
@@ -1739,7 +1811,9 @@ function frame(now){
   if(game&&!clips.crowd.paused){
     const pre=view.pregame
     const swell=pre?.side===1?(pre.part==='team'?.55:pre.featured?.64*Math.exp(-((pre.age-3.58)**2)/.42):0):0
-    const volume=pre?.part==='anthem'?.035:swell+crowdLevel(game,now/1000,music.active)*(booth.active?.55:1)
+    const between=!pre&&!booth.active&&!music.active&&(game.phase==='ready'||game.phase==='result'&&!game.play)
+    const bed=between?.058+.018*Math.sin(now*.0012):0
+    const volume=pre?.part==='anthem'?.035:swell+bed+crowdLevel(game,now/1000,music.active)*(booth.active?.55:1)
     const boost=pre?.part==='anthem'?1:opts.championship?1.42:isRivalry(opts)?1.23:1
     const delta=clamp(volume*boost)*(config.crowd??100)/100-clips.crowd.volume
     clips.crowd.volume+=delta*(1-Math.exp(-dt*(delta>0?4.5:1.3)))
@@ -1797,12 +1871,11 @@ function frame(now){
         const stage=elapsed< -6.29?0:elapsed< -2.66?1:2
         if(stage!==deskStage){
           deskStage=stage
-          $('.tv-desk').dataset.host=String(stage)
           announce(deskCue(game,stage),true)
         }
-        return
+        return view.openingShot(elapsed+10.2,dt)
       }
-      $('.tv-desk')?.remove()
+      $('.park-opening')?.remove()
       deskStage=-1
       booth.stop()
     }
@@ -1836,6 +1909,9 @@ function frame(now){
       const [at,sequence]=rundown.shift()
       if(elapsed-at<1.2)announce(sequence,true)
     }
+    if(cue.part==='firstPitch'&&prior?.part===cue.part&&prior.age<3.51&&cue.age>=3.51){
+      sound('mitt');sound('cheer')
+    }
     if(cue.side===1&&prior?.at===cue.at){
       const catches=cue.part==='throwdown'?[1.62,3.64]:[1.62,3.28]
       if(catches.some(at=>prior.age<at&&cue.age>=at&&cue.age-at<.23))sound('mitt')
@@ -1866,7 +1942,7 @@ function frame(now){
       replay.record(game)
       steps-=1/120
     }
-    if(config.presentation==='Full'&&!opts.practice&&game.phase==='result'&&game.age>1.12&&
+    if(config.autoReplay&&config.presentation==='Full'&&!opts.practice&&game.phase==='result'&&game.age>1.12&&
        !game.walkoff&&replay.saved?.spectacular&&!replay.saved.shown&&!game.moundVisit){
       const clip=replay.saved
       clip.shown=true;replay.angle='Director'
@@ -1898,7 +1974,7 @@ async function boot(){
       $('#lobby-status').textContent='Select Join lobby to accept this invite.'
     }else if(club){
       hide();clearTimeout(parkTimer);overlay='tour'
-      const angle=new Map([['downtown',13],['skyline',1],['landmark',11],['entrance',7],['shops',15],['tailgate',16],['suites',18],['rooftop',21],['cookout',22],['upper',23],['fans',24],['dugout',2],['bullpen',3]]).get(search.get('view'))
+      const angle=new Map([['downtown',13],['skyline',1],['landmark',11],['entrance',7],['shops',15],['tailgate',16],['suites',18],['rooftop',21],['cookout',22],['upper',23],['fans',24],['concourse',25],['renovation',26],['lawn',27],['dugout',2],['bullpen',3]]).get(search.get('view'))
       const light=['golden','day','night'].indexOf(search.get('light'))
       const aurora=club.id==='AK'&&angle!==13
       openTour(ui,view,club,light>=0?light:aurora?2:opts.time,mainMenu,angle??(aurora?1:club.id==='VA'?6:0))

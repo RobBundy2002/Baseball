@@ -25,7 +25,7 @@ export function nationalColors(root,screen,cylinder,put){
   put('globe','#e9b64d',x,y+2.12,z,.46,.46,.46)
   const geo=new T.PlaneGeometry(6.84,3.6,32,10).translate(3.42,0,0)
   const cloth=new T.Mesh(geo,new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.87,emissive:0x29252a,emissiveMap:map}))
-  root.add(cloth);cloth.position.set(x,y,z);cloth.rotation.y=-screen.a
+  root.add(cloth);cloth.position.set(x,y,z);cloth.rotation.y=-screen.yaw
   root.userData.colors=cloth
   const p=geo.attributes.position,uv=geo.attributes.uv
   return ({phase,strength})=>{

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {player,catcherRelease} from './player.js'
 import {trimBatch} from './athlete-gear.js'
-import {benchSpot,laneDepth,moundHeight} from './park-sidelines.js'
+import {benchSpot,moundHeight} from './park-sidelines.js'
 import {teams} from './data/teams.js'
 import {rival} from './data/heritage.js'
 import {rosterFor} from './rosters.js'
@@ -133,7 +133,7 @@ function plateMask(head){
 // The pitch, catch and return are presentation-only. Their clock never
 // advances the live count or the players' bullpen readiness.
 function warmLane(place,team,pen,ready,t,ball){
-  const {side,P,rot}=pen,d=laneDepth(0)
+  const {side,P,rot,layout}=pen,d=layout?.lanes[layout.active]??1.22
   const clock=(t+side*.91)%4.4
   const release=1.1,receive=1.62,back=1.75+.94*.55,arrive=3.28
   const pitcher=P(-9.15,moundHeight+.018,d),catcher=P(9.15,.07,d)
@@ -247,7 +247,7 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
       for(const [i,person] of seated.entries()){
         const s=i<2?-1:1
         const x=s*(len*1.5+10.42)/2+(i%2?.72:-.72)
-        lineup(club,side,person,P(x,.05,3.24),rot-s*.21,{crouch:1,rest:.86})
+        lineup(club,side,person,P(x,.05,(s<0?pen.layout?.left:pen.layout?.right)?.depth??3.24),rot-s*.21,{crouch:1,rest:.86})
       }
       if(ready)warmLane(place,club,pen,ready,time,ball)
     }

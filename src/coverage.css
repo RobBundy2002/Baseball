@@ -16,14 +16,7 @@
 .slb-impact span{padding:9px 14px;color:#b5d3ea;border-right:1px solid #93abc344}
 .slb-impact b{writing-mode:vertical-rl;padding:6px;font-size:9px;text-align:center}
 .slb-impact strong{display:block;color:#fff;font:italic 900 clamp(19px,2vw,30px) 'Barlow Condensed'}
-.award-intro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3vw;background:linear-gradient(115deg,#050e1e 20%,var(--club),#04142c);pointer-events:none;animation:award 3.7s both}
-.award-intro svg{width:18vw;height:18vw}
-.award-intro strong{display:block;font:italic 900 6vw/1 var(--display);text-transform:uppercase;margin:1vh 0}
-.award-intro small,.award-intro span{letter-spacing:.11em;text-transform:uppercase;font-weight:700;font-size:clamp(12px,1.6vw,26px);color:#ffdb89}
-.award-intro~.field-strap{animation:award-strap 3.75s both}
 .field-interview .skip{z-index:3}
-@keyframes award{0%{opacity:0}10%,81%{opacity:1}100%{opacity:0;visibility:hidden}}
-@keyframes award-strap{0%,86%{opacity:0}100%{opacity:1}}
 .cut-room{position:absolute;top:calc(4vh + 86px);left:3vw;z-index:4}
 .cut-room button,.cut-room input{border-radius:5px;border:1px solid #819fb888;font:700 14px Barlow;color:white;padding:8px 12px;background:#0b2139}
 .cut-room button:hover,.cut-room button[aria-expanded=true],.cut-room [data-action=export-cut]{background:var(--lime);color:#091827}

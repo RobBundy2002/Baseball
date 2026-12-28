@@ -59,7 +59,7 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     uniforms.drift.value.set(elapsed*.024,elapsed*.006)
     uniforms.cover.value=cloud
     if(uniforms.night)uniforms.night.value=time===2?1:time===0?dusk*dusk:0
-    key.shadow.intensity=1-.42*cloud-.26*dusk
+    key.shadow.intensity=.84-.34*cloud-.19*dusk
     uniforms.hi.value.copy(firstSky).lerp(twilight,dusk).lerp(clouds,cloud*.22)
     const after=Math.max(0,(dusk-.46)/.54)
     uniforms.lo.value.copy(firstHorizon).lerp(amber,Math.min(1,dusk*2.4)).lerp(afterglow,after)
@@ -69,9 +69,9 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
       key.color.copy(startKey).lerp(warm,dusk).lerp(moon,after)
       key.position.y+=after*46
     }
-    key.intensity=time===2?1.44:2.05*(1-cloud*.48-dusk*.22)
-    fill.intensity=(time===2?1.04:1.95)*(1-dusk*.2)
-    rim.intensity=time===2?1.39:1.3-cloud*.42+dusk*.48
+    key.intensity=time===2?1.31:1.82*(1-cloud*.48-dusk*.22)
+    fill.intensity=(time===2?1.19:2.06)*(1-dusk*.2)
+    rim.intensity=time===2?1.13:1.07-cloud*.31+dusk*.37
     if(time===0)rim.color.set(0xffb267).lerp(moon,after)
     fog.density=(time===2?.0037:.00335)+cloud*.0009
     fog.color.copy(haze).lerp(clouds,time===2?cloud*.05:cloud*.39).lerp(twilight,dusk*.49)
@@ -166,17 +166,26 @@ export function celebration(root,team,cf){
   for(const [key,data,n] of [['position',sparks,3],['color',rgb,3],['cue',delay,2]])shells.setAttribute(key,new T.Float32BufferAttribute(data,n))
   const age={value:0}
   const burst=new T.Points(shells,new T.ShaderMaterial({
-    uniforms:{age,cf:{value:cf},home:{value:0}},transparent:true,depthWrite:false,vertexColors:true,blending:T.AdditiveBlending,
-    vertexShader:`uniform float age,cf,home;attribute vec2 cue;varying vec4 light;
+    uniforms:{pattern:{value:team.index%5},tempo:{value:.42+(team.index%4)*.044},age,cf:{value:cf},home:{value:0}},transparent:true,depthWrite:false,vertexColors:true,blending:T.AdditiveBlending,
+    vertexShader:`uniform float age,cf,home,pattern,tempo;attribute vec2 cue;varying vec4 light;
     void main(){
-      float t=age-.44-.54*cue.x-cue.y;
+      float t=age-.44-tempo*cue.x-cue.y;
       vec3 center=vec3((mod(cue.x,2.)*2.-1.)*(45.-floor(cue.x*.5)*12.),32.+mod(cue.x,3.)*5.,-cf-8.);
       if(cue.x>5.5){
         if(home<.5){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;light=vec4(0.);return;}
         t=age-1.-cue.y;
         center=vec3(0.,49.,-cf-8.);
       }
-      vec3 p=center+position*(1.-exp(-1.6*max(t,0.)));
+      vec3 spark=position;
+      if(cue.x<5.5){
+        float a=atan(spark.y,spark.x);
+        vec2 ring=vec2(cos(a),sin(a));
+        if(pattern==1.)spark.xy=ring*15.;
+        if(pattern==2.)spark.xy=ring*(11.+5.*cos(5.*a+cue.x));
+        if(pattern==3.)spark.xy=vec2(spark.x*1.35,abs(spark.y)*.85);
+        if(pattern==4.)spark.xy=ring*(9.+mod(cue.x,3.)*4.);
+      }
+      vec3 p=center+spark*(1.-exp(-1.6*max(t,0.)));
       p.y+=t<0.?t*46.:-4.9*t*t;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       float a=(1.-smoothstep(.55,1.55,t))*(1.-cue.y*7.);
@@ -190,7 +199,7 @@ export function celebration(root,team,cf){
   return g=>{
     age.value=g?.ceremony||g?.age||0
     burst.material.uniforms.home.value=g?.ceremony||g?.half===1?1:0
-    burst.visible=age.value<4.9&&!!(g?.ceremony||g?.phase==='result'&&(g.play?.homer||g.play?.insideHomer))
+    burst.visible=age.value<4.9&&!!(g?.ceremony||g?.phase==='result'&&g.half===1&&(g.play?.homer||g.play?.insideHomer))
     showpiece.visible=!!g?.ceremony||!!((g?.play?.homer||g?.walkoff)&&g.phase==='result'&&g.half===1)
     if(showpiece.visible)material.uniforms.age.value=g.age
   }
