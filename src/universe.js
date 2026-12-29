@@ -2,10 +2,10 @@ import {clubhouse,hireManager,candidates,styles,morale,bestGames,seasonBest} fro
 import {scoutVisit,recruit} from './universe-engine.js'
 import {beginFantasy,draftScreen,fantasyPick} from './universe-draft.js'
 import {weekendPanel,weekendGame} from './all-star-weekend.js'
-import {headshot} from './portrait.js'
+import {headshot,clearPortraitCache} from './portrait.js'
 import './universe.css'
 import {logo,icon} from './art.js'
-import {teams} from './data/teams.js'
+import {teams,refreshLocalRoster} from './data/teams.js'
 import {heritage} from './data/heritage.js'
 import {innings} from './franchise-stats.js'
 import {careerHitLocations} from './universe-archive.js'
@@ -20,7 +20,7 @@ const modes=['Today','My players','Standings','Schedule','Leaders','Cities','Far
 const escape=v=>String(v).replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';')
 const button=(key,label,cls='')=>`<button type="button" data-u="${key}" class="${cls}">${label}</button>`
 const select=(name,values,selected)=>`<select data-filter="${name}" aria-label="${name}">${values.map(([v,title])=>`<option value="${v}" ${v==selected?'selected':''}>${escape(title)}</option>`).join('')}</select>`
-const table=(cols,rows)=>`<div class="u-scroll" tabindex="0"><table><thead><tr>${cols.split('|').map(k=>'<th scope="col">'+k+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
+const table=(cols,rows,kind='')=>`<div class="u-scroll ${kind}" tabindex="0"><table><thead><tr>${cols.split('|').map(k=>'<th scope="col">'+k+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
 const panel=(title,content,extra='')=>`<section class="u-panel"><header><h3>${title}</h3>${extra}</header>${content}</section>`
 const club=(i,label)=>button('city '+i,logo(teams[i])+(label||teams[i].state),'u-link')
 const num=n=>n==null?'–':n.toFixed(3).replace(/^0/,'')
@@ -232,9 +232,9 @@ export async function universe(ui,{exit,tour,play}){
         const tools=(p.pos===9?['arm','field','speed']:['contact','power','speed','field','arm']).sort((a,b)=>p[b]-p[a])
         const gap=value(above)-value(p)
         return [player(id),role(p),p.age,value(p),report.low+'–'+report.high,tools[0],tools.at(-1),gap<=0?'Ready for promotion':gap<=4?'Close':gap+' OVR behind',lineText(stats(s,id,'farm')),s.locked&&above.custom?'Protected starter':
-          button('swap '+id+' '+above.uid,'Swap with '+escape(above.name))]
+          button('manage '+id,'Choose call-up assignment')]
       })))+
-      `<div class="u-columns">${panel('Top prospects',table('Name|Org|Pos|POT',leaders.map(p=>[player(p.uid),teams[p.club].id,role(p),p.potential])))}
+      `<div class="u-columns"><div class="u-prospects">${panel('Top prospects',table('Name|Org|Pos|POT',leaders.map(p=>[player(p.uid),teams[p.club].id,role(p),p.potential])))}</div>
       ${level<3?panel('Latest finals',table('Away|Home|Runs',opposition.map(g=>[affiliate(g[0],level).city,affiliate(g[1],level).city,g[level+1].join(' – ')]))):panel('Academy',feed(s.news.filter(n=>n.kind==='Farm report').slice(0,3)))}</div>`+
       (level<3?panel('Affiliate standings',board(range(50),level)):'')
   }
@@ -301,7 +301,8 @@ export async function universe(ui,{exit,tour,play}){
       const id=team[k],p=person(id),l=stats(s,id)
       const status=p.injury?p.injury+' games out':pitch?(id===next[9].uid?'Next start':'Resting'):role(p)
       const move=select('Order '+i,order.map((slot,j)=>[j,(pitch?'SP ':'')+(j+1)]),i)
-      return [move,player(id),status,value(p),...pitch?[l.gs||0,innings(l.outs),l.era?.toFixed(2)??'–',l.so]:[p.contact,p.power,p.speed,num(l.avg),l.hr],
+      const nudge=pitch?'':'<span class="u-order-controls"><button type="button" data-u="orderUp '+i+'" aria-label="Move batter up">↑</button><button type="button" data-u="orderDown '+i+'" aria-label="Move batter down">↓</button></span>'
+      return [nudge+move,player(id),status,value(p),...pitch?[l.gs||0,innings(l.outs),l.era?.toFixed(2)??'–',l.so]:[p.contact,p.power,p.speed,num(l.avg),l.hr],
         button('manage '+id,'Change')]
     })
     const reserves=team.filter(id=>isReserve(person(id).slot)&&(person(id).pos===9)===pitch)
@@ -312,13 +313,13 @@ export async function universe(ui,{exit,tour,play}){
     return panel(pitch?'Starting rotation':'Batting order',
       (pitch?'':select('Facing',[['batting','vs right-handed pitchers'],['left','vs left-handed pitchers']],hand))+
       '<p>'+(pitch?'Next start · '+player(next[9].uid)+' · The rotation advances every game.':'Move a player by selecting a new spot. Defensive positions stay in place.')+'</p>'+
-      table(pitch?'Slot|Pitcher|Status|OVR|GS|IP|ERA|K|Role':'Order|Batter|Pos|OVR|Contact|Power|Speed|AVG|HR|Role',rows),
+      table(pitch?'Slot|Pitcher|Status|OVR|GS|IP|ERA|K|Role':'Order|Batter|Pos|OVR|Contact|Power|Speed|AVG|HR|Role',rows,pitch?'u-rotation':'u-lineup'),
       button('resetCard','Restore default order'))+
       panel(pitch?'Bullpen':'Bench',table(pitch?'Player|Role|OVR|Age|Workload|Salary|Assignment':'Player|Role|OVR|Age|Potential|Salary|Assignment',reserves.map(id=>{
         const p=person(id)
         return [player(id),pitch?select('Pen '+p.slot,['Middle','Long relief','Setup','Closer'].map(k=>[k,k]),card.roles?.[p.slot]||'Middle'):role(p),value(p),p.age,pitch?(workload(s,id)>=35?'Rest recommended':workload(s,id)>15?'Used recently':'Fresh'):p.potential,money(p.salary),button('manage '+id,'Change')]
-      })))+(pitch?'<p>Simulation uses setup arms in the eighth, closers with a one to three run lead in the ninth and long relief when the starter tires early.</p>':
-        panel('Depth chart',table('Position|Starter|First backup|AAA',cover)))
+      }),pitch?'u-bullpen':'u-bench')+(pitch?'<p>Simulation uses setup arms in the eighth, closers with a one to three run lead in the ninth and long relief when the starter tires early.</p>':
+        panel('Depth chart',table('Position|Starter|First backup|AAA',cover))))
 
   }
   const option=id=>{
@@ -328,11 +329,11 @@ export async function universe(ui,{exit,tour,play}){
   function moves(s){
     const ids=s.clubs[clubId].flat()
     if(!ids.includes(moveId))moveId=ids[0]
-    const p=person(moveId),partners=ids.filter(id=>id!==moveId&&(person(id).pos===9)===(p.pos===9))
-    if(!partners.includes(moveTo))moveTo=partners.find(id=>person(id).level===0&&isReserve(person(id).slot))??partners[0]
+    const p=person(moveId),partners=ids.filter(id=>id!==moveId&&(p.level>0?person(id).level===0:person(id).level>0))
+    if(!partners.includes(moveTo))moveTo=partners.find(id=>person(id).level===0&&person(id).pos===p.pos)??partners.find(id=>person(id).level===0)??partners[0]
     const q=person(moveTo)
     const block=p.injury||q.injury?'Wait for injured players to recover.':s.locked&&p.level!==q.level&&(p.custom||q.custom)?'Turn off custom protection to move a custom player between levels.':''
-    return panel('Switch assignments','<div class="u-tools">'+select('Move player',ids.map(option),moveId)+select('Swap with',partners.map(option),moveTo)+'</div>'+
+    return panel(p.level>0?'Call up from '+levels[p.level]:'Send to farm system','<div class="u-tools">'+select('Move player',ids.map(option),moveId)+select(p.level>0?'Call up to active roster':'Send down to affiliate',partners.map(option),moveTo)+'</div>'+
       table('Player|From|To|Age|OVR|Potential|Contract',[[p,q],[q,p]].map(([x,y])=>[player(x.uid),assignment(x),assignment(y),x.age,value(x),x.potential,money(x.salary)+' · '+x.years+' yr']))+
       (block?'<p>'+block+'</p>':button('moveNow','Confirm move','u-primary')))+
       panel('Active roster',players(s.clubs[clubId][0]),button('tab 6','Farm system'))
@@ -609,6 +610,7 @@ export async function universe(ui,{exit,tour,play}){
         const hallRefresh=restoreHallVotes(s)
         updateRotation(s)
         const added=s.fantasy||s.fantasyLog?0:syncLocalStarters(s)
+        if(added)clearPortraitCache()
         if(added)notice=added+' new local players added. Prior stats stay with each roster slot.'
         const renamed=uniqueNames(s)
         if(added||migrate||renamed||hallRefresh)await saveSlot(n,s)
@@ -773,7 +775,10 @@ export async function universe(ui,{exit,tour,play}){
           busy=false;return render(true)
         }
         if(used.has(target))throw Error('This slot is already in use. Reopen it to load the saved league.')
+        await refreshLocalRoster()
+        clearPortraitCache()
         const world=createWorld()
+        syncLocalStarters(world)
         world.favorite=clubId
         if(cmd==='fantasy')beginFantasy(world,clubId)
         await saveSlot(target,world)
@@ -898,12 +903,18 @@ export async function universe(ui,{exit,tour,play}){
       return commit()
     }
     if(cmd==='office'){office=a;pending=false}
-    if(cmd==='manage'){office=2;moveId=a;moveTo=null}
+    if(cmd==='manage'){office=2;moveId=a;moveTo=null;tab='Front office'}
     if(cmd==='moveNow'){
       const moved=swap(s,moveId,moveTo,true)
-      notice=moved?'Assignments updated.':'Move unavailable. Check injuries and custom protection.'
+      notice=moved?'Assignments updated. The selected player takes the chosen roster role.':'Move unavailable. Check injuries and custom protection.'
       if(moved)office=person(moveId).pos===9?1:0
       return commit(true)
+    }
+    if(cmd==='orderUp'||cmd==='orderDown'){
+      const order=office===1?'pitching':hand
+      const to=cmd==='orderUp'?Math.max(0,a-1):Math.min(8,a+1)
+      if(editCard(s,clubId,order,a,to))return commit()
+      return
     }
     if(cmd==='resetCard'){
       const field=office===1?'pitching':hand

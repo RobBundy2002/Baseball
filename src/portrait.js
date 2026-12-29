@@ -20,12 +20,18 @@ export function createPortrait(){
   let actor,previous,frame
   function stop(){cancelAnimationFrame(frame)}
   return {
+    reset(){
+      stop()
+      if(actor)dispose(actor.root)
+      actor=null
+      previous=null
+    },
     draw(container,team,person,side,angle='Face'){
       stop()
       const size=container.closest('.is-studio')?880:400
       if(renderer.domElement.width!==size)renderer.setSize(size,size,false)
       const role={Bat:'bat',Pitch:'pitch',Run:'run'}[angle]||'glove'
-      const key=[team.id,team.primary,team.secondary,angle,team.kit,JSON.stringify(team.uniforms),person.name,appearanceKey(person)].join('|')
+      const key=[team.id,team.primary,team.secondary,angle,team.kit,JSON.stringify(team.uniforms),person.name,person.localId??person.id,appearanceKey(person)].join('|')
       if(key!==previous){
         // A failed rebuild must not leave a disposed actor under the
         // previous key when the user undoes an edit or switches views.
@@ -43,7 +49,7 @@ export function createPortrait(){
       const lift=(person.height-72)*.0254
       if(angle==='Headshot'){
         const h=actor.head.getWorldPosition(new T.Vector3())
-        camera.position.set(h.x+.18,h.y+.014,h.z+1.18)
+        camera.position.set(h.x+.38,h.y+.065,h.z+1.13)
         camera.lookAt(h.x,h.y-.05,h.z)
       }else if(angle==='Face'){
         camera.position.set(side?1.34:.41,1.57+lift,side?.47:1.23)
@@ -86,10 +92,11 @@ export function createPortrait(){
 // Include the name because a locally edited player can share a roster slot.
 let studio,stage
 const photos=new Map()
+export function clearPortraitCache(){photos.clear();studio?.reset()}
 export function headshot(team,person,home){
   if(typeof window==='undefined'||!window.WebGL2RenderingContext)return
   const kit=kitStyle(team.kit,home)
-  const key=JSON.stringify([team.id,team.primary,team.secondary,team.uniforms,kit,person.name,appearanceKey(person)])
+  const key=JSON.stringify([team.id,team.primary,team.secondary,team.uniforms,kit,person.name,person.localId??person.id,appearanceKey(person)])
   if(photos.has(key)){
     const image=photos.get(key)
     photos.delete(key)

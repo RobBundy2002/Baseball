@@ -82,7 +82,7 @@ export function attendance(g){
 export function populate(root,fans,tint,hue,id='SLB'){
   const playoffs={value:0},homeColor={value:new T.Color(hue)}
   const numbers={value:new T.Vector3(7,23,42)}
-  const occupied={value:1},standing={value:0},chant={value:0},rally={value:-1}
+  const occupied={value:1},standing={value:0},solemn={value:0},chant={value:0},rally={value:-1}
   const clock={value:0},cheers={value:0}
   const target={value:new T.Vector3()},contact={value:0}
   const visitors={value:new T.Color(hue)},awaySection={value:0},awayPlay={value:0}
@@ -135,6 +135,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     const lineup=g?.teams?.[1]?.roster
     if(lineup)numbers.value.set(lineup[0].number,lineup[3].number,lineup[9].number)
     standing.value+=(Number(standFor(g)&&(g.phase!=='change'||g.inning===7)||moment==='playoffs'||moment==='tension'||moment==='stretch'||moment==='homer'&&cycle<4.5)-standing.value)*(1-Math.exp(-dt*4.7))
+    solemn.value+=(Number(g?.pregame?.part==='anthem')-solemn.value)*(1-Math.exp(-dt*3.8))
     const chantAge=(t-(root.userData.chantAt??-10))*chantRate(g?.teams?.[1]?.index??0)
     chant.value=chantAge>=0&&chantAge<6.3?chantAge:moment==='stretch'||moment==='playoffs'?cycle:g?.phase==='change'&&g.half===1&&g.inning===7?g.age*(.86+(g.teams[1].index%5)*.12):0
     rally.value=moment==='stretch'?cycle:g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
@@ -207,7 +208,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     shader.uniforms.occupied=occupied
     shader.uniforms.stadiumTime=clock
     shader.uniforms.cheers=cheers
-    shader.uniforms.standing=standing;shader.uniforms.chant=chant
+    shader.uniforms.standing=standing;shader.uniforms.solemn=solemn;shader.uniforms.chant=chant
     shader.uniforms.hitPoint=target;shader.uniforms.rallyTime=rally
     shader.uniforms.contactStrength=contact
     shader.uniforms.homerImpact=impact
@@ -217,7 +218,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
       attribute vec3 skinTone;
       attribute vec4 headwear;
       attribute vec2 part;
-      uniform float occupied, stadiumTime, cheers, contactStrength, standing, chant, rallyTime;
+      uniform float occupied, stadiumTime, cheers, contactStrength, standing, solemn, chant, rallyTime;
       uniform vec3 hitPoint,homerImpact,favorites,visitors;
       uniform float awaySection,awayPlay,playoffs; uniform vec3 homeColor;
     `+shader.vertexShader
@@ -353,6 +354,10 @@ export function populate(root,fans,tint,hue,id='SLB'){
             destination/=vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz));
             wrist=mix(wrist,destination-vec3(0.,.454,.064),catchWeight);
             elbow=mix(elbow,(wrist+shoulder)*.5+vec3(.078,-.05,.046),catchWeight);
+          }
+          if(side>0.&&solemn>0.){
+            elbow=mix(elbow,vec3(.17,.647,.105),solemn);
+            wrist=mix(wrist,vec3(.065,.604,.235),solemn);
           }
           if(part.y==28.){
             // The short edge stays in the raised hand. Let the loose

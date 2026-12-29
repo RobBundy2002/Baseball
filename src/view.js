@@ -146,7 +146,7 @@ export class View {
     if(this.actorGame!==g.cameraId){for(const old of previous.values())dispose(old.root);previous.clear()}
     this.models=new Map()
     const add=(kind,person,team=g.defense,detail=true,fieldSlot=-1)=>{
-      const key=[kind,fieldSlot,detail,team.id,team.id===g.opts.home.id,appearanceKey(person)].join('|')
+      const key=[kind,fieldSlot,detail,team.id,team.id===g.opts.home.id,person.localId??person.id,appearanceKey(person)].join('|')
       const actor=previous.get(key)||player(team,team.id===g.opts.home.id,kind,person,detail,fieldSlot)
       previous.delete(key);this.models.set(key,actor)
       this.crew.add(actor.root)

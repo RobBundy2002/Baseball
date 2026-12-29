@@ -48,6 +48,7 @@ export function decodeLikeness(data){
 
 export async function loadLikenesses(clubs,slots){
   if(!import.meta.env?.DEV||!Object.keys(clubs).length)return
+  models.clear()
   // Keep personal models out of roster exports and production bundles. The
   // local endpoint verifies the current private roster entry before serving.
   await loadScans(clubs,slots)
@@ -119,8 +120,14 @@ async function loadScans(clubs,slots){
 }
 export function likenessFor(team,person){
   if(!models.size||!person.id||!person.name||person.staff)return
-  const entry=models.get(team.id+':'+String(person.id).split('-').at(-1))
-  return entry&&entry.name===person.name?entry.model:undefined
+  const stableId=person.localId||person.id
+  const entry=models.get(team.id+':'+String(stableId).split('-').at(-1))
+  if(entry?.name===person.name)return entry.model
+  // League saves can move a custom athlete to another club or retain a
+  // different numeric roster slot. A unique private name keeps the scan
+  // attached to the athlete instead of silently falling back to a generic rig.
+  const matches=[...models.values()].filter(model=>model.name===person.name)
+  return matches.length===1?matches[0].model:undefined
 }
 
 export function sculptedFace(head,data){
@@ -164,6 +171,7 @@ export function sculptedFace(head,data){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.77})
   const mesh=new T.Mesh(geo,material)
   mesh.name='Sculpted head'
+  mesh.scale.setScalar(data.scale??1)
   mesh.castShadow=true
   head.add(mesh)
   if(data.hoops){

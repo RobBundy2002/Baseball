@@ -159,20 +159,24 @@ export function makeRoster(seed,count=10){
 export const positionCodes = ['C','1B','2B','3B','SS','LF','CF','RF','DH','SP','BN','BN','BN','RP','RP','RP']
 const validLabel = value => typeof value==='string' && /^[\p{L}\p{M} .’'\-]{1,49}$/u.test(value)
 let localClubs = {}
-if (typeof window !== 'undefined' && import.meta.env.DEV && ['localhost','127.0.0.1'].includes(location.hostname)) {
+export async function refreshLocalRoster(){
+  if(typeof window==='undefined'||!import.meta.env.DEV||!['localhost','127.0.0.1'].includes(location.hostname))return false
   try {
     const response = await fetch(import.meta.env.BASE_URL+'local-roster.json', {
       headers: {'X-Local-Roster':'1'}, mode:'same-origin', cache:'no-store'
     })
-    if(response.ok) localClubs = await response.json() ?? {}
+    localClubs=response.ok?await response.json()??{}:{}
     if(Object.keys(localClubs).length){
       const {loadLikenesses}=await import('../local-likeness.js')
       await loadLikenesses(localClubs,positionCodes)
     }
+    return true
   } catch {
     console.warn('Local roster unavailable. Using the league roster.')
+    return false
   }
 }
+await refreshLocalRoster()
 
 export function isLocalStarter(team,index){
   if(index<0||index>=10)return false

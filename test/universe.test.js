@@ -59,6 +59,21 @@ test('left and right lineups keep defenders in position, bench covers injury and
   advanceDay(s)
   assert.equal(lineup(s,0).roster[9].uid,org[9])
 })
+
+test('farm call-up can take a different active position and lineup order edits persist',()=>{
+  const s=createWorld(922)
+  const prospect=s.clubs[0][1][2],starter=s.clubs[0][0][4]
+  assert.equal(s.people[prospect].pos,2)
+  assert.equal(s.people[starter].pos,4)
+  assert.ok(swap(s,prospect,starter,true))
+  assert.equal(s.people[prospect].level,0)
+  assert.equal(s.people[prospect].pos,4)
+  assert.equal(s.people[starter].level,1)
+  assert.equal(s.people[starter].pos,2)
+  const card=cardFor(s,0).batting.slice()
+  assert.ok(editCard(s,0,'batting',0,2))
+  assert.equal(cardFor(s,0).batting[2],card[0])
+})
 test('other game feeds match saved results and the annual ballot persists',()=>{
   const s=createWorld(251,2026),[a,b]=fixtures(s)[8],seed=s.seed
   const preview=leagueTicker(s,a)

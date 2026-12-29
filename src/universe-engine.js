@@ -701,7 +701,7 @@ export function swap(s,id,other,manual=false){
   if(!p||!q||id===other)return false
   if(p.club!==q.club)return trade(s,[id],[other])
   if([p,q].some(x=>s.clubs[x.club][x.level]?.[x.slot]!==x.uid||x.injury||
-    x.custom&&s.locked&&(!manual||p.level!==q.level))||pitcher(p)!==pitcher(q))return false
+    x.custom&&s.locked&&(!manual||p.level!==q.level)))return false
   const org=s.clubs[p.club]
   org[p.level][p.slot]=other;org[q.level][q.slot]=id
   for(const key of ['level','slot','pos']){

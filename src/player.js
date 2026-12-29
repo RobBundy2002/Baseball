@@ -10,7 +10,7 @@ import {catcherGear,shinShell} from './catcher-gear.js'
 import {createMitt} from './field-mitt.js'
 import {headwear,crestPatch} from './headwear.js'
 import {shinGuard,trimBatch} from './athlete-gear.js'
-import {likenessFor} from './local-likeness.js'
+import {likenessFor,sculptedFace} from './local-likeness.js'
 import {contactGrip,impactPhase} from './batting.js'
 import {kitColors,gearColors,kitStyle} from './kits.js'
 import {finishPhase,plant,batterySigns,batterRoutine,fieldThrow,returnHand} from './player-motion.js'
@@ -668,6 +668,12 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   const imported=outfit({body,pelvis,trunk,head,glove,bat,palms,role,links,keep,dress,
     kit:{seed,features:kit,socks,belt,kitStyle:kitStyle(team.kit,home),official:person.official,haircut,cloth,trim,ink,pants,skin,hair,facial,variant,armSleeve,mirrored,woman,frame,boxy,round,eyeWear:kit.eyeWear,
       wearMarks:wear.marks,shirt:typeof window==='undefined'||outfit.originalMarks?null:!league?scanMarks(team,mirrored):(person.official||reporter?canvasTex(32,32,c=>{c.fillStyle=cloth;c.fillRect(0,0,32,32)}):jerseyMap(team,person,home,cloth,trim,ink,true,!detail))}})
+  if(likeness){
+    // The private scan is authored in the control head group's local frame.
+    // The skinned head bone sits 12.6 cm lower at the neck pivot, so parenting
+    // the scan there drops the face into the collar.
+    sculptedFace(head,likeness)
+  }
   if(!league){
     // Private meshes use a neck-relative pivot. Follow the actual GLB bone.
     body.getObjectByName('Private performance mesh').skeleton.bones[4].add(hat)
