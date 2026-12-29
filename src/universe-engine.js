@@ -178,9 +178,23 @@ function bracket(s){
   log(s,stages[index]+' field set',pairs.length*2+' clubs remain. First to '+needed[index]+' wins advances.')
 }
 const rotation=[9,13,14]
-export const hallThreshold=300
+export const hallThreshold=600
 export const hallYears=5
 export const hallRequired=75
+export function hallPoints(player,line={}){
+  if(player.pos!==9){
+    const rate=rates({...newStatLine(),...line})
+    const pa=rate.pa||0
+    return Math.round((rate.ops==null?0:(rate.ops-.700)*pa*.85)+
+      (rate.avg==null?0:(rate.avg-.250)*(line.ab||0)*.55)+
+      (line.h||0)*.12+(line.hr||0)*.45+(line.rbi||0)*.10+
+      (line.r||0)*.08+(line.sb||0)*.08)
+  }
+  const innings=(line.outs||0)/3
+  const era=innings?(line.er||0)*9/innings:null
+  const runValue=era==null?0:(3.8-era)*.65*innings
+  return Math.round(innings*.1+(line.w||0)*2.5+(line.so||0)*.12+(line.sv||0)*1.1+runValue)
+}
 function hallAwards(s){
   const result=new Map()
   // The completed season is already archived when voting takes place.
@@ -368,8 +382,8 @@ export function milestones(s,id){
   return events.sort((a,b)=>a.year-b.year)
 }
 export function ballot(s){
-  return s.people.filter(p=>p.retired&&p.retired<s.year&&!s.hall.includes(p.uid)&&s.year-p.retired<=hallYears&&rating(s.career[p.uid]||{})>=hallThreshold)
-    .map(p=>({p,points:rating(s.career[p.uid]),vote:!!s.hallVotes?.[p.uid],attempt:s.year-p.retired}))
+  return s.people.filter(p=>p.retired&&p.retired<s.year&&!s.hall.includes(p.uid)&&s.year-p.retired<=hallYears&&hallPoints(p,s.career[p.uid]||{})>=(p.pos===9?500:hallThreshold))
+    .map(p=>({p,points:hallPoints(p,s.career[p.uid]),vote:!!s.hallVotes?.[p.uid],attempt:s.year-p.retired}))
     .sort((a,b)=>b.points-a.points)
 }
 function election(s,report){
@@ -379,7 +393,7 @@ function election(s,report){
     const hitters=[],arms=[]
     for(const [id,,line] of year.lines){
       const pool=s.people[id].pos===9?arms:hitters
-      pool.push([id,rating(line)])
+      pool.push([id,hallPoints(s.people[id],line)])
     }
     for(const pool of [hitters,arms]){
       pool.sort((a,b)=>b[1]-a[1])
@@ -392,7 +406,7 @@ function election(s,report){
     // An independent stream keeps election results reproducible without
     // changing the league schedule, draft or future game simulations.
     const rng={seed:s.seed^Math.imul(p.uid+1,2654435761)^s.year}
-    const career=Math.min(1,points/(p.pos===9?2000:5000))
+    const career=Math.min(1,points/(p.pos===9?2500:5000))
     const peak=Math.min(1,(topSeasons.get(p.uid)||0)/6)
     const record=honors.get(p.uid)||{}
     const recognition=Math.min(.26,(record.glove||0)*.03+(record.slugger||0)*.02+

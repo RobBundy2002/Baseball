@@ -74,7 +74,7 @@ test('other game feeds match saved results and the annual ballot persists',()=>{
   assert.ok(milestones(s,hit.uid).some(e=>e.title==='First hit'))
   while(advanceDay(s)){}
   const id=s.clubs[0][0][1]
-  s.people[id].age=39;s.career[id]={h:472}
+  s.people[id].age=39;s.career[id]={h:472,ab:1400,hr:100,doubles:75,triples:8,bb:150,rbi:300,r:290,sb:20}
   assert.ok(nextYear(s))
   assert.ok(ballot(s).some(row=>row.p.uid===id))
   s.hallVotes={[id]:true}
