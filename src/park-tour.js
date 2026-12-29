@@ -19,10 +19,10 @@ import {times} from './park.js'
 import {foulTerritory} from './ground.js'
 import './park-tour.css'
 
-const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam','Rooftop','Cookout','Upper deck','Fans','Concourse','Expansion','The Lawn','Garden walk']
+const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam','Rooftop','Cookout','Upper deck','Fans','Concourse','Expansion','The Lawn','Garden walk','Retired numbers']
 const monumentAngle=angles.length
 const viewGroups=[
-  ['Ballpark',[0,1,5,7,12,10,26]],
+  ['Ballpark',[0,1,5,7,12,10,29,26]],
   ['Field level',[2,3,4,8]],
   ['In the stands',[23,24,18,19,21,25]],
   ['Landmarks',[11,6,27,28,9,17]],
@@ -33,6 +33,7 @@ const vector=a=>new Vector3(...a)
 export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},angle,t,aspect){
   const slide=Math.sin(t*.16)
   const frame=(pos,focus,fov,wide=fov*1.23)=>[vector(pos),vector(focus),Math.min(86,Math.max(fov,wide/aspect))]
+  if(angle===29)return frame([slide*3,30.5,12],[0,33,32],33,54)
   if(angle===28)return frame([10.5+slide*4,17.34,-140],[10.5,16.03,-165],32,46)
   if(angle===27)return frame(lawnPoint(slide*4.2,41+2*slide,74),lawnPoint(0,19.1,23),62,71)
   if(angle===26)return frame([slide*7,31,2],[0,30,41],42,59)

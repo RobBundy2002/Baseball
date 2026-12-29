@@ -96,10 +96,8 @@ export function cap(team,i){
   // Level sections with short sloping transitions between different heights.
   return .3048*(h[k]+(h[k+1]-h[k])*Math.max(0,Math.min(1,(i-k*6-2)/2)))
 }
-export function wallSurface(team,i){
-  if(i===1||i===22)return 'metal'
-  if(team.historic||['brick','city','industrial'].includes(team.biome)||['MA','MD','NY','IL','PA','VA'].includes(team.id))
-    if(i===5||i===20)return 'brick'
+// Every section has a continuous padded face, including classic parks.
+export function wallSurface(){
   return 'padding'
 }
 export function wallPanel(team,angle){

@@ -39,7 +39,7 @@ import {times} from './park.js'
 import {replayTools,reviewFrame,reviewAction} from './replay-tools.js'
 import {hasFinish,visibleRuns,finishHero,trot,resultTime} from './finish.js'
 import {crowdLevel} from './ball-contact.js'
-import {showcaseUI,rival,interview} from './showcase.js'
+import {showcaseUI,rival,interview,weekendTarget} from './showcase.js'
 import {runnerToWatch} from './runner-camera.js'
 import {Replay} from './replay.js'
 import {openSettings} from './settings.js'
@@ -669,9 +669,9 @@ function start(match=exhibition,resume=null){
   opts=game.opts
   if(opts.universe)startInning(game)
   else prepareHistory(game)
-  game.rivalry=isRivalry(opts)
+  game.rivalry=!opts.weekend&&isRivalry(opts)
   tuneIn()
-  eventTitle=telecast(opts)
+  eventTitle=opts.weekend?.title||telecast(opts)
   reelLength=0
   pitchers=game.teams.map(team=>team.roster[9].id)
   if(resume){
@@ -698,6 +698,7 @@ function runPregame(){
     </div>`
   view.setPark(opts.home,opts.time)
   openTime=performance.now()
+  if(opts.weekend)return resumeFromIntro()
   if(!opts.practice){
     view.park.userData.animate(0,0,game,view.economy)
     introTake+=7
@@ -895,10 +896,10 @@ function finish(){
     ui.innerHTML='<div class="pregame final">'+logo(winner)+'<h1>'+winner.nickname+' win the derby</h1><h2>'+game.runs.join(' – ')+' HR</h2>'+gameOver(game)+btn('menu','Main menu','Main menu')+'</div>';return
   }
   if(seasonResult===undefined){
-    recordHistory(game)
+    if(!opts.weekend)recordHistory(game)
     discardGame(game);clips.crowd.pause();sound('cheer')
     if(opts.championship)announce('calls-39',true)
-    seasonResult=opts.universe?recordWorldGame(game):opts.multiplayer?eventTitle:opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
+    seasonResult=opts.weekend?'All-Star Weekend · Exhibition':opts.universe?recordWorldGame(game):opts.multiplayer?eventTitle:opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
     postgame=!opts.practice&&config.presentation==='Full'
     if(opts.championship)return beginScene('ceremony')
     if(postgame||!opts.practice&&!opts.multiplayer)return beginInterview()
@@ -1187,7 +1188,7 @@ function hud(){
   const runs=visibleRuns(g)
   const previous=[...ui.querySelectorAll('.scoreline strong')].map(n=>Number(n.textContent))
   const score=g.teams.map((t,i)=>`<div class="scoreline${g.half===i?' batting':''}" style="${teamStyle(t)}">
-    ${logo(t)}<b>${t.id}</b><strong class="${runs[i]+(g.active&&i===g.half?p.runs:0)>previous[i]?'run-added':''}">${runs[i]+(g.active&&i===g.half?p.runs:0)}</strong></div>`).join('')
+    ${logo(t)}<b>${t.code??t.id}</b><strong class="${runs[i]+(g.active&&i===g.half?p.runs:0)>previous[i]?'run-added':''}">${runs[i]+(g.active&&i===g.half?p.runs:0)}</strong></div>`).join('')
   const bases=g.on.map(r=>'<i class="'+(r?'occupied':'')+'"></i>').join('')
   const counts=`<div class="counts">
     <div class="pitch-tally"><small>${g.zoneName} zone · Pitches</small> ${g.score[1-g.half].stint}</div>
@@ -1272,7 +1273,11 @@ function hud(){
     if(ready&&g.stealBase)guide+=instruction('Q',g.deception?'Disguised':'Quick pick')+instruction('K','Pickoff')
     if(g.steal)center='<div class="steal-sign">Runner going · '+atBase[g.steal+1]+'</div>'
     if(meter)control='<div class="meter"><i></i><b></b></div>'
-    else if(ready)control='<div class="pitchlist">'+g.arsenal.map((v,i)=>btn('key'+(i+1),v.name,instruction(i+1,v.name),g.pitchId===i?'chosen':'')).join('')+'</div>'
+    else if(ready)control='<div class="pitchlist">'+g.arsenal.map((v,i)=>{
+      const mph=velocity?v.speed+' mph':''
+      return btn('key'+(i+1),v.name+(mph?' · '+mph:''),instruction(i+1,v.name)+
+        (mph?'<small style="display:block">'+mph+'</small>':''),g.pitchId===i?'chosen':'')
+    }).join('')+'</div>'
     else if(velocity)control='<strong class="speed">'+g.pitch.mph+' MPH</strong>'
   }
   if(opts.multiplayer&&g.phase==='change')center=center.replace(/<button[^>]*data-action="action"[\s\S]*?<\/button>/,'')
@@ -1298,7 +1303,7 @@ function hud(){
   const lower=action||sub?`<div class="left">${sub?`<small>${sub}</small>`:''}${action?`<h2>${action}</h2>`:''}</div>`:''
   ui.innerHTML=`<div class="hud${finishPlay?' is-finish':''}${g.active?' live-ball':''}${hints?' with-hints':''}${opts.championship?' finals':''}">
     ${overlayNet(g)}
-    ${g.cage?'<div class="cage-board"><b>'+(opts.onlineDerby?g.teams[0].id+' '+runs[0]+' / '+g.teams[1].id+' '+runs[1]:g.opts.derby?.round?g.opts.derby.round+' · Beat '+g.opts.derby.target+' HR':g.opts.derby?'Home Run Derby':'Batting practice')+'</b><strong>'+g.drill.success+' HR</strong><span>'+(g.opts.derby?g.challenge.outs+' / '+(g.opts.onlineDerby&&g.inning>1?'1 OUT':'10 OUTS')+' · '+g.challenge.best+' FT BEST':g.drill.pitches+' PITCHES')+'</span></div>':'<div class="scoreboard"><div>'+score+'</div>'+counts+'</div>'}
+    ${opts.weekend?.skill?'<div class="cage-board"><b>'+((weekendTarget(g.challenge.n)&&'Target · '+weekendTarget(g.challenge.n))||'Round complete')+'</b><strong>'+g.challenge.points+' PTS</strong><span>'+g.challenge.n+' / 6 SWINGS</span></div>':g.cage?'<div class="cage-board"><b>'+(opts.onlineDerby?g.teams[0].id+' '+runs[0]+' / '+g.teams[1].id+' '+runs[1]:g.opts.derby?.round?g.opts.derby.round+' · Beat '+g.opts.derby.target+' HR':g.opts.derby?'Home Run Derby':'Batting practice')+'</b><strong>'+g.drill.success+' HR</strong><span>'+(g.opts.derby?g.challenge.outs+' / '+(g.opts.onlineDerby&&g.inning>1?'1 OUT':'10 OUTS')+' · '+g.challenge.best+' FT BEST':g.drill.pitches+' PITCHES')+'</span></div>':'<div class="scoreboard"><div>'+score+'</div>'+counts+'</div>'}
     ${config.hideCards||pure||g.phase==='result'&&!practice||firstPitch&&g.hitting&&!dugoutNote?'':profile(g)}
     ${!config.hideCards&&!pure&&firstPitch&&!dugoutNote?introduction:''}
     ${!pure&&dugoutNote?report(g):''}
@@ -2010,7 +2015,10 @@ function frame(now){
   if(game&&!loading){
     previewHitter(game)
     const held=opts.watching?new Set():priorPad.size?new Set([...keys,...priorPad]):keys
-    steps+=dt
+    // Don't fast-forward through the swing window after a delayed frame.
+    // Keep 120 Hz collision steps, with at most four per displayed pitch frame.
+    const batting=game.hitting&&game.phase==='delivery'&&!opts.watching
+    steps+=batting?Math.min(dt,4/120):dt
     while(steps>=1/120){
       game.tick(1/120,held)
       if(game.phase==='delivery'&&game.age<1/120+.0001&&game.age>0){music.fadeOut(420)}
@@ -2033,7 +2041,10 @@ function frame(now){
     refresh()
     if(scene||replay.playing)return
   }
-  view.render(game,game?(loading?(loading-1)*plan.duration:game.time):now/1000,dt,loading)
+  // Keep input and scoring on fixed ticks. Show the fractional flight
+  // between ticks so a 90 or 144 Hz screen gets a continuous pitch.
+  const offset=!loading&&game?.phase==='delivery'?steps:0
+  view.render(game,game?(loading?(loading-1)*plan.duration:game.time+offset):now/1000,dt,loading)
 }
 ui.innerHTML='<div class="pregame splash">'+brand+'<div class="progress"><b></b></div></div>'
 async function boot(){

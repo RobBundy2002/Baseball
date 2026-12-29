@@ -15,7 +15,7 @@ export function approach(team,t){
 
 // Street level is behind home plate. Each gate echoes the corresponding
 // outfield landmark's roofline, bay spacing, masonry and tower profile.
-export function entrance(team,{root,box,beam,cylinder,put,sign,night}){
+export function entrance(team,{root,box,beam,cylinder,put,sign,night,glazing}){
   const {style,roof,bays,height,side,crown,wall:brick,edge}=streetDesign(team)
   const {face,done}=masonry(root,team)
   const industrial=['forge','bridge','garage'].includes(style)
@@ -51,7 +51,9 @@ export function entrance(team,{root,box,beam,cylinder,put,sign,night}){
   for(let y=2;y<=15;y+=2.2)box(steel,0,y,43.2,64,.16,.21)
   box(primary,0,15.45,40.2,68,.66,7.6)
   box(ivory,0,15.84,40.2,68,.16,7.6)
-  upperHall(team,{put,box,beam,cylinder,sign,night,face})
+  for(let j=0;j<32;j++)for(let row=0;row<6;row++)
+    glazing?.front(glass,-31+j*2,3.1+row*2.2,43.154,1.93,2.14)
+  upperHall(team,{put,box,beam,cylinder,sign,night,face,glazing})
   const n=bays+2,pitch=29/n
   root.userData.gates=[]
   for(let i=0;i<=n;i++){
@@ -154,6 +156,7 @@ export function entrance(team,{root,box,beam,cylinder,put,sign,night}){
         for(const y of [4.85,9.35,13.85]){
           box(steel,mid,y,44.15,3.45,.27,2.24)
           box(night?'#dda664':'#598096',mid,y-1.9,43.51,3.03,3.48,.21)
+          glazing?.front(night?'#dda664':'#598096',mid,y-1.9,43.636,2.99,3.44)
           box(steel,mid,y-1.9,43.65,.13,3.54,.12)
           box(steel,mid,y-.92,43.65,3.23,.16,.12)
           lit(night?'#ffe3a3':'#a6b7b9',mid,y-.19,45.13,3,.087,.094)

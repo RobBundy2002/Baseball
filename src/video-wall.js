@@ -140,6 +140,27 @@ export function videoWall(team,layout,plan,{box,beam,put,night}){
     B(c,x*.53,bottom/2,-.54,.7,bottom,1)
     L(c,x*.53,bottom-4,-.5,0,bottom-.72,.36)
   }
+  // Continuous layered bezel with a recessed service gallery on the back.
+  for(const side of [-1,1]){
+    const x=side*(w/2+.14)
+    B('#080e15',x,y,.87,.26,h+.44,.27)
+    B('#92a4ae',x+side*.11,y,1.03,.058,h+.49,.064)
+    B('#0a131b',0,y+side*(h/2+.16),.9,w+.31,.3,.22)
+    B(trim,0,y+side*(h/2+.28),1.02,w+.47,.059,.06)
+    for(let i=0;i<7;i++)B('#8a999d',x,y+h*(i/6-.5),1.05,.073,.073,.066)
+  }
+  const ribs=Math.ceil(w/3.4),pitch=w/ribs
+  B('#223340',0,bottom-.28,-1.61,w+.83,.28,2.31)
+  B('#6e8189',0,bottom+.86,-2.62,w+.86,.08,.08)
+  B('#192635',0,top+.94,.04,w+.56,.18,1.94)
+  for(let j=0;j<=ribs;j++){
+    const x=-w/2+j*pitch
+    B('#405364',x,y,-1.03,.19,h+.75,.48)
+    B('#5f737e',x,bottom+.35,-2.62,.094,1.18,.094)
+    if(j===ribs)continue
+    L('#53626e',x,bottom,-1.12,x+pitch,top,.12)
+    for(let k=0;k<3;k++)B('#132331',x+pitch*.5,bottom-.78-k*.12,.86,pitch-.08,.06,.17)
+  }
   const n=Math.floor(w/2.4)
   for(let j=-n;j<=n;j++)put('lit',night?'#fff2ca':'#cad7d7',...point(j*1.17,top+.6,1),.62,.14,.15,-a)
 }

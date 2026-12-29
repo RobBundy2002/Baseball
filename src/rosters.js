@@ -1,4 +1,5 @@
 import {stances} from './batting.js'
+import {pitches,repertoire} from './strategy.js'
 import {skinTones,hairColors,athleteChoices,measurements,gearFields} from './appearance.js'
 import {clubRoster,teams} from './data/teams.js'
 
@@ -87,6 +88,12 @@ export function validatePlayer(input){
     if(!inRange(input[key],1))throw Error('Each skill must be between 1 and 99.')
     out[key]=input[key]
   }
+  if(input.pitchMix!==undefined){
+    const mix=input.pitchMix
+    if(!Array.isArray(mix)||mix.length!==4||new Set(mix).size!==4||!mix.every(name=>pitches.some(p=>p.name===name)))
+      throw Error('Choose four different pitches.')
+    out.pitchMix=mix.slice()
+  }
   if(input.track!==undefined){
     if(!validTrack(input.track))throw Error('Choose an available walk-up track.')
     out.track=input.track
@@ -140,6 +147,7 @@ export function saveRoster(team,inputs){
     numbers.set(number,name)
     if(!Object.keys(patch).length)continue
     for(const k of Object.keys(next))if(p[k]===next[k])delete next[k]
+    if(next.pitchMix&&repertoire(p).every((pitch,i)=>pitch.name===next.pitchMix[i]))delete next.pitchMix
     changes.push([p.id,next])
   }
   const written=[]

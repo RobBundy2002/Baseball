@@ -1,5 +1,6 @@
+import {uniformArt} from './uniform-art.js'
 import * as T from 'three'
-import {canvasTex} from './ground.js'
+import {canvasTex,random} from './ground.js'
 import {blueprint} from './park-venue.js'
 
 // Coordinates along a baseline are measured from the middle bay. Depth
@@ -17,13 +18,18 @@ export function benchSpot(section,index,standing){
 
 // All the painted surfaces share a custom crest, and all the nets share
 // a tiled alpha mask. Batching each set avoids one draw per fence panel.
-function surfaces(root){
+function surfaces(root,atlas=false){
   const xyz=[],uv=[],indices=[]
   return {
-    face(a,b,c,d,u=1,v=1){
+    face(a,b,c,d,u=atlas?0:1,v=1){
       const k=xyz.length/3
       xyz.push(...a,...b,...c,...d)
-      uv.push(0,0,u,0,u,v,0,v)
+      if(atlas){
+        // Logo, sealed ash, rail lettering and wall lining share one map.
+        const low=1-(u+1)/6+.001,high=low+1/6-.002
+        const right=u===5?.248:.998
+        uv.push(.002,low,right,low,right,high,.002,high)
+      }else uv.push(0,0,u,0,u,v,0,v)
       indices.push(k,k+1,k+2,k,k+2,k+3)
     },
     build(name,material){
@@ -38,30 +44,78 @@ function surfaces(root){
   }
 }
 
-function banner({id,primary,secondary}){
-  return canvasTex(1024,256,c=>{
+function banner(team){
+  const {id,primary,secondary,nickname,seed}=team
+  const art=typeof DOMParser==='function'?uniformArt(team):null
+  return canvasTex(1024,1536,c=>{
+    // Painted enamel panels carry the club's full mark at every viewing distance.
     c.fillStyle=ink;c.fillRect(0,0,1024,256)
-    c.fillStyle=primary;c.fillRect(0,12,1024,232)
-    for(const dir of [-1,1]){
-      c.save();c.translate(512,128);c.scale(dir,1)
-      for(let i=0;i<3;i++){
-        c.fillStyle=[secondary,ink,chalk][i]
-        c.fillRect(125,42-i*44,390,i===1?28:13)
-      }
-      for(let i=0;i<4;i++){
-        const x=268+i*68
-        c.fillStyle=i===0?chalk:primary
-        c.beginPath();c.moveTo(x,-116);c.lineTo(x-64,0);c.lineTo(x,116)
-        c.lineTo(x+24,116);c.lineTo(x-40,0);c.lineTo(x+24,-116);c.fill()
-      }
-      c.restore()
+    c.fillStyle=primary;c.fillRect(0,9,1024,238)
+    for(let j=0;j<60;j++){
+      c.fillStyle='rgba(2,12,25,'+(.13+.46*j/60)+')';c.fillRect(0,j*4+8,1024,4)
     }
-    c.beginPath();c.moveTo(512,2);c.lineTo(718,128)
-    c.lineTo(512,254);c.lineTo(306,128);c.closePath()
-    c.fillStyle=ink;c.fill();c.lineWidth=9;c.strokeStyle=secondary;c.stroke()
-    c.textAlign='center';c.font='italic 1000 122px sans-serif'
-    c.fillStyle=primary;c.fillText(id,508,181,186)
-    c.fillStyle=chalk;c.fillText(id,508,173,186)
+    c.save();c.translate(251,0);c.transform(1,0,-.32,1,0,0)
+    for(const [x,w,tone] of [[0,11,secondary],[21,5,chalk],[63,682,'#05112285'],[793,32,primary],[835,12,secondary]]){
+      c.fillStyle=tone;c.fillRect(x,0,w,256)
+    }
+    c.restore()
+    c.fillStyle=secondary;c.fillRect(0,3,1024,6);c.fillRect(0,245,1024,6)
+    if(art)c.drawImage(art.mascot,6,9,234,234)
+    c.textAlign='center';c.fillStyle=chalk
+    c.font='700 42px Barlow,sans-serif';c.fillText(team.state.toUpperCase().split('').join(' '),613,71,604)
+    c.font='italic 900 133px "Barlow Condensed",sans-serif'
+    c.fillText(nickname.toUpperCase(),609,191,675)
+    for(const x of [15,1009])for(const y of [19,236]){
+      c.fillStyle='#a1b1be';c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill()
+    }
+    c.fillStyle=ink;c.fillRect(0,1024,1024,256)
+    for(let j=0;j<18;j++){
+      c.fillStyle=j%2?'#203649':'#1b3144';c.fillRect(j*57,1024,55,256)
+      c.fillStyle='#385064';c.fillRect(j*57,1024,2,256)
+    }
+    for(const y of [1036,1258]){
+      c.fillStyle=secondary;c.fillRect(0,y,1024,5)
+      c.fillStyle=primary;c.fillRect(0,y+6,1024,8)
+    }
+    if(art){
+      c.drawImage(art.shield,29,1052,201,201)
+      c.drawImage(art.lettering,243,1065,748,174)
+    }
+    c.fillStyle=primary;c.fillRect(0,1280,256,256)
+    if(art)c.drawImage(art.cap,6,1286,244,244)
+    const rand=random(seed+722)
+    // Clear-coated hardwood, complete with end fasteners and joints.
+    c.fillStyle='#855237';c.fillRect(0,256,1024,256)
+    for(let j=0;j<4;j++){
+      const y=256+j*64
+      c.fillStyle=['#985c38','#ab7047','#b47b55','#995733'][j]
+      c.fillRect(0,y,1024,62)
+      c.fillStyle='#dfad76';c.fillRect(0,y+1,1024,2)
+      c.fillStyle='#53331e';c.fillRect(0,y+58,1024,5)
+      for(let k=0;k<110;k++){
+        const a=rand()*1024,b=y+rand()*55
+        c.strokeStyle=k%2?'#441a0a30':'#ffde9954';c.lineWidth=.4+rand()*1.4
+        c.beginPath();c.moveTo(a-190,b);c.quadraticCurveTo(a,b+rand()*9-4,a+186,b);c.stroke()
+      }
+      for(const x of [16,1008]){
+        c.fillStyle='#563723';c.beginPath();c.arc(x,y+32,5,0,Math.PI*2);c.fill()
+        c.fillStyle='#d7c7aa';c.beginPath();c.arc(x,y+31,3,0,Math.PI*2);c.fill()
+      }
+    }
+    c.fillStyle=primary;c.fillRect(0,512,1024,256)
+    c.fillStyle='#08152459';c.fillRect(0,512,1024,256)
+    c.fillStyle=secondary;c.fillRect(0,535,1024,8);c.fillRect(0,738,1024,8)
+    c.fillStyle=chalk;c.textAlign='center';c.font='italic 900 144px "Barlow Condensed",sans-serif'
+    c.fillText(nickname.toUpperCase(),512,689,933)
+    c.fillStyle='#172634';c.fillRect(0,768,1024,256)
+    for(let j=0;j<32;j++){
+      c.fillStyle=j%3?'#233645':'#1e303f';c.fillRect(j*32,768,30,256)
+      c.fillStyle='#3f515b';c.fillRect(j*32,769,1,255)
+    }
+    for(let j=0;j<64;j++){
+      c.fillStyle='rgba(2,6,12,'+(.55-j*.008)+')'
+      c.fillRect(0,768+j,1024,1);c.fillRect(0,1023-j,1024,1)
+    }
   })
 }
 
@@ -76,13 +130,26 @@ function hotline(block,bar,x,d){
   for(let i=0;i<18;i++)bar('#161c23',cord(i/18),cord((i+1)/18),.019)
 }
 
-export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
+export function sidelines({team,dugouts,pens,root,box,beam,cylinder,put}){
   const {primary,secondary}=team
   const layout=blueprint(team)
   const timber=['lodge','barn','silo'].includes(layout.style)
   const frame=timber?'#865339':layout.style==='mission'?'#ae7550':steel
   const trim=timber?'#dfbd87':secondary
-  const paint=surfaces(root),nets=surfaces(root),clay=surfaces(root)
+  const paint=surfaces(root,true),nets=surfaces(root),clay=surfaces(root)
+  function finish(P,x,y,d,w,h,tile){
+    paint.face(P(x-w/2,y-h/2,d),P(x+w/2,y-h/2,d),P(x+w/2,y+h/2,d),P(x-w/2,y+h/2,d),tile)
+  }
+  // Both locker rooms share the same wood and powder-coated rail finishes.
+  function seating(P,x,w,d,benchY,backY,backD){
+    const n=Math.ceil(w/2.8),len=w/n
+    for(let j=0;j<n;j++){
+      const u=x-w/2+len*(j+.5)
+      finish(P,u,backY,backD-.035,len-.006,.333,1)
+      paint.face(P(u-len/2,benchY,d-.22),P(u+len/2,benchY,d-.22),
+        P(u+len/2,benchY,d+.22),P(u-len/2,benchY,d+.22),1)
+    }
+  }
   // A continuous shell for each club, avoiding seams and duplicate end walls.
   for(const side of [0,1]){
     const bay=dugouts.find(d=>d.side===side&&d.panel===(side?5:2))
@@ -95,6 +162,11 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
       P(x+w/2,y+h/2,d),P(x-w/2,y+h/2,d))
     block('#263440',0,.025,1.62,2*L,.04,3.23)
     block('#101824',0,1.22,3.17,2*L,2.43,.16)
+    for(let i=-1;i<=1;i++){
+      finish(P,i*len,1.336,3.075,len-.02,1.99,3)
+      block(primary,i*len,2.139,3.041,len-.02,.125,.045)
+      block(trim,i*len,2.057,3.04,len-.02,.025,.046)
+    }
     block('#3d4b4c',0,.22,3.04,2*L,.37,.11)
     block('#060f19',door,1.11,2.95,2.22,2.17,.19)
     block(primary,door,2.19,2.83,2.4,.11,.13)
@@ -125,28 +197,52 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
     }
     for(const i of [-1,0,1]){
       const x=i*len,w=len-.2
-      if(i===0){
-        paint.face(P(-w*.54,2.515,.13),P(w*.54,2.515,.13),P(w*.54,2.515,2.95),P(-w*.54,2.515,2.95))
-      }else{
-        for(const d of [.3,.54,2.59,2.83])block(d===.54||d===2.59?trim:primary,x,2.521,d,w-.21,.035,.144)
-        const dx=i*len*.37
-        for(let k=0;k<3;k++){
-          const tip=x+dx-i*k*.88
-          for(const s of [-1,1])bar(trim,[tip,2.525,1.56],[tip-i*.69,2.525,1.56+s*.87],.086)
-        }
+      // Standing seam canopy with wraparound trim and a recessed fascia.
+      const half=len*.498
+      paint.face(P(x-half,2.518,-.29),P(x+half,2.518,-.29),
+        P(x+half,2.518,3.19),P(x-half,2.518,3.19),i===0?0:4)
+      for(const d of [-.295,3.21]){
+        block(steel,x,2.536,d,len,.064,.072)
+        block(trim,x,2.571,d,len,.018,.047)
+      }
+      block(frame,x-half,2.532,1.45,.08,.071,3.48)
+      for(let k=0;k<5;k++){
+        const px=x-half+k*len/5
+        block('#455560',px,2.311,1.47,.046,.05,3.29)
+        block('#142230',px+.91,2.298,.38,1.67,.066,.28)
+        block('#f5deac',px+.91,2.258,.38,1.52,.026,.17)
+      }
+      for(let j=-1;j<=1;j++){
+        finish(P,x+w*j*.314,2.394,-.421,Math.min(2.48,w*.279),.267,2)
+        block('#31434e',x+w*j*.314,2.279,1.42,.07,.077,3.26)
       }
       // Helmet pigeonholes, bat clips, overhead strip lights and slat seats.
       for(const dx of [-.33,.33])block('#fff2c4',x+w*dx,2.21,1.09,1.92,.04,.14)
-      if(x!==door)crest(x,1.57,3.05,3.9,.94)
+      if(x!==door){
+        const width=Math.min(4.05,w*.405)
+        block('#687783',x,1.568,3.036,width+.113,1.02,.064)
+        crest(x,1.57,2.997,width,.966)
+      }
       for(const s of [-1,1]){
         const anchor=x+s*w*.306
-        block('#070e14',anchor,1.53,2.934,1.94,.92,.22)
-        for(let k=0;k<3;k++)block(frame,anchor,1.09+.44*k,2.89,1.96,.06,.42)
-        for(let k=0;k<5;k++)block(frame,anchor+.47*(k-2),1.53,2.89,.049,.89,.41)
+        block('#070e14',anchor,1.53,3.036,2.21,.97,.057)
+        for(let k=0;k<3;k++)block(frame,anchor,1.04+.49*k,2.835,2.23,.053,.53)
+        for(let k=0;k<5;k++)block(frame,anchor+.55*(k-2),1.53,2.83,.049,1,.53)
         for(let k=0;k<4;k++){
-          const px=anchor+.47*(k-1.5),y=1.23+.44*((k+side+i+1)%2)
-          cylinder(primary,...P(px,y,2.87),.31,.205)
-          block(trim,px,y-.066,2.718,.26,.036,.153)
+          const px=anchor+.55*(k-1.5)
+          const row=(k+side+i+1)%2,y=1.082+.49*row
+          const shell=(dx,h,d,w,r,depth,c=primary)=>put?.('shell',c,...P(px+dx,y+h,d),w,r,depth,rot)
+          // Curved crown, dark lining, projecting bill and an ear flap.
+          shell(0,.239,2.78,.414,.348,.465)
+          shell(0,.128,2.777,.387,.077,.411,ink)
+          shell(0,.184,2.551,.405,.039,.295)
+          shell(0,.17,2.551,.39,.023,.292,ink)
+          const ear=k%2?1:-1
+          shell(ear*.165,.122,2.761,.091,.242,.171)
+          shell(ear*.206,.131,2.76,.014,.061,.06,ink)
+          for(const e of [-1,1])shell(e*.08,.38,2.672,.027,.022,.034,ink)
+          finish(P,px,y+.267,2.542,.118,.114,5)
+          block('#8796a2',px,1.039+row*.49,2.562,.172,.033,.012)
         }
       }
       // A magnetic lineup board, marker tray, and a water station sit
@@ -201,11 +297,29 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
       block(trim,x,.566,-.192,w,.038,.039)
       for(const d of [2,2.235])block(wood,x,.432,d,w-.27,.081,.21)
       block(wood,x,.751,2.39,w-.29,.34,.064)
+      seating(P,x,w-.3,2.1175,.475,.751,2.39)
+      block(ink,x,.545,2.432,w-.3,.061,.071)
+      block('#70452e',x,.423,1.887,w-.31,.066,.024)
+      block('#cb996c',x,.462,1.887,w-.31,.017,.026)
       block(primary,x,1.155,-.044,w,.162,.236)
       // Stitched pad covers return around the sides of the walkout.
       block(trim,x,1.207,-.166,w,.012,.014)
       block(ink,x,1.093,-.166,w,.016,.015)
-      for(let j=1;j<n;j++)block(ink,a+j*w/n,1.156,-.044,.031,.169,.244)
+      for(let j=1;j<n;j++){
+        const u=a+j*w/n
+        block(ink,u,1.156,-.044,.031,.169,.244)
+        block('#a2acac',u,1.201,-.171,.012,.016,.014)
+      }
+      for(let j=0;j<n;j++){
+        const u=a+(j+.5)*w/n
+        finish(P,u,1.153,-.169,1.13,.106,2)
+        if(j%4===1){
+          // Draped towel, folded over the rail and striped at both hems.
+          block(chalk,u+.74,1.249,-.047,.279,.031,.274)
+          block(chalk,u+.74,1.066,-.19,.279,.389,.022)
+          for(const y of [.902,.945])block(primary,u+.74,y,-.203,.28,.016,.007)
+        }
+      }
       nets.face(P(a,.591,0),P(b,.591,0),P(b,1.116,0),P(a,1.116,0),w,.53)
       for(let i=0;i<=n;i++){
         const px=a+(w-.135)*i/n+.067
@@ -223,7 +337,7 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
       bar(trim,[x,1.89,.122],[x,2.306,.81],.07)
     }
     const pen=pens.find(d=>d.side===side)
-    if(pen)bullpen(pen,pen.len||len,team,{box,beam,cylinder,paint,nets,clay,frame})
+    if(pen)bullpen(pen,pen.len||len,team,{box,beam,cylinder,paint,nets,clay,frame,finish,seating})
   }
   const mask=canvasTex(64,64,c=>{
     c.strokeStyle='#242c37';c.lineWidth=1.5
@@ -236,7 +350,7 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
   })
   mask.wrapS=mask.wrapT=T.RepeatWrapping
   nets.build('Sideline screens',new T.MeshBasicMaterial({map:mask,alphaTest:.43,side:T.DoubleSide}))
-  paint.build('Sideline crests',new T.MeshBasicMaterial({map:banner(team),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
+  paint.build('Sideline crests',new T.MeshBasicMaterial({map:banner(team),side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}))
   clay.build('Bullpen mounds',new T.MeshBasicMaterial({color:'#bc7850',side:T.DoubleSide}))
 }
 
@@ -250,7 +364,7 @@ export function penLayout(team,side){
   }
   return {lanes,active:style%2,left:bay(-1),right:bay(1)}
 }
-function bullpen(pen,len,team,{box,beam,cylinder,paint,nets,clay,frame}){
+function bullpen(pen,len,team,{box,beam,cylinder,paint,nets,clay,frame,finish,seating}){
   const {P,rot,side}=pen,{primary,secondary}=team
   const layout=pen.layout=penLayout(team,side)
   const L=len*1.5-.1
@@ -318,13 +432,20 @@ function bullpen(pen,len,team,{box,beam,cylinder,paint,nets,clay,frame}){
       }else block(roof==='deep'?primary:ink,x,cap,4.18-reach/2,w+.1,.17,reach)
       block(secondary,x,cap,front,w+.11,.14,.074)
     }
+    finish(P,x,1.3,3.987,w-.04,2.38,3)
+    block(secondary,x,1.51,3.964,w,.036,.044)
+    for(const e of [-1,1])block(frame,x+e*(w/2-.16),1.37,3.929,.14,2.23,.205)
     block(wood,x,.44,depth,w-.45,.088,.48)
+    seating(P,x,w-.46,depth,.486,.78,depth+.29)
     block(wood,x,.78,depth+.29,w-.45,.39,.066)
     for(const end of [-1,1])block(steel,x+end*w*.4,.24,depth,.08,.41,.49)
     paint.face(P(x-1.15,1.69,3.957),P(x+1.15,1.69,3.957),P(x+1.15,2.26,3.957),P(x-1.15,2.26,3.957))
     if(s<0)hotline(block,bar,s*(a+.34),3.89)
     cylinder('#d85530',...P(s*(b-.47),.419,2.02),.52,.698)
     cylinder(chalk,...P(s*(b-.47),.804,2.02),.56,.102)
+    for(const y of [.161,.64,.692])cylinder('#ae4023',...P(s*(b-.47),y,2.02),.536,.031)
+    block(chalk,s*(b-.47),.21,1.742,.076,.064,.122)
+    block(chalk,s*(b-.47),.47,1.753,.206,.151,.024)
     const gate=s*(b-.82)
     for(const dx of [-.79,.79])block(frame,gate+dx,1.41,.164,.092,2.78,.092)
     for(const y of [1.55,2.77])block(steel,gate,y,.164,1.59,.091,.091)

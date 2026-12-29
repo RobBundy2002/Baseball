@@ -46,3 +46,35 @@ test('home run and walk-off scenes keep the hero in frame with the cooler only f
     assert.ok(view.crew.children.filter(c=>c.visible).length>=5)
   }
 })
+
+test('walk-off teammates arrive in waves and celebrate around the final landing point',()=>{
+  const offense=teams[1],hitter=offense.roster[3]
+  const g={offense,half:1,hitter,walkoff:true,play:{homer:true,runners:[{player:hitter,pos:.23,start:0}]}}
+  const view={crew:new T.Group(),models:new Map(),park:{userData:{}},camera:{aspect:1.8},shot(){}}
+  for(const p of offense.roster){
+    const root=new T.Group(),head=new T.Object3D()
+    root.add(head);view.crew.add(root)
+    view.models.set('finish|'+p.id,{root,head,pose(t,opts){this.opts=opts}})
+  }
+  const landings=new Map()
+  for(let frame=0;frame<=80;frame++){
+    g.age=plateTime(g)+4+frame*.05
+    g.time=g.age+28
+    finishScene(view,g,g.time,.05)
+    for(const actor of view.models.values()){
+      const pile=actor.opts?.pile
+      if(pile?.weight>.9&&!landings.has(pile.role))landings.set(pile.role,g.age)
+    }
+  }
+  assert.ok(landings.get('top')>landings.get('cross')+.2)
+  const center=view.models.get('finish|'+hitter.id).root.position
+  const crew=[...view.models.values()].filter(a=>a.opts?.pile)
+  assert.ok(crew.filter(a=>a.opts.celebrate>.5).length>=2)
+  for(const {root,opts} of crew){
+    if(['top','cross'].includes(opts.pile.role))assert.ok(root.position.distanceTo(center)<.78)
+    if(opts.pile.role==='knee'){
+      const toCenter=center.clone().sub(root.position).normalize()
+      assert.ok(toCenter.dot(root.getWorldDirection(new T.Vector3()))>.9)
+    }
+  }
+})

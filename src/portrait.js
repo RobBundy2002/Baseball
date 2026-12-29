@@ -27,7 +27,11 @@ export function createPortrait(){
       const role={Bat:'bat',Pitch:'pitch',Run:'run'}[angle]||'glove'
       const key=[team.id,team.primary,team.secondary,angle,team.kit,JSON.stringify(team.uniforms),person.name,appearanceKey(person)].join('|')
       if(key!==previous){
+        // A failed rebuild must not leave a disposed actor under the
+        // previous key when the user undoes an edit or switches views.
         if(actor)dispose(actor.root)
+        actor=null
+        previous=null
         actor=player(team,true,role,person)
         actor.pose(0,{portrait:angle==='Headshot'||angle==='Face'})
         if(role==='pitch')actor.pose(.05,{wind:.418})

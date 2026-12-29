@@ -74,8 +74,23 @@ export function checkedPhase(swing,time){
 }
 
 export function pitchArc(pitch,t){
-  const late=({Slider:.23,Cutter:.17,Changeup:.14,Splitter:.32,Sinker:.21,Sweeper:.26,Curveball:.09,Slurve:.19,'Circle change':.18}[pitch.name??pitch.type]??0)
+  const late=({Slider:.23,Cutter:.17,Changeup:.14,Splitter:.32,Sinker:.21,Sweeper:.26,Curveball:.09,Slurve:.19,'Circle change':.18,
+    'Two-seam':.16,'12-6 curve':.06,'Knuckle curve':.24,'Gyro slider':.31,Forkball:.4,Screwball:.22,Palmball:.18,Knuckleball:.08}[pitch.name??pitch.type]??0)
   return 4*t*(1-t)*(1-(late+(pitch.lateBreak||0))*(1-t))*(1-.09*(pitch.fatigue||0))
+}
+
+// Use the same flutter in live play, pitch study and replays. The envelope
+// vanishes at both ends, so the simulated call and the visible pitch agree.
+export function pitchBreak(p,t){
+  const arc=pitchArc(p,t)
+  let x=(p.dx||0)*arc,y=(p.dy||0)*arc
+  if((p.name??p.type)==='Knuckleball'){
+    const phase=p.x*9+p.y*13+(p.mph??71)
+    const envelope=4*t*(1-t)
+    x+=envelope*.087*Math.sin(phase+t*9)*(p.side||1)
+    y+=envelope*.063*Math.cos(phase*.7+t*12)
+  }
+  return [x,y]
 }
 
 // Project the lateral miss onto the bat. Positive offsets are toward the

@@ -5,6 +5,19 @@ import {logo} from './art.js'
 import {starOfGame} from './broadcast.js'
 import {rival} from './data/heritage.js'
 export {rival}
+const targets=['Left','Center','Right','Center','Left','Right']
+export const weekendTarget=n=>targets[n]
+export function scoreTarget(g){
+  const c=g.challenge
+  if(!g.swing||c.counted===c.n)return
+  c.counted=c.n
+  const p=g.play
+  const field=p&&Number.isFinite(p.angle)&&!p.foul&&Math.abs(p.angle)<=Math.PI/4?
+    p.angle< -Math.PI/12?'Left':p.angle>Math.PI/12?'Right':'Center':null
+  const hit=field===targets[c.n-1]
+  if(hit)c.points++
+  g.detail=(hit?'On target':'Missed '+targets[c.n-1].toLowerCase())+' · '+c.points+' of '+c.n
+}
 const key='slb:batter-career:1'
 function store(value){
   try{localStorage.setItem(key,JSON.stringify(value));return true}catch{return false}
@@ -34,11 +47,13 @@ export function enterShowcase(g){
     Object.assign(line[0],{name:pro.name,lastName:pro.name.split(' ').at(-1)})
     for(const skill of ['contact','speed','power'])line[0][skill]=Math.min(98,line[0][skill]+pro[skill])
   }
-  g.challenge={limit:pro?(pro.xp<35?1:4):10,outs:0,n:0,hr:0,best:0}
+  g.challenge={limit:g.opts.weekend?.skill?6:pro?(pro.xp<35?1:4):10,outs:0,n:0,hr:0,best:0}
+  if(g.opts.weekend?.skill)g.challenge.points=0
 }
 export function countAppearance(g){
   const s=g.challenge
   if(!s)return false
+  if(g.opts.weekend?.skill)return s.n>=s.limit
   if(g.opts.derby)return s.outs>=s.limit
   if(g.done){
     s.n++
@@ -75,6 +90,15 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
       practice:'bat',pro,derby:pro?null:entrant,innings:1})
   }
   function summary(g){
+    const weekend=g.opts.weekend
+    if(weekend){
+      const {hr,best,points,limit}=g.challenge
+      const rank=weekend.scores.filter(n=>n>hr).length+1
+      const tied=weekend.scores.includes(hr)
+      const text=weekend.skill?points+' of '+limit+' targets':hr+' HR · '+best+' ft longest'
+      const label=weekend.skill?'Six swings · Three fields':(tied?'Tied for #':'#')+rank+' of '+(weekend.scores.length+1)
+      return show('round',head(weekend.title)+'<h3>'+text+'</h3><p>'+label+'</p>'+button('universe','All-Star Weekend','primary')+button('menu','Main menu'))
+    }
     if(g.opts.pro){
       const c=g.opts.pro,s=g.stat(g.hitter),xp=6+6*s.h+10*s.hr+3*(s.bb+s.hbp)+s.rbi*2
       c.points+=Math.floor((c.xp+xp)/15)-Math.floor(c.xp/15)

@@ -1,3 +1,6 @@
+import {pressHonors} from './press-honors.js'
+import {streetFronts} from './street-fronts.js'
+import {district} from './data/districts.js'
 import {player} from './player.js'
 import {parkApproach} from './park-approach.js'
 import {heritage,rivalry,rival} from './data/heritage.js'
@@ -25,7 +28,7 @@ function moving(root,color,w,h,d,box=false){
   root.add(mesh)
   return mesh
 }
-export function districtLife(team,{root,box,beam,cylinder,put,sign}){
+export function districtLife(team,{root,box,beam,cylinder,put,sign,night,sunset}){
   const {primary:hue,secondary:trim,index}=team
   const motion=[]
   const ball=(color,x,y,z,w,h=w,d=w)=>put('globe',color,x,y,z,w,h,d)
@@ -46,7 +49,12 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
     c.fillStyle=steel;c.fillRect(0,0,512,39);c.fillStyle=ivory;c.font='bold 24px sans-serif';c.fillText('SLB    /    '+team.id+'    •    GAME DAY',18,29)
     tv.needsUpdate=true
   })
-  parkApproach(team,{box,cylinder,put,sign,lettering})
+  const {palette}=district(team)
+  const tones=palette==='glass'?['#707e8c','#9f9a89','#5c7183','#abb4b9']:
+    palette==='bay'||palette==='sand'?['#c89070','#e3c595','#73a39b','#fbdbb1']:
+    ['#7e4237','#975842','#b27150','#b19678']
+  const fronts=streetFronts(root,team,tones,palette,night,sunset,1024)
+  parkApproach(team,{box,cylinder,put,sign,lettering,fronts})
   // Park approaches and side streets fill the gap between the two districts.
   box('#484f56',0,-.016,101,360,.061,10)
   for(let x=-165;x<165;x+=6)if(Math.abs(x)>4&&Math.abs(Math.abs(x)-70)>5)box(ivory,x,.021,101,2,.014,.1)
@@ -73,7 +81,12 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
       box('#98897b',x+side*3,h+1,z,7,1.45,4.71)
       box(hue,x-side*9.6,3,z,1.7,.35,12.81)
       for(let k=-2;k<=2;k++)box('#bb9476',x,h*.5,z+2.83*k,18.4,h,.56)
-      for(let j=2;j<h;j+=3)box('#365168',x,j,z,18.23,1.25,13.18)
+      fronts.block(x,z,18,h,13,i+team.index,0,true)
+      box('#d3bd9e',x,h-.56,z,18.36,.24,13.42)
+      for(const e of [-1,1]){
+        box('#604c40',x+e*7.9,h*.5,z,.55,h,13.32)
+        cylinder('#525d65',x+e*2,h+.8,z-3,1.65,1.09)
+      }
     }
     for(let i=0;i<4;i++){
       const x=side*(6+i*6)
@@ -82,7 +95,8 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
       put('leaf','#40713f',x,4.2,111,5,6,5)
     }
   }
-  const parked=roadCars(root,true,false,true)
+  fronts.finish()
+  const parked=roadCars(root,true,night,true,team.id==='NY')
   for(let i=0;i<8;i++){
     const x=-20+i*5
     if(Math.abs(x)>3)box(ivory,x,.021,86,.08,.03,15)
@@ -267,9 +281,6 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
     while(used.has(num))num=num%99+1
     if(i===1)num=archive.number
     used.add(num)
-    const banner=lettering(String(num),hue,ivory,true)
-    sign((i-1)*3.4,26.95,30.97,2.86,2.86,Math.PI,banner)
-    box(hue,(i-1)*3.4,26.95,31.1,3,3,.2)
     honors.push({x,z,num,name})
     const stone='#b6ab95'
     box(stone,x,.116,z,3.38,.23,3)
@@ -308,23 +319,38 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
       beam(gold,[X+side*.84,2.62,Z],[X+side*.29,2.39,Z],.106)
     }
   }
-  box(steel,0,25.55,33.1,16,5.12,3.7)
-  sign(0,24.42,31.19,11,1.41,Math.PI,lettering('RETIRED NUMBERS',steel,gold))
-  // Broadcast booth between the suites, above the retired numbers.
+  box(steel,0,26.08,33.1,16,6.18,3.7)
+  sign(0,25.77,31.19,13.9,2.56,Math.PI,lettering(team.nickname.toUpperCase(),steel,gold))
+  // Broadcast booth between the suites. The retired numbers sit on its roof.
+  pressHonors(team,honors,{put,box,beam,sign,night,motion})
   box(steel,0,29.26,34.31,15.8,.41,5.1)
   box(steel,0,32.36,34.31,16.2,.33,5.52)
-  box('#4c6170',0,30.78,36.78,15.8,3.03,.27)
+  box('#1d3443',0,30.78,36.78,15.8,3.03,.27)
+  box(steel,0,29.87,32.11,15.76,.8,.21)
+  box(hue,0,30.16,31.96,15.76,.14,.12)
+  box(gold,0,30.27,31.95,15.76,.043,.11)
+  for(const s of [-1,1]){
+    box(steel,s*7.78,30.81,34.31,.23,2.96,5.1)
+    box(hue,s*7.77,30.81,31.71,.18,2.96,.15)
+  }
   box('#855537',0,30.22,32.54,15.48,.16,.91)
   for(let j=-3;j<=3;j++){
     const x=j*2.12
     box(steel,x-1.01,30.81,31.97,.12,2.96,.12)
     box(steel,x+.46,30.54,32.6,.64,.41,.11)
-    box('#8cbbcf',x+.46,30.55,32.53,.56,.32,.041)
+    sign(x+.46,30.55,32.53,.56,.32,Math.PI,tv,true)
+    put('lit',night?'#ffe1a6':'#fff0d4',x,32.07,32.27,1.68,.063,.17)
+    for(let k=-1;k<=1;k++)box('#345064',x+.54*k,30.77,36.57,.46,2.21,.21)
+    box(steel,x,31.61,36.38,1.63,.12,.31)
+    put('lit',night?'#dda854':'#687c8c',x,31.48,36.39,1.45,.059,.19)
     fan(x,29.48,33.24,j+4)
     beam(steel,[x-.34,30.33,32.56],[x-.12,30.94,32.93],.04)
     ball('#101725',x-.12,30.94,32.93,.115)
   }
-  sign(0,29.24,31.68,7.4,.67,Math.PI,lettering(team.id+'   /   PRESS BOX',steel,ivory))
+  // Place the whole caption in front of the fascia (z=31.25). The
+  // floor projects beyond the windows and would clip a recessed sign.
+  box(steel,0,29.45,31.43,8.08,.94,.58)
+  sign(0,29.45,31.09,7.72,.78,Math.PI,lettering(team.id+'   /   PRESS BOX',steel,ivory))
   // Glass-fronted club boxes above the entrance, with a view of the infield.
   for(const x of [-16,16]){
     const y=26

@@ -3,7 +3,7 @@ import {district} from './data/districts.js'
 // Coordinates shared by the downtown blocks, park plaza and aerial shot.
 export const townOrigin=275,arteryZ=218.5,sideRoad=70
 const south=101
-export function parkApproach(team,{box,cylinder,put,sign,lettering}){
+export function parkApproach(team,{box,cylinder,put,sign,lettering,fronts}){
   const {feature,name,palette,height}=district(team)
   const bridge=feature==='river'||feature==='harbor'
   const white='#f5edcf',steel='#253444',brick=palette==='brick'?'#914d37':'#977960'
@@ -85,8 +85,13 @@ export function parkApproach(team,{box,cylinder,put,sign,lettering}){
     const h=levels*3.08+.8,tone=walls[i%3],edge=i%2?'#c6b296':'#817369'
     box('#afa598',x,-.015,z,w+3,.1,d+3)
     box(tone,x,h/2,z,w,h,d)
-    for(let y=2;y<h;y+=3.08){
-      box(i%2?'#34495a':'#405866',x,y,z,w+.09,1.6,d+.12)
+    fronts?.block(x,z,w,h,d,i,0,true)
+    for(const e of [-1,1]){
+      box(edge,x+e*(w/2-.07),h+.34,z,.25,.49,d)
+      box(edge,x,h+.34,z+e*(d/2-.07),w,.49,.25)
+      const u=x+e*w*.21
+      box('#7a8488',u,h+.86,z+d*.29,2.4,1.1,2.12)
+      cylinder('#3b434b',u,h+1.45,z+d*.29,1.52,.15)
     }
     for(let k=-2;k<=2;k++)box(edge,x+k*w*.23,h/2,z,.48,h,d+.18)
     box(edge,x,h,z,w+.51,.58,d+.42)
@@ -142,10 +147,9 @@ export function parkApproach(team,{box,cylinder,put,sign,lettering}){
         box(paint,side*x,h*.5,z,w,h,12.6)
         box('#575356',side*x,h,z,w+.27,.38,13)
         box('#9c9893',side*x+2,h+.57,z+1,3.5,.9,4.7)
-        for(let y=2;y<h;y+=3.05){
-          box('#394956',side*x,y,z,w+.08,1.39,12.8)
-          for(let k=-2;k<=2;k++)box(paint,side*x+k*2.6,y,z,.56,1.42,12.99)
-        }
+        fronts?.block(side*x,z,w,h,12.6,i*3+j,0,true)
+        for(const e of [-1,1])box('#b49b7c',side*x+e*(w*.5-.11),h*.5,z,.34,h,12.94)
+        box('#3d454b',side*x,h+.22,z,w-.48,.13,12)
         box(team.primary,side*x,3.02,z+6.75,w-.67,.31,1.35)
       }
       for(const x of [16,22,119]){

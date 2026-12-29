@@ -30,7 +30,7 @@ export function volcano(root,night){
   root.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
 }
 
-// Buffalo City Hall stays in left. The two downstate silhouettes form a
+// The Chrysler Building frames the two harbor landmarks in a
 // statewide panorama in the gaps on either side of the main board.
 export function newYork(root,{box,put,beam,cylinder,night}){
   const x=54,z=-175

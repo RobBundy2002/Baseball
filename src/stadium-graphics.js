@@ -1,4 +1,4 @@
-import {rivalry as rivalryFor} from './data/heritage.js'
+import {heritage,rivalry as rivalryFor} from './data/heritage.js'
 import {tradition} from './telecast-data.js'
 import {positionAt} from './lineup.js'
 import {RepeatWrapping} from "three"
@@ -28,15 +28,26 @@ export function sponsorPanels(team) {
     ['JETSTREAM','#163dad','#fffdf2','#61edff','M1 25H98L45 93L55 55L8 77L63 37L19 42Z'],
     ['NIGHT OWL','#26143f','#fff6dc','#ff9762','M5 10L50 32L95 10L86 67L50 94L14 67Z M19 38L46 50L33 62L21 56Z M81 38L54 50L67 62L79 56Z']
   ]
-  return signs.map(([label,bg,ink,accent,path],i)=>canvasTex(768,128,c=>{
-    c.fillStyle=bg;c.fillRect(0,0,768,128)
-    c.fillStyle='#ffffff13'
-    c.fill(new Path2D('M0 0H190L115 128H0Z M722 0H768V128H647Z'))
-    c.fillStyle=accent;c.fillRect(0,0,10,128)
-    c.save();c.translate(32,14);c.fill(new Path2D(path),'evenodd');c.restore()
-    c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle'
-    c.font=(i%2?'700 98px':'italic 900 98px')+' "Barlow Condensed",sans-serif'
-    c.fillText(label,438,65,566)
+  return signs.map(([label,bg,ink,accent,path],i)=>canvasTex(960,160,c=>{
+    c.scale(1.25,1.25)
+    const wash=c.createLinearGradient(0,0,768,128)
+    wash.addColorStop(0,'#09182c');wash.addColorStop(.25,bg);wash.addColorStop(1,i===4?'#ffcd56':'#0a1828')
+    c.fillStyle=wash;c.fillRect(0,0,768,128)
+    c.save()
+    c.translate(136,0);c.transform(1,0,-.32,1,0,0)
+    for(const [x,w,tone] of [[0,7,accent],[12,3,'#fffbe7'],[30,694,'#ffffff0a'],[601,17,accent]]){
+      c.fillStyle=tone;c.fillRect(x,0,w,128)
+    }
+    c.restore()
+    if(i===2||i===5)c.drawImage(i===2?uniformArt(team).mascot:uniformArt(team).shield,10,5,117,117)
+    else{
+      c.fillStyle=accent;c.save();c.translate(19,14);c.fill(new Path2D(path),'evenodd');c.restore()
+    }
+    c.fillStyle=i===2?'#fff8e8':ink;c.textAlign='center';c.textBaseline='middle'
+    c.font=(i%2?'700 94px':'italic 900 96px')+' "Barlow Condensed",sans-serif'
+    c.fillText(label,423,65,533)
+    c.fillStyle='#ffffff80';c.fillRect(0,0,768,3)
+    c.fillStyle='#03081280';c.fillRect(0,124,768,4)
   }))
 }
 
@@ -68,9 +79,18 @@ export function boardSponsor(team,g){
 export function parkSponsors(team){
   const partner=regionalSponsor(team)
   const selections=team.id!=='VA'&&team.index%3===0?[partner,'bolt']:[partner]
-  return selections.map(key=>canvasTex(840,200,c=>{
+  return selections.map(key=>canvasTex(1260,300,c=>{
+    c.scale(1.5,1.5)
     const [title,sub,base,color,d]=partners[key]
-    c.fillStyle=base;c.fillRect(0,0,840,200)
+    const wash=c.createLinearGradient(0,0,840,0)
+    wash.addColorStop(0,'#071223');wash.addColorStop(.32,base);wash.addColorStop(1,'#0e1925')
+    c.fillStyle=wash;c.fillRect(0,0,840,200)
+    c.save();c.globalAlpha=.14;c.translate(646,-44);c.scale(3.21,3.21)
+    c.fillStyle=color;c.fill(new Path2D(d));c.restore()
+    c.fillStyle=color;c.fillRect(0,0,840,6);c.fillRect(0,194,840,6)
+    c.strokeStyle='#ffffff64';c.lineWidth=2;c.strokeRect(12,13,816,174)
+    c.save();c.translate(240,6);c.transform(1,0,-.28,1,0,0)
+    c.fillStyle=color;c.fillRect(0,0,4,188);c.fillRect(9,0,2,188);c.restore()
     c.fillStyle='#ffffff09'
     for(let i=160;i<980;i+=50)c.fill(new Path2D('M'+i+' 0h21l-95 200h-21Z'))
     c.fillStyle=color;c.fillRect(0,0,11,200)
@@ -129,7 +149,10 @@ export function scoreboard(team,scale=2) {
       const tint=active?'#091629':deck?gold:'#d6e7f3'
       const hits=state.stats?.get(person.id)?.h||0
       if(!active&&hits>=2)rect(x+272,y+4,6,33,gold)
-      text(i+1,x+13,y+22,25,22,tint)
+      if(active){
+        rect(x+6,y+5,31,31,'#101b2a')
+        text(i+1,x+16,y+22,25,19,gold)
+      }else text(i+1,x+13,y+22,25,22,tint)
       text((last?first[0]+'. '+last:first).toUpperCase(),x+43,y+22,30,176,active?'#091629':white)
       text(positionAt(club,i),x+228,y+22,25,46,tint)
     }
@@ -153,6 +176,7 @@ export function scoreboard(team,scale=2) {
       rect(x,0,493,127,fill)
       rect(x,0,493,127,'#04142638')
       rect(x,120,493,7,i===half?gold:'#37516a')
+      rect(x+(i?152:333),15,3,88,'#ffffff45')
       badge(teams[i],i?1374:66,60,115)
       text(teams[i].nickname.toUpperCase(),i?1194:246,59,62,228,white,true)
       text(runs[i],i?1008:432,61,115,110,i===half?gold:white)
@@ -186,7 +210,9 @@ export function scoreboard(team,scale=2) {
       const [first,...surname]=(registered?.name||'Player '+hitter.number).toUpperCase().split(' ')
       const pos=order>=0?positionAt(club,order):''
       c.textAlign='left'
-      text('AT BAT    /    '+pos+'    #'+hitter.number,700,173,34,410,gold,true)
+      rect(700,148,165,47,gold)
+      text('AT BAT',723,172,36,121,'#0b1c30',true)
+      text(pos+'    #'+hitter.number,899,173,37,212,gold,true)
       text(first,700,235,56,431)
       text(surname.join(' '),695,315,101,438,white,true)
       rect(700,374,428,3,'#6988a3')
@@ -314,10 +340,35 @@ export function scoreboard(team,scale=2) {
     }else if(away){
       matchup()
     }else{
-      badge(team,156,277,275);badge(team,1284,277,275)
-      text(team.state.toUpperCase(),720,185,87,735)
-      text(team.nickname.toUpperCase(),720,323,173,788,white,true)
-      text('STATE   LEAGUE   BASEBALL',720,515,68,1170,gold)
+      // Park-tour slate. A single crest anchors the whole face of the board.
+      const fan=c.createLinearGradient(0,576,1440,0)
+      fan.addColorStop(0,team.primary);fan.addColorStop(.42,'#0b172a');fan.addColorStop(1,'#102b43')
+      rect(0,0,1440,576,fan)
+      c.save()
+      c.globalAlpha=.13
+      c.drawImage(uniformArt(team).state,899,-133,835,835)
+      c.restore()
+      for(let j=0;j<3;j++){
+        c.save();c.translate(437+j*28,0);c.transform(1,0,-.31,1,0,0)
+        rect(0,0,j===2?9:17,576,j===2?gold:'#ffffff40')
+        c.restore()
+      }
+      rect(0,0,1440,9,team.secondary)
+      rect(0,567,1440,9,team.secondary)
+      rect(0,9,1440,74,'#050e20bc')
+      text(team.stadium.toUpperCase(),720,48,62,893,white,true)
+      text('SLB',111,46,48,129,gold,true)
+      text('EST. '+heritage[team.id].year,1297,46,39,203,gold)
+      badge(team,213,289,360)
+      text(team.state.toUpperCase().split('').join(' '),918,174,65,889,gold)
+      c.shadowColor='#030d1c';c.shadowOffsetY=10*scale
+      text(team.nickname.toUpperCase(),916,330,203,935,white,true)
+      c.shadowOffsetY=0
+      rect(0,487,1440,80,'#051425e0')
+      text('STATE   LEAGUE   BASEBALL',720,528,50,718,white,true)
+      for(const x of [42,1068]){
+        rect(x,520,330,8,team.primary);rect(x,535,330,3,gold)
+      }
     }
     texture.needsUpdate=true
   }

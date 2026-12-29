@@ -35,7 +35,7 @@ const rows = [
   ['New Hampshire','Manchester','White Mountain Wolverines','Wolverine','Granite Summit Grounds','forest'],
   ['New Jersey','Newark','Garden State Titans','Red-Tailed Hawk','Garden Gate Park','urban'],
   ['New Mexico','Albuquerque','Roadrunner Saints','Roadrunner','High Desert Mesa','desert'],
-  ['New York','Buffalo','Empire Knights','Snowy Owl','Empire Crown Stadium','urban'],
+  ['New York','New York','Empire Knights','Snowy Owl','Empire Crown Stadium','urban'],
   ['North Carolina','Charlotte','Cape Fear Flyers','Red Wolf','Blue Ridge Crown Park','forest'],
   ['North Dakota','Fargo','Frostline Bisons','Bison','Frostline Fieldhouse','prairie'],
   ['Ohio','Cincinnati','Buckeye Riveters','White-Tailed Deer','Riverfront Foundry Park','river'],

@@ -1,9 +1,10 @@
+import {parkGlass,bowlSeats,wallVinyl,diamondHardware} from './park-finish.js'
 import {heritage} from './data/heritage.js'
 import {grandstand,sectionSigns} from './grandstand.js'
 import {canopyTravel,slidingRoof} from './park-canopy.js'
 import {chugach} from './alaska.js'
 import {volcano,newYork} from './state-skylines.js'
-import {cap,deck,design,harbor,wallSurface} from './data/parks.js'
+import {cap,deck,design,harbor} from './data/parks.js'
 import {seating,videoWall,rearRail,towerX,signApron} from './video-wall.js'
 import {passingScene} from './passing-scene.js'
 import {horizon as buildSkyline,panorama,landscape} from './park-horizon.js'
@@ -23,11 +24,12 @@ import {chapel} from './chapel.js'
 import {groundsTerrace} from './grounds-terrace.js'
 import {ridgelines,blueRidgeSky} from './ridgelines.js'
 import {streetscape} from './streetscape.js'
+import {broadleafCrown,coniferCrown} from './tree-geometry.js'
 import {waterfront} from './riverfront.js'
 import {blueprint,celebration,sunCycle,showers} from './park-venue.js'
 import {boardReplay,scoreboard,sponsorPanels,parkSponsors,ribbonFeed} from './stadium-graphics.js'
 import { fence } from './data/teams.js'
-import { bases,canvasTex,field,direction,random,foulTerritory } from './ground.js'
+import { canvasTex,field,direction,random,foulTerritory } from './ground.js'
 
 const PI=Math.PI
 export const times=['Golden hour','Day game','Night game']
@@ -103,9 +105,9 @@ export function ballpark(team,time,density=16){
   const wind={value:new T.Vector2()}
   // Static details are grouped by primitive so the crowd and railings cost a few draws.
   const batches=new Map(), temp=new T.Object3D()
-  const shapes={box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,12),
+  const shapes={shell:new T.SphereGeometry(.5,16,10),box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,32),
     globe:new T.SphereGeometry(.5,24,14),spire:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5),
-    leaf:new T.DodecahedronGeometry(.5),needle:new T.ConeGeometry(.5,1,9),
+    leaf:broadleafCrown(),needle:coniferCrown(),
     mesa:new T.CylinderGeometry(.31,.5,1,9),lit:new T.BoxGeometry()}
   {
     const front=new T.Shape()
@@ -143,13 +145,16 @@ export function ballpark(team,time,density=16){
   }
   const turf=field(team,density)
   root.add(turf)
-  for(let i=1;i<=3;i++)box('#fff9ea',bases[i][0],.055,bases[i][1],.51,.11,.51,PI/4)
+  diamondHardware(root,team)
   box(white,0,.235,-18.44,.61,.05,.15)
   const plate=new T.Shape()
   plate.moveTo(0,-.21);plate.lineTo(-.22,0);plate.lineTo(-.22,.22);plate.lineTo(.22,.22);plate.lineTo(.22,0);plate.closePath()
+  const border=new T.Mesh(new T.ShapeGeometry(plate),new T.MeshLambertMaterial({color:'#342b29',side:T.DoubleSide}))
+  border.rotation.x=-PI/2;border.position.y=.007;border.scale.setScalar(1.127);root.add(border)
   const plateMesh=new T.Mesh(new T.ShapeGeometry(plate),new T.MeshBasicMaterial({color:0xfffafa,side:T.DoubleSide}))
   plateMesh.rotation.x=-PI/2;plateMesh.position.y=.012;root.add(plateMesh)
   const seats=team.historic?'#204c37':['#234363','#294057','#20304b','#266568','#335270'][seed%5]
+  const chairs=bowlSeats(root,team,seats)
   const people=['#fff5e5','#aa3142','#e1a349','#aabbc9','#4b6491','#253548',hue,hue,'#f2f4ee','#263c56','#809a9d',hue,'#324467','#ddd7c9']
   const skin=['#9b6341','#ddb084','#864834','#f3c3a0','#643c31','#bb7954','#df9970']
   const banners=sponsorPanels(team),ribbon=ribbonFeed(team,plan)
@@ -162,7 +167,7 @@ export function ballpark(team,time,density=16){
   const {screen,ads,open,terrace}=seating(team),{w:boardW,h:boardH,y:boardY,point}=screen
   const {stakes}=design(id,team.historic)
   const wallColor=({lodge:'#174333',forge:'#26374a',clock:'#254a44',mission:'#633b36',sail:'#104665',bridge:'#193254',garage:'#343841',barn:'#532c30',silo:'#284850'})[plan.style]||'#143c40'
-  const foam=[],quads=[]
+  const foam=[],quads=[],padUV=[]
   const pressure={value:new T.Vector4()}
   const sections=24,curve=6,straight=8,backstop=8
   const radius=foulTerritory(team)
@@ -220,7 +225,8 @@ export function ballpark(team,time,density=16){
   const facing=(a,b)=>-Math.atan2(b[2]-a[2],b[0]-a[0])
   const masonry=team.historic?'#833e2c':['#733f32','#293d53','#27474b','#73503c'][seed%4]
   const signage=sectionSigns(root,team)
-  const stands=grandstand(team,plan,{panel,beam,put,seat,night,sunset})
+  const glazing=parkGlass(root,sky)
+  const stands=grandstand(team,plan,{panel,beam,put,seat,night,sunset,pane:glazing.pane})
   const backing=new T.Color('#091725').lerp(new T.Color(team.primary),.19)
   const archive=heritage[id]
   const plateBanner=canvasTex(960,264,(c,w,h)=>{
@@ -257,9 +263,11 @@ export function ballpark(team,time,density=16){
       if(out){
         // A continuous pad follows the surveyed wall. Keep this separate
         // from rigid seats and caps so only the foam yields on impact.
+        const pads=Math.max(2,Math.round(len/(1.14+plan.bays*.041)))
         const offset=foam.length/3,cols=Math.ceil(len/.24),rows=Math.ceil(Math.max(a.height,b.height)/.26)
         for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){
           const u=k/cols,x=a.x+(b.x-a.x)*u,z=a.z+(b.z-a.z)*u
+          padUV.push(i*32+u*pads,j/rows)
           foam.push(x,(a.height+(b.height-a.height)*u+.35)*j/rows-.35,z)
           const m=offset+j*(cols+1)+k
           if(j&&k)quads.push(m-cols-2,m-cols-1,m,m-cols-2,m,m-1)
@@ -291,23 +299,6 @@ export function ballpark(team,time,density=16){
     if(!plate&&(!dugout||pen)&&!behindPlate&&i!==sections/2-1){
       const marker=[0,6,12,18,23].includes(i)
       if(out){
-        const surface=wallSurface(team,i)
-        if(surface!=='padding'){
-          const facade=canvasTex(512,256,c=>{
-            c.fillStyle=surface==='metal'?'#516168':'#b69880'
-            c.fillRect(0,0,512,256)
-            if(surface==='metal'){
-              for(let j=0;j<512;j+=32){
-                c.fillStyle='#304752';c.fillRect(j,0,27,256)
-                c.fillStyle='#819497';c.fillRect(j,0,2,256)
-              }
-            }else for(let k=0;k<16;k++)for(let j=-1;j<9;j++){
-              c.fillStyle=['#874f43','#7e433a','#8a4739','#934f39'][(k*k+j+7)%4]
-              c.fillRect(64*j+(k%2)*32,k*16,62,15)
-            }
-          })
-          sign(x+n[0]*.023,h*.5,z+n[1]*.023,len*.993,h-.17,rot,facade)
-        }
         const retired=team.universeCity?.retired
         const plaques=[3,20,7,16,8,15,9,14,10,13,11,17]
         const retiredIndex=plaques.indexOf(i)
@@ -348,10 +339,15 @@ export function ballpark(team,time,density=16){
       const wallSponsor=out?[2,4,19,21].includes(i):i%2===0
       if(marker||wallSponsor){
         const ad=marker?canvasTex(384,96,c=>{
-          c.fillStyle=wallColor;c.fillRect(0,0,384,96);c.fillStyle='white';c.textAlign='center'
-          c.font='bold 85px sans-serif';c.fillText(stakes[i===23?8:i/3],192,80)
+          c.fillStyle='#fff4d9';c.textAlign='center'
+          c.font='italic 900 80px "Barlow Condensed",sans-serif';c.fillText(stakes[i===23?8:i/3],192,75)
+          for(const k of [-1,1]){
+            c.fillStyle='#ffffff8c';c.fillRect(192+k*71,49,k*42,3)
+            c.fillStyle='#f4bb4d';c.fillRect(192+k*71,43,k*21,3)
+          }
         }):banners[(i+seed)%8]
-        sign(x+n[0]*.04,h*.52,z+n[1]*.04,len*.97,Math.min(h*.84,marker?2.2:len*(plate?.214:.18)),rot,ad)
+        const boardFace=sign(x+n[0]*.04,h*.52,z+n[1]*.04,len*.97,Math.min(h*.84,marker?2.2:len*(plate?.214:.18)),rot,ad)
+        if(marker)boardFace.material.alphaTest=.36
       }
     }
     // Ground-level dugout with a bench, padded rail, open front and team roof.
@@ -407,8 +403,9 @@ export function ballpark(team,time,density=16){
             panel('#415362',seat(node,y,r),rim(y,r),rim(y,r+rowPitch),seat(node,y,r+rowPitch))
           }
         }else{
-          strip(seats,y-rise,r,y,r)
-          strip('#415362',y,r,y,r+rowPitch)
+          strip(upper?'#17232d':'#1d2c35',y-rise,r,y,r)
+          strip('#485962',y,r,y,r+rowPitch)
+          strip('#273743',y+.004,r+.55,y+.004,r+rowPitch)
         }
         const L=seat(a,y,r+.45),R=seat(b,y,r+.45)
         const close=!upper&&(plate||z>5&&Math.abs(x)<16||dugout&&!pen&&x>0&&lineIndex===4&&j<6)
@@ -421,7 +418,8 @@ export function ballpark(team,time,density=16){
           panel('#97a3a8',along(x1,x2,.5-frac),along(x1,x2,.5+frac),along(x3,x4,.5+frac),along(x3,x4,.5-frac))
           if(!upper){
             const p=along(x1,x2,.5-frac),q=along(x1,x2,.5+frac)
-            beam('#b7b4a5',p,q,.04)
+            beam(j%4?'#dfd8b9':'#ffbb45',p,q,.051)
+            if(night&&j%3===0)put('lit','#ffe4ad',...along(p,q,.5),.34,.038,.057,dir)
           }
           if(w>3&&j%2===0&&(!out||upper||a.zone==='corner')){
             const low=along(x1,x2,.5),high=along(x3,x4,.5)
@@ -437,11 +435,11 @@ export function ballpark(team,time,density=16){
           if(aisle&&Math.abs(frac-.5)*w<.5)continue
           if(access&&Math.abs(frac-.5)*w<1.56)continue
           const pos=along(L,R,frac)
+          chairs.add(pos,dir,j,i,col,upper)
           if(close){
             const [x,y,z]=pos
             const dx=Math.sin(dir),dz=Math.cos(dir)
-            box(seats,x-dx*.22,y+.46,z-dz*.22,.53,.56,.09,dir,-.12)
-            box('#162941',x,y+.18,z,.54,.11,.44,dir)
+            box('#122336',x,y+.112,z,.18,.21,.29,dir)
             for(const side of [-1,1]){
               box('#132535',x+side*.28*dz,y+.37,z-side*.28*dx,.054,.065,.48,dir)
             }
@@ -457,6 +455,16 @@ export function ballpark(team,time,density=16){
       strip(night?'#ffdfaa':'#b8bec0',top+.49,end+.012,top+.55,end+.012)
       strip('#162634',top+.55,end+.012,top+.67,end+.012)
       strip(hue,top+.72,end,top+.92,end)
+      strip(stands.profile.edge,top+.7,end-.03,top+.76,end-.03)
+      strip('#0d1d26',top+.87,end-.03,top+.94,end-.03)
+      // Open rail above the last occupied row. Keep sightlines to the board clear.
+      if(!upper&&!out)strip(stands.profile.frame,top+.14,end-.02,top+.22,end-.02)
+      if(upper||!deck(team,out?i:-1).upper){
+        const rail=(t,y)=>along(seat(a,top+y,end),seat(b,top+y,end),t)
+        for(const h of [1.22,1.56])beam('#536772',rail(0,h),rail(1,h),.055)
+        const posts=Math.max(1,Math.ceil(distance(rail(0,0),rail(1,0))/2.4))
+        for(let j=0;j<posts;j++)beam('#36454e',rail(j/posts,.88),rail(j/posts,1.56),.069)
+      }
       return [top,end]
     }
     const [top,end]=tier(count,0,0,false)
@@ -532,6 +540,12 @@ export function ballpark(team,time,density=16){
       stands.suites(a,b,top,end,i)
       const lip=end-2.5
       strip('#253546',top+2.95,end,top+2.95,lip)
+      strip('#112032',top+2.88,lip,top+2.96,lip)
+      strip(stands.profile.edge,top+3.04,lip-.015,top+3.1,lip-.015)
+      for(const k of [.125,.375,.625,.875]){
+        const A=seat(a,top+2.89,lip+.33),B=seat(b,top+2.89,lip+.33)
+        put('lit',night?'#ffdc99':'#c5d1d3',...along(A,B,k),.47,.049,.16,facing(A,B))
+      }
       strip(hue,top+2.95,lip,top+3.14,lip)
       strip(dark,top+3.14,lip,top+3.82,lip)
       strip('#b6cfd1',top+3.82,lip,top+3.91,lip)
@@ -546,30 +560,21 @@ export function ballpark(team,time,density=16){
   }
   if(id==='VA'&&!team.affiliateLevel)groundsTerrace(team,cf,{panel,beam,put,along,night})
   for(const layout of [screen,...ads])signApron(team,layout,{panel,beam})
+  chairs.finish()
   signage.finish()
   const moveRoof=slidingRoof(root,team,leaves)
-  sidelines({team,dugouts,pens,root,box,beam,cylinder,sign,banners})
-  const outsideLife=districtLife(team,{root,box,beam,cylinder,put,sign})
-  const streamers=entrance(team,{root,box,beam,cylinder,put,sign,night})
+  sidelines({team,dugouts,pens,root,box,beam,cylinder,put})
+  const outsideLife=districtLife(team,{root,box,beam,cylinder,put,sign,night,sunset})
+  const streamers=entrance(team,{root,box,beam,cylinder,put,sign,night,glazing})
+  glazing.finish()
   root.userData.wet=0
   const mascot=roofMascot(root,team,dugouts)
   root.userData.tour={team,site,screen,dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
   const padding=new T.BufferGeometry()
   padding.setAttribute('position',new T.Float32BufferAttribute(foam,3))
   padding.setIndex(quads);padding.computeVertexNormals()
-  const vinyl=new T.MeshLambertMaterial({color:wallColor,side:T.DoubleSide})
-  vinyl.onBeforeCompile=shader=>{
-    shader.uniforms.padPressure=pressure
-    shader.vertexShader='uniform vec4 padPressure; varying float indent;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      indent=padPressure.w*(1.-smoothstep(.035,.56,distance(position,padPressure.xyz)));
-      transformed.xz+=normalize(position.xz)*indent*.128;
-    `)
-    shader.fragmentShader='varying float indent;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      diffuseColor.rgb*=1.-.35*indent;
-    `)
-  }
+  padding.setAttribute('uv',new T.Float32BufferAttribute(padUV,2))
+  const vinyl=wallVinyl(pressure,wallColor,seed)
   const pads=new T.Mesh(padding,vinyl)
   pads.name='Outfield padding';root.add(pads)
   const concrete=new T.BufferGeometry()
@@ -601,7 +606,16 @@ export function ballpark(team,time,density=16){
   for(const [index,texture] of sponsors.entries()){
     const {point:at,y,a,w,h}=ads[index]
     box('#0c1e2a',...at(0,y),w,h,.74,-a)
-    box('#9caeb5',...at(0,y+h/2),w,.13,.81,-a)
+    for(const k of [-1,1]){
+      box('#8495a0',...at(0,y+k*(h/2-.032)),w,.12,.84,-a)
+      box('#304553',...at(k*(w/2-.062),y),.144,h,.86,-a)
+    }
+    for(let j=-2;j<=2;j++){
+      const u=w*j*.19
+      box('#1a2836',...at(u,y+h/2+.11,.36),.105,.217,.79,-a)
+      box('#425564',...at(u,y+h/2+.084,.787),.72,.162,.32,-a)
+      put('lit',night?'#ffe6b6':'#a1b2b9',...at(u,y+h/2-.016,.781),.63,.052,.241,-a)
+    }
     sign(...at(0,y,.393),w-.34,h-.22,-a,texture,true)
   }
   const board=scoreboard(team,density===8?1.25:2)
@@ -862,7 +876,7 @@ export function ballpark(team,time,density=16){
     if(fit<1)for(let i=offsets.get(shape)??0;i<batch.length;i++)batch[i][0].premultiply(anchored)
     const leaves=shape==='leaf'||shape==='needle'
     const lamps=shape==='festival'
-    const mesh=new T.InstancedMesh(lamps?shapes.lit:shapes[shape],leaves?foliage(wind):shape==='lit'||lamps?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
+    const mesh=new T.InstancedMesh(lamps?shapes.lit:shapes[shape],leaves?foliage(wind):shape==='shell'?new T.MeshStandardMaterial({roughness:.28,metalness:.13}):shape==='lit'||lamps?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
     if(lamps)signal=mesh.material
     if(shape==='leaf')deciduous.push(mesh.material)
     for(let i=0;i<batch.length;i++){

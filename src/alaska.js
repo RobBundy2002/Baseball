@@ -203,7 +203,7 @@ function lodge({box,beam,put},time){
   for(const wing of [-1,1,0]){
     const x=42+wing*10,z=wing?-161:-158,h=wing?18.2:21
     box(wood,x,h/2,z,10,h,10)
-    put('pediment',wood,x-5,h,z+5,10,5,10)
+    put('pediment',wood,x,h,z+5,10,5,10)
     for(const side of [-1,1]){
       const a=x+side*5.94
       for(const d of [-6,6]){
@@ -219,6 +219,9 @@ function lodge({box,beam,put},time){
       for(let j=0;j<3;j++){
         const y=h-8.35+3*j,ht=j===2?top-y:2.35
         put('lit',glow[(i+4+j)%glow.length],x+i*1.23,y+ht/2,z+5.07,1.01,ht,.12)
+        box(slate,x+i*1.23,y+ht*.64,z+5.17,1.08,.09,.1)
+        box(trim,x+i*1.23,y+ht*.5,z+5.16,.065,ht,.08)
+        if(j===2)box(wood,x+i*1.23,y+ht*.31,z+5.2,1.16,.12,.15)
       }
     }
     for(let j=0;j<2;j++){
@@ -226,6 +229,11 @@ function lodge({box,beam,put},time){
       box(trim,x,y,z+5.56,10,.36,1.58)
       box(slate,x,y+1,z+6.25,10,.14,.13)
       for(let i=-7;i<=7;i++)box(slate,x+i*.67,y+.5,z+6.25,.09,1,.09)
+    }
+    for(const e of [-1,1]){
+      beam(trim,[x,h+.2,z+5.72],[x+e*4.74,h+.2,z+5.72],.26)
+      beam(trim,[x,h+4.7,z+5.72],[x+e*2.86,h+.2,z+5.72],.19)
+      for(let j=0;j<11;j++)put('lit',time===1?snow:'#ffd493',x+e*j*.53,h+4.71-j*.5,z+6.37,.125,.125,.125)
     }
     if(wing)box('#554e50',x+wing*3.5,h+2,z,1.27,6.9,1.46)
   }

@@ -2,7 +2,7 @@
  --gold:#ffd577;--lime:var(--gold);position:fixed;inset:0;width:100%;height:100%;pointer-events:auto;
  background:linear-gradient(90deg,#040f21 0%,#071528ee 19%,#06152891 39%,transparent 68%),linear-gradient(180deg,#03152ec4,transparent 27%,transparent 54%,#041426e6 91%,#040f20)
 }
-.league-home{display:grid;grid-template-rows:12% 1fr 12%;overflow:auto}
+.league-home{display:grid;grid-template-rows:max(56px,11%) minmax(0,1fr) 4%;overflow:auto}
 .league-home header{height:auto;padding:0 5vw}
 .league-home .brand{font-size:clamp(19px,3.6vh,42px)}
 .league-home .toolbar button{border-radius:3px}
@@ -16,14 +16,16 @@
 @keyframes crest-in{from{opacity:.1;transform:scale(1.14) translateY(-3%)}}
 @keyframes start-glow{from{opacity:.35;transform:scaleX(.62)}to{box-shadow:0 1px 14px #ffcc6188}}
 .home-body{position:relative;display:flex;align-items:center;min-height:0;margin:0 5vw}
-.home-nav{width:clamp(295px,32vw,590px)}
+.home-nav{width:min(41vw,760px);max-height:100%;overflow-y:auto;scrollbar-width:thin;padding:7px 16px 7px 4px}
 .home-eyebrow,.home-match small{font:700 clamp(11px,1.5vh,17px)/1.2 Barlow;text-transform:uppercase;letter-spacing:.17em}
 .home-eyebrow{display:flex;align-items:center;color:var(--gold);gap:1em;margin-bottom:1.6vh}
 .home-eyebrow:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#f4cf785c,transparent)}
-.game-list{display:grid;gap:.25vh}
-.game-list button{position:relative;text-align:left;justify-content:flex-start;gap:.65em;height:clamp(33px,5.56vh,81px);font:italic 800 min(3vw,4.12vh)/1 var(--display);text-transform:uppercase;padding:0 1.5vw 0 .7em;color:#d8e5f2;isolation:isolate}
+.game-list{display:grid;gap:.35vh}
+.game-list button{position:relative;text-align:left;justify-content:flex-start;gap:.5em;min-height:clamp(42px,6.5vh,98px);font:italic 800 clamp(20px,min(3.45vw,4.5vh),60px)/1 var(--display);text-transform:uppercase;padding:.12em .52em;color:#e3edf8;isolation:isolate}
+.game-list button:not(.current){text-shadow:0 2px 5px #041329}
+.game-list button:focus-visible{outline-offset:1px}
 .game-list button:before{content:"";position:absolute;inset:0;z-index:-1;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
-.game-list .icon{width:.65em;height:.65em;opacity:.66;stroke-width:1.9}
+.game-list .icon{width:.74em;height:.74em;opacity:.78;stroke-width:1.9}
 .game-list .icon:last-child{margin-left:auto;opacity:0;margin-right:.4em}
 .game-list button.current{color:#08192c;transform:translateX(6px)}
 .game-list button.current:before{background:linear-gradient(115deg,#fff0b6 0%,#ffc958 61%,#ffe99b);box-shadow:inset 4px 0 white}
@@ -45,16 +47,20 @@
 .league-wire span{font:700 clamp(12px,1.78vh,21px) Barlow;letter-spacing:.035em;text-transform:uppercase}
 .league-wire span:before{content:'';display:inline-block;width:7px;height:7px;transform:rotate(45deg);margin:0 2.2vw;background:#fdd47a;vertical-align:middle}
 @keyframes slb-scroll{to{transform:translateX(-100%)}}
-@media(max-aspect-ratio:1/1){
- .home-nav{width:51vw}.game-list button{font-size:min(4.7vw,3.55vh);height:5.2vh;padding-left:.45em;gap:.45em}
+@media(max-aspect-ratio:1/1),(max-width:760px){
+ .home-nav{width:min(74vw,510px);padding-right:13px}
+ .game-list button{font-size:clamp(19px,min(6vw,4.35vh),40px);min-height:max(44px,6.4vh);padding-inline:.38em;gap:.4em}
  .home-match{margin:auto}.home-match small{margin-right:.3em}
  .home-hint{font-size:13px}.league-home header .brand{font-size:4.1vw}
 }
-@media(max-height:585px){
- .league-home{grid-template-rows:54px 1fr 46px}
- .home-nav{width:42vw}.game-list{gap:0}.game-list button{font-size:clamp(16px,4.3vh,25px);height:max(24px,5.9vh)}
+@media(max-height:620px){
+ .league-home{grid-template-rows:54px minmax(0,1fr) 1%}
  .home-hint,.home-eyebrow{display:none}
- .home-body{min-height:max-content}
+}
+@media(max-height:550px) and (orientation:landscape){
+ .home-nav{width:min(88vw,900px)}
+ .game-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+ .game-list button{min-height:max(44px,11vh);font-size:clamp(16px,min(3.35vw,6.4vh),32px);padding-inline:.33em;gap:.35em}
 }
 @media(prefers-reduced-motion:reduce){
  .league-wire section,.title-mark .brand,.title-press:after{animation:none}

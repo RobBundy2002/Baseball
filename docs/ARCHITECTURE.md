@@ -1,0 +1,190 @@
+# State League Baseball architecture
+
+[Play and setup](../README.md) · [Game loop](#game-loop-and-pitch-lifecycle) · [Rendering](#rendering-and-animation) · [League Universe](#league-universe) · [Storage](#storage-and-privacy) · [Online play](#online-play-and-deployment) · [Checks](#checks-for-contributors)
+
+State League Baseball has three ways to resolve a game. Choose the right one before changing a rule.
+
+| Situation | Who decides the outcome | Where to start |
+| --- | --- | --- |
+| Play Now, practice, a played Universe fixture | The browser steps a live **Game** | [main.js](../src/main.js), [game.js](../src/game.js) |
+| A simulated Universe fixture | A seeded statistical simulation resolves plate appearances | [universe-engine.js](../src/universe-engine.js), [franchise-stats.js](../src/franchise-stats.js) |
+| Online play | A Node **Match** steps the shared **Game** and sends state to clients | [server/match.js](../server/match.js), [multiplayer.js](../src/multiplayer.js) |
+
+An adjustment to ball flight affects live play. To change simulated home run totals, check the statistical path too. Replays display recorded outcomes.
+
+## Application map
+
+[The HTML shell](../index.html) hosts a WebGL canvas and a separate HTML interface. Vite loads JavaScript modules from [src](../src). The diagram follows calls and data across the main systems.
+
+```mermaid
+flowchart TD
+  UI["home.js and HTML controls"] --> App["main.js · boot, input, frame"]
+  App -->|local play| Game["game.js · Game"]
+  App -->|season management| World["universe.js and universe-engine.js"]
+  World -->|scheduled game| Game
+  World -->|simulation| Stats["franchise-stats.js"]
+  Game -->|completed fixture| World
+  App <-->|online| Client["multiplayer.js"]
+  Client <-->|WebSocket| Server["Node lobby and Match"]
+  Game -->|samples| Replay["replay.js"]
+  Game --> View["view.js · Three.js"]
+  Replay --> View
+  Client --> View
+  App -->|HUD and commentary| Output["DOM and audio"]
+  World --> Saves["universe-save.js · IndexedDB"]
+```
+
+**Navigation.** [home.js](../src/home.js) defines mode names, groups, selection and previews. [main.js](../src/main.js) routes actions and owns the active game, overlays and transitions. To change a menu item, follow its `data-action` through both files. Check [home.css](../src/home.css), [menu-upgrade.css](../src/menu-upgrade.css) and [game-ui.css](../src/game-ui.css) together. Include the extra Continue row when testing saved games.
+
+## Game loop and pitch lifecycle
+
+`boot()` creates the view. `start()` constructs or resumes a game. `frame()` handles controller polling, presentations, replays and simulation. Discrete commands reach `Game.input()`. Held keys reach `Game.tick()`.
+
+```mermaid
+sequenceDiagram
+  participant UI as Input
+  participant Main as main.js
+  participant G as Game
+  participant R as Replay
+  participant V as View
+  UI->>Main: Press, aim or hold
+  Main->>G: input or aimAt
+  loop Local gameplay frame
+    loop Each accumulated 1/120 second
+      Main->>G: tick with held keys
+      Main->>R: record current game
+    end
+    Main->>Main: refresh HUD and cues
+    Main->>V: render current state and presentation time
+  end
+  opt Replay playback
+    R-->>Main: Interpolated sample
+    Main->>V: Render sample
+  end
+```
+
+During a local human batting delivery the frame loop admits at most four ticks of new elapsed time per frame. This keeps a delayed frame from skipping the swing window. The renderer uses the remaining fraction of a tick to position the pitch. Keep scoring and input timing on the simulation clock.
+
+```mermaid
+stateDiagram-v2
+  [*] --> ready
+  ready --> meter: user pitches
+  meter --> delivery: release
+  ready --> delivery: automatic pitch
+  ready --> visit: mound visit
+  visit --> ready
+  ready --> live: pickoff
+  delivery --> live: ball in play
+  delivery --> result: pitch resolved
+  live --> result: play resolved
+  result --> ready: next pitch
+  result --> change: switch sides
+  change --> ready
+  result --> final: game over
+  final --> [*]
+```
+
+This is the standard game path. Derby, practice and Road to Glory also have mode-specific transitions. `Game.set()` resets phase age and increments the revision. `Game.time` spans phases.
+
+| Change | Follow the play |
+| --- | --- |
+| Add a pitch | [strategy.js](../src/strategy.js) defines pitches, four-slot repertoires and CPU selection. [rosters.js](../src/rosters.js) validates edits. Check [settings.js](../src/settings.js) and [CSV transfer](../src/roster-transfer.js). |
+| Change break or release | `deliver()` fixes the pitch parameters. `pitchPosition()` and [coverage.js](../src/coverage.js) use [batting.js](../src/batting.js) for movement. Match [seam rotation](../src/pitch-ball.js), the grip in [player.js](../src/player.js) and [pitch study](../src/replay-tools.js). |
+| Change contact or carry | `pitchStep()` and `contact()` use [batting.js](../src/batting.js) and [ball-contact.js](../src/ball-contact.js). `startPlay()` initializes flight from [flight.js](../src/flight.js). |
+| Change defense or baserunning | `liveStep()` coordinates fielders, throws and runners. See [defense.js](../src/defense.js), [fielding.js](../src/fielding.js), [tag.js](../src/tag.js) and [running-game.js](../src/running-game.js). Check `putout()` and `endPlay()` before editing the visible celebration. |
+| Change scoring | Trace `result()` and `advance()` in [game.js](../src/game.js), then `recordResult()` and `rates()` in [franchise-stats.js](../src/franchise-stats.js). |
+
+## Rendering and animation
+
+```mermaid
+flowchart TD
+  Teams["data/teams.js and data/parks.js"] --> Park["park.js · ballpark"]
+  Field["ground.js and playing-surface.js"] --> Park
+  Bowl["grandstand, sidelines, crowd, video wall"] --> Park
+  City["city.js and downtown.js"] --> View["view.js"]
+  Park --> View
+  Roster["Roster and appearance"] --> Player["player.js · pose"]
+  Uniform["league-uniform.js and athlete GLBs"] --> Player
+  Motion["baseball-mocap.js and movement helpers"] --> Player
+  Player --> View
+  Cameras["Runner, defense and tour cameras"] --> View
+  View --> Canvas["WebGL canvas"]
+```
+
+- **Geometry.** [ground.js](../src/ground.js) stores field positions as `[x,z]` in meters. Home is the origin, center field is negative Z and first base is positive X. World points add Y for height. Check [park dimensions](../src/data/parks.js), [fence calculations](../src/data/teams.js) and flight together when moving a wall.
+- **Scene lifetime.** [View.setPark](../src/view.js) keys the park by club, lighting, quality and other visual settings. It disposes old scenes on a switch. `View.rebuild()` reuses actors by role, appearance and team. Update the corresponding key if a new setting changes cached geometry.
+- **Players.** [league-uniform.js](../src/league-uniform.js) loads bundled athlete meshes. [baseball-mocap.js](../src/baseball-mocap.js) samples animation clips with a Three.js mixer. [player.js](../src/player.js) combines those samples with procedural poses, [running](../src/running.js), equipment and hand placement. Check both handednesses in the [portrait studio](../src/portrait.js) and in play. Local hit-by-pitch detection can use a posed mesh. Headless games use the geometric fallback.
+- **Presentation.** [pregame-plan.js](../src/pregame-plan.js) and [pregame.js](../src/pregame.js) coordinate opening scenes. [broadcast.js](../src/broadcast.js), [pa.js](../src/pa.js) and [field-audio.js](../src/field-audio.js) handle commentary, announcements and field sounds. [replay.js](../src/replay.js) samples the play and retains highlights. [replay-studio.js](../src/replay-studio.js) supplies editing controls. [highlights.js](../src/highlights.js) stores exported media.
+
+## League Universe
+
+```mermaid
+flowchart TD
+  Open["Create or load a slot"] --> Schedule["fixtures for the current day"]
+  Schedule -->|play one| Live["Game and recordWorldGame"]
+  Schedule -->|simulate| Sim["runMatch and simulateGame"]
+  Live --> Day["advanceDay"]
+  Day -->|remaining fixtures| Sim
+  Sim --> Finish["finish each fixture"]
+  Day -->|played result| Finish
+  Finish --> Table["Boxes, standings and statistics"]
+  Table -->|more games| Schedule
+  Table -->|championship complete| Year["nextYear and season archive"]
+  Year --> Schedule
+  Table --> Save["Save slot with revision"]
+  Year --> Save
+```
+
+[universe.js](../src/universe.js) owns the selected slot, UI and save queue. [universe-engine.js](../src/universe-engine.js) owns the world and its seeded random stream. [universe-data.js](../src/universe-data.js) defines league structure and the calendar.
+
+1. `createWorld()` builds organizations from active rosters and generated affiliates. Player IDs index `s.people`. A trade changes roster membership while the ID keeps the player's career attached.
+2. `recordWorldGame()` checks the slot, year and day before passing a played box to `advanceDay()`. The engine validates the fixture and resolves the other games. [All-Star Weekend](../src/all-star-weekend.js) uses exhibitions that leave the schedule unchanged.
+3. The regular season spans 100 days. The engine schedules the festival at day 50 and builds the postseason bracket at day 100. `nextYear()` captures the completed season through [universe-archive.js](../src/universe-archive.js). Career hit charts combine available archived locations with current hits.
+4. When changing Hall of Fame rules, distinguish eligibility from election and loading existing results. `restoreHallVotes()` recovers recorded winning ballots from affected older saves.
+
+## Storage and privacy
+
+| Data | Location and owner |
+| --- | --- |
+| Universe slots 1–10 | [universe-save.js](../src/universe-save.js) uses the `seasons` object store in IndexedDB database `slb-universe`. A transaction checks the slot revision before writing. Restore swaps the current snapshot with its backup. Delete removes the slot, revision and backup. |
+| Exhibition and legacy games | [checkpoint.js](../src/checkpoint.js) stores JSON in local storage. Restore reconnects player references and reconstructs trajectories. Universe, practice and multiplayer bypass this path. [franchise-saves.js](../src/franchise-saves.js) manages legacy seasons separately. |
+| Player edits and audio | [rosters.js](../src/rosters.js) validates local storage overrides. [walkups.js](../src/walkups.js) uses IndexedDB for personal tracks. [pa.js](../src/pa.js) stores pronunciation clips in local storage. |
+| Replay library | [highlights.js](../src/highlights.js) uses IndexedDB `slb-highlights`. In-memory replay frames and exported videos have separate lifetimes. |
+
+Browser storage belongs to the current origin. Local development, preview and GitHub Pages can therefore show different saves. A second tab with an outdated Universe revision must reopen the league before saving.
+
+[The Vite development plugin](../vite.config.js) reads optional personal defaults outside the repository on loopback. [Local likenesses](../src/local-likeness.js) are keyed separately from roster data. Keep private assets out of source, `public/`, fixtures and screenshots. Roster exports can include edited names and ratings. Review them before sharing. See [private local defaults](../README.md#private-local-defaults).
+
+For individual uniforms, the loopback server matches a roster entry to a local GLB by its lowercase, hyphenated name. It exposes a team and position URL for the matching file. The browser loads the uniform after the scan so a late scan cannot overwrite the fitted model. The game expects a compatible skeleton. A general 3D file may need rigging and fitting before use.
+
+## Online play and deployment
+
+```mermaid
+flowchart TD
+  Push["Push to main"] --> CI["GitHub Actions · tests and build"]
+  CI --> Pages["GitHub Pages · static dist"]
+  Pages --> Browser["Browser"]
+  Browser <-->|WebSocket| Lobby["server/lobby.js"]
+  Lobby <-->|commands and state| Match["server/match.js · Game"]
+  Lobby --> League["server/league.js"]
+  League --> Disk["players.json"]
+  League -->|optional sync| DB["server/standings.js · Supabase"]
+```
+
+[online.js](../src/online.js) manages profile and lobby controls. [multiplayer.js](../src/multiplayer.js) sends commands with the current turn. [The lobby](../server/lobby.js) manages rooms, matchmaking, spectators and reconnects. [Match](../server/match.js) applies each player's controls and steps the game at 120 Hz. The lobby targets 30 updates per second. Clients reconstruct player references and smooth fielding between updates while pitch timing follows server state.
+
+Private lineup sharing requires both players' consent and excludes spectators. The client sends selected starter fields, including names and ratings. Personal meshes, recordings and custom pitch mixes stay outside that message.
+
+- [Pages workflow](../.github/workflows/pages.yml) runs on pushes to `main` and manual dispatch. It installs dependencies, runs unit and full-game checks, builds with `VITE_MULTIPLAYER_URL`, and deploys `dist/` under `/Baseball/`.
+- [server.js](../server.js) serves the built game, `/health` and WebSocket route `/multiplayer`. The [Render blueprint](../render.yaml) specifies `multiplayer-host` with automatic deployment disabled. A Pages push alone does not update that server. Coordinate releases when changing the wire format or shared simulation.
+- [server/league.js](../server/league.js) retains player records on disk. [Optional standings sync](../server/standings.js) uses server-only environment variables and [this schema](../server/standings.sql). Never put server secrets in Vite client variables. Live rooms reside in process memory.
+
+## Checks for contributors
+
+| Change | Commands or manual checks |
+| --- | --- |
+| Gameplay, rules or replay | `npm test` and `npm run test:games`. Check the same close play live and on replay. |
+| League progression | `npm run test:seasons`. Exercise save, reopen, backup and restore in a disposable slot. |
+| Stadium, player or camera | `npm run test:parks`, `npm run test:visual`, `npm run benchmark` and `npm run test:memory`. Inspect [browser checks](../scripts/browser-check.mjs) for scene coverage. |
+| Client deployment | `npm run build` then `npm run preview`. Verify the production game opens without private development files. |
+| Multiplayer | `npm run dev:multiplayer` builds and starts the Node host. Open two browser sessions, join a room and check reconnect, a half-inning change and final scoring. |

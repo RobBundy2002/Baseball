@@ -38,6 +38,8 @@ export function dressCity(team,{scene,avenue,box,panel}){
   for(const side of [-1,1]){
     box(ink,side*w/2,y/2,z,.15,y+.85,.15)
     box(team.primary,side*w/2,y,z,.63,2.22,.23)
+    box(ink,side*(avenue-1.6),1.88,1.88,.13,3.76,.13)
+    box(gold,side*(avenue-1.6),.23,1.88,.4,.46,.4)
     panel(side*(avenue-1.6),3.4,2,2.7,1.15,(c.champs.length?'CUP '+c.champs.at(-1):team.id+'  '+c.record),ink,gold,-side*.43)
   }
   box(ink,0,y,z,w,1.86,.23)

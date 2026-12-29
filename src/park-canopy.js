@@ -14,10 +14,11 @@ export function canopyPosition(team,time,cloud){
 
 export function slidingRoof(root,team,panels){
   if(!panels.length)return ()=>{}
-  const xyz=[],colors=[],indices=[],color=new T.Color()
+  const xyz=[],colors=[],indices=[],color=new T.Color(),glazing=[]
   const point=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t)
   const shift=(p,h)=>[p[0],p[1]+h,p[2]]
-  function quad(c,a,b,d,e){
+  function quad(c,a,b,d,e,isGlass=false){
+    const mask=isGlass?1:0;glazing.push(mask,mask,mask,mask)
     const n=xyz.length/3
     xyz.push(...a,...b,...d,...e)
     color.set(c)
@@ -38,7 +39,7 @@ export function slidingRoof(root,team,panels){
         const u=j/6,v=(j+1)/6
         const near=point(p,q,u),far=point(l,r,u)
         const glass=j===1||j===4
-        quad(glass?'#92b8c7':stage%2?'#dee8ec':'#f5f2de',near,point(p,q,v),point(l,r,v),far)
+        quad(glass?'#92b8c7':stage%2?'#dee8ec':'#f5f2de',near,point(p,q,v),point(l,r,v),far,glass)
         quad('#435968',near,far,shift(far,-.13),shift(near,-.13))
       }
       quad(stage===2?team.primary:'#4c6171',l,r,shift(r,-.14),shift(l,-.14))
@@ -48,7 +49,7 @@ export function slidingRoof(root,team,panels){
       }
     }
     positions.push(new T.Float32BufferAttribute(xyz,3))
-    if(!fraction)indices.length=xyz.length=colors.length=0
+    if(!fraction)glazing.length=indices.length=xyz.length=colors.length=0
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',positions[0])
@@ -56,6 +57,15 @@ export function slidingRoof(root,team,panels){
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(indices);geo.computeVertexNormals()
   const roof=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
+  geo.setAttribute('glazing',new T.Float32BufferAttribute(glazing,1))
+  roof.material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float glazing; varying float pane;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n pane=glazing;')
+    shader.fragmentShader='varying float pane;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 eye=normalize(vViewPosition);
+      float fresnel=pow(1.-abs(dot(eye,normal)),3.);
+      outgoingLight=mix(outgoingLight,outgoingLight*vec3(.54,.71,.82)+vec3(.42,.59,.69)*fresnel,pane);
+      #include <opaque_fragment>`)
+  }
   roof.name='Retractable grandstand roof'
   root.add(roof)
   return (time,cloud)=>{roof.morphTargetInfluences[0]=canopyPosition(team,time,cloud)}

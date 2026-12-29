@@ -4,6 +4,8 @@
 
 Choose from 50 fictional state clubs and play an exhibition or manage a club in League Universe. The away club bats first and the home club hosts. Select a logo to browse teams, then choose your side, difficulty, 1–9 innings and a day, sunset or night game.
 
+For contributors, see the [architecture guide and diagrams](docs/ARCHITECTURE.md).
+
 ## Where to start
 
 Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a controller to pick a mode. **Play Now** opens the team picker. Choose your side on the team card. **Options** lets you swap sides or pick a random matchup or rivalry. **Options → Scout** compares ratings, starting pitchers and park dimensions. **My matchups** saves combinations and lets you replay your last exhibition. **Continue** appears when a saved game is available.
@@ -59,7 +61,13 @@ Arrow keys also move and clicking the field works like Space. Use a desktop keyb
 
 Standard Xbox and PlayStation gamepads use the left stick for movement, aim and baserunning. The D-pad maps right, up, left and down to first, second, third and home or pitch slots 1–4. A / Cross swings, pitches and chases. B / Circle swings for power. X / Square bunts. Y / Triangle switches players. LB dives and RB steals. The triggers adjust leads. Press the left stick for a pickoff, the right stick for a shift, View / Create to replay and Start / Options to pause or resume. Use the keyboard or mouse for menus and substitutions.
 
-Each pitcher has four offerings drawn from eight pitch types. The CPU considers the game situation when bringing in relief or sending a pinch hitter. Adaptive difficulty is optional and updates between plate appearances. The game tracks scores, steals, passed balls, wild pitches, errors, tagging and force plays. Open **Box score** from pause or the final screen.
+The CPU considers the game situation when bringing in relief or sending a pinch hitter. Adaptive difficulty is optional and updates between plate appearances. The game tracks scores, steals, passed balls, wild pitches, errors, tagging and force plays. Open **Box score** from pause or the final screen.
+
+## Pitch selection
+
+In **Customize → Rosters**, choose a starter or reliever, open **Motion**, and assign four pitches. Choosing one already in another slot swaps the two. **Default pitches** restores the generated mix. Select **Save player** to keep your changes. In a game, use **1–4** or the D-pad to select a pitch. The menu shows estimated speeds when pitch velocity is enabled. Command, fatigue and the pitcher's arm affect delivery.
+
+The 18 choices include fastball, two-seam, sinker, cutter, slider, gyro slider, sweeper, curveball, 12-6 curve, knuckle curve, slurve, changeup, circle change, splitter, forkball, screwball, palmball and knuckleball. Replay's **Grip & break** shows the grip and flight. Roster CSV files store four names separated by vertical bars in the optional `pitchMix` column.
 
 ## Personal rosters
 
@@ -90,6 +98,8 @@ League Universe saves use IndexedDB. Profiles and legacy seasons use localStorag
 ## League Universe
 
 Each browser can hold ten independent leagues. Select an empty slot and choose **Create league**, or use **New league** to find a free slot. **Delete league** asks for confirmation and removes that slot's seasons from this browser.
+
+At midseason, play or watch the All-Star Game and Futures Game, enter the Derby, or try Hit to the gaps. These exhibitions leave the simulated results and standings intact. Newly completed seasons retain box scores, milestones, daily highlights and a record book for later review. Older saves may lack those details.
 
 In **History → Hall of Fame**, retirees with at least 300 career points get up to five ballots beginning the year after retirement. Each year, 99 simulated voters weigh career production, top seasons and awards. You can cast one additional vote per candidate. Election requires 75 votes even if you skip voting. Advance the season to see results in History. Earlier yearbooks retain their original totals.
 

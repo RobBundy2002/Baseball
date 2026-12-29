@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Cross sections run from the trunk to the nose. The same three chassis
 // serve the street camera, the flyover and distant roads behind the park.
-function chassis(style,paint,close,night){
+function chassis(style,paint,close,night,cab){
   const vertices=[],colors=[],indices=[]
   const black='#141c26',glass='#234050',chrome='#a2afb9'
   const tall=style===1,sport=style===2
@@ -79,6 +79,11 @@ function chassis(style,paint,close,night){
       }
     }
   }
+  if(cab){
+    bar(black,0,roof+.04,-.08,.79,.095,.42)
+    bar('#fff6d6',0,roof+.155,-.08,.68,.17,.3)
+    for(const side of [-1,1])for(let k=0;k<6;k++)bar(black,.953*side,.75+.07*(k%2),k*.1-.32,.044,.073,.09)
+  }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -86,7 +91,7 @@ function chassis(style,paint,close,night){
   return g
 }
 
-export function roadCars(root,close=false,night=false,parked=false){
+export function roadCars(root,close=false,night=false,parked=false,cabs=false){
   const obj=new T.Object3D()
   const fleet=['#a63432','#cdd6dc','#1a4564','#596673','#e8e6dc','#28565a'].map((paint,i)=>{
     const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.17,side:T.DoubleSide})
@@ -94,7 +99,8 @@ export function roadCars(root,close=false,night=false,parked=false){
       shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*smoothstep(.805,.89,diffuseColor.r);')
     }
-    const mesh=new T.InstancedMesh(chassis(i%3,paint,close,night),mat,24)
+    const cab=cabs&&i%3===0
+    const mesh=new T.InstancedMesh(chassis(i%3,cab?'#ffb210':paint,close,night,cab),mat,24)
     mesh.count=0;mesh.name=['Touring sedan','Crossover','Sport coupe'][i%3]
     mesh.frustumCulled=parked
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)

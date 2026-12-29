@@ -127,16 +127,21 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         if(side===1&&inning>=innings&&score[1]>score[0])break
         const batter=offense[order[side]++%9],b=stat(batter)
         tracking?.plate?.(batter,pitcher)
-        const draw=++batters>24?.082:rng()
+        const walk=.089,draw=++batters>24?walk:rng()
         const k=.235+(pitcher.arm-batter.contact)*.002
-        const reach=.337+(tracking?.park??0)+(batter.contact-70)*.002+(batter.power-70)*.0013-(pitcher.arm-70)*.0016
+        // Hits occupy their own slice of the plate-appearance draw. Keep
+        // power primarily in extra bases, with diminishing returns at the top.
+        const park=tracking?.park??0
+        const skill=(batter.contact-70)*.0019+(batter.power-70)*.00065-(pitcher.arm-70)*.00135
+        const hit=.229+park+.086*Math.tanh(skill/.086)
+        const reach=walk+hit
         p.pitches+=3+pick(3)
         function run(player,rbi=true){
           score[side]++;stat(player).r++;p.ra++
           if(earned.has(player))p.er++
           if(rbi)b.rbi++
         }
-        if(draw<.081){
+        if(draw<walk){
           b.bb++;p.bba++;earned.add(batter)
           let runner=batter
           for(let i=0;runner&&i<3;i++)[runner,bases[i]]=[bases[i],runner]
@@ -144,7 +149,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
           continue
         }
         b.ab++
-        if(draw<.081+k){
+        if(draw<walk+k){
           outs++;b.k++;p.so++;p.outs++;stat(defense[0]).po++
           continue
         }
@@ -158,9 +163,10 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
           }else{
             b.h++;p.ha++;earned.add(batter)
             const power=rng()
-            if(power<.114+(tracking?.park??0)+(batter.power-70)*.0028){distance=4;b.hr++;p.hra++}
-            else if(power<.141){distance=3;b.triples++}
-            else if(power<.36){distance=2;b.doubles++}
+            const homer=.14+park+(batter.power-70)*.0027
+            if(power<homer){distance=4;b.hr++;p.hra++}
+            else if(power<homer+.018){distance=3;b.triples++}
+            else if(power<homer+.224){distance=2;b.doubles++}
           }
           for(let i=2;i>=0;i--)if(bases[i]){
             const runner=bases[i]

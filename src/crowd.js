@@ -101,7 +101,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
     return souvenirHand(recipient.pos,recipient.dir,recipient.size,age)
   }
   root.userData.animate=(t,cheer=0,g,economy=false)=>{
-    for(const {mesh,detail,simple} of crowd)mesh.geometry=economy?simple:detail
+    // From the plate each far spectator is only a few pixels tall. Keep
+    // the same rows and reactions without running full rigs across the bowl.
+    const fixed=g&&!g.replay&&!g.warming&&!g.interview&&['ready','meter','delivery'].includes(g.phase)
+    for(const {mesh,detail,simple,close} of crowd)
+      mesh.geometry=economy||fixed&&!close?simple:detail
     const dt=Math.max(0,Math.min(.1,t-clock.value))
     const preview=!g&&root.userData.preview
     const rain=g&&!g.opts?.championship?Math.max(root.userData.wet||0,g.rainDelay?1:0):0
@@ -225,7 +229,9 @@ export function populate(root,fans,tint,hue,id='SLB'){
         }
         if(color.r>.92&&part.y<.5){
           float fabricTint=fract(dot(instanceMatrix[3].xz,vec2(.787,.533)));
-          vColor.rgb*=.83+.26*fabricTint;
+          vColor.rgb*=.76+.28*fabricTint;
+          float stripe=smoothstep(.705,.718,position.y)*(1.-smoothstep(.733,.75,position.y));
+          vColor.rgb=mix(vColor.rgb,vec3(.96,.93,.82),stripe*.63*step(.66,style));
           vec3 trim=visitor>.5?visitors:homeColor;
           if(style>.22&&style<.44&&position.y>.705)
             vColor.rgb=mix(vColor.rgb,trim,.7*smoothstep(.05,.18,abs(position.x)));
@@ -245,6 +251,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
         ${atlas?'portraitUV=vec3(0.);'+portraitVertex:''}
         if(part.y==2.&&style<.4&&visitor<.5)vColor.rgb=mix(headwear.rgb,instanceColor,.85);
         if(part.y==20.)vColor.rgb=skinTone;
+        if(part.y==0.&&color.g>.95&&part.x==0.&&position.y>.75){
+          vColor.rgb*=.77+.28*smoothstep(.78,.91,position.y);
+          transformed.x*=.89+.19*style;
+        }
+        if(part.y==1.&&position.y>1.01)vColor.rgb*=1.18;
         if(part.y==25.)vColor.rgb=skinTone;
         if(part.y==26.)vColor.rgb=visitor>.5?visitors:style>.73?mix(instanceColor,headwear.rgb,.78):instanceColor;
         if(part.y==27.)vColor.rgb=mix(vec3(.96),instanceColor,.25);
@@ -528,12 +539,26 @@ function terrace(){
     indices.push(n,n+1,n+2,n,n+2,n+3)
   }
   panel(0,.4,0,.048,.4,[1,.92,.76],-1,28)
-  panel(0,.05,0,.206,.71,[1,0,0])
-  panel(0,.75,.044,.102,.225,[0,1,0])
+  // Shape shoulders, neckline, jaw and crown even in the distant rows.
+  function silhouette(rings,color,z){
+    let first=vertices.length/3
+    for(const [y,width] of rings){
+      const i=vertices.length/3
+      vertices.push(-width,y,z,0,y,z+.059,width,y,z)
+      for(let k=0;k<3;k++){colors.push(...color);parts.push(0,0)}
+      if(i>first)indices.push(i-3,i-2,i,i-2,i+1,i,i-2,i-1,i+1,i-1,i+2,i+1)
+    }
+  }
+  panel(0,.06,0,.17,.255,[0,0,1])
+  silhouette([[.267,.165],[.68,.215],[.747,.154],[.77,.072]],[1,0,0],.046)
+  silhouette([[.755,.048],[.87,.098],[.974,.096]],[0,1,0],.077)
   panel(0,.95,.06,.108,.073,[0,0,1],0,1)
   panel(0,1.021,.063,.081,.034,[0,0,1],0,1)
   panel(0,.948,.09,.116,.02,[0,0,1],0,2)
-  for(const side of [-1,1])panel(side*.209,.398,.08,.047,.33,[0,1,0],side)
+  for(const side of [-1,1]){
+    panel(side*.2,.54,.064,.06,.177,[1,0,0],side)
+    panel(side*.19,.398,.128,.043,.155,[0,1,0],side)
+  }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))

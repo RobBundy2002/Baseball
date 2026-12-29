@@ -74,15 +74,61 @@ function scanKit(source,kit){
   }
   return mat
 }
-function skin(source,type){
+// Fold a rigged T-pose into the game's A-pose. Use the actual shoulder,
+// elbow and wrist from the inverse bind matrices. Rotating each cross
+// section preserves thickness at the biceps, sleeve hem and forearm.
+function foldArms(geo,skeleton,center,factor){
+  if(!skeleton||!geo.attributes.skinWeight)throw Error('Missing T-pose rig')
+  const {position,skinIndex,skinWeight}=geo.attributes
+  const transforms=[]
+  const joint=name=>{
+    const i=skeleton.bones.findIndex(b=>b.name.endsWith(name))
+    if(i<0)throw Error('Missing T-pose joint')
+    return v().setFromMatrixPosition(skeleton.boneInverses[i].clone().invert()).sub(center).multiplyScalar(factor)
+  }
+  for(const s of [-1,1]){
+    const side=s>0?'Left':'Right'
+    const shoulder=joint(side+'Arm'),elbow=joint(side+'ForeArm'),wrist=joint(side+'Hand')
+    const a=v(s*.178,1.447,.024),b=v(s*.326,1.201,.014),c=v(s*.448,1.023,.061)
+    function segment(from,to,start,end){
+      const axis=to.clone().sub(from),target=end.clone().sub(start)
+      const ratio=target.length()/axis.length()
+      const rotation=new T.Quaternion().setFromUnitVectors(axis.normalize(),target.normalize())
+      return p=>p.sub(from).addScaledVector(axis,p.dot(axis)*(ratio-1)).applyQuaternion(rotation).add(start)
+    }
+    const upper=segment(shoulder,elbow,a,b),fore=segment(elbow,wrist,b,c)
+    skeleton.bones.forEach(({name},i)=>{
+      if(name.endsWith(side+'Arm'))transforms[i]=upper
+      else if(name.endsWith(side+'ForeArm')||name.includes(side+'Hand'))transforms[i]=fore
+    })
+  }
+  const original=v(),out=v(),part=v()
+  for(let i=0;i<position.count;i++){
+    original.fromBufferAttribute(position,i)
+    out.copy(original)
+    for(let k=0;k<4;k++){
+      const w=skinWeight.getComponent(i,k)
+      const transform=transforms[skinIndex.getComponent(i,k)]
+      if(w&&transform)out.addScaledVector(transform(part.copy(original)).sub(original),w)
+    }
+    position.setXYZ(i,out.x,out.y,out.z)
+  }
+  geo.computeVertexNormals()
+}
+
+function skin(source,type,skeleton){
   const woman=type==='woman'
   const geo=source.clone()
   geo.computeBoundingBox()
   const box=geo.boundingBox
   const size=box.getSize(v())
-  if(Math.abs(size.x/size.y-.58)>.06||size.z/size.y>.32||!geo.index)throw Error('Unsupported bind pose')
-  geo.translate(-box.getCenter(v()).x,-box.min.y,0)
+  const aspect=size.x/size.y
+  const tPose=!type&&aspect>.84&&aspect<1.16&&size.z/size.y<.32
+  if(Math.abs(aspect-.58)>.06&&!tPose||size.z/size.y>.32||!geo.index)throw Error('Unsupported bind pose')
+  const center=v(box.getCenter(v()).x,box.min.y,0)
+  geo.translate(-center.x,-center.y,0)
   geo.scale(...Array(3).fill(1.902/size.y))
+  if(tPose)foldArms(geo,skeleton,center,1.902/size.y)
   const pos=geo.attributes.position,n=pos.count
   const ids=new Uint16Array(n*4),weights=new Float32Array(n*4)
   const hands=new Int8Array(n),sleeve=new Float32Array(n)
@@ -125,7 +171,12 @@ function skin(source,type){
       put(j,rest*(1-t+j));put(j+1,rest*(t-j))
     }
     const p=at(raw,y,z)
-    if(!type)fitScanCrown(p)
+    if(!type){
+      const offset=tPose?.044:0
+      p.y-=offset
+      fitScanCrown(p)
+      p.y+=offset
+    }
     else if(p.y>.697){
       const t=p.z>.112?1:smooth(p.y,.697,.723)
       const width=woman?.08:.076,length=woman?.092:.089
@@ -146,7 +197,7 @@ function skin(source,type){
   geo.setAttribute('skinIndex',new T.BufferAttribute(ids,4))
   geo.setAttribute('skinWeight',new T.BufferAttribute(weights,4))
   geo.computeBoundingSphere()
-  return {geo,hands}
+  return {geo,hands,tPose}
 }
 
 export async function loadUniform(buffer,type){
@@ -162,8 +213,8 @@ export async function loadUniform(buffer,type){
   }))
   const file=await loader.parseAsync(buffer,'')
   const model=file.scene.getObjectByProperty('isMesh',true)
-  if(!model?.material.map||!model.material.normalMap)throw Error('Missing embedded texture')
-  const {geo,hands}=skin(model.geometry,type)
+  if(!model?.material?.map)throw Error('Missing embedded texture')
+  const {geo,hands,tPose}=skin(model.geometry,type,model.skeleton)
   const mat=model.material
   mat.side=T.FrontSide
   mat.normalScale.setScalar(.68)
@@ -326,5 +377,9 @@ export async function loadUniform(buffer,type){
   }
   // Only league templates supply spectators. They keep both hands on the mesh.
   if(type)attach.spectator=(kit,dress)=>bindMesh(geo,dress(mat,kit),kit)
+  if(tPose){
+    attach.capLift=.044
+    attach.originalMarks=true
+  }
   return attach
 }

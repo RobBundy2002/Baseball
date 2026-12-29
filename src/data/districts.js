@@ -32,7 +32,7 @@ const districts={
   NH:['Millyard','iron',15,'river','Millyard'],
   NJ:['Broad Street','stone',31,'rail','Newark'],
   NM:['Central Avenue','sand',16,'neon','Route 66'],
-  NY:['Niagara Square','stone',30,'circle','Buffalo'],
+  NY:['Times Square','glass',55,'midtown','Broadway'],
   NC:['Tryon Street','glass',41,'boulevard','Tryon'],
   ND:['Broadway','north',13,'theater','Fargo'],
   OH:['The Banks','iron',32,'river','The Banks'],

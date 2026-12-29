@@ -32,10 +32,10 @@ export function ridgelines(root,team,sky){
   const blue=id==='VA',rocky=alpine||id==='WA'||id==='OR'
   const shades=(blue?bands.VA:dry?bands.desert:rocky?bands.alpine:relief?bands.pine:bands.coast).map(c=>new T.Color(c))
   const xyz=[],colors=[],index=[],layers=[],phase=seed%891*.017
-  const crags=rocky||dry,cols=crags?726:384
+  const crags=rocky||dry,cols=crags?726:blue?640:384
   const earth=new T.Color('#edb982')
   for(let layer=0;layer<shades.length;layer++){
-    const stone=crags&&layer===1,rows=stone?39:7
+    const stone=crags&&layer===1,rows=stone?39:blue?18:7
     const far=405-layer*(blue?45:36)
     const angle=blue?.174:rocky?.142:relief?relief/209+.03:dry?.147:alpine?.16:.078
     // Extend beyond both foul lines, then roll below the horizon. The
@@ -44,8 +44,8 @@ export function ridgelines(root,team,sky){
     for(let i=0;i<=cols+2*skirt;i++){
       const fade=T.MathUtils.smoothstep(Math.max(skirt-i,i-cols-skirt),0,skirt)
       const a=((i-skirt)/cols-.5)*3.48,u=a*(blue?9:13)+phase+layer*4.81
-      const fold=Math.sin(u)+.56*Math.sin(2.26*u)+.26*Math.sin(3.97*u)+.14*Math.cos(8.41*u)
-      const base=angle*(1-layer*(blue?.115:.176)+fold*.077)
+      const fold=blue?Math.sin(u*.82)+.52*Math.sin(1.77*u)+.23*Math.sin(3.39*u)+.09*Math.cos(6.7*u):Math.sin(u)+.56*Math.sin(2.26*u)+.26*Math.sin(3.97*u)+.14*Math.cos(8.41*u)
+      const base=angle*(1-layer*(blue?.105:.176)+fold*(blue?.105:.077))
       const summit=stone?crest(id,a,u):0
       const height=(summit||base)+(stone?.012:.003)*noise(a*64,phase+layer)
       for(let j=0;j<=rows;j++){
@@ -53,7 +53,8 @@ export function ridgelines(root,team,sky){
         const g=u+Math.sin(f*3+u)*.08+f*.37
         const gully=.6*Math.sin(g*4.3)+.46*Math.sin(g*8.6)+.32*Math.cos(g*17)+.21*Math.cos(g*23)
         const spur=Math.sin(7*u+f*4+gully)*1.6+Math.cos(21*u+f*9)+Math.cos(41*u+f*20)*.72
-        let y=far*height*(1-f**1.34)+(stone?9:2)*f*gully-14*f**5+(stone?spur:0)
+        let y=far*height*(1-f**1.34)+(stone?9:blue?4.3:2)*f*gully-14*f**5+(stone?spur:0)
+        if(blue)y+=f*(1-f)*(Math.sin(u*2.07+f*4.6)*1.24+Math.cos(u*3.1-f*6.2)*.58)
         if(stone&&rocky){
           const t=a*320+phase
           const bend=f*23*noise(t*.043,2)+4*noise(t*.079,f*4)
@@ -78,10 +79,8 @@ export function ridgelines(root,team,sky){
   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.setIndex(index)
-  if(rocky){
-    geo.setAttribute('layer',new T.Float32BufferAttribute(layers,1))
-    geo.computeVertexNormals()
-  }
+  if(rocky)geo.setAttribute('layer',new T.Float32BufferAttribute(layers,1))
+  geo.computeVertexNormals()
   const {night,sun,cover}=sky.material.uniforms
   const mat=rocky?new T.ShaderMaterial({
     uniforms:{night,cover,altitudeScale:{value:.82},dawn:{value:sun.value.y<.3?1:0}},side:T.DoubleSide,
@@ -93,16 +92,17 @@ export function ridgelines(root,team,sky){
       }`,
     fragmentShader:terrain
   }):new T.ShaderMaterial({uniforms:{night,sun,cover},side:T.DoubleSide,vertexColors:true,
-    vertexShader:`varying vec3 tone,world;
-      void main(){world=position;tone=color;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 tone,world;uniform float night,cover;uniform vec3 sun;
+    vertexShader:`varying vec3 tone,world,axis;
+      void main(){world=position;tone=color;axis=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 tone,world,axis;uniform float night,cover;uniform vec3 sun;
       ${grain}
       void main(){
         float light=pow(max(dot(normalize(world),sun),0.),6.)*(1.-smoothstep(.19,.5,sun.y))*(1.-cover*.78);
         float dist=smoothstep(210.,410.,length(world));
         vec2 uv=vec2(atan(world.x,-world.z)*320.,world.y);
         float textureLight=.94+.084*noise(uv*.53)+.055*noise(uv*2.3);
-        vec3 c=tone*textureLight+vec3(.49,.137,.048)*light*(.1+dist*.74);
+        float reliefLight=.71+.29*max(dot(normalize(axis),normalize(vec3(-.42,.81,.39))),0.);
+        vec3 c=tone*textureLight*reliefLight+vec3(.49,.137,.048)*light*(.1+dist*.74);
         ${blue?'c=mix(c,vec3(.50,.64,.79),dist*(.23+.17*cover)*(1.-smoothstep(.06,.185,normalize(world).y)));':''}
         c=mix(c,vec3(.075,.115,.195)*dist+tone*vec3(.03,.06,.115),night);
         gl_FragColor=vec4(c,1.);

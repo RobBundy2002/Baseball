@@ -75,7 +75,7 @@ export function masonry(root,team){
 }
 
 const cream='#f3dfba',iron='#132737',zinc='#466275',bronze='#b98445'
-export function upperHall(team,{put,box,beam,cylinder,sign,face,night}){
+export function upperHall(team,{put,box,beam,cylinder,sign,face,night,glazing}){
   const {crown,sign:street,wall,side,bays,height}=streetDesign(team)
   const light=night?'#fad88f':'#d6ba7b'
   const trim=crown==='sail'||crown==='hall'?cream:crown==='neon'?'#ff718e':bronze
@@ -87,6 +87,10 @@ export function upperHall(team,{put,box,beam,cylinder,sign,face,night}){
   for(let j=-12;j<=12;j++){
     const x=j*2
     box(iron,x,21,40.43,.12,10.2,.23)
+    if(j<12)for(let r=0;r<3;r++){
+      const warm=night&&(j+r+12)%3!==1
+      glazing?.front(warm?'#aa7143':'#365972',x+1,17.65+r*3.12,40.37,1.95,3.06)
+    }
     if(Math.abs(j)%3!==0)glow(light,x+.89,18.11+(j+12)%3*2.96,40.4,1.42,.084,.1)
   }
   for(const y of [16.1,19.2,22.3,25.5])box(iron,0,y,40.53,49.1,.21,.51)
@@ -98,6 +102,7 @@ export function upperHall(team,{put,box,beam,cylinder,sign,face,night}){
       const x=s*(9.24+j*2.71)
       box(iron,x,28.16,40.52,1.94,2.7,.26)
       box(night?'#b6844e':'#456477',x,28.14,40.67,1.76,2.45,.13)
+      glazing?.front(night?'#b6844e':'#456477',x,28.14,40.754,1.76,2.45)
       box(iron,x,28.6,40.75,1.84,.12,.12)
     }
   }

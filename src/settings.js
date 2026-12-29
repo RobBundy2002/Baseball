@@ -1,5 +1,6 @@
 import {stances} from './batting.js'
 import './settings.css'
+import {pitches,repertoire} from './strategy.js'
 import {availableSwing} from './swing-styles.js'
 import {playedTotals} from './game-history.js'
 import {likenessFor} from './local-likeness.js'
@@ -25,6 +26,10 @@ const trackOption=(id,label,selected)=>`<option value="${esc(id)}" ${selected?'s
 const choose=(key,label,person)=>'<label>'+label+'<select name="'+key+'">'+athleteChoices[key]
   .filter(v=>key!=='battingStyle'||availableSwing(person.bats,v))
   .map(v=>trackOption(v,v,person[key]===v)).join('')+'</select></label>'
+const pitchFields=person=>repertoire(person).map(({name},i)=>
+  '<label>Pitch '+(i+1)+'<select name="pitch'+i+'">'+pitches.map(p=>
+    trackOption(p.name,p.name+' · '+p.speed+' mph',p.name===name)).join('')+'</select></label>'
+).join('')+button('reset-pitches','Default pitches')+'<small>Base speeds. Selecting a pitch already in use swaps slots.</small>'
 const sections=[
   ['Face & build',[['faceShape','Face shape'],['eyeColor','Eyes'],['hairStyle','Hair style'],['facialHair','Facial hair']]],
   ['Equipment',[['eyeWear','Eyewear'],['chain','Chain'],['gloveColor','Glove preset'],['batColor','Bat finish'],['guards','Batting guards'],['sleeves','Sleeves'],['cleats','Cleats']]],
@@ -150,7 +155,10 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
       }
       for(const k of ['stance','throws','bats',...Object.keys(athleteChoices)])look[k]=fields[k].value
       portrait.draw(container,team,look,side,camera)
-    }catch{
+      container.disabled=false
+    }catch(error){
+      console.warn('Unable to render the player preview',error)
+      look=null
       container.innerHTML=shirt(person)
       container.disabled=true
     }
@@ -249,6 +257,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
               </div>
               ${sections.map(([title,rows],i)=>`<div class="ed-custom" aria-label="${title}" ${section===i?'':'hidden'}>
                 ${i===0?measure('height','Height (in)',person)+measure('weight','Weight (lb)',person):''}
+                ${i===2&&(slot===9||slot>=13)?pitchFields(person):''}
                 ${i===3?gearPicker():''}
                 ${i===4?faceKeys.map(k=>`<label>${faceControls[k]}<input type="range" name="${k}" min="-100" max="100" value="${person[k]||0}" ${likenessFor(team,person)?.uniform?'disabled':''}></label>`).join('')+
                 (likenessFor(team,person)?.uniform?'<small>This player uses a private face scan.</small>':button('center','Reset contours')):''}
@@ -394,6 +403,13 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     if(e.target.closest('.ed-fields,.ed-skills,.ed-look')&&e.target.name!=='angle')queueMicrotask(()=>{if(root.isConnected)record()})
     const input=e.target
     if(input.name==='angle')return setCamera(input.value)
+    if(/^pitch[0-3]$/.test(input.name)){
+      const old=JSON.parse(history[index]).data[input.name]
+      for(const other of input.form.querySelectorAll('select[name^="pitch"]')){
+        if(other!==input&&/^pitch[0-3]$/.test(other.name)&&other.value===input.value)other.value=old
+      }
+      return edited()
+    }
     if(input.name==='bats'){
       const styles=input.form.elements.battingStyle
       const previous=styles.value
@@ -437,6 +453,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
       hometown:fields.city.value+', '+fields.state.value,number:fields.number.valueAsNumber,model:fields.model.value}
     for(const k of ['bats','throws','stance','race'])data[k]=fields[k].value
     for(const k of athleteFields)data[k]=measurements[k]?fields[k].valueAsNumber:fields[k].value
+    if(fields.pitch0)data.pitchMix=Array.from({length:4},(_,i)=>fields['pitch'+i].value)
     data.skinTone=Number(fields.skinTone.value)
     data.hairColor=Number(fields.hairColor.value)
     for(const key of skills)data[key]=fields[key].valueAsNumber
@@ -458,6 +475,11 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
     e.stopPropagation()
     const action=e.target.closest('button')?.dataset.edit
     if(!action||busy)return
+    if(action==='reset-pitches'){
+      const fields=$('form').elements
+      repertoire({id:person.id}).forEach((p,i)=>{fields['pitch'+i].value=p.name})
+      return edited()
+    }
     if(action==='undo'||action==='redo')return restore(action==='undo'?-1:1)
     if(action==='compare')return compare()
     if(action==='name-clip')return $('input[name=pronunciation]').click()
@@ -528,6 +550,7 @@ export function openSettings(ui,{onExit,audio,club,onImport}){
         inputs[k].value=p[k]
         if(skills.includes(k))inputs[k].nextElementSibling.firstElementChild.style.width=p[k]+'%'
       }
+      if(inputs.pitch0)repertoire(p).forEach((pitch,i)=>{inputs['pitch'+i].value=pitch.name})
       inputs.city.value=team.city
       inputs.state.value=team.id
       overrides=Object.fromEntries(gearFields.map(k=>[k,'']))

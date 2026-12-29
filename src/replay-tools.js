@@ -5,7 +5,12 @@ const grips={
   Fastball:[-15,15,0,'Four-seam'],Slider:[-3,19,32,'Offset fingers'],
   Curveball:[-16,5,63,'Middle finger on seam'],Changeup:[-23,4,-32,'Circle grip'],
   Sinker:[-10,10,-22,'Two-seam'],Cutter:[-5,16,18,'Off-center'],
-  Splitter:[-31,31,0,'Split fingers'],Sweeper:[-8,11,54,'Across the seam']
+  Splitter:[-31,31,0,'Split fingers'],Sweeper:[-8,11,54,'Across the seam'],
+  'Circle change':[-22,4,-46,'Thumb and index circle'],Slurve:[-14,9,47,'Angled seam'],
+  'Two-seam':[-9,9,-9,'Along the narrow seams'],'12-6 curve':[-14,6,82,'Over the top'],
+  'Knuckle curve':[-8,6,61,'Tucked index'],'Gyro slider':[-7,13,30,'Offset seam'],
+  Forkball:[-38,38,0,'Deep split'],Screwball:[-15,7,-58,'Inside seam'],
+  Palmball:[-24,24,-12,'Deep in the palm'],Knuckleball:[-12,12,4,'Fingertip grip']
 }
 export function pitchDiagram(p){
   const [l,r,angle,caption]=grips[p.name]||grips.Fastball

@@ -377,11 +377,17 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   trunk.scale.set(1+frame,torsoScale,1+frame*1.12)
   head.scale.set(1/(1+frame),1/torsoScale,1/(1+frame*1.12))
   head.scale.multiplyScalar(local?.scale??(woman?.77:.8))
+  const boxy=kit.faceShape==='Angular',round=kit.faceShape==='Rounded'
+  // Face shape is a head fit, not only a cap-size variation. Apply it at the
+  // shared head group so the skull, hairline, ears, and cap stay connected.
+  if(league){
+    head.scale.x*=round?1.055:boxy?1.018:kit.faceShape==='Long'?.968:1
+    head.scale.y*=round?.982:kit.faceShape==='Long'?1.025:1
+  }
   pelvis.scale.set(.932+frame*.61,1,.906+frame*.72)
   const autoFacial=woman?'Clean shave':['Clean shave','Stubble','Clean shave','Beard','Mustache','Clean shave','Goatee','Stubble'][(seed>>>9)%8]
   const facial=kit.facialHair==='Auto'?autoFacial:kit.facialHair
   const haircut=kit.hairStyle==='Auto'?(woman?((seed>>>18)%2?'Ponytail':'Braid'):['Fade','Cropped','Curls'][seed%3]):kit.hairStyle
-  const boxy=kit.faceShape==='Angular',round=kit.faceShape==='Rounded'
   const helmet=hit||role==='run'||catcher
   let tail=null,tip=null
   if(league&&(haircut==='Long curls'||haircut==='Silver streaks')){
@@ -461,7 +467,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   cage.name='Catcher mask'
   const skullScale=woman?.77:.8
   const hatOffset=.011
-  const seat=league?.054:.153
+  const seat=league?.054:.153+(outfit.capLift??0)
   const pitchAngle=league?-.077:-.053
   const fit=league?1/skullScale:1
   hat.position.z=hatOffset
@@ -661,7 +667,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
 
   const imported=outfit({body,pelvis,trunk,head,glove,bat,palms,role,links,keep,dress,
     kit:{seed,features:kit,socks,belt,kitStyle:kitStyle(team.kit,home),official:person.official,haircut,cloth,trim,ink,pants,skin,hair,facial,variant,armSleeve,mirrored,woman,frame,boxy,round,eyeWear:kit.eyeWear,
-      wearMarks:wear.marks,shirt:typeof window==='undefined'?null:!league?scanMarks(team,mirrored):(person.official||reporter?canvasTex(32,32,c=>{c.fillStyle=cloth;c.fillRect(0,0,32,32)}):jerseyMap(team,person,home,cloth,trim,ink,true,!detail))}})
+      wearMarks:wear.marks,shirt:typeof window==='undefined'||outfit.originalMarks?null:!league?scanMarks(team,mirrored):(person.official||reporter?canvasTex(32,32,c=>{c.fillStyle=cloth;c.fillRect(0,0,32,32)}):jerseyMap(team,person,home,cloth,trim,ink,true,!detail))}})
   if(!league){
     // Private meshes use a neck-relative pivot. Follow the actual GLB bone.
     body.getObjectByName('Private performance mesh').skeleton.bones[4].add(hat)
@@ -671,7 +677,14 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   const headHome=head.position.clone(),pivotOffset=point(0,.126,.014)
   const neutralHead=new T.Quaternion()
   const ballPosition=()=>body.localToWorld(held.clone())
-  let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0
+  let stride=0,prevTime,jog=0,lastFacing,pivotFacing,previousThrow=0,paceFilter=0
+  function prepareMotion(names){
+    if(!driver){
+      driver=motionRig()
+      body.add(driver.root)
+    }
+    if(names)driver.prepare(names)
+  }
   let staining=''
   const signature=((seed>>>8)%997)/997
   function pose(t,{plateRise=1,postPitch=1,capturePose=null,pitchType=null,anticipation=0,wind=0,portrait=false,studio=false,showcase=false,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
@@ -686,7 +699,11 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       (1+(.0027*(71-(person.height||71)))+.001*((person.speed||70)-70))
     // Step frequency increases more slowly than speed. At a sprint the
     // extra distance comes mostly from longer strides and flight time.
-    const velocity=sprint?sprint.pace:speed/Math.max(.001,dt)
+    // Keep the stride distance exact while filtering the walk/run blend.
+    // A short final step shouldn't switch the entire torso to a walk.
+    const instant=speed/Math.max(.001,dt)
+    paceFilter=!live||replay||!speed||!paceFilter?instant:mix(paceFilter,instant,1-Math.exp(-dt*16))
+    const velocity=sprint?sprint.pace:paceFilter
     const cycle=sprint&&sprint.top>5.5?Math.min(4.18,Math.max(3.24,sprint.top*.448/pace))
       :gaitLength(sprint?.top??velocity,pace)
     stride=sprint?sprint.meters*2*pi/cycle:stride+speed*2*pi/cycle
@@ -728,11 +745,12 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     arms=null
     const batting=hit&&!bunt&&!walk
     const pitching=pitch&&!live&&!studio
-    const moving=(run||fielder)&&jog>0&&!slide&&!dive&&!tag&&!jump&&!celebrate&&!pile&&!reach&&!transfer&&!throwing&&!calling&&!stumble
-    if(!driver&&(hit||pitching||throwing||moving)){
-      driver=motionRig()
-      body.add(driver.root)
-    }
+    // Let the glove take over progressively as the player closes on the ball.
+    // A tiny reach or the first frame of a slide used to drop the full clip.
+    const task=Math.max(slide,dive,tag,jump,celebrate,pile?1:0,reach,transfer,calling,stumble,firstStretch)
+    const gaitWeight=(run||fielder)&&!throwing?jog*(1-ease(task,0,.8)):0
+    const moving=gaitWeight>.001
+    if(!driver&&(hit||pitching||throwing||moving))prepareMotion()
     // Preserve the contact clock. Let the last third coast into the wrap
     // with zero velocity instead of abruptly stopping on the final frame.
     const motionTime=finishPhase(clamp(swing))
@@ -1743,7 +1761,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     }
     const followThrough=pitch&&!live?ease(wind,.88,1.21)*(1-ease(wind,1.32,1.8)):0
     if(take&&!batting){
-      const w=moving?jog:take.weight
+      const w=moving?gaitWeight:take.weight
       const decel=throwing?ease(throwing,1.06,1.52)*(1-ease(throwing,1.65,2.49)):0
       // Keep the capture intact through release. Carry momentum over the
       // front knee while the throwing shoulder follows across the body.
@@ -1859,7 +1877,8 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       pitch&&!live?ease(wind,.32,.54)*(1-ease(wind,1,1.13)):
       catcher&&!live?ease(returnThrow,.15,.32)*(1-ease(returnThrow,.55,.71)):0
     if(throwGrip>0){
-      const curl=({Splitter:.51,Changeup:.74,'Circle change':.78,Curveball:.69,Slurve:.68,Slider:.66}[pitchType]??.64)
+      const curl=({Splitter:.51,Changeup:.74,'Circle change':.78,Curveball:.69,Slurve:.68,Slider:.66,
+        'Two-seam':.61,'12-6 curve':.71,'Knuckle curve':.79,'Gyro slider':.67,Forkball:.47,Screwball:.76,Palmball:.82,Knuckleball:.88}[pitchType]??.64)
       grips[0]?.(mix(curl,.15,ease(clock,.952,1.064)))
     }
     if(pitch&&!live&&!studio)fists[0].addScaledVector(point(...ballOffset),throwGrip)
@@ -1893,7 +1912,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       }else arms=batArms(sockets,fists,poles,handle,upper,lower,guides,1-ease(swing,.02,.21),ease(swing,.47,.68)*(1-recover))
       if(walk)arms[1]=null
     }else if(take){
-      const w=moving?jog:take.weight
+      const w=moving?gaitWeight:take.weight
       const release=moving?0:ease(clock,throwing?.875:.745,1)*(1-ease(clock,1,throwing?1.154:1.19))
       arms=take.limbs.map(([,,u,f],i)=>{
         const shoulder=socketAt(i)
@@ -1915,6 +1934,9 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
           const delta=fists[i].clone().sub(shoulder)
           shoulder.addScaledVector(delta.clone().normalize(),Math.min(.082,Math.max(0,delta.length()-upper-lower-.065)))
         }
+        // Use the same wrist solver on both sides of a running catch.
+        // This keeps the palm and glove from jumping by the hand offset.
+        if(moving&&fielder)return null
         return freeArm(shoulder,fists[i],poles[i],upper,lower,q,grip,i?0:release,pitching?1:w,i)
       })
       if(pitching){
@@ -1967,5 +1989,5 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     const q=socket.parent.quaternion.clone().multiply(socket.quaternion)
     return {position:bat.position.clone().applyQuaternion(q).add(socket.parent.position),quaternion:q.multiply(bat.quaternion)}
   }
-  return {root,pose,body,head,ballPosition,bat,batFrame,stain:wear.stain,clean:wear.clean}
+  return {root,pose,prepareMotion,body,head,ballPosition,bat,batFrame,stain:wear.stain,clean:wear.clean}
 }

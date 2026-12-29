@@ -59,3 +59,11 @@ test('scoreboard and every roof ad clear the back row and the upper decks',()=>{
     }
   }
 })
+
+test('all outfield bays use uninterrupted padding, including classic parks',()=>{
+  for(const team of teams)for(const historic of [false,true]){
+    for(let i=0;i<24;i++){
+      assert.equal(wallPanel({...team,historic},bearing(i+.5)).material,'padding',team.id)
+    }
+  }
+})

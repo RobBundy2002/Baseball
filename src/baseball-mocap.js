@@ -43,6 +43,15 @@ export function motionRig(){
   }
   const mixer=new T.AnimationMixer(root)
   const actions=new Map()
+  function actionFor(name){
+    if(!actions.has(name)){
+      const action=mixer.clipAction(clips.get(name)).play()
+      action.paused=true
+      action.enabled=false
+      actions.set(name,action)
+    }
+    return actions.get(name)
+  }
   let previous=[]
   function sample(...layers){
     // Random access for the replay scrubber. Blend on the simulation clock
@@ -51,12 +60,7 @@ export function motionRig(){
     previous=[]
     for(const [name,phase,weight=1] of layers){
       if(weight<=0)continue
-      let action=actions.get(name)
-      if(!action){
-        action=mixer.clipAction(clips.get(name)).play()
-        action.paused=true
-        actions.set(name,action)
-      }
+      const action=actionFor(name)
       action.enabled=true
       action.time=clamp(phase,0,1)*(action.getClip().duration-1e-6)
       action.setEffectiveWeight(weight)
@@ -68,7 +72,7 @@ export function motionRig(){
       limbs:sides.map(s=>parts.map(k=>V(0,-1,0).applyQuaternion(bones[s+k].quaternion))),
       palms:sides.map(s=>bones[s+'Palm'].quaternion.clone())}
   }
-  return {root,sample}
+  return {root,sample,prepare:names=>names.forEach(actionFor)}
 }
 export function battingTake(rig,t,s,load,recover){
   const mx=mixamo.has('Swing')

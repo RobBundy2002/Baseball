@@ -2,6 +2,7 @@ import {teams,makeRoster,freshName,positionCodes,isLocalStarter} from './data/te
 import {rosterFor,hasEdits,skills} from './rosters.js'
 import {simulateGame,newStatLine,rates} from './franchise-stats.js'
 import {groups,conference,calendar,needed,affiliate,occasions,stages} from './universe-data.js'
+import {snapshotSeasonArchive} from './universe-archive.js'
 
 export const range=n=>Array.from({length:n},(_,i)=>i)
 const cap=x=>Math.min(99,Math.max(32,Math.round(x)))
@@ -179,6 +180,37 @@ const rotation=[9,13,14]
 export const hallThreshold=300
 export const hallYears=5
 export const hallRequired=75
+function hallAwards(s){
+  const result=new Map()
+  // The completed season is already archived when voting takes place.
+  for(const season of s.history)for(const [title,id] of season.awards||[]){
+    const row=result.get(id)||{all:0,glove:0,slugger:0,mvp:0,cy:0,rookie:0,leader:0}
+    row.all++
+    if(title.startsWith('Gold Glove'))row.glove++
+    else if(title.startsWith('Silver Slugger'))row.slugger++
+    else if(title==='Most Valuable Player')row.mvp++
+    else if(title==='Cy Young Award')row.cy++
+    else if(title==='Rookie of the Year')row.rookie++
+    else row.leader++
+    result.set(id,row)
+  }
+  return result
+}
+// A previous loader filtered inductees by points. Recover the actual
+// election results from those saves without rerunning any votes.
+export function restoreHallVotes(s){
+  if(s.hallRules!==2)return false
+  const members=new Set(s.hall)
+  for(const report of s.history)for(const [id,votes] of report.ballot||[]){
+    const player=s.people[id]
+    if(!player||votes<hallRequired)continue
+    members.add(id)
+    player.inducted=Math.min(player.inducted??report.year,report.year)
+  }
+  s.hall=[...members].sort((a,b)=>(s.people[a].inducted??s.people[a].retired)-(s.people[b].inducted??s.people[b].retired))
+  delete s.hallRules
+  return true
+}
 export function cardFor(s,club){
   return s.cards?.[club]??{batting:range(9),pitching:rotation.slice()}
 }
@@ -297,9 +329,6 @@ export function milestones(s,id){
     for(const [day,a,b,from,to,left=[a],right=[b]] of report.deals||[])if(left.includes(id)||right.includes(id))
       add(report.year,'Traded','Game '+day+' · To '+teams[left.includes(id)?to:from].nickname)
     const row=report===s?s.lines[id]:report.lines.find(([who])=>who===id)?.[2]
-    if(row?.hr>=20)add(report.year,'Power season',row.hr+' HR')
-    if(row?.so>=100)add(report.year,'Strikeout club',row.so+' K')
-    if(row?.h>=100)add(report.year,'Century club',row.h+' hits')
   }
   if(p.retired)add(p.retired,'Retired',teams[p.club].nickname)
   if(s.hall.includes(id))add(p.inducted??p.retired,'Hall of Fame','No. '+p.number+' retired')
@@ -312,9 +341,8 @@ export function ballot(s){
 }
 function election(s,report){
   // Compare a player's best years with peers at the same position group.
-  const honors=new Map(),topSeasons=new Map()
+  const honors=hallAwards(s),topSeasons=new Map()
   for(const year of s.history){
-    for(const [,id] of year.awards)honors.set(id,(honors.get(id)||0)+1)
     const hitters=[],arms=[]
     for(const [id,,line] of year.lines){
       const pool=s.people[id].pos===9?arms:hitters
@@ -331,9 +359,11 @@ function election(s,report){
     // An independent stream keeps election results reproducible without
     // changing the league schedule, draft or future game simulations.
     const rng={seed:s.seed^Math.imul(p.uid+1,2654435761)^s.year}
-    const career=Math.min(1,points/(p.pos===9?1500:2200))
-    const peak=Math.min(1,(topSeasons.get(p.uid)||0)/5)
-    const recognition=Math.min(.14,(honors.get(p.uid)||0)*.05)+(attempt-1)*.012
+    const career=Math.min(1,points/(p.pos===9?2000:5000))
+    const peak=Math.min(1,(topSeasons.get(p.uid)||0)/6)
+    const record=honors.get(p.uid)||{}
+    const recognition=Math.min(.26,(record.glove||0)*.03+(record.slugger||0)*.02+
+      (record.mvp||0)*.035+(record.cy||0)*.035+(record.rookie||0)*.015+(record.leader||0)*.006)+(attempt-1)*.012
     let committee=0
     for(let i=0;i<99;i++){
       const weight=.58+rand(rng)*.36
@@ -386,6 +416,18 @@ export function lineup(s,club,level=0,versus='R'){
   for(const p of reserves)if(p.relief)p.penRole=card.roles?.[p.slot]||'Middle'
   const order=(versus==='L'&&card.left||card.batting).slice()
   return {...affiliate(club,level),roster:[...order.map(k=>active[k]),active[9]],fielders:active,order,reserves}
+}
+// Only a game being played or watched needs the board's pregame snapshot.
+// lineup() already creates detached players, including pinch hitters and
+// injury replacements. Use the current world's regular season by player ID.
+export function broadcastLineup(s,club,opponent){
+  const team=lineup(s,club,0,nextArm(s,opponent).throws)
+  for(const player of [...team.roster,...team.reserves]){
+    const line=s.lines?.[player.uid]
+    const season=line&&stats(s,player.uid)
+    if(season?.pa>0)player.season=season
+  }
+  return team
 }
 export function runMatch(s,a,b,level=0,stopAfter){
   const teamsInGame=[lineup(s,a,level,nextArm(s,b).throws),lineup(s,b,level,nextArm(s,a).throws)]
@@ -672,10 +714,28 @@ function festival(s){
 }
 function awardNight(s){
   const ids=Object.keys(s.lines).map(Number)
-  for(const [award,score] of [['Most valuable player',p=>p.ab?rating(p):0],['Pitcher of the year',p=>p.outs?rating(p):0],
-    ['Home run crown',p=>p.hr||0],['Batting title',p=>p.ab>=250?p.avg:0],['Rookie of the year',(p,id)=>s.people[id].debut===s.year?rating(p):0]]){
-    const choices=ids.map(id=>[id,score(stats(s,id),id)]).sort((a,b)=>b[1]-a[1])
-    if(choices[0][1]>0)s.awards.push([award,choices[0][0]])
+  const line=id=>stats(s,id)
+  const choose=(title,eligible,score)=>{
+    const choices=ids.filter(id=>eligible(s.people[id],line(id))).map(id=>[id,score(s.people[id],line(id),id)])
+      .filter(([,score])=>Number.isFinite(score)).sort((a,b)=>b[1]-a[1]||a[0]-b[0])
+    if(choices.length&&choices[0][1]>0)s.awards.push([title,choices[0][0]])
+  }
+  const hitter=(p,l)=>p.pos<9&&l.ab>=250
+  const pitcher=(p,l)=>p.pos===9&&l.outs>=180
+  choose('Most Valuable Player',hitter,(p,l)=>rating(l))
+  choose('Cy Young Award',pitcher,(p,l)=>110-(l.era||0)*10+(l.so||0)*.018-(l.whip||0)*2)
+  choose('Rookie of the Year',(p,l)=>p.debut===s.year&&(p.pos===9?l.outs>=90:l.ab>=120),(p,l)=>rating(l))
+  choose('Batting Champion',hitter,(p,l)=>(l.avg||0)*100)
+  for(const [title,key] of [['Home Run Leader','hr'],['Hits Leader','h'],['RBI Leader','rbi'],['Stolen Base Leader','sb']])
+    choose(title,(p,l)=>p.pos<9&&l[key]>0,(p,l)=>l[key])
+  choose('ERA Leader',pitcher,(p,l)=>120-(l.era||0)*12)
+  choose('Strikeout Leader',pitcher,(p,l)=>l.so||0)
+  choose('Wins Leader',(p,l)=>p.pos===9&&l.w>0,(p,l)=>l.w||0)
+  choose('Saves Leader',(p,l)=>p.pos===9&&l.sv>0,(p,l)=>l.sv||0)
+  for(let pos=0;pos<=8;pos++){
+    const code=positionCodes[pos]
+    choose('Silver Slugger · '+code,(p,l)=>p.pos===pos&&l.ab>=200,(p,l)=>(l.ops||0)*100)
+    if(pos<8)choose('Gold Glove · '+code,(p,l)=>p.pos===pos&&l.chances>=45,(p,l)=>(l.fld||0)*100+l.chances*.00001)
   }
   rookieClass(s)
   uniqueNames(s)
@@ -800,6 +860,7 @@ export function nextYear(s){
   const order=rank(s).reverse()
   const report={year:s.year,winner:s.winner,standings:s.table[0],awards:s.awards,rounds:s.rounds,
     lines:Object.entries(s.lines).map(([id,l])=>[+id,s.people[id].club,l]),picks:[],retired:[],signings:[],hearings:[]}
+  Object.assign(report,snapshotSeasonArchive(s))
   report.champions=s.clubs[s.winner][0].slice();report.deals=s.deals
   report.market=[]
   report.payroll=s.clubs.map(([ids])=>Math.round(ids.reduce((n,id)=>n+s.people[id].salary,0)*10)/10)

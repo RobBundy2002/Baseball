@@ -34,7 +34,7 @@ const places={
   NH:['Amoskeag Millyard',38,54],
   NJ:['Cathedral Basilica of the Sacred Heart',42,39],
   NM:['Sandia Mountains · Balloon Fiesta',48,63],
-  NY:['Buffalo City Hall',49,39],
+  NY:['Chrysler Building',68,26],
   NC:['Bank of America Corporate Center',57,39],
   ND:['Fargo Theatre',36,40],
   OH:['Roebling Suspension Bridge',42,62],
@@ -80,16 +80,72 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       L(c,u+w*Math.cos(a),y+h*Math.sin(a),u+w*Math.cos(b),y+h*Math.sin(b),thick,v)
     }
   }
+  // Elevations share the same relief in the street scene and from the field.
+  function archway(u,y,w,h,v,trim,glass=ink){
+    const r=w/2,spring=y+h-r
+    put('round',glass,x+u,spring,z+v,w,.2,w,0,Math.PI/2)
+    B(glass,u,(y+spring)/2,w,spring-y,.2,v)
+    for(const k of pair)B(trim,u+k*r,(y+spring)/2,.22,spring-y,.35,v+.09)
+    arc(trim,u,spring,r,r,.23,v+.12)
+    B(trim,u,y+h,.34,.43,.4,v+.13)
+    B(trim,u,y,w+.6,.2,.48,v+.08)
+  }
   function block(c,u,h,w,d=10,v=0,n=6,base=11){
     B(c,u,h*.5,w,h,d,v)
-    const front=v+d/2+.09
-    B(stone,u,h,w+.56,.52,d+.54,v)
-    for(let j=0;j<n;j++){
-      const a=u+((j+.5)/n-.5)*w
-      for(let y=base;y<h-1;y+=2.55){
-        light(a,y,w/n*.58,1.48,front,night&&(j+Math.round(y))%4===0?ink:warm)
+    const front=v+d/2,pitch=w/n,highRise=h>32&&w<7
+    const trim=highRise?c:c===brick?'#cb9a79':stone
+    const pane=highRise?'#304758':'#344858'
+    for(const [y,depth,height,color] of [[.55,.44,1.1,slate],[5.4,.6,.46,trim],
+      [h-1,.18,.28,trim],[h-.39,.42,.35,'#806e5c'],[h,.82,.48,trim]]){
+      B(color,u,y,w+depth,height,d+depth,v)
+    }
+    for(const k of pair){
+      B(trim,u+k*(w/2-.22),h/2,.47,h,d+.32,v)
+      for(let j=0;j<Math.floor(d/2.55);j++){
+        const a=v+(j-(Math.floor(d/2.55)-1)/2)*2.55
+        B(pane,u+k*w/2,h/2, .16,h-2.8,1.53,a)
       }
     }
+    for(let y=7;y<h-1.6;y+=2.55){
+      for(const k of pair)B(c,u+k*w/2,y-1.25,.24,.89,d,v)
+      if(!highRise)B(trim,u,y-.9,w,.14,.34,front)
+    }
+    for(let j=0;j<n;j++){
+      const a=u+((j+.5)/n-.5)*w
+      const center=Math.abs(a-u)<Math.max(pitch*.6,2.3)
+      B(ink,a,2.92,pitch*.67,4.15,.23,front)
+      light(a,3.11,pitch*.52,3.42,front+.15,night&&center?'#f4c67c':pane)
+      B(trim,a,3,.12,4,.21,front+.23)
+      B(trim,a,4.15,pitch*.71,.14,.25,front+.21)
+      if(highRise)B(pane,a,h/2,pitch*.7,h-2,.18,front)
+      for(let y=7;y<h-1.6;y+=2.55){
+        const lit=night&&Math.sin(j*57+y*5+u)>-.2
+        const height=y<base?1.86:1.58
+        B(ink,a,y,pitch*.66,height,.23,front)
+        light(a,y,pitch*.52,height-.23,front+.16,lit?'#ffcf87':(j%3?pane:'#495e69'))
+        if(!highRise)B(trim,a,y+.43,pitch*.69,.11,.16,front+.25)
+      }
+    }
+    if(w>14){
+      for(let i=0;i<5;i++)B(trim,u,.09+i*.18,9-i*.53,.18,2.8-i*.43,front)
+      B(trim,u,5.74,7.6,.37,2.7,front)
+      for(const k of pair)R(trim,u+k*3,3.1,.52,5,front+.94)
+    }
+  }
+  // Thin metal seams following an elliptical roof, with a lantern at the apex.
+  function ribbedRoof(u,y,w,h,v,paint,seam,count=12){
+    O(paint,u,y,w,h,v)
+    for(let i=0;i<count;i++){
+      const a=i*Math.PI*2/count
+      for(let j=0;j<7;j++){
+        const t=j*Math.PI/14,b=t+Math.PI/14
+        const r=.5*w*Math.cos(t),q=.5*w*Math.cos(b)
+        L(seam,u+r*Math.sin(a),y+h*.5*Math.sin(t),u+q*Math.sin(a),y+h*.5*Math.sin(b),
+          w*.014,v+r*Math.cos(a),v+q*Math.cos(a))
+      }
+    }
+    R(seam,u,y,w*1.03,.32,v)
+    R(seam,u,y+h*.49,w*.18,.46,v)
   }
   function clock(u,y,r,v){
     put('round',ink,x+u,y,z+v,r*2.24,.38,r*2.24,0,Math.PI/2)
@@ -109,15 +165,22 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
     sign(x+u,y,z+v,w,h,canvas)
   }
   function cupola(u,y,w,h,paint){
-    R(stone,u,y+h*.16,w*.9,h*.32)
+    R(slate,u,y+h*.16,w*.87,h*.32)
+    R(stone,u,y+.42,w*1.04,.9)
+    R(marble,u,y+h*.29,w*1.02,.52)
     for(let i=0;i<16;i++){
       const a=i*Math.PI/8
       R(marble,u+Math.sin(a)*w*.46,y+h*.16,w*.049,h*.31,Math.cos(a)*w*.46)
     }
     R(ink,u,y+h*.32,w*1.02,.48)
-    O(paint,u,y+h*.36,w,h*.84)
+    ribbedRoof(u,y+h*.36,w,h*.84,0,paint,paint===gold?'#ad762e':slate)
     R(paint,u,y+h*.4,w*1.01,.44)
-    R(marble,u,y+h*.81,w*.17,h*.19)
+    R(ink,u,y+h*.81,w*.16,h*.19)
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3
+      R(marble,u+Math.sin(a)*w*.09,y+h*.81,w*.035,h*.19,Math.cos(a)*w*.09)
+    }
+    R(marble,u,y+h*.895,w*.23,.37)
     S(gold,u,y+h*.944,w*.24,h*.15)
   }
   const domes={
@@ -136,6 +199,8 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       B(marble,u,h-.27,1.13,.6,1.4,6)
     }
     const wing=columns*.86
+    for(let j=0;j<4;j++)B(facade,0,6.6+j*2,wing*2+1-j*.38,.48,3.6-j*.26,5)
+    B(facade,0,h-8.1,wing*2,.71,4,5)
     B(marble,0,h+.57,wing*2,1.16,4,5)
     put('pediment',facade,x,h+1,z+7.1,wing*2,3,3)
     for(const k of pair){
@@ -273,7 +338,38 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
     }
     return
   }
-  if(['GA','IL','MI','MN','NC','NY','OK','TN'].includes(id)){
+  if(id==='NY'){
+    // Setback limestone shaft and the nested stainless steel crown.
+    for(const [lo,hi,w] of [[0,15,23],[15,26,17],[26,46,12],[46,50,10]]){
+      B(stone,0,(lo+hi)/2,w,hi-lo,w)
+      for(const side of pair)for(let i=-3;i<=3;i++){
+        const a=w*i/7.5
+        B(steel,a,(lo+hi)/2,1.03,hi-lo,.26,side*(w/2+.06))
+        B(steel,side*(w/2+.06),(lo+hi)/2,.26,hi-lo,.77,a)
+        for(let y=lo+1;y<hi-.4;y+=1.72)
+          light(a,y,.83,1.26,w/2+.24,night&&Math.cos(i*y)>.1?warm:'#293e51')
+      }
+      B(marble,0,hi,w+.48,.4,w+.48)
+    }
+    for(let i=-2;i<=2;i++){
+      B(ink,i*2,2.42,1.8,4.84,1,11.52)
+      B(gold,i*2,2.34,.12,4.68,.2,12.12)
+    }
+    B(steel,0,5.2,12,.37,3,12)
+    for(let i=0;i<7;i++){
+      const w=11-i*1.32,y=49+i*1.84
+      R(steel,0,y,w,1.08)
+      put('mesa',marble,x,y+1.14,z,w,2.45,w)
+      for(let k=-2;k<=2;k++){
+        const a=k*.45
+        L(night?warm:ink,.47*w*Math.sin(a),y+.35,.32*w*Math.sin(a),y+1.68,.31,.47*w*Math.cos(a),.32*w*Math.cos(a))
+      }
+    }
+    R(marble,0,64, .41,8)
+    O(night?'#ff533f':steel,0,68,.55,.55)
+    return
+  }
+  if(['GA','IL','MI','MN','NC','OK','TN'].includes(id)){
     if(id==='MI'){
       for(const i of [0,-2,2,-1,1]){
         const u=i*8,h=i?37:53,v=i===0?0:Math.abs(i)===1?8:-7
@@ -293,7 +389,12 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       for(let i=0;i<9;i++){
         const u=(i%3-1)*7,v=(Math.floor(i/3)-1)*7,h=[29,46,38,55,55,43,31,46,30][i]
         B(ink,u,h/2,7,h,7,v)
-        for(let j=13;j<h;j+=2.1)light(u,j,6.43,.42,v+3.6,night?'#c2b485':slate)
+        for(let j=1;j<h-1;j+=1.48){
+          light(u,j,6.68,.91,v+3.6,night&&Math.cos(i*9+j)>.26?'#d8b984':'#3c596d')
+          for(const e of pair)B(slate,u+e*3.54,j,.12,.9,6.96,v)
+        }
+        for(let j=-3;j<=3;j++)B(ink,u+j,h/2,.16,h,.21,v+3.68)
+        B(steel,u,h,7.1,.38,7.08,v)
       }
       for(const k of pair){R(stone,-3.5+k*4,59,.48,10);R('#c73833',-3.5+k*4,62,.55,1.3)}
       return
@@ -308,10 +409,10 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       lettering('FOSHAY',0,44,8.9,2.4,4.6,marble,ink)
       return
     }
-    const tone=({GA:'#ac654a',NY:'#b89873',NC:'#879dad',OK:'#c89366',TN:'#3c627a'})[id]
+    const tone=({GA:'#ac654a',NC:'#879dad',OK:'#c89366',TN:'#3c627a'})[id]
     const h=top-13
     for(let j=-2;j<=2;j++){
-      const y=h-Math.abs(j)*(id==='NY'?6:4)
+      const y=h-Math.abs(j)*4
       block(tone,j*5.5,y,5.58,10,0,3)
       B(stone,j*5.5+2.59,y/2,.28,y,1,5.05)
     }
@@ -331,16 +432,87 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       R(gold,0,top-1,.4,4)
     }else{
       for(let i=-3;i<=3;i++){
-        const y=top-Math.abs(i)*(id==='NY'?2.3:1.5)
+        const y=top-Math.abs(i)*1.5
         B(tone,i*1.55,y/2,1.58,y,8)
-        B(id==='NY'?copper:stone,i*1.55,y-2,1.57,4,8.25)
+        B(stone,i*1.55,y-2,1.57,4,8.25)
         light(i*1.55,y-5,.55,4,4.2)
       }
       if(id==='OK')for(const k of pair)B(stone,k*6,29,1.5,14,8)
     }
     return
   }
-  if(['ND','SD','WY','NH','MA','ID','CA','MD','AL'].includes(id)){
+  if(id==='CA'){
+    // Balboa Park – an arcaded museum, tiled rotunda and offset campanile.
+    const plaster='#f1d5a1',trim='#ffedca',ochre='#b87546',tile='#ab4931'
+    const cobalt='#185788',brass='#ffbe54',shade=night?'#ffb951':'#433b39'
+    B(plaster,0,7.5,37,15,12)
+    for(const k of pair){
+      put('box',tile,x,16.07,z+k*3.21,38,.55,6.95,0,k*.34)
+      B(ochre,0,14.72,37.6,.4,.55,k*6.06)
+    }
+    for(let i=-5;i<=5;i++){
+      const a=i*3.25
+      archway(a,.54,2.58,6.54,6.12,trim,shade)
+      archway(a,9,1.75,4.1,6.12,trim,shade)
+      B(ochre,a,10.51,.14,3,.16,6.31)
+      R(trim,a-1.59,3.1,.45,5.65,6.47)
+    }
+    for(const y of [.42,7.65,8.28,14.37])B(trim,0,y,37.6,.36,13)
+    // Deep recessed central portal with a stepped, scrolled surround.
+    B(ochre,-5,9,11,18,3,6)
+    for(let i=0;i<5;i++)B(plaster,-5,18+i*.7,11-i*1.9,.78,3.3,6)
+    for(const k of pair)for(const d of [3.2,4.34]){
+      R(trim,-5+k*d,8.55,.64,15.2,7.68)
+      for(const y of [1.2,10,15.73])B(trim,-5+k*d,y,.96,.67,1,7.71)
+      O(trim,-5+k*d,17.4,.85,1.6,7.7)
+    }
+    archway(-5,.95,5,9.8,7.7,trim,shade)
+    archway(-5,12,3.2,4.98,7.7,trim,cobalt)
+    for(let i=0;i<5;i++)B(trim,-5,.1+i*.2,11-i*.51,.21,4-i*.58,7.73)
+    R(plaster,-6,18.1,14.5,5.2,-.9)
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8
+      B(shade,-6+7.15*Math.sin(a),18.96,1.33,2.4,.36,-.9+7.15*Math.cos(a),a)
+    }
+    R(cobalt,-6,20.55,14.95,.78,-.9)
+    ribbedRoof(-6,21,14.8,13.8,-.9,cobalt,brass,16)
+    R(trim,-6,28.19,1.9,1.32,-.9)
+    S(cobalt,-6,29.26,2.11,1.37,-.9)
+    O(brass,-6,30,.52,.77,-.9)
+    const u=8
+    B(plaster,u,13.45,9.8,26.9,10.1,2.7)
+    for(const y of [2,8,16,17,25.9,26.85])B(trim,u,y,10.72,.49,10.99,2.7)
+    for(const k of pair){
+      B(ochre,u+k*4.18,13.5,.96,27,10.4,2.7)
+      R(trim,u+k*4.13,13.4,.68,26.7,7.97)
+      for(const y of [4.82,12.2,21.28]){
+        B(shade,u+k*4.91,y,.15,4.7,1.44,2.6)
+        archway(u+k*1.46,y-2.55,1.93,5.22,7.92,trim,shade)
+        B(ochre,u+k*1.46,y-.47,.16,4,.16,8.1)
+      }
+    }
+    // Corner buttresses continue into the open bell stage.
+    B(ochre,u,30.3,8.15,6.65,8.15,2.7)
+    for(const k of pair){
+      archway(u+k*1.74,27.38,2.28,5.77,6.93,trim,ink)
+      put('mesa','#b98239',x+u+k*1.74,30.16,z+7.12,1.39,1.61,1.39)
+      R(brass,u+k*1.74,29.45,1.6,.22,7.12)
+      for(const j of pair){
+        R(trim,u+k*3.84,30.35,.85,6.74,2.7+j*3.84)
+        S(trim,u+k*3.84,35.21,1.27,3.07,2.7+j*3.84)
+        B(ink,u+k*4.08,30.2,.2,4.65,1.67,2.7+j*1.63)
+      }
+    }
+    for(const [y,w,c] of [[33.45,9.2,trim],[34,9.7,ochre],[34.4,9.35,trim],[38.52,6.68,trim]])
+      B(c,u,y,w,.49,w,2.7)
+    R(ink,u,36.5,5.32,4.2,2.7)
+    for(let i=0;i<8;i++)R(trim,u+2.83*Math.sin(i*Math.PI/4),36.5,.73,4.3,2.7+2.83*Math.cos(i*Math.PI/4))
+    ribbedRoof(u,38.87,6.5,6.4,2.7,cobalt,brass,8)
+    R(brass,u,43,.21,2.41,2.7)
+    O(brass,u,43.81,.73,.73,2.7)
+    return
+  }
+  if(['ND','SD','WY','NH','MA','ID','MD','AL'].includes(id)){
     if(id==='AL'||id==='MD'){
       const forge=id==='AL'
       block(brick,0,forge?16:24,41,13,0,15)
@@ -358,7 +530,7 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       return
     }
     const depot=id==='ID'||id==='WY',boston=id==='MA',theater=id==='ND',hotel=id==='SD'
-    const sand=id==='CA'||id==='ID',material=sand?stone:boston?'#c5baaa':id==='WY'?'#bf7250':brick
+    const sand=id==='ID',material=sand?stone:boston?'#c5baaa':id==='WY'?'#bf7250':brick
     const height=hotel?29:theater?24:depot?17:20
     block(material,0,height,site.width-8,12,0,13)
     if(theater){
@@ -399,10 +571,7 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
       B(ink,i*2.45,body+3,1.58,4.5,.22,6.54)
       arc(ink,i*2.45,body+5, .63,.68,.38,6.58)
     }
-    if(id==='CA'){
-      R(stone,0,body+8,6.7,3);O(blue,0,body+9.3,6.8,4.6);R(gold,0,body+12,.24,3.6)
-      O('#437492',-10,21,11,10);R(gold,-10,26,.3,3)
-    }else S(roof,0,body+8.73,12,4.14)
+    S(roof,0,body+8.73,12,4.14)
     if(id==='WY')for(let j=-7;j<=7;j++)arc(stone,j*2.8,13,1.22,2,.34,6.15)
     if(id==='NH'){
       R(brick,-17,17,3.2,34)

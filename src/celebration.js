@@ -145,14 +145,15 @@ export function finishScene(view,g,t,dt){
   const runOut=smooth((chase+.12)/1.68)
   const tumble=smooth((chase-.92)/.61)
   const cameraTrack=smooth((chase+.15)/1.95)
-  // Forward and lateral offsets in the hitter's frame, facing, arrival, pose.
-  // Two diving players land in sequence. The rest brace, kneel or stay up.
+  // Stagger the first two dives across the sliding hitter. The second wave
+  // braces alongside them, leaving the near side of the pile open to camera.
   const marks=[
-    [-.32,-.49,.76,1.91,'cross'],[.13,.51,-1.04,2.23,'top'],
-    [.93,-.73,2.37,2.06,'knee'],[-1.02,.49,-.35,2.42,'knee'],
-    [-1.34,-.68,.57,2.15,'stand'],[.17,-1.55,1.62,2.55,'stand'],
-    [1.32,-.06,-2.81,2.69,'bend'],[1.16,-1.36,2.22,2.87,'stand']
+    [.24,-.55,-1.27,1.94,'cross'],[-.31,.52,1.17,2.33,'top'],
+    [.97,-.82,0,2.13,'knee'],[-1.07,-.48,0,2.61,'bend'],
+    [.82,.89,0,2.54,'knee'],[-1.64,.51,0,2.31,'stand'],
+    [-.53,-1.45,0,2.86,'stand'],[1.69,-.24,0,3.07,'stand']
   ]
+  const landingPoint=mark(5.85,0)
   const duck=g.walkoff?smooth((dump+.1)/.28)*(1-smooth((dump-1)/.46)):0
   // Select a response per play. No prescribed pair of contacts or pauses.
   const pose=(person,position,turn,pace,celebrate=0,gesture=0,carrySide=0,duck=0,burst=null,pile=null)=>{
@@ -285,23 +286,45 @@ export function finishScene(view,g,t,dt){
     const burst={age:since-wait*.74,power:.6+.4*rng(),side,hero:false}
     let yaw=facing+.12*settle*Math.sin(phase),speed=pace,cheer=shout,landing=null
     if(g.walkoff){
-      const [dx,dz,rot,end,role]=marks[i]||[-1.8,-.9-(i-8)*.75,.7,3.1,'stand']
-      const target=mark(5.85+dx,dz)
+      const [dx,dz,rot,touch,role]=marks[i]||[-2.36+.09*i,(i%2?1:-1)*(1.26+.52*Math.floor((i-8)/2)),0,3.06+.09*(i-8),'stand']
+      const dive=role==='cross'||role==='top'
+      const end=touch+.14*wait
+      const after=chase-end
+      const target=mark(5.85+dx+(rng()-.5)*(dive?.065:.21),dz+(rng()-.5)*(dive?.08:.3))
       const launchTime=.035+.054*i+.15*wait+.079*Math.sin(i*1.89)**2
       const q=sat((chase-launchTime)/(end-launchTime))
       const stride=smooth(q)
-      const weight=smooth((q-.69)/.31)
       const chaseTurn=smooth((chase-launchTime+.21)/.43)
       const offset=target.clone().sub(spot)
-      const curve=(i%2?1:-1)*(.60+.1*i+.18*wait)*sign
+      // Run on the same side as the landing spot; curve in only at the end.
+      const curve=-Math.sign(dz)*(.64+.076*i+.18*wait)*sign
       const line=offset.clone().addScaledVector(across,curve*Math.PI*Math.cos(Math.PI*stride))
       yaw=heading(yaw,angle(line),chaseTurn)
-      yaw=heading(yaw,headingOut-rot*sign,smooth((q-.50)/.50))
+      const faceIn=dive?headingOut+rot*sign:angle(landingPoint.clone().sub(target))
+      yaw=heading(yaw,faceIn,smooth((q-.57)/.43))
       spot.lerp(target,stride).addScaledVector(across,curve*Math.sin(Math.PI*stride))
       const meters=offset.length()*stride
       speed+=line.length()*6*q*(1-q)/(end-launchTime)
       cheer*=1-chaseTurn
-      if(chaseTurn>0)landing={role,weight,meters,age:chase-end}
+      if(chaseTurn>0){
+        // The outer players keep clapping or punching the air. A fixed pile
+        // weight would override those gestures and freeze every upper body.
+        const pop=smooth((after+.32)/.37)
+        const stand=role==='stand'
+        const rise=role==='bend'?smooth((after-.41)/.62):0
+        const weight=stand?0:smooth((after+(dive?.51:.38))/(dive?.55:.47))*(1-rise)
+        const wave=stand?pop:rise
+        if(wave>0){
+          cheer=wave
+          burst.age=after-(.07+wait*.37)
+          yaw+=wave*(.19*Math.sin(phase*.91)+.11*Math.cos(phase*1.7))
+        }
+        if(!dive){
+          const bounce=Math.sin(Math.PI*sat((after+.12)/.48))
+          spot.addScaledVector(forward(faceIn),.105*bounce)
+        }
+        landing={role,weight,meters,age:after}
+      }
     }else{
       // Meet a routine homer on the move, then peel off toward the dugout.
       const awayTime=sat((arrival-1.15-wait*.9)/1.94)

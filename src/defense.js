@@ -1,5 +1,56 @@
 import {leap} from './plays.js'
-import {throwPath} from './fielding.js'
+import {throwPath,smooth} from './fielding.js'
+import {bases} from './ground.js'
+
+// Cover the infield side of a bag until an actual throw calls the receiver
+// onto it. Keep the baseline open for the runner and the primary fielder.
+const coverSpots=bases.map(([x,z],i)=>[x-Math.sign(x)*.54,z+(i===2?.54:0)])
+export function coverage(j,primary,cutoff){
+  if(j===primary||j===cutoff)return
+  if(j===1)return coverSpots[4]
+  if(j===0){
+    if(primary===2)return coverSpots[1]
+    if(primary===1)return coverSpots[4]
+    return
+  }
+  if(j===2)return coverSpots[1]
+  if(j===4)return coverSpots[3]
+  if(j===5&&primary===4)return coverSpots[3]
+  if(j===5&&(primary===3||cutoff===3))return coverSpots[2]
+  if(j===3)return coverSpots[2]
+}
+
+// Shorten the last few steps into a plant. Integrate in distance so a
+// defender always gets to the target, even on a short hop.
+export function closeOn(from,to,speed,dt,brake=1.65){
+  const dx=to[0]-from[0],dz=to[1]-from[1],distance=Math.hypot(dx,dz)
+  if(distance<.001)return from
+  const step=Math.min(1,dt*speed*Math.min(1,Math.sqrt(distance/brake))/distance)
+  return [from[0]+dx*step,from[1]+dz*step]
+}
+
+// Keep the other gloves moving throughout the gather and throw. Preserve
+// the original assignments on a relay and leave the throwing lane clear.
+export function supportThrow(g,dt){
+  const p=g.play,th=p.throw
+  const primary=p.touches?.[0]??p.holder
+  for(let j=0;j<=5;j++){
+    if(j===p.holder||j===th?.from||j===th?.receiver||j===p.delivery?.index&&g.age-p.delivery.at<.74)continue
+    let target=coverage(j,primary,p.cutoff)
+    if(j===0&&primary>=6&&th&&th.base>=3){
+      const bag=bases[th.base],dx=bag[0]-th.start[0],dz=bag[1]-th.start[1]
+      const k=5.5/Math.max(1,Math.hypot(dx,dz))
+      target=[bag[0]+dx*k,bag[1]+dz*k]
+    }
+    if(!target)continue
+    // The selected receiver owns this base, including on a wide throw.
+    if(th&&!th.relay&&target===coverSpots[th.base])continue
+    if(j===1&&g.age<.32)continue
+    const loc=g.fielders[j]
+    if(p.holder>=0&&Math.hypot(target[0]-g.fielders[p.holder][0],target[1]-g.fielders[p.holder][1])<1.6)continue
+    g.fielders[j]=closeOn(loc,target,g.reachSpeed(j)*.92*smooth((g.age-.17)/.45),dt)
+  }
+}
 
 // A planted back foot buys a little reach. The glove must clear the cap
 // and actually intercept a ball which would otherwise leave the park.

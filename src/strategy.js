@@ -1,4 +1,4 @@
-import {pitchArc} from './batting.js'
+import {pitchBreak} from './batting.js'
 import {appearanceSeed} from './appearance.js'
 
 export const pitches=[
@@ -11,19 +11,36 @@ export const pitches=[
   {name:'Splitter',speed:87,dx:-.05,dy:.38},
   {name:'Sweeper',speed:82,dx:.5,dy:.19},
   {name:'Circle change',speed:82,dx:-.225,dy:.29},
-  {name:'Slurve',speed:81,dx:.31,dy:.34}
+  {name:'Slurve',speed:81,dx:.31,dy:.34},
+  {name:'Two-seam',speed:94,dx:-.35,dy:.105},
+  {name:'12-6 curve',speed:76,dx:0,dy:.54},
+  {name:'Knuckle curve',speed:82,dx:.13,dy:.425},
+  {name:'Gyro slider',speed:88,dx:.11,dy:.195},
+  {name:'Forkball',speed:81,dx:-.04,dy:.47},
+  {name:'Screwball',speed:78,dx:-.39,dy:.36},
+  {name:'Palmball',speed:79,dx:-.14,dy:.31},
+  {name:'Knuckleball',speed:71,dx:.03,dy:.2}
 ]
-const combinations=[[0,1,2,3],[4,5,2,6],[0,7,5,3],[4,1,6,3],[0,5,2,6],[0,7,2,4],[4,1,8,5],[0,9,6,8]]
+const combinations=[
+  [0,1,2,3],[4,5,2,6],[0,7,5,3],[4,1,6,3],[0,5,2,6],[0,7,2,4],[4,1,8,5],[0,9,6,8],
+  [10,1,11,8],[0,13,12,6],[4,5,14,9],[10,7,15,5],[0,1,11,16],[4,13,8,12],[10,5,7,14],[0,5,17,2]
+]
 export function repertoire(player){
   const seed=appearanceSeed(player.id)
-  return combinations[(seed>>>12)%combinations.length].map((n,i)=>{
+  const custom=player.pitchMix?.map?.(name=>pitches.findIndex(p=>p.name===name))
+  const slots=custom?.length===4&&new Set(custom).size===4&&custom.every(i=>i>=0)
+    ?custom:combinations[(seed>>>12)%combinations.length]
+  return slots.map((n,i)=>{
     const p=pitches[n],grade=(seed>>>(i*5))%11-5
     return {...p,lateBreak:((seed>>>(i*4+3))%17-8)*.012,speed:p.speed+Math.round(grade*.45),dx:p.dx*(1+.04*grade),dy:p.dy*(1+.03*grade)}
   })
 }
 
 export function tunnelDeception(a,b){
-  const middle=p=>[p.x*.284*.55+(p.dx||0)*pitchArc(p,.55),p.y*.432*.55+(p.dy||0)*pitchArc(p,.55)]
+  const middle=p=>{
+    const [dx,dy]=pitchBreak(p,.55)
+    return [p.x*.284*.55+dx,p.y*.432*.55+dy]
+  }
   const [ax,ay]=middle(a),[bx,by]=middle(b)
   const early=Math.hypot(ax-bx,ay-by)
   const late=Math.hypot((a.x-b.x)*.284,(a.y-b.y)*.432)
@@ -40,14 +57,15 @@ export function pitchPlan(g,random=Math.random){
   const doublePlay=!!g.on[0]&&g.outs<2
   const weights=arsenal.map((p,i)=>{
     let score=i===0?(behind?6:finish?1:3):1.35
-    if(doublePlay&&['Sinker','Splitter','Changeup'].includes(p.name))score*=1.74
+    if(doublePlay&&['Sinker','Two-seam','Splitter','Changeup','Circle change','Forkball'].includes(p.name))score*=1.74
+    if(p.name==='Knuckleball')score*=behind?.65:1.85
     if(finish&&p.dy>.3)score*=1.44
     if(last?.type===p.name)score*=history.at(-2)?.type===p.name?.12:.45
     if(last?.mph>92&&p.speed<85)score*=1.4
     if(last&&finish&&Math.abs(last.mph-p.speed)>10)score*=1.23
     if(behind&&g.balls===3&&p.dy>.28)score*=.69
     if(last?.hit&&last.type===p.name)score*=.54
-    if(g.pitcher.throws===g.hitter.bats&&['Slider','Sweeper'].includes(p.name))score*=1.31
+    if(g.pitcher.throws===g.hitter.bats&&['Slider','Sweeper','Gyro slider','Slurve'].includes(p.name))score*=1.31
     return score
   })
   let draw=random()*weights.reduce((sum,v)=>sum+v,0)

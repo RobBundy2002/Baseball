@@ -4,6 +4,8 @@ import {teams} from '../src/data/teams.js'
 import {customize,rosterFor,originalRoster,hasEdits,savePlayer,saveRoster,validatePlayer} from '../src/rosters.js'
 import {rosterCsv,prepareImport} from '../src/roster-transfer.js'
 import {Game} from '../src/game.js'
+import {pitches,repertoire} from '../src/strategy.js'
+import {pitchPoint} from '../src/coverage.js'
 import {newSeason,teamFor} from '../src/franchise-engine.js'
 
 const entries=new Map()
@@ -16,6 +18,35 @@ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
 after(()=>{
   if(original)Object.defineProperty(globalThis,'localStorage',original)
   else delete globalThis.localStorage
+})
+
+test('pitch slots survive CSV and live movement matches pitch study for every pitch',()=>{
+  const team=teams[8],slot=9,base=originalRoster(team)[slot]
+  const names=pitches.map(p=>p.name)
+  assert.equal(new Set(names).size,18)
+  assert.throws(()=>validatePlayer({pitchMix:names.slice(0,3)}))
+  assert.throws(()=>validatePlayer({pitchMix:[...names.slice(0,3),names[0]]}))
+  assert.throws(()=>validatePlayer({pitchMix:[...names.slice(0,3),'Unknown']}))
+  try{
+    for(let i=0;i<names.length;i+=4){
+      const pitchMix=Array.from({length:4},(_,j)=>names[(i+j)%names.length])
+      savePlayer(team,slot,{pitchMix})
+      const patch=prepareImport(rosterCsv(team),team).entries[slot].patch
+      assert.deepEqual(patch.pitchMix,pitchMix)
+      const g=new Game({home:team,away:teams[0],user:1,level:0,innings:1},()=>{})
+      assert.deepEqual(g.arsenal.map(p=>p.name),pitchMix)
+      for(const pitch of g.arsenal){
+        g.pitch={...pitch,side:-1,dx:-pitch.dx,origin:[.3,1.8,-17],x:.52,y:-.79,mph:pitch.speed}
+        for(const t of [0,.25,.55,.85,1]){
+          const [x,y]=g.pitchPosition(t),[u,v]=pitchPoint(g.pitch,t)
+          assert.ok(Math.abs(x-u)<1e-9&&Math.abs(y-1.027-v)<1e-9,pitch.name)
+        }
+      }
+    }
+  }finally{
+    savePlayer(team,slot,{pitchMix:repertoire(base).map(p=>p.name)})
+  }
+  assert.equal(hasEdits(base),false)
 })
 
 test('all 800 athletes have unique stable IDs and a default hometown',()=>{

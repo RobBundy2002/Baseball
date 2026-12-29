@@ -48,6 +48,33 @@ export function decodeLikeness(data){
 
 export async function loadLikenesses(clubs,slots){
   if(!import.meta.env?.DEV||!Object.keys(clubs).length)return
+  // Keep personal models out of roster exports and production bundles. The
+  // local endpoint verifies the current private roster entry before serving.
+  await loadScans(clubs,slots)
+  if(new URLSearchParams(location.search).get('fit')==='original')return
+  for(const [team,club] of Object.entries(clubs)){
+    for(const [position,player] of Object.entries(club?.players??{})){
+      const slot=slots.indexOf(position)
+      if(slot<0||slot>=10||!player?.localUniform||!player.name)continue
+      await loadLocalUniform(team,position,slot,player)
+    }
+  }
+}
+
+async function loadLocalUniform(team,position,slot,player){
+  try{
+    const res=await fetch(import.meta.env.BASE_URL+'local-uniform-'+team+'-'+position+'.glb',{
+      headers:{'X-Local-Roster':'1'},mode:'same-origin',cache:'no-store'
+    })
+    if(!res.ok||res.headers.get('content-type')!=='model/gltf-binary')return
+    const {loadUniform}=await import('./local-uniform.js')
+    const uniform=await loadUniform(await res.arrayBuffer())
+    const key=team+':'+slot
+    models.set(key,{name:player.name,model:{skin:'#e2aa91',...models.get(key)?.model,uniform}})
+  }catch{console.warn('Could not fit the local uniform. Keeping the original player.')}
+}
+
+async function loadScans(clubs,slots){
   try{
     const response=await fetch(import.meta.env.BASE_URL+'local-models.json',{
       headers:{'X-Local-Roster':'1'},mode:'same-origin',cache:'no-store'

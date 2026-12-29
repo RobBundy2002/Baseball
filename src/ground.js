@@ -63,7 +63,14 @@ export function field(team,pixelsPerMeter=16){
     outline(track.width)
     ctx.rect(-128,-153,256,192)
     ctx.clip('evenodd')
+    // Parallel drag lines around the track and a shaded drainage strip.
     const grit=random(team.seed+221)
+    for(let j=0;j<34;j++){
+      outline(.18+j*(track.width-.25)/34)
+      ctx.strokeStyle=j%7?'#fbe3aa29':'#47231336';ctx.lineWidth=j%7?.053:.114;ctx.stroke()
+    }
+    outline(.23);ctx.strokeStyle='#34181163';ctx.lineWidth=.51;ctx.stroke()
+    outline(track.width-.12);ctx.strokeStyle='#411c1244';ctx.lineWidth=.23;ctx.stroke()
     for(let i=0;i<25000;i++){
       ctx.fillStyle=i%2?'#361d1440':'#ffe1b347'
       const a=(grit()-.5)*Math.PI/2
@@ -74,6 +81,18 @@ export function field(team,pixelsPerMeter=16){
     outline(track.width)
     ctx.save();ctx.clip()
     mowOutfield(ctx,team)
+    // Soft variation across the larger mowing passes and striped perimeter cut.
+    const turfNoise=random(team.seed+315)
+    for(let i=0;i<630;i++){
+      const x=turfNoise()*202-101,z=turfNoise()*154-139
+      const gradient=ctx.createRadialGradient(x,z,0,x,z,2+turfNoise()*9)
+      gradient.addColorStop(0,i%2?'#bde37714':'#06261719')
+      gradient.addColorStop(1,i%2?'#bde37700':'#06261700')
+      ctx.fillStyle=gradient;ctx.fillRect(x-11,z-11,22,22)
+    }
+    for(const [offset,w,c] of [[.73,1.46,'#193d25a1'],[1.99,1,'#a2c7644a'],[.09,.19,'#071e1566']]){
+      outline(track.width+offset);ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()
+    }
     const mow=(ang,alpha)=>{
       ctx.save();ctx.rotate(ang);ctx.fillStyle='rgba(180,219,93,'+alpha+')'
       for(let i=-180;i<180;i+=11)ctx.fillRect(i,-180,5.5,360)
@@ -88,6 +107,7 @@ export function field(team,pixelsPerMeter=16){
     ctx.beginPath();ctx.moveTo(0,1.7)
     ctx.lineTo(-27,-25.3);ctx.bezierCurveTo(-26,-54,26,-54,27,-25.3)
     ctx.closePath();ctx.fillStyle=dirt;ctx.fill()
+    ctx.strokeStyle='#5326115c';ctx.lineWidth=.23;ctx.stroke()
     // Overlapping curved drag passes follow the lip of the infield.
     ctx.save();ctx.clip()
     for(let j=0;j<142;j++){
@@ -101,10 +121,30 @@ export function field(team,pixelsPerMeter=16){
     ctx.save()
     ctx.translate(0,-side);ctx.rotate(Math.PI/4)
     ctx.beginPath();ctx.roundRect(-12.4,-12.4,24.8,24.8,1.3)
-    ctx.fillStyle='#428844';ctx.fill()
+    ctx.strokeStyle='#56281463';ctx.lineWidth=.47;ctx.stroke()
+    ctx.fillStyle='#37793f';ctx.fill()
+    ctx.strokeStyle='#194c2c';ctx.lineWidth=.18;ctx.stroke()
     ctx.save();ctx.clip();mow(0,.12);ctx.restore();ctx.restore()
+    // Packed soil under each landing foot, with lifted clay on the edge.
+    function scuff(x,z,w,d,angle=0){
+      ctx.save();ctx.translate(x,z);ctx.rotate(angle);ctx.scale(w,d)
+      const g=ctx.createRadialGradient(0,0,.04,0,0,1)
+      g.addColorStop(0,'#401a0b83');g.addColorStop(.46,'#63211149')
+      g.addColorStop(.78,'#fad1992b');g.addColorStop(1,'#fcc78300')
+      ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2)
+      for(let j=0;j<52;j++){
+        const a=rng()*Math.PI*2,r=rng()*.87
+        ctx.fillStyle=j%3?'#511e0b40':'#ffe19a43'
+        ctx.fillRect(r*Math.cos(a),r*Math.sin(a),.11,.058)
+      }
+      ctx.restore()
+    }
     for(let i=1;i<4;i++){
       disk(...bases[i],3,dirt)
+      ctx.lineWidth=.105;ctx.strokeStyle='#53281245';ctx.stroke()
+      const [x,z]=bases[i],dx=[0,-1,1,1][i]
+      scuff(x+dx*.61,z+.59,.51,1.42,dx*-.79)
+      scuff(x,z,.62,.62)
       ctx.save();ctx.clip();ctx.translate(...bases[i]);ctx.rotate(i*Math.PI/2-Math.PI/4)
       for(let j=-25;j<=25;j++){
         ctx.fillStyle=j%7?'#ffd69b27':'#77381726'
@@ -120,6 +160,18 @@ export function field(team,pixelsPerMeter=16){
     }
     disk(0,0,4.1,dirt)
     disk(0,-18.44,2.8,dirt)
+    for(const [z,r] of [[0,4.1],[-18.44,2.8]]){
+      for(let j=0;j<13;j++){
+        ctx.beginPath();ctx.arc(0,z,r-j*.087,.21*j,Math.PI*1.46+j*.21)
+        ctx.strokeStyle=j===0?'#45190777':j%3?'#f1d49947':'#6434183f'
+        ctx.lineWidth=j===0?.15:.064;ctx.stroke()
+      }
+    }
+    for(const k of [-1,1]){
+      scuff(k*.91,.42,.31,.48,k*.23);scuff(k*.87,-.47,.32,.56,-k*.36)
+    }
+    scuff(0,1.49,.64,.59)
+    scuff(.06,-18.27,.62,.41);scuff(-.04,-16.98,.44,.87,.04)
     for(let s of [-1,1]){
       // Plate chalk is rendered analytically in the turf material.
       ctx.strokeStyle='#fff6de';ctx.lineWidth=.06
@@ -189,6 +241,9 @@ export function field(team,pixelsPerMeter=16){
         float foulLine=abs(linePoint.x-linePoint.y-.2)*.7071-.054;
         float lineDist=min(outline,max(foulLine,max(-linePoint.y-.2,linePoint.y-(fieldPoint.x<0.?${(fence(team,-Math.PI/4)/Math.SQRT2).toFixed(2)}:${(fence(team,Math.PI/4)/Math.SQRT2).toFixed(2)}))));
         float aa=clamp(fwidth(lineDist)*.65,.001,.2);
+        lineDist+=nearMask*(grainValue-.67)*.029;
+        // Windrows of loose chalk sit just outside the painted lines.
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.83,.67),nearMask*.15*grainValue*(1.-smoothstep(.0,.074,lineDist)));
         float lineOpacity=1.-smoothstep(-aa,aa,lineDist);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.98,.92,.79),lineOpacity*(.945+.05*grainValue));
         float grit=texture2D(grain,fieldPoint*vec2(.111,.096)).r;
@@ -196,6 +251,12 @@ export function field(team,pixelsPerMeter=16){
         // Fine rake marks run across the packed dirt. Grass fibers follow
         // the club's mowing axis. Both disappear before they can alias.
         float rake=sin(157.*fieldPoint.y+5.*grit+fieldPoint.x*10.);
+        vec2 nearBag=min(abs(linePoint-vec2(19.397,19.397)),vec2(50.));
+        float bagDist=min(length(nearBag),length(fieldPoint-vec2(0.,38.795)));
+        float compact=max(1.-smoothstep(.24,1.92,bagDist),1.-smoothstep(.45,1.73,length(fieldPoint-vec2(0.,17.9))));
+        float flecks=texture2D(grain,fieldPoint*vec2(.64,.58)).r;
+        diffuseColor.rgb*=1.+clay*(.21*(grit-.68)-compact*.095+detail*.46*(flecks-.68));
+        diffuseColor.rgb*=1.+grass*(.14*(grit-.67)+detail*.28*(blade-.65));
         float fiber=sin(dot(fieldPoint,cutAxis)*215.+11.*blade);
         diffuseColor.rgb*=1.+nearMask*clay*.33*(grit-.66)+detail*(.046*clay*rake+.052*grass*fiber);
         vec2 boxPrint=vec2(abs(fieldPoint.x)-.86,fieldPoint.y);

@@ -1,9 +1,10 @@
 import {teams,isLocalStarter} from './data/teams.js'
 import {rosterFor,saveRoster,validatePlayer,skills,hasEdits} from './rosters.js'
 import {tracks} from './walkups.js'
+import {repertoire} from './strategy.js'
 import {athleteFields,athleteChoices,measurements,gearFields} from './appearance.js'
 
-const keys=['team','slot','firstName','lastName','model','hometown','number',...skills,'track','skinTone','hairColor','bats','throws','stance',...athleteFields,...gearFields]
+const keys=['team','slot','firstName','lastName','model','hometown','number',...skills,'track','skinTone','hairColor','bats','throws','stance',...athleteFields,...gearFields,'pitchMix']
 const escapeCell=v=>'"'+String(v??'').replaceAll('"','""')+'"'
 const keyMap=new Map(keys.map(k=>[k.toLowerCase(),k]))
 const column=k=>keyMap.get(k.toLowerCase().replaceAll(' ',''))||
@@ -16,6 +17,7 @@ export function rosterCsv(selected=null,localOnly=false){
     rosterFor(team).forEach((p,i)=>{
       if(localOnly?!isLocalStarter(team,i):!selected&&!hasEdits(p))return
       const values={...p,team:team.id,slot:i+1,track:p.track==='custom'?'':p.track}
+      if(i===9||i>=13)values.pitchMix=repertoire(p).map(pitch=>pitch.name).join('|')
       rows.push(keys.map(k=>escapeCell(values[k])).join(','))
     })
   }
@@ -75,6 +77,7 @@ export function prepareImport(text,defaultTeam){
       for(const k of [...skills,'number','skinTone','hairColor',...Object.keys(measurements)])if(input[k])patch[k]=Number(input[k])
       for(const k of ['bats','throws','stance',...Object.keys(athleteChoices)])if(input[k])patch[k]=input[k]
       for(const k of gearFields)if(k in input)patch[k]=input[k]
+      if(input.pitchMix)patch.pitchMix=input.pitchMix.split('|').map(name=>name.trim())
       if(input.hometown)patch.hometown=input.hometown
       if('track' in input){
         if(input.track&&!tracks.some(t=>t.id===input.track))throw Error('Unknown walk-up track.')

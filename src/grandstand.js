@@ -52,7 +52,7 @@ export function crownHeight(kind,t,back){
   }
 }
 
-export function grandstand(team,plan,{panel,beam,put,seat,night,sunset}){
+export function grandstand(team,plan,{panel,beam,put,seat,night,sunset,pane=panel}){
   const profile=standProfile(team,plan)
   const {kind,masonry,frame,edge,roof,lining,accent}=profile
   const wood=kind==='timber',arched=kind==='arcade',sail=kind==='sail'
@@ -77,7 +77,11 @@ export function grandstand(team,plan,{panel,beam,put,seat,night,sunset}){
       const lo=j/count,hi=(j+1)/count,k=(team.index+17*i+5*j)%11
       const r=(p,h,d)=>P(lo+p/count,h,d)
       const c=night?(k%3?'#a0643d':'#37445a'):(k%2?'#536676':'#476271')
-      panel(c,r(.04,1.36,1.58),r(.96,1.36,1.58),r(.96,2.6,1.58),r(.04,2.6,1.58))
+      pane(c,r(.04,1.36,1.58),r(.96,1.36,1.58),r(.96,2.6,1.58),r(.04,2.6,1.58))
+      // Reveals, projecting counter and split transom.
+      beam(steel,r(.04,2.38,.1),r(.96,2.38,.1),.059)
+      beam(edge,r(.03,1.42,-.08),r(.97,1.42,-.08),.094)
+      for(const t of [.12,.88])beam(frame,r(t,1.06,0),r(t,1.41,-.16),.078)
       beam(frame,P(lo,.95),P(lo,2.85),.16)
       beam(steel,r(.5,1.4,.07),r(.5,2.8,.07),.054)
       if(arched){
@@ -89,6 +93,8 @@ export function grandstand(team,plan,{panel,beam,put,seat,night,sunset}){
         // A backlit flat panel and a bar underneath it.
         const glow=k%2?'#598ab3':'#417872'
         lit(r(.22,2.09,1.47),r(.78,2.09,1.47),.66,.08,glow)
+        lit(r(.22,1.81,1.412),r(.78,1.81,1.412),.08,.028,accent)
+        for(const x of [.29,.39,.68])beam(ivory,r(x,1.67,.78),r(x,1.86,.78),.094)
         beam('#ae7952',P(lo,1.61,.78),P(hi,1.61,.78),.17)
       }
     }
@@ -111,6 +117,11 @@ export function grandstand(team,plan,{panel,beam,put,seat,night,sunset}){
       beam(frame,P(s,0),P(s,2.62),.14)
       beam(edge,P(s,2.65),P(s,2.65,depth),.11)
       beam('#aab4b6',P(s*.92,.8),P(s*.92,.8,depth),.055)
+    }
+    for(const s of [-1,1]){
+      beam(steel,P(s*1.2,0,-.11),P(s*1.2,2.68,-.11),.16)
+      beam(accent,P(s*1.095,0,-.06),P(s*1.095,2.04,-.06),.073)
+      for(let j=0;j<3;j++)beam(edge,P(s*1.13,.15+j*.28,.12),P(s*1.13,.15+j*.28,.41),.043)
     }
     beam(edge,P(-1.23,2.65),P(1.23,2.65),.11)
     lit(P(-.83,1.96,.44),P(.83,1.96,.44),.08,.09,night?'#fff6c9':'#99b0b8')
@@ -176,13 +187,15 @@ export function grandstand(team,plan,{panel,beam,put,seat,night,sunset}){
       const skylight=!sail&&(j===1||j===cols-2)
       const color=skylight?'#85a8b8':roof
       // Metal skin, skylights, visible underside and closed edge returns.
-      panel(color,f,g,h,k)
-      panel(skylight?'#91b5bf':lining,front,next,up(h,-.21),up(k,-.21))
+      const skin=skylight?pane:panel
+      skin(color,f,g,h,k)
+      if(skylight)for(const v of [.33,.67])beam(frame,mix(f,k,v),mix(g,h,v),.07)
+      skin(skylight?'#91b5bf':lining,front,next,up(h,-.21),up(k,-.21))
       panel(steel,k,h,up(h,-.21),up(k,-.21))
       panel(sail?frame:accent,f,g,next,front)
-      if(!j)panel(saw?'#84aab7':frame,f,k,up(k,-.21),front)
+      if(!j)(saw?pane:panel)(saw?'#84aab7':frame,f,k,up(k,-.21),front)
       if(j===cols-1){
-        if(saw)panel('#88afbf',g,h,up(h,-A*.68-.21),up(g,-A-d))
+        if(saw)pane('#88afbf',g,h,up(h,-A*.68-.21),up(g,-A-d))
       }
       beam(edge,f,g,.095)
       beam(frame,front,next,.12)
@@ -236,7 +249,12 @@ export function grandstand(team,plan,{panel,beam,put,seat,night,sunset}){
         const lo=left+.11/windows,hi=right-.11/windows
         const high=floor===top+2?y-.85:floor+story-.9
         const color=(i+j)%3&&night?'#a06b3f':'#284958'
-        panel(color,pos(lo,floor+.85,.09),pos(hi,floor+.85,.09),pos(hi,high,.09),pos(lo,high,.09))
+        pane(color,pos(lo,floor+.85,.09),pos(hi,floor+.85,.09),pos(hi,high,.09),pos(lo,high,.09))
+        for(const t of [.25,.76]){
+          const y=floor+.85+(high-floor-.85)*t
+          beam(steel,pos(lo,y,.16),pos(hi,y,.16),.067)
+        }
+        beam(edge,pos(lo,floor+.79,.21),pos(hi,floor+.79,.21),.13)
         beam(frame,pos((lo+hi)*.5,floor+.85,.15),pos((lo+hi)*.5,high,.15),.081)
         lit(pos(lo,high,.15),pos(hi,high,.15),.105,.15,night?'#ffc374':ivory)
       }
