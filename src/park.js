@@ -31,7 +31,7 @@ import { bases,canvasTex,field,direction,random,foulTerritory } from './ground.j
 
 const PI=Math.PI
 export const times=['Golden hour','Day game','Night game']
-export function ballpark(team,time){
+export function ballpark(team,time,density=16){
   const root=new T.Group(), rng=random(team.seed), night=time===2
   const hue=team.primary, dark='#12263a', white='#fffcdb'
   const V=T.Vector3, v=(...a)=>new V(...a)
@@ -91,7 +91,7 @@ export function ballpark(team,time){
   const key=new T.DirectionalLight(night?0xe1f1ff:sunset?0xffdeb0:0xfff8e7,night?1.6:2.05)
   key.position.set(-34,night?65:sunset?35:74,25)
   key.castShadow=true
-  key.shadow.mapSize.set(2048,2048)
+  key.shadow.mapSize.set(density*128,density*128)
   Object.assign(key.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:.5,far:165})
   key.shadow.radius=2.4
   key.shadow.normalBias=.009
@@ -141,7 +141,7 @@ export function ballpark(team,time){
     }))
     m.position.set(x,y,z);m.rotation.y=angle;root.add(m);return m
   }
-  const turf=field(team)
+  const turf=field(team,density)
   root.add(turf)
   for(let i=1;i<=3;i++)box('#fff9ea',bases[i][0],.055,bases[i][1],.51,.11,.51,PI/4)
   box(white,0,.235,-18.44,.61,.05,.15)
@@ -276,6 +276,8 @@ export function ballpark(team,time){
       pad(hue,.09,1.94,len,.14,.13)
       pad('#ccad70',.12,1.81,len,.026,.074)
       pad('#091722',.11,.083,len,.17,.13)
+      pad('#16212a',.107,1.75,len,.054,.083)
+      pad('#405668',.132,.204,len,.025,.094)
       for(const k of [-1,0,1]){
         const f=.5+k/3
         box('#1a3547',...along(edge(a,.96,-.105),edge(b,.96,-.105),f),len/3-.025,1.56,.05,rot)
@@ -445,11 +447,15 @@ export function ballpark(team,time){
             }
           }
           if(rng()<(close?.055:.11))continue
-          fans.push([pos,dir,rng()*.26+.86,people[Math.floor(rng()*people.length)],skin[Math.floor(rng()*skin.length)],close])
+          fans.push([pos,dir,rng()*.31+.83,people[Math.floor(rng()*people.length)],skin[Math.floor(rng()*skin.length)],close])
         }
       }
       const end=start+rowPitch*rows,top=base+rise*rows
-      strip('#354655',top-rise,end,top+.72,end)
+      // Continue fascia and recessed lighting across shared section boundaries.
+      const band=stands.profile.kind==='timber'?'#614535':stands.profile.kind==='mill'?'#413839':'#354655'
+      strip(band,top-rise,end,top+.72,end)
+      strip(night?'#ffdfaa':'#b8bec0',top+.49,end+.012,top+.55,end+.012)
+      strip('#162634',top+.55,end+.012,top+.67,end+.012)
       strip(hue,top+.72,end,top+.92,end)
       return [top,end]
     }
@@ -598,8 +604,9 @@ export function ballpark(team,time){
     box('#9caeb5',...at(0,y+h/2),w,.13,.81,-a)
     sign(...at(0,y,.393),w-.34,h-.22,-a,texture,true)
   }
-  const board=scoreboard(team)
+  const board=scoreboard(team,density===8?1.5:2)
   board.texture.anisotropy=16
+  board.texture.colorSpace=T.SRGBColorSpace
   root.userData.board=board.update
   root.userData.boardCanvas=board.texture.image
   root.userData.boardReady=board.ready
@@ -694,7 +701,7 @@ export function ballpark(team,time){
     events(t,eventGame,economy)
     glows.forEach((glow,i)=>{
       const fade=Math.max(0,Math.min(1,(sky.material.uniforms.night.value-.045-i*.042)*7))
-      glow.material.opacity=night?.67+.067*cloud:.025+.71*fade*fade*(3-2*fade)+.084*cloud
+      glow.material.opacity=night?.67+.067*cloud:.018+.68*fade*fade*(3-2*fade)+.077*cloud
     })
     root.userData.wet=weather(t,cloud*(1-shut),economy)
     outsideLife(t,game)

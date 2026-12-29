@@ -33,7 +33,7 @@ export function standProfile(team,plan){
   const [masonry,frame,edge,roof,lining]=palettes[kind]
   const family=schools[kind].indexOf(team.id)
   const rows=team.historic?7:8+((team.index+plan.bays)%5)
-  const reach=team.historic?6.2:({sail:9.2,arcade:7.2,span:8.6,mill:7,timber:8.2,crown:8.7})[kind]+plan.bays*.54+family*.16+(plan.roof==='cantilever'?2:0)
+  const reach=team.historic?6.2:({sail:9.2,arcade:7.2,span:8.6,mill:7,timber:8.2,crown:8.7})[kind]+plan.bays*.54+family*.16+.31*Math.sin(team.index*2.5)+(plan.roof==='cantilever'?2:0)
   const height=team.historic?1.4:1.8+(plan.height-20)*.18+plan.bays*.19
   return {kind,masonry,frame,edge,roof,lining,rows,reach,height,accent:team.historic?'#244032':team.primary}
 }

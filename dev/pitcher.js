@@ -236,4 +236,13 @@ if(query.get('view')==='finish'){
 else if(stance)buttons[5].click()
 else if(view>=0)buttons[view].click()
 else if(person!==team.roster[9])$('#role').textContent='Player studio'
+// Display the selected pose even when a background tab is waiting for its first RAF.
+function paintPose(){
+  const now=performance.now()
+  last=now*.001
+  frame(now)
+}
+document.addEventListener('click',paintPose)
+clock.addEventListener('input',paintPose)
+paintPose()
 renderer.setAnimationLoop(frame)

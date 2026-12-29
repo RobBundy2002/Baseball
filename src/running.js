@@ -19,7 +19,14 @@ export function runCycle(stride,speed=8){
   const run=smoothstep(speed,1.8,3.45),drive=smoothstep(speed,3.45,8.4)
   const channel=(j,offset=0)=>{
     const k=(i+offset)%n,next=(k+1)%n
-    const at=rows=>lerp(rows[k][j],rows[next][j],mix)
+    // Interpolate periodic capture channels with bounded cubic tangents.
+    // Flat extrema preserve toe clearance and soften direction changes.
+    const at=rows=>{
+      const a=rows[k][j],b=rows[next][j],d=b-a
+      const slope=v=>v*d>0?2*v*d/(v+d):0
+      const inSpeed=slope(a-rows[(k+n-1)%n][j]),outSpeed=slope(rows[(next+1)%n][j]-b)
+      return a+d*mix*mix*(3-2*mix)+mix*(1-mix)*(inSpeed*(1-mix)-outSpeed*mix)
+    }
     return .0001*lerp(at(cycles.walk),at(cycles.run),run)
   }
   return {
@@ -40,7 +47,7 @@ export function runCycle(stride,speed=8){
       const roll=at(11)*free*lerp(.75,.87,run)
       const clearance=Math.max(0,.069*(Math.cos(roll)-1)+(roll>0?.135:-.073)*Math.sin(roll))
       const lift=Math.max(clearance,at(9)*free*lerp(.82,1,drive))
-      return {x:side*lerp(.077,.061,run),y:.069+lift*scale,z,roll}
+      return {x:side*lerp(.077,.061,run),y:.069+Math.max(clearance,lift*scale),z,roll}
     },
     reach(side,shoulder,pole,scale,effort=drive){
       const offset=side<0?0:n/2

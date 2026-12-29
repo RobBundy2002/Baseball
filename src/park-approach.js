@@ -40,6 +40,12 @@ export function parkApproach(team,{box,cylinder,put,sign,lettering}){
       cylinder(steel,x+side*4.93,2.58,z,.15,5.16)
       box(steel,x+side*4.23,5.17,z,1.62,.1,.16)
       put('lit','#ffdda5',x+side*3.51,5.06,z,.84,.14,.34)
+      // Pair the pedestrian approaches with club banners on the lamp posts.
+      if(i%2===0){
+        box(team.primary,x+side*5.56,3.38,z,1.1,1.96,.047)
+        box(white,x+side*5.56,2.58,z,1.1,.09,.052)
+        box(steel,x+side*5.52,4.4,z,1.36,.067,.076)
+      }
       if(z<154){
         cylinder('#6b5134',x-side*8,1.88,z,.34,3.76)
         put('leaf',i%2?'#345c3c':'#53814c',x-side*8,4,z,4.81,5.2,5.07)
@@ -56,6 +62,11 @@ export function parkApproach(team,{box,cylinder,put,sign,lettering}){
       for(let y=2;y<h;y+=3)for(let i=-2;i<=2;i++)
         box('#436178',store+side*6.55,y,z+i*2.07,.16,1.55,1.34)
       box(team.primary,store+side*7.2,3.13,z,1.68,.22,11.5)
+      box(steel,store+side*6.6,1.33,z,2*.12,2.58,1.75)
+      for(const d of [-1,1]){
+        put('lit','#ffd59c',store+side*6.68,1.68,z+d*.4,.105,1.51,.64)
+        box(brick,store+side*6.71,1.52,z+d*1.14,.33,3.04,.26)
+      }
     }
     for(const [z,title] of [[117,name],[201,team.stadium]]){
       const dir=z===117?-1:1

@@ -45,7 +45,13 @@ export function crowdLevel(g,clock,walkup=false){
   const home=g.half===1
   let level=.28+pressure+wave
   if(g.phase==='delivery')level+=g.strikes===2?.11:-.088
-  if(g.active)level+=.21+(g.play.throw?.base===4?.22:0)+(g.play.air>3?.16:0)
+  if(g.active){
+    const throwHome=g.play.throw?.base===4
+    const flight=Math.min(1,g.age/Math.max(.6,g.play.air||0))
+    const deep=g.play.air>3&&g.play.rangeFeet>310
+    level+=.15+(throwHome?.25:0)+(deep?.09+.21*flight:g.play.air>3?.12:0)
+    if(close&&g.inning>=g.opts.innings-1&&g.play.throw)level+=.085
+  }
   if(g.phase==='result'){
     const big=g.walkoff||g.play?.homer||g.play?.insideHomer
     const good=home?(g.play?.hit||g.play?.runs||g.walkRun):g.play?.outs||g.msg==='Strikeout'

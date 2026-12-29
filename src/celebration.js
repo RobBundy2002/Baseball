@@ -284,13 +284,13 @@ export function finishScene(view,g,t,dt){
     if(g.walkoff){
       const [dx,dz,rot,end,role]=marks[i]||[-1.8,-.9-(i-8)*.75,.7,3.1,'stand']
       const target=mark(5.85+dx,dz)
-      const launchTime=.06+.063*i+.09*wait
+      const launchTime=.035+.054*i+.15*wait+.079*Math.sin(i*1.89)**2
       const q=sat((chase-launchTime)/(end-launchTime))
       const stride=smooth(q)
       const weight=smooth((q-.69)/.31)
       const chaseTurn=smooth((chase-launchTime+.21)/.43)
       const offset=target.clone().sub(spot)
-      const curve=(i%2?1:-1)*(.68+.1*i)*sign
+      const curve=(i%2?1:-1)*(.60+.1*i+.18*wait)*sign
       const line=offset.clone().addScaledVector(across,curve*Math.PI*Math.cos(Math.PI*stride))
       yaw=heading(yaw,angle(line),chaseTurn)
       yaw=heading(yaw,headingOut-rot*sign,smooth((q-.50)/.50))

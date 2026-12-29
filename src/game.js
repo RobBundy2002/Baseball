@@ -8,7 +8,7 @@ import {enterShowcase,countAppearance} from './showcase.js'
 import {resultTime,plateTime} from './finish.js'
 import {battedBall,conditions,trajectory,landing,homerPosition} from './flight.js'
 import {coverPlate,smooth,ballRadius,carom,crossesGlove,catchable,diveExtension,gatherTime,throwSetup,throwPath,thrownBall} from './fielding.js'
-import {planSwing,impactTime,batPhase,breakChance} from './batting.js'
+import {pitchArc,planSwing,impactTime,batPhase,breakChance,barrelContact} from './batting.js'
 import {bases,positions,names} from './ground.js'
 import {direction} from './ground.js'
 import {fence} from './data/teams.js'
@@ -17,7 +17,7 @@ import {rosterFor} from './rosters.js'
 import {arrange,defensiveSlot} from './lineup.js'
 
 import {newStatLine,recordResult} from './franchise-stats.js'
-import {pitchPlan,stealChance,repertoire,manageCPU,adjustChallenge,jump,handlingError,loosePitch} from './strategy.js'
+import {leadDistance,pitchPlan,stealChance,repertoire,manageCPU,adjustChallenge,jump,handlingError,loosePitch} from './strategy.js'
 import {startDash,dashStep} from './running-game.js'
 export {pitches} from './strategy.js'
 export const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x))
@@ -113,7 +113,8 @@ export class Game {
   }
   positionDefense(){
     this.fielders=positions.map(p=>p.slice())
-    const alignment=this.hitting?0:this.alignment
+    const tight=this.on[2]&&this.outs<2&&this.inning>=this.opts.innings&&Math.abs(this.runs[1]-this.runs[0])<=1
+    const alignment=this.hitting?(tight&&!this.opts.practice&&!this.opts.multiplayer?1:0):this.alignment
     this.shift=alignments[alignment]
     // Give the CPU a shallow spray chart of balls put in play by this hitter.
     const sample=(this.contactHistory?.[this.hitter.id]||[])
@@ -242,7 +243,10 @@ export class Game {
       x+=rand(-.23,.23)*stress
       y+=rand(-.15,.25)*stress
     }
-    if(!cpu&&this.stealBase&&Math.random()<stealChance(this))this.steal=this.stealBase
+    if(!cpu&&this.stealBase&&Math.random()<stealChance(this)){
+      this.steal=this.stealBase
+      if(this.steal===2&&this.on[0]?.speed>=73&&!this.on[2])this.doubleSteal=Math.random()<.52
+    }
     if(this.opts.tutorial&&this.opts.lesson===0||this.opts.derby){x=0;y=0}
     if(this.opts.derby)this.pitchId=0
     const wind=.115*fatigue+(this.on.some(Boolean)?.89:1.12)+({'High kick':.11,'Slide step':-.14,'Rock back':.06,'Overhead':.13,'Compact':-.09}[this.pitcher.pitchingStyle]||0)
@@ -261,15 +265,17 @@ export class Game {
     const p=this.pitch,t=clamp((this.age-p.wind)/p.travel)
     this.wind=clamp(this.age/p.wind)
     if(this.age>p.wind){
-      this.ball=[mix(p.origin?.[0]??positions[0][0]+release[0]*p.side,p.x*.284,t)+p.dx*4*t*(1-t),
-        mix(p.origin?.[1]??moundHeight+release[1],1.027+p.y*.432,t)+(.09+p.dy)*4*t*(1-t),mix(p.origin?.[2]??positions[0][1]+release[2],0,t)]
+      this.ball=[mix(p.origin?.[0]??positions[0][0]+release[0]*p.side,p.x*.284,t)+p.dx*pitchArc(p,t),
+        mix(p.origin?.[1]??moundHeight+release[1],1.027+p.y*.432,t)+.36*t*(1-t)+p.dy*pitchArc(p,t),mix(p.origin?.[2]??positions[0][1]+release[2],0,t)]
     }
     if(!this.opts.multiplayer&&(!this.hitting||this.opts.watching) && !this.swing && t>.49 && !p.read){
       p.read=true
       const edge=Math.max(Math.abs(p.x),Math.abs(p.y))
       const seen=this.heat.slice(-6).filter(q=>q.pitcherId===this.pitcher.id&&q.type===p.name&&Math.hypot(q.x-p.x,q.y-p.y)<.44).length
       const discipline=(this.hitter.contact-70)*.002
-      const chance=edge>1.34?.1-discipline:edge>1?.36-discipline:this.strikes===2?.95:this.balls===3&&!this.strikes?.21:.76
+      const protect=this.strikes===2
+      const take=this.balls===3&&!this.strikes
+      const chance=edge>1.34?(protect?.145:.083)-discipline:edge>1?(take?.075:protect?.47:.29)-discipline:protect?.95:take?.21:.76
       if(!this.hitsBatter()&&Math.random()<chance){
         // Commit to a real swing before contact, including the CPU's misses.
         const pressure=(1+Math.max(0,edge-.63)*.58+p.dy*.27)*(1-Math.min(.22,seen*.058))
@@ -277,8 +283,10 @@ export class Game {
         const error=rand(-1,1)*(read?[.086,.068,.056]:[.157,.149,.13])[this.opts.level]*pressure
         const spread=(read?.37:.96)*pressure
         const aim=[p.x+rand(-spread,spread),p.y+rand(-spread,spread)-(read?.08:0)]
+        const squeeze=!this.opts.practice&&this.on[2]&&this.outs<2&&!protect&&!take&&edge<.83&&
+          this.inning>=this.opts.innings-1&&Math.abs(this.runs[1]-this.runs[0])<=1&&this.hitter.power<75&&Math.random()<.17
         const at=Math.max(this.age,p.wind+p.travel-impactTime-error)
-        this.swing=planSwing(p,at,aim,Math.random()<(this.strikes===2?.13:.29))
+        this.swing=planSwing(p,at,aim,!squeeze&&Math.random()<(protect?.13:.29),!!squeeze)
       }
     }
     if(this.swing&&!this.swing.sounded&&!this.swing.bunt&&this.age>=this.swing.at+this.swing.duration*.42){
@@ -332,7 +340,7 @@ export class Game {
         if(this.swing.onPlane&&this.swing.inTime){
           this.sound('bat',{quality:.15})
           if(aimErr<.88||Math.random()>.35){
-            this.feedback={label:'Bunt',timing:0}
+            this.feedback={label:this.on[2]&&this.outs<2?'Safety squeeze':'Bunt',timing:0}
             return this.startPlay(clamp(aim[0]*.66+rand(-.18,.18),-.74,.74),rand(8.2,14.5),rand(-12,4),.22)
           }
           if(++this.strikes>=3){this.outs++;return this.result('Strikeout',info+' · Foul bunt',true)}
@@ -346,7 +354,12 @@ export class Game {
       if(this.swing.inTime && q>.09 && Math.abs(timing)<window && this.swing.onPlane){
         this.sound('bat',{quality:q,x:this.pitch.x*6})
         const pull=this.hitter.bats==='L'?1:-1
-        const angle=timing*pull*5.15+rand(-.46,.46)+p.x*.12
+        // Let an outside pitch travel. Inside contact needs the barrel out front.
+        const location=clamp(p.x*pull,-1.3,1.3)
+        const spread=.46-.125*clamp(q)
+        const impact=barrelContact(this.hitter,p.x,aim[0],timing)
+        const angle=rand(-spread,spread)+(this.opts.derby?
+          timing*pull*5.15+p.x*(location<0?.245:.18):impact.spray)
         if(!this.opts.derby&&q>.24&&Math.abs(angle)>Math.PI/4&&Math.abs(angle)<1.6){
           const pop=Math.abs(angle)>1.16
           return this.startPlay(pop?Math.sign(angle)*2.29:angle,pop?13:rand(16,27),pop?78:rand(45,68),q)
@@ -354,6 +367,7 @@ export class Game {
         if(!this.cage&&q<.21&&Math.abs(angle)<.36&&edge<1.09&&this.defender(1).field>=64){
           this.sound('mitt')
           p.tipped=true
+          p.tipOffset=clamp(angle*.46,-.14,.14)
           if(++this.strikes===3){this.outs++;return this.finishPitch('Strikeout',info+' · Foul tip caught',true)}
           return this.finishPitch('Foul tip',info+' · Caught',false)
         }
@@ -365,7 +379,8 @@ export class Game {
         const jam=!this.opts.derby&&p.x*pull>.65&&q<.62&&p.mph>86
         const chance=jam&&!this.cage?breakChance(p.x*pull,p.mph,q):0
         const split=chance>0&&Math.random()<chance
-        this.startPlay(angle,exit*(split?.61:jam?.84:1),elevation,q)
+        const speed=exit*(split?.61:jam?.84:1)*(this.opts.derby?1:1-impact.loss)
+        this.startPlay(angle,speed,elevation+(this.opts.derby?0:impact.loft),q)
         if(split)this.play.broken=true
         return
       }
@@ -429,7 +444,7 @@ export class Game {
     if(this.pitch?.mph&&!this.play?.dash?.pickoff){
       const {x,y}=this.pitch,hit=!!this.play?.hit||!!this.play?.homer
       this.heat??=[]
-      this.heat.push({half:this.half,id:this.hitter.id,pitcherId:this.pitcher.id,pitcher:this.pitcher.name,type:this.pitch.name,mph:this.pitch.mph,x,y,hit,angle:hit?this.play.angle:null,
+      this.heat.push({half:this.half,id:this.hitter.id,pitcherId:this.pitcher.id,pitcher:this.pitcher.name,type:this.pitch.name,mph:this.pitch.mph,origin:this.pitch.origin,side:this.pitch.side,dx:this.pitch.dx,dy:this.pitch.dy,fatigue:this.pitch.fatigue,x,y,hit,angle:hit?this.play.angle:null,
         distance:hit?this.play.rangeFeet:0})
       if(this.heat.length>500)this.heat.shift()
     }
@@ -589,13 +604,19 @@ export class Game {
     for(let i=0;i<4;i++){
       const player=i?this.on[i-1]:this.hitter
       if(!player){forced=false;continue}
-      runners.push({start:i,pos:i+(i&&(this.stealBase===i||this.doubleSteal&&i===1)?this.lead/27.432+jump(this,i):0),goal:i+1,min:forced?i+1:i,player,forced,rate:(6.78+player.speed*.025)/27.432})
+      runners.push({start:i,pos:i+(i?leadDistance(this,i)+jump(this,i):0),goal:i+1,min:forced?i+1:i,player,forced,rate:(6.78+player.speed*.025)/27.432})
     }
     runners.reverse()
     // Choose the first defender who could intercept the rolling ball or the fly.
     const p=this.play={conditions:env,runners,dest,angle,foul,wall,flight,elev,air,range,initial:this.ball[1],speed,q,
       ground:false,outs:0,runs:0,throw:null,holder:-1,caught:false,focus:-1,queue:0,log:[],pos:[0,0],target:dest}
     this.set('live')
+    p.bunt=!!this.swing?.bunt
+    p.squeeze=p.bunt&&!!this.on[2]&&this.outs<2
+    if(p.squeeze){
+      const third=runners.find(r=>r.start===3)
+      if(third){third.sent=true;third.velocity=.11}
+    }
     p.launch=degrees;p.sourceX=this.ball[0];p.rangeFeet=Math.round(distance/.3048)
     this.ball=[p.sourceX,p.initial,0]
     if(this.cage){
@@ -621,7 +642,8 @@ export class Game {
   // First-step acceleration limits lateral range on a hard grounder.
   // The defender keeps full sprint speed on a long outfield pursuit.
   breakSpeed(i,t){
-    const read=.135+(100-this.defender(i).field)*.0026
+    const charges=this.play?.bunt&&[0,1,2,4].includes(i)
+    const read=(charges?.064:.117)+(100-this.defender(i).field)*.0028+.034*(this.wet||0)
     return this.reachSpeed(i)*(.15+.85*smooth((t-read)/(i>=6?.89:.73)))
   }
   intercept(i){return this.interception(i).target}
@@ -629,9 +651,10 @@ export class Game {
     const p=this.play
     // Search for a reachable catch on the descent before chasing the bounce.
     const start=Math.max(this.age,p.air-(i>=6?.88:.55))
-    const ready=Math.max(this.age,(this.hitting?.26:.18)+(i>=6?.34:.28)*clamp(1-this.age/.9))
+    const read=(100-this.defender(i).field)*.0016
+    const ready=Math.max(this.age,(this.hitting?.21:.14)+read+(i>=6?.34:.28)*clamp(1-this.age/.9))
     let target=p.dest
-    for(let t=start;t<start+6;t+=.075){
+    for(let t=start;t<start+6;t+=i<6?.042:.065){
       if(!p.ground && t<p.air && p.elev(t)>2.6)continue
       target=p.impact?this.reboundPoint(carom(p.wall,t,p.impact).range):direction(p.angle,p.range(t))
       // Get behind a high fly when there is time for a running catch.
@@ -850,7 +873,7 @@ export class Game {
         }
       }
       const i=p.selected,prior=this.fielders[i]
-      if(p.clock>.085){p.target=this.intercept(i);p.clock=0}
+      if(p.clock>(p.ground&&i<6?.045:.081)){p.target=this.intercept(i);p.clock=0}
       if(!p.ground&&i>=6&&p.air>3.1&&this.opts.time===0&&this.wet<.1&&this.time<305&&
          Math.abs(p.angle-Math.atan(-.32+.42*this.time/650))<.055&&this.defender(i).field<82&&t>p.air-1.46&&!p.glare){
         p.glare={index:i,at:t};p.looseUntil=Math.max(t+.48,p.looseUntil||0)
@@ -912,7 +935,7 @@ export class Game {
           if(j===relay){
             const lead=p.runners.find(r=>!r.out&&!r.scored)
             const bag=lead?.goal>=3?bases[Math.min(4,Math.ceil(lead.goal))]:bases[4]
-            const cutoff=between(bag,p.target,clamp(.5+(this.defender(j).arm-this.defender(i).arm)*.002,.44,.56))
+            const cutoff=between(bag,p.target,clamp(.5+(this.defender(j).arm-this.defender(i).arm)*.0026,.41,.59))
             this.fielders[j]=toward(this.fielders[j],cutoff,dt*this.reachSpeed(j))
             continue
           }
@@ -955,7 +978,11 @@ export class Game {
               r.goal=r.min=r.start;r.forced=false;r.advancing=r.sent=false
               r.slide=null;r.turn=null;r.velocity=0
               r.retouch=r.pos>r.start+.001
-              if(!this.opts.multiplayer&&(!this.hitting||this.opts.watching)&&r.start===3&&gap(p.pos,bases[4])>77)r.goal=4
+              if(!this.opts.multiplayer&&(!this.hitting||this.opts.watching)&&r.start>=2){
+                const depth=gap(p.pos,bases[r.start+1])
+                const needed=(r.start===3?76:88)+.21*(this.defender(fielder).arm-r.player.speed)+16*(r.pos-r.start)
+                if(depth>needed&&!this.on[r.start])r.goal=r.start+1
+              }
             }
           }
           if(this.outs>=3){p.runs=0;return this.endPlay()}
@@ -979,18 +1006,34 @@ export class Game {
     for(const r of p.runners){
       if(r.out||r.scored)continue
       const standby=!r.sent&&r.start>0&&!p.ground&&!p.caught&&p.air>1.16&&this.outs<2
-      const goal=Math.min(cap,r.retouch?r.start:standby?Math.min(r.goal,r.start+.116):r.goal)
+      const goal=Math.min(cap,r.retouch?r.start:standby?Math.min(r.goal,r.start+Math.max(.115,leadDistance(this,r.start))+.036*smooth((p.air-1.16)/1.7)):r.goal)
       const old=r.pos
+      // A defender away from the ball must yield the running lane. Track
+      // sustained contact between bags rather than a crossing in one frame.
+      if(!p.caught&&p.ground&&r.pos>1&&goal>r.pos&&r.pos%1>.16&&r.pos%1<.83){
+        const at=runnerPosition(r.pos)
+        const blocker=this.fielders.findIndex((pos,k)=>k!==p.holder&&k!==p.selected&&k!==p.throw?.receiver&&
+          k!==p.throw?.from&&gap(at,pos)<.61&&gap(pos,[this.ball[0],this.ball[2]])>3)
+        r.blockTime=blocker<0?0:r.blocker===blocker?(r.blockTime||0)+dt:dt
+        r.blocker=blocker
+        if(r.blockTime>.08&&!r.protectedTo){
+          r.protectedTo=Math.ceil(old)
+          r.min=Math.max(r.min,r.protectedTo)
+          p.log.push('Obstruction · '+atBase[r.protectedTo]+' awarded')
+          this.revision++
+        }
+      }else r.blockTime=0
+      if(r.protectedTo&&r.pos>=r.protectedTo)r.protectedTo=0
       const dir=Math.sign(goal-old)
       if(dir*(r.velocity||0)<0&&!r.retouch&&!r.forced){
-        r.turnUntil=t+.24
+        r.turnUntil=t+.19+.002*(100-r.player.speed)+.055*(this.wet||0)
         r.velocity=0
       }
       const braking=r.slide||goal===4||goal===1&&r.start===0?1:Math.sqrt(2*1.18*Math.abs(goal-old))
       const rounding=goal>Math.round(old)&&Math.round(old)>r.start&&Math.abs(old-Math.round(old))<.13
       const skid=r.slide&&r.slide.base===goal?smooth((t-r.slide.start)/r.slide.duration):0
       const curve=rounding?smooth(1-Math.abs(old-Math.round(old))/.13):0
-      const topSpeed=r.turnUntil>t?0:Math.min(r.rate*(1-.115*curve-.21*skid),braking)*dir
+      const topSpeed=r.turnUntil>t?0:Math.min(r.rate*(1-(.096+.046*(this.wet||0))*curve-.21*skid),braking)*dir
       r.velocity=(r.velocity||0)+clamp(topSpeed-(r.velocity||0),-dt*1.25,dt*1.25)
       if(r.velocity*dir>0)r.pos+=dir*Math.min(Math.abs(r.velocity)*dt,Math.abs(goal-old))
       // Integrate path length in the simulation so the stride survives frame skips,
@@ -1008,7 +1051,7 @@ export class Game {
       if(r.retouch&&r.pos===r.start)r.retouch=false
       if(!standby&&!r.retouch&&(r.goal>1||r.slideStyle)&&r.goal>r.pos&&r.goal-r.pos<.145&&!r.slide&&(r.slideStyle||p.holder>=0||p.throw?.base===r.goal)){
         const crowded=this.fielders.some(loc=>gap(loc,bases[r.goal])<1.28)
-        const style=r.slideStyle||(r.forced?'feet':crowded?'hook':r.goal===4?'feet':'head')
+        const style=r.slideStyle||(r.forced?'feet':crowded?'hook':r.goal===4||this.wet>.4?'feet':'head')
         r.slide={style,start:t,base:r.goal,duration:Math.max(.12,1.11*(r.goal-r.pos)/r.rate),pace:r.velocity*27.432}
         this.sound('slide',{x:this.ball?.[0]??0})
       }
@@ -1078,10 +1121,11 @@ export class Game {
     p.touches??=[];p.touches.push(i)
     p.tag=null
     p.coast=null;p.holder=p.selected=i;p.holdTime=0;p.settled=0
+    const exchange=gatherTime+.00078*(80-this.defender(i).field)+(th?.scoop?.048:0)+.029*(this.wet||0)
     const recovery=p.dive?.index===i?p.dive.start+.86-this.age:0
     const bare=!th&&p.ground&&i<6&&i!==1&&this.ball[1]<.32&&(p.rollSpeed??p.speed)<10.5
     const pivot=th&&!th.relay&&th.base===2&&[3,5].includes(i)&&!th.scoop
-    p.gather=Math.max(bare?.087:pivot?.091+(100-this.defender(i).field)*.00069:gatherTime,recovery,p.wallContact?.index===i?p.wallContact.at+.52-this.age:0)
+    p.gather=Math.max(bare?.087:pivot?.091+(100-this.defender(i).field)*.00069:exchange,recovery,p.wallContact?.index===i?p.wallContact.at+.52-this.age:0)
     p.pickup={bare,scoop:th?.scoop,index:i,at:this.age,ball:this.ball.slice(),from:th?.start,base:th&&!th.relay?th.base:null}
     this.revision++
     if(!th?.carry)this.sound('mitt',{x:this.fielders[i][0],distance:Math.hypot(...this.fielders[i]),speed:th?32:p.speed})
@@ -1094,14 +1138,16 @@ export class Game {
     const setup=throwSetup(distance,player.arm)*(base===1&&this.play.pickup?.base===2&&[3,5].includes(i)?.84:1)
     const moving=Math.hypot(...(this.play.coast||[0]))*(1-smooth((this.play.holdTime||0)/.49))
     const slot=i===1?0:Math.max(this.play.pickup?.bare?.64:0,this.play.pivot?.84:0,smooth(moving/6.4)*.83)*(1-smooth((distance-22)/30))
-    const speed=26+player.arm*.112
+    const speed=(26+player.arm*.112)*(1-.067*slot*smooth(moving/6))
     if(i>=6&&this.play.route!=='direct'&&distance>(this.play.route==='cutoff'?28:66)){
       // A middle infielder already in the throwing lane can cut off a long
       // throw. Don't pull the defender covering the destination off the bag.
       const cutoff=[3,5].filter(k=>k!==receiver.k).map(k=>{
         const loc=this.fielders[k]
-        return {k,loc,d1:gap(start,loc),d2:gap(loc,target)}
-      }).sort((a,b)=>Math.max(a.d1,a.d2)-Math.max(b.d1,b.d2))
+        const d1=gap(start,loc),d2=gap(loc,target),arm=this.defender(k).arm
+        const eta=d1/speed+throwSetup(d2,arm)+d2/(26+arm*.112)
+        return {k,loc,d1,d2,cost:Math.max(d1,d2)+3*eta}
+      }).sort((a,b)=>a.cost-b.cost)
         .find(o=>this.play.route==='cutoff'?o.d1>2&&o.d2>2:Math.max(o.d1,o.d2)<distance*.77&&o.d1+o.d2<distance*1.13)
       if(cutoff){
         const arm=this.defender(cutoff.k).arm
@@ -1179,7 +1225,7 @@ export class Game {
       const force=r.forced&&base===r.min&&r.pos<base
       return force
     })
-    if(!r||p.holder<0||p.throw)return
+    if(!r||p.holder<0||p.throw||r.protectedTo&&r.pos<r.protectedTo&&base===r.protectedTo)return
     const force=r.forced&&base===r.min
     if(force||r.retouch){
       if(gap(this.fielders[p.holder],bases[base])>.65)return
@@ -1203,7 +1249,7 @@ export class Game {
     r.out=true;r.outAt=this.age;p.outs++;this.outs++
     if(r===p.runners[p.focus])p.focus=-1
     const ruling=(r.retouch?'Appeal at ':force?'Force at ':'Tag at ')+atBase[base]
-    p.ruling={at:this.age,base,runner:r.start,tag:!force&&!r.retouch,label:ruling}
+    p.ruling={at:this.age,base,runner:r.start,appeal:!!r.retouch,tag:!force&&!r.retouch,label:ruling}
     p.log.push(ruling)
     for(const other of p.runners)if(other.start>r.start){
       other.forced=false;other.min=other.start
@@ -1227,11 +1273,12 @@ export class Game {
     if(this.canWalkOff)p.runs=Math.min(p.runs,Math.max(0,this.score[0].runs-this.score[1].runs+1))
     for(const r of p.runners.filter(r=>r.scored).slice(0,p.runs))this.scoreRun(r.player)
     const hitter=p.runners.at(-1)
+    p.sacBunt=p.bunt&&hitter.out&&!p.caught&&p.outs===1&&this.outs<3&&p.runners.some(r=>r.start&&!r.out&&(r.scored||r.pos>=r.start+1))
     const safe=!hitter.out && (!p.outs||hitter.pos>=2)
     if(safe&&!p.dropped&&p.error==null){p.hit=true;this.score[this.half].hits++}
     p.insideHomer=!!(p.hit&&hitter.scored&&p.runs)
     if(p.dropped)return this.result(hitter.out?'Strikeout · Thrown out':'Dropped third strike','Uncaught strike three',true)
-    const msg=p.insideHomer?'Inside-the-park home run!':p.caught&&p.runs&&p.outs===1?'Sacrifice fly':p.outs>1?(p.outs===3?'Triple play!':'Double play!'):p.log[0]||['Safe','Single','Double','Triple','Inside the park!'][Math.round(hitter.pos)]
+    const msg=p.sacBunt?(p.squeeze&&p.runs?'Safety squeeze':'Sacrifice bunt'):p.insideHomer?'Inside-the-park home run!':p.caught&&p.runs&&p.outs===1?'Sacrifice fly':p.outs>1?(p.outs===3?'Triple play!':'Double play!'):p.log[0]||['Safe','Single','Double','Triple','Inside the park!'][Math.round(hitter.pos)]
     this.result(msg,(p.runs?p.runs+' run'+(p.runs===1?'':'s')+' scored  ·  ':'')+Math.round(p.speed*2.237)+' MPH off the bat',true)
   }
 }

@@ -24,15 +24,18 @@ export function closeRoom(){
 }
 export function connectLobby(request,receive){
   closeRoom()
+  let attempts=0
   function open(){
     let ws
     try{ws=socket=new WebSocket(endpoint())}
     catch{return receive({type:'error',message:'This site needs a secure lobby server.'})}
-    ws.onopen=()=>{if(ws===socket)sendRoom(room?{type:'resume',code:room.code,token:room.token,auth:request.auth}:request)}
+    const deadline=setTimeout(()=>{if(ws===socket&&ws.readyState===WebSocket.CONNECTING)ws.close()},room?.playing?8000:35000)
+    ws.onopen=()=>{clearTimeout(deadline);if(ws===socket)sendRoom(room?{type:'resume',code:room.code,token:room.token,auth:request.auth}:request)}
     ws.onmessage=e=>{
       if(ws!==socket)return
       const m=JSON.parse(e.data)
-      if(m.type==='joined'){room=m;retryUntil=0;clearInterval(probe)
+      if(m.type==='joined'){room=m;attempts=0;retryUntil=0;clearInterval(probe)
+        sendRoom({type:'ping',at:Date.now()})
         probe=setInterval(()=>sendRoom({type:'ping',at:Date.now()}),3000)}
       if(m.type==='state'){
         if(turn!==m.turn)held=''
@@ -52,13 +55,15 @@ export function connectLobby(request,receive){
       receive(m)
     }
     ws.onclose=()=>{
+      clearTimeout(deadline)
       if(ws!==socket)return
-      socket=null
+      clearInterval(probe)
+      socket=null;held='';turn=undefined
       if(room?.playing&&room.token){
         retryUntil||=Date.now()+87000
         if(Date.now()<retryUntil){
           receive({type:'status',missing:true,paused:[],reconnecting:true,retrySeconds:Math.ceil((retryUntil-Date.now())/1000)})
-          timer=setTimeout(open,1200)
+          timer=setTimeout(open,Math.min(4300,550*1.55**attempts++)+Math.random()*160)
           return
         }
       }
@@ -89,7 +94,7 @@ const motion=new WeakMap()
 const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t))
 function previousFrame(g,next){
   const gap=next.time-g.time,p=g.play,q=next.play
-  if(!g.active||next.phase!=='live'||!p||!q||gap<=0||gap>.115||p.holder!==q.holder||
+  if(!g.active||next.phase!=='live'||!p||!q||gap<=0||gap>.135||p.holder!==q.holder||
      p.throw?.from!==q.throw?.from||p.throw?.base!==q.throw?.base||p.runners.length!==q.runners.length){
     motion.delete(g);return
   }
@@ -102,7 +107,7 @@ function previousFrame(g,next){
 export function fieldFrame(g,now=performance.now()){
   const a=motion.get(g)
   if(!a||!g.active)return g
-  const t=clamp((now-a.start)/(1000*Math.min(.045,a.gap)))
+  const t=clamp((now-a.start)/(1000*Math.min(.06,a.gap)))
   const frame=Object.create(g),p=g.play
   frame.time=mix(a.time,g.time,t);frame.age=mix(a.age,g.age,t)
   frame.fielders=a.fielders.map((x,i)=>blend(x,g.fielders[i],t))

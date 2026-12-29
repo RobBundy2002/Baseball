@@ -54,7 +54,7 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     previous=elapsed
     const clock=sunTime*(.64+sunTime*(1.08-.72*sunTime))
     const front=.5+.3*Math.sin(elapsed*.037+seed)+.2*Math.cos(elapsed*.097+seed)
-    const cloud=front*(dry?.28:stormy?.94:.68)
+    const cloud=g?.rainDelay?1:front*(dry?.28:stormy?.94:.68)
     const dusk=time===0?clock:time===1?clock*.32:0
     uniforms.drift.value.set(elapsed*.024,elapsed*.006)
     uniforms.cover.value=cloud
@@ -74,8 +74,10 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     fill.intensity=(time===2?1.19:2.06)*(1-dusk*.2)
     rim.intensity=time===2?1.13:1.07-cloud*.31+dusk*.37+.19*stadiumFill
     if(time===0)rim.color.set(0xffb267).lerp(moon,after)
-    fog.density=(time===2?.0037:.00335)+cloud*.0009
-    fog.color.copy(haze).lerp(clouds,time===2?cloud*.05:cloud*.39).lerp(twilight,dusk*.49)
+    const sunbreak=4*dusk*(1-dusk)*(1-cloud)
+    rim.intensity+=.29*sunbreak
+    fog.density=(time===2?.0037:.00335)+cloud*.0009+sunbreak*.00029
+    fog.color.copy(haze).lerp(clouds,time===2?cloud*.05:cloud*.39).lerp(twilight,dusk*.49+.17*sunbreak)
     return cloud
   }
 }

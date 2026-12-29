@@ -61,9 +61,34 @@ export async function deleteSlot(slot,revision){
         tx.abort()
         return
       }
-      store.delete(slot);store.delete(key)
+      store.delete(slot);store.delete(key);store.delete('backup-'+slot)
     }
     tx.oncomplete=()=>resolve()
     tx.onabort=()=>reject(tx.error||Error('The league could not be deleted.'))
+  })
+}
+
+// Keep one recovery point per slot. A restore exchanges snapshots, so
+// restoring again undoes it. Revision checks protect open tabs.
+export async function checkpoint(slot,revision,restore=false){
+  const database=await db()
+  return new Promise((resolve,reject)=>{
+    const tx=database.transaction('seasons','readwrite'),store=tx.objectStore('seasons')
+    const key='backup-'+slot,primary=store.get(slot)
+    const copy=restore?store.get(key):null
+    const version=store.get('revision-'+slot)
+    let problem=''
+    version.onsuccess=()=>{
+      if(!primary.result||version.result!==revision)problem='Reopen this league before changing its backup.'
+      else if(restore&&!copy.result)problem='This league has no backup yet.'
+      if(problem){tx.abort();return}
+      store.put(primary.result,key)
+      if(restore){
+        store.put({...copy.result,revision:revision+1},slot)
+        store.put(revision+1,'revision-'+slot)
+      }
+    }
+    tx.oncomplete=()=>resolve()
+    tx.onabort=()=>reject(Error(problem||tx.error?.message||'Unable to update the backup.'))
   })
 }

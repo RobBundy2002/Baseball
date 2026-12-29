@@ -35,7 +35,7 @@ export function runnerShot(g,r,previous,dt,aspect){
   const close=smooth((10-distance)/8),slide=r.slide?smooth((g.age-r.slide.start)/.27):0
   const camera=new Vector3(x,2.58-.31*pitch+.61*close-.22*slide,z)
     .addScaledVector(forward,-5.58-1.08*close).addScaledVector(right,1.83+.53*close)
-  const aim=new Vector3(x,1.13+3.5*pitch,z).addScaledVector(forward,6.45)
+  const aim=new Vector3(x,1.13+3.5*pitch,z).addScaledVector(forward,6.45-3.65*close)
   const targetFov=Math.min(91,Math.max(49+pitch*26+3*close,53/aspect))
   const fov=fresh||!previous.fov?targetFov:previous.fov+(targetFov-previous.fov)*(1-Math.exp(-dt*6))
   return {camera,aim,yaw,pitch,runner:r,fov}

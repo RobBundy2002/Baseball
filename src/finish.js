@@ -69,7 +69,7 @@ export function runThroughFirst(run,clock){
   const elapsed=Math.max(0,clock-run.outAt)
   const speed=Math.max(.12,run.velocity||run.rate)*27.432
   const toBag=(1-run.pos)*27.432
-  const brakeAt=(toBag+1.65)/speed
+  const brakeAt=(toBag+1.95)/speed
   const coast=Math.min(1.65,Math.max(0,elapsed-brakeAt))
   const distance=speed*(Math.min(elapsed,brakeAt)+coast*(1-coast/3.3))
   const forward=(distance-toBag)/Math.SQRT2

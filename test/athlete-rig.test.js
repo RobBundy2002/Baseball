@@ -251,3 +251,35 @@ test('planted feet stay within anatomical reach and retain rear knee flexion thr
     }
   }
 })
+
+// Test the packaged take, which differs from the optional local batting clip.
+test('the six swings unwind without flipping either hand or crossing the torso',()=>{
+  const team=teams[1]
+  for(const model of ['woman','man'])for(const [i,battingStyle] of swingNames.entries()){
+    const hitter=player(team,true,'bat',{...team.roster[9],model,height:model==='woman'?70:75,
+      bats:i<2?'R':'L',battingStyle},false)
+    const chest=hitter.head.parent
+    const palms=['rearHand','leadHand'].map(k=>hitter.body.getObjectByName(k))
+    const prior=palms.map(()=>new T.Quaternion())
+    const turn=new T.Quaternion(),inv=new T.Quaternion()
+    const swing={at:.35,duration:impactTime}
+    for(let n=0;n<=464;n++){
+      const t=n/240,recovery=T.MathUtils.smoothstep(t,1.08,1.93)
+      hitter.pose(t,{swing:batPhase(swing,t),load:T.MathUtils.clamp((.60-t)/.21,0,1),recover:recovery})
+      if(n)assert.ok(turn.angleTo(chest.quaternion)<.16,'chest jump at '+t)
+      turn.copy(chest.quaternion)
+      inv.copy(turn).invert()
+      for(const [j,hand] of palms.entries()){
+        if(n)assert.ok(prior[j].angleTo(hand.quaternion)<.27,battingStyle+' wrist jump at '+t)
+        prior[j].copy(hand.quaternion)
+        const {wrist,elbow}=hand.userData
+        const cuff=new T.Vector3(0,-.044,-.012).applyQuaternion(hand.quaternion).add(hand.position)
+        assert.ok(cuff.distanceTo(wrist)<1e-6)
+        for(const f of [0,.25,.5,.75,1]){
+          const p=elbow.clone().lerp(wrist,f).sub(chest.position).applyQuaternion(inv)
+          if(p.y>0&&p.y<.44)assert.ok(Math.hypot(.84*p.x,p.z)>.16,battingStyle+' forearm inside torso at '+t)
+        }
+      }
+    }
+  }
+})

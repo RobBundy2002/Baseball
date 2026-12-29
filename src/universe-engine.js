@@ -54,6 +54,49 @@ export function uniqueNames(s){
   }
   return edits
 }
+const academies=['Santo Domingo, Dominican Republic','Osaka, Japan','Maracaibo, Venezuela','Seoul, South Korea','Monterrey, Mexico','Windsor, Canada']
+export const programs=[
+  ['Balanced','Domestic scouting','Global scouting'],
+  ['All skills','Contact','Power','Speed','Fielding','Arm strength']
+]
+export function assignStaff(s,club,desk,choice){
+  if(!s.clubs[club]||!programs[desk]?.[choice])return false
+  const office=(s.staff??={})[club]??=[0,0]
+  office[desk]=choice
+  return true
+}
+// One pending arbitration filing per club. A traded or extended player
+// cannot take an award from the former club at rollover.
+export function hearings(s,club){
+  return s.clubs[club][0].filter(id=>{
+    const p=s.people[id]
+    return p.level===0&&p.years===1&&p.age<28&&!p.arbitrated
+  })
+}
+export function fileHearing(s,club,id){
+  if(!hearings(s,club).includes(id))return false
+  const cases=s.filings??={}
+  if(cases[club]===id)delete cases[club]
+  else cases[club]=id
+  return true
+}
+export function awardSalary(s,id){
+  const p=s.people[id],production=Math.min(1,Math.max(0,rating(s.lines[id]||{}))/95)
+  return Math.round(10*Math.max(.7,p.salary*.72,salary(p)*(.78+production*.27)))/10
+}
+export function rivalryRecord(s,club){
+  const series={}
+  for(const day of s.boxes)for(const {a,b,runs} of day){
+    if(a!==club&&b!==club)continue
+    const side=Number(b===club),other=side?a:b
+    const row=series[other]??={other,w:0,l:0,oneRun:0,diff:0}
+    const margin=runs[side]-runs[1-side]
+    row[margin>0?'w':'l']++
+    if(Math.abs(margin)===1)row.oneRun++
+    row.diff+=margin
+  }
+  return Object.values(series).sort((a,b)=>b.oneRun-a.oneRun||b.w+b.l-a.w-a.l||Math.abs(a.diff)-Math.abs(b.diff))
+}
 function rookieClass(s){
   s.draft=[]
   for(const t of teams){
@@ -62,12 +105,17 @@ function rookieClass(s){
       const k=(t.index*2+j)%10
       const id=person(s,pool[k],t.index,k,3)
       s.people[id].potential=74+pick(s,26)
+      const origin=t.index*2+j
+      if((origin+s.year)%4===0){
+        const city=academies[(Math.floor(origin/4)+s.year)%academies.length]
+        Object.assign(s.people[id],{international:true,hometown:city})
+      }
       s.draft.push(id)
     }
   }
 }
 function opening(s){
-  Object.assign(s,{day:0,date:0,lines:{},post:{},farm:{},meet:{},hits:{},streak:{},boxes:[],news:[],stars:null,
+  Object.assign(s,{day:0,date:0,workload:{},lines:{},post:{},farm:{},meet:{},hits:{},streak:{},boxes:[],news:[],stars:null,
     votes:{},rounds:[],winner:null,awards:[],draft:[],block:[],table:range(3).map(()=>teams.map(empty)),minor:[],deals:[]})
   const projection=teams.map(t=>s.clubs[t.index][0].slice(0,10).reduce((a,id)=>a+value(s.people[id]),0))
   s.forecast=range(50).sort((a,b)=>projection[b]-projection[a])
@@ -185,6 +233,44 @@ export function updateRotation(s){
   }
   s.rotation=3
 }
+export function workload(s,id){
+  const row=s.workload?.[id]
+  return row?Math.max(0,row.load-Math.max(0,s.day-row.day-1)*23):0
+}
+export function scout(s,p,club){
+  const confidence=Math.min(1,((s.farm[p.uid]?.g||0)+s.day*.12)/50)
+  const region=s.staff?.[club]?.[0]
+  const bonus=!region?0:region===(p.international?2:1)?2:-1
+  const range=Math.max(1,Math.round(8-6*confidence)-bonus)
+  const bias=Math.sin(57.2*p.uid+club*27.79+s.year*.32)
+  const grade=cap(Math.round(p.potential+range*bias*.7))
+  return {grade,low:cap(grade-range),high:cap(grade+range)}
+}
+export function draftBoard(s,club){
+  const strategy=s.plans?.[club]||'Balanced'
+  const starters=s.clubs[club][0].slice(0,10).map(id=>value(s.people[id]))
+  const rank=id=>{
+    const p=s.people[id],need=Math.max(0,80-starters[p.slot])
+    const upside=scout(s,p,club).grade
+    return upside*.73+.27*value(p)+need*(strategy==='Needs'?.91:.19)
+      +(strategy==='Pitching'&&p.pos===9?12:strategy==='Bats'&&p.pos!==9?8:0)
+  }
+  return s.draft.map(id=>[id,rank(id)]).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(([id])=>id)
+}
+export function extend(s,id,years){
+  const p=s.people[id]
+  if(!p||p.level||p.years!==1||![2,3,4].includes(years))return 'Unavailable'
+  const annual=Math.round(salary(p)*(1.13-.035*(years-2))*10)/10
+  if(years>2&&p.age+years>38)return 'Prefers a shorter contract'
+  if(years>2&&p.age<27&&p.potential>value(p)+5)return 'Wants to reach free agency sooner'
+  p.years+=years
+  p.salary=annual
+  p.extended=s.year
+  s.block=s.block.filter(pair=>!pair.includes(id))
+  if(s.filings?.[p.club]===id)delete s.filings[p.club]
+  log(s,p.name+' signs an extension',years+' more years at $'+annual+'M per season.',p.club,id,'Contract')
+  return 'Extended through '+(s.year+years)+' at $'+annual+'M a year.'
+}
 export function nextArm(s,i){
   const k=cardFor(s,i).pitching[gamesPlayed(s,i)%3]
   const arm=s.people[s.clubs[i][0][k]]
@@ -204,6 +290,7 @@ export function milestones(s,id){
     for(const [name,winner] of report.awards||[])if(winner===id)add(report.year,name,'League award')
     if(report.champions?.includes(id)||report===s&&s.winner===p.club&&!p.level)add(report.year,'States Cup',teams[report.winner].nickname)
     for(const [pick,[i,draftee]] of (report.picks||[]).entries())if(draftee===id)add(report.year,'Drafted',teams[i].nickname+' · Pick '+(pick+1))
+    for(const [who,club,amount] of report.hearings||[])if(who===id)add(report.year,'Arbitration',teams[club].nickname+' · $'+amount+'M')
     for(const [who,a,b] of report.signings||[])if(who===id)add(report.year,'Signed',teams[a].nickname+' → '+teams[b].nickname)
     for(const [day,a,b,from,to,left=[a],right=[b]] of report.deals||[])if(left.includes(id)||right.includes(id))
       add(report.year,'Traded','Game '+day+' · To '+teams[left.includes(id)?to:from].nickname)
@@ -272,7 +359,7 @@ export function lineup(s,club,level=0,versus='R'){
   const games=gamesPlayed(s,club),card=cardFor(s,club)
   const active=players.slice(0,10).map((p,k)=>{
     if(!level){
-      if(k===9)p=players[card.pitching[games%3]]
+      if(k===9)p=nextArm(s,club)
       if(p.injury){
         const alt=k===9?null:depth(s,club,k,used)
         p=alt??s.people[s.clubs[club][1][k]]
@@ -285,7 +372,13 @@ export function lineup(s,club,level=0,versus='R'){
   const reserves=players.filter(p=>!p.injury&&!used.has(p.uid)&&!rotation.includes(p.slot)).map(p=>({...p,relief:p.pos===9}))
   if(!level){
     const pen=reserves.filter(p=>p.relief),start=games%(pen.length||1)
-    reserves.splice(0,reserves.length,...reserves.filter(p=>!p.relief),...pen.slice(start),...pen.slice(0,start))
+    const order=[...pen.slice(start),...pen.slice(0,start)]
+    for(const p of order){
+      p.load=workload(s,p.uid)
+      p.arm=cap(p.arm-Math.min(12,Math.max(0,Math.floor((p.load-15)/3))))
+    }
+    order.sort((a,b)=>Math.floor(a.load/18)-Math.floor(b.load/18))
+    reserves.splice(0,reserves.length,...reserves.filter(p=>!p.relief),...order)
   }
   if(level)return {...affiliate(club,level),roster:active,reserves}
   for(const p of reserves)if(p.relief)p.penRole=card.roles?.[p.slot]||'Middle'
@@ -344,6 +437,10 @@ function finish(s,a,b,res,level=0){
       const total=logbook[id]??={}
       add(total,st)
       if(level)continue
+      if(p.pos===9&&(st.pitches||st.outs)){
+        const carried=Math.max(0,workload(s,id)-12)
+        ;(s.workload??={})[id]={day:s.day,load:Math.min(110,carried+(st.pitches||st.outs*5))}
+      }
       game.players.push([id,side,st.ab,st.h,st.hr,st.rbi,st.outs,st.er,st.so,st.bb,st.k,st.r,st.ha])
       if(post)continue
       const person=s.people[id]
@@ -355,7 +452,7 @@ function finish(s,a,b,res,level=0){
       add(s.career[id]??={},st)
       if(st.ab)s.streak[id]=st.h?(s.streak[id]||0)+1:0
       const streak=s.streak[id]
-      for(const [key,v] of [['Game hits',st.h],['Game homers',st.hr],['Game strikeouts',st.so],['Season hits',total.h],['Season homers',total.hr],['Season strikeouts',total.so],['Hit streak',streak],['Career hits',s.career[id].h],['Career homers',s.career[id].hr]])record(s,key,v,id)
+      for(const [key,v] of [['Game hits',st.h],['Game homers',st.hr],['Game strikeouts',st.so],['Season hits',total.h],['Season homers',total.hr],['Season strikeouts',total.so],['Hit streak',streak],['Career hits',s.career[id].h],['Career homers',s.career[id].hr],['Career strikeouts',s.career[id].so],['Career wins',s.career[id].w],['Season RBI',total.rbi],['Season steals',total.sb]])record(s,key,v,id)
       if(st.h>=5||st.hr>=3||st.so>=13||st.outs>=27&&!st.ra||streak>=10&&streak%5===0||
          st.hr&&total.hr%10===0||st.h&&total.h>=100&&total.h%50===0){
         const milestone=st.so>=13?st.so+' strikeouts':st.outs>=27&&!st.ra?'Complete game shutout':
@@ -450,7 +547,8 @@ export function assessTrade(s,left,right){
   const score=list=>sum(list,p=>worth(s,p,contending))
   const offered=score(outgoing),asking=score(incoming)
   const fit=Math.min(10,Math.max(-12,gain*(contending?.68:.22)))
-  const financial=Math.max(0,cost-(contending?9:4))*.75
+  const committed=sum(outgoing,p=>Math.max(0,p.salary-salary(p))*Math.max(0,p.years-1))
+  const financial=Math.max(0,cost-(contending?9:4))*.75+Math.min(8,committed*.19)
   const margin=offered-asking+fit-financial-(outgoing.length>incoming.length?5:0)
   const accepted=margin>=0
   const reason=accepted?(gain>0?'The deal improves their starting group.':cost<0?'They like the return and the payroll relief.':'The return meets their asking price.'):
@@ -473,6 +571,7 @@ export function trade(s,left,right,confirmCustom=false){
       if(!isReserve(slot))p.pos=required(slot)?9:slot
     }))
   }
+  for(const club of [a,b])if(s.filings?.[club]!=null&&s.people[s.filings[club]].club!==club)delete s.filings[club]
   s.block=s.block.filter(pair=>!pair.some(id=>left.includes(id)||right.includes(id)))
   s.deals.push([s.day,left[0],right[0],a,b,left,right])
   log(s,teams[a].nickname+' acquire '+names(right),teams[b].nickname+' receive '+names(left)+'.',a,right[0],'Trade')
@@ -500,8 +599,10 @@ function develop(s){
     for(const level of [1,2,3]){
       for(const id of org[level]){
         const p=s.people[id]
-        if(value(p)<p.potential&&rand(s)<.52){
-          const skill=rand(s)<.5?skillTier(p):skills[pick(s,skills.length)]
+        const odds=.37+.012*Math.min(14,p.potential-value(p))+.018*Math.max(-5,26-p.age)
+        if(value(p)<p.potential&&rand(s)<odds){
+          const focus=skills[(s.staff?.[t.index]?.[1]||0)-1]
+          const skill=rand(s)<.5?(focus||skillTier(p)):skills[pick(s,skills.length)]
           p[skill]=cap(p[skill]+1+(s.coaches[t.index]!=null?1:0))
         }
       }
@@ -513,14 +614,16 @@ function develop(s){
 function frontOffice(s){
   const rankList=rank(s)
   const buyer=rankList[pick(s,14)],seller=rankList[36+pick(s,14)]
-  const pool=s.clubs[seller][0].slice(0,10).map(id=>s.people[id]).filter(p=>!p.custom&&!p.injury)
-  const target=pool.filter(p=>{
+  const pool=s.clubs[seller][0].slice(0,10).map(id=>s.people[id]).filter(p=>!p.custom&&!p.injury&&p.extended!==s.year)
+  const targets=pool.filter(p=>{
     const q=s.people[s.clubs[buyer][0][p.slot]]
-    return !q.custom&&value(p)>value(q)&&value(p)-value(q)<11&&(q.age<p.age||p.years===1)
-  })[0]
+    return !q.custom&&q.extended!==s.year&&value(p)>value(q)&&value(p)-value(q)<11&&(q.age<p.age||p.years===1)
+  })
+  const upgrade=p=>value(p)-value(s.people[s.clubs[buyer][0][p.slot]])
+  const target=targets.sort((a,b)=>upgrade(b)-upgrade(a)).find(p=>
+    assessTrade(s,[s.clubs[buyer][0][p.slot]],[p.uid]).accepted)
   if(!target)return
   const id=s.clubs[buyer][0][target.slot]
-  if(!assessTrade(s,[id],[target.uid]).accepted)return
   log(s,teams[buyer].nickname+' pursue '+target.name,teams[seller].city+' are exploring a deal for '+s.people[id].name+'.',buyer,target.uid,'Trade watch')
   s.block.push([id,target.uid])
 }
@@ -596,12 +699,12 @@ export function nextYear(s){
   if(s.winner===null)return false
   const order=rank(s).reverse()
   const report={year:s.year,winner:s.winner,standings:s.table[0],awards:s.awards,rounds:s.rounds,
-    lines:Object.entries(s.lines).map(([id,l])=>[+id,s.people[id].club,l]),picks:[],retired:[],signings:[]}
+    lines:Object.entries(s.lines).map(([id,l])=>[+id,s.people[id].club,l]),picks:[],retired:[],signings:[],hearings:[]}
   report.champions=s.clubs[s.winner][0].slice();report.deals=s.deals
   s.history.push(report)
   // The draft replaces one academy player per club. Keep every level full.
   for(const i of order){
-    const id=s.draft.slice().sort((a,b)=>s.people[b].potential-s.people[a].potential)[0]
+    const id=draftBoard(s,i)[0]
     const p=s.people[id],org=s.clubs[i]
     const out=org[3][p.slot]
     s.people[out].level=-1
@@ -612,11 +715,13 @@ export function nextYear(s){
   for(const id of s.draft)s.people[id].level=-1
   s.draft=[]
   const agents=range(20).map(()=>[])
+  const eligible=new Set(teams.flatMap(({index:i})=>hearings(s,i).filter(id=>s.filings?.[i]===id)))
+  s.filings={}
   for(const p of s.people.slice()){
     if(p.level<0)continue
     p.age++;p.years--;p.injury=0
     const experience=(s.lines[p.uid]?.g??s.farm[p.uid]?.g??0)
-    const growth=p.age>32?-1-pick(s,3):p.age<27&&value(p)<p.potential?1+pick(s,3):0
+    const growth=p.age>32?-1-pick(s,p.age>35?3:2):p.age<28&&value(p)<p.potential?Math.min(p.potential-value(p),1+pick(s,p.age<24?3:2)):0
     for(const skill of skills)p[skill]=cap(p[skill]+growth+(experience>40&&p.age<29?pick(s,2):0))
     if(p.level){p.years=Math.max(1,p.years);continue}
     if(p.age>=39||p.age>=36&&rand(s)<.2){
@@ -635,6 +740,9 @@ export function nextYear(s){
       const level=k<10?3:0
       const fresh=makeRoster('intake-'+p.id+'-'+s.year,20)[k]
       org[level][k]=person(s,fresh,p.club,k,level)
+    }else if(eligible.has(p.uid)){
+      p.years=1;p.arbitrated=true;p.salary=awardSalary(s,p.uid)
+      report.hearings.push([p.uid,p.club,p.salary])
     }else if(p.years<=0){
       p.years=1+pick(s,5);p.salary=salary(p)
       if(!s.locked||!p.custom)agents[p.slot].push(p)

@@ -39,7 +39,7 @@ export function avoidCollision(g,dt){
     if(i===p.selected)continue
     const a=g.fielders[p.selected],b=g.fielders[i]
     const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz)
-    if(d>=3.9)continue
+    if(d>=(i>=6?4.6:4))continue
     // Give the primary glove the lane, even before bodies overlap.
     if(d>=2.5){
       const target=p.target

@@ -81,10 +81,10 @@ export function parkSponsors(team){
   }))
 }
 
-export function scoreboard(team) {
-  const texture=canvasTex(2880,1152,()=>{})
+export function scoreboard(team,scale=2) {
+  const texture=canvasTex(1440*scale,576*scale,()=>{})
   const c=texture.image.getContext('2d')
-  c.scale(2,2)
+  c.scale(scale,scale)
   const badges=new Map()
   const white='#fffbee',gold='#ffcf54'
   let state
@@ -102,6 +102,7 @@ export function scoreboard(team) {
   texture.addEventListener('dispose',()=>{
     for(const img of badges.values())img.onload=null
     badges.clear()
+    texture.image.width=texture.image.height=1
   })
   function rect(x,y,w,h,color){
     c.fillStyle=color;c.fillRect(x,y,w,h)
@@ -157,7 +158,7 @@ export function scoreboard(team) {
     rect(499,0,442,127,'#101f34')
     text((half?'BOT  ':'TOP  ')+inning,576,42,48,130,gold)
     text(balls+' – '+strikes,857,43,57,142)
-    text('COUNT',857,95,24,126,'#9fbbd0')
+    text('COUNT',857,95,28,126,'#d6e6ef')
     for(let i=0;i<3;i++){
       c.fillStyle=i<outs?gold:'#435971'
       c.beginPath();c.ellipse(536+i*39,93,12,12,0,0,2*Math.PI);c.fill()
@@ -205,7 +206,7 @@ export function scoreboard(team) {
           }
         }
       }
-      text(detail,700,472,32,430,'#c7deef')
+      text(detail,700,472,36,430,'#e1f2ff')
     }else badge(club,720,320,315)
     c.restore()
     rect(285,514,870,62,'#152e46')
@@ -224,7 +225,7 @@ export function scoreboard(team) {
     }else{
       const arm=defense.roster?.find(p=>p.id===pitcher?.id)
       text(arm?'P   '+arm.name.toUpperCase():'ON THE MOUND',466,546,34,330)
-      text(pitches+(pitches===1?' PITCH':' PITCHES'),748,546,34,176,'#bfdbef')
+      text(pitches+(pitches===1?' PITCH':' PITCHES'),748,546,38,176,'#e0f0fe')
       text(last?last.type.toUpperCase()+'   '+last.mph+' MPH':outs+(outs===1?' OUT':' OUTS'),993,546,33,271,gold)
       for(const x of [646,847])rect(x,527,2,37,'#53708e')
     }

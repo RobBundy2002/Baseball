@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createWorld,advanceDay,fixtures,lineup,nextYear,trade,assessTrade,editCard,cardFor,
+import {hearings,fileHearing,assignStaff,scout,rivalryRecord,draftBoard,workload,extend,createWorld,advanceDay,fixtures,lineup,nextYear,trade,assessTrade,editCard,cardFor,
   milestones,leagueTicker,runMatch,uniqueNames,depth,ballot,swap} from '../src/universe-engine.js'
 import {teams} from '../src/data/teams.js'
 import {defensiveSlot} from '../src/lineup.js'
@@ -91,4 +91,64 @@ test('harder walls kick farther and moving throws come out lower',()=>{
   assert.ok(range('metal')<range('brick')&&range('brick')<range('padding'))
   const height=k=>throwPath([10,-5],[0,0],1,false,k).release[1]
   assert.ok(height(.8)<height(0))
+})
+
+test('season cycle maintains scouting order, contracts, workload and draft ownership',()=>{
+  const s=createWorld(50,2026)
+  s.plans={0:'Pitching'}
+  const board=draftBoard(s,0)
+  assert.equal(board.length,s.draft.length)
+  assert.deepEqual(draftBoard(s,0),board)
+  const id=s.clubs[0][0][3],p=s.people[id]
+  p.years=1;p.age=26
+  s.block.push([id,s.clubs[1][0][3]])
+  assert.ok(fileHearing(s,0,id))
+  assert.match(extend(s,id,2),/Extended/)
+  assert.equal(s.filings[0],undefined)
+  assert.ok(!s.block.some(pair=>pair.includes(id)))
+  advanceDay(s)
+  assert.ok(workload(s,s.clubs[0][0][9])>0)
+  while(advanceDay(s)){}
+  assert.ok(s.table[0].every(row=>row.w+row.l===100))
+  const planned=draftBoard(s,0)
+  assert.ok(nextYear(s))
+  const picks=s.history.at(-1).picks
+  assert.equal(new Set(picks.map(([,who])=>who)).size,50)
+  const i=picks.findIndex(([club])=>club===0)
+  const taken=new Set(picks.slice(0,i).map(([,uid])=>uid))
+  assert.equal(picks[i][1],planned.find(uid=>!taken.has(uid)))
+  assert.equal(workload(s,id),0)
+  assert.equal(p.years,2)
+  assert.equal(p.club,0)
+})
+
+test('scouting choices, contract hearings and rivalries survive a season rollover',()=>{
+  const s=createWorld(159,2026)
+  const id=s.clubs[0][0][1],p=s.people[id]
+  p.years=1;p.age=24;p.custom=true
+  assert.ok(hearings(s,0).includes(id))
+  assert.equal(fileHearing(s,1,id),false)
+  assert.ok(fileHearing(s,0,id))
+  assert.ok(assignStaff(s,0,1,2))
+  assert.equal(assignStaff(s,0,0,3),false)
+  while(advanceDay(s)){}
+  assert.ok(rivalryRecord(s,0).length)
+  const prospect=s.people[s.draft.find(id=>s.people[id].international)]
+  const raw=scout(s,prospect,0)
+  assert.ok(assignStaff(s,0,0,2))
+  const precise=scout(s,prospect,0)
+  assert.ok(precise.high-precise.low<raw.high-raw.low)
+  assert.ok(nextYear(s))
+  assert.equal(p.arbitrated,true)
+  assert.equal(p.years,1)
+  assert.equal(s.history.at(-1).hearings[0][0],id)
+  assert.ok(!hearings(s,0).includes(id))
+  assert.deepEqual(s.staff[0],[2,2])
+  while(advanceDay(s)){}
+  assert.ok(nextYear(s))
+  assert.equal(s.history.length,2)
+  assert.equal(s.history.at(-1).hearings.length,0)
+  const active=s.clubs.flatMap(org=>org[0])
+  assert.equal(new Set(active).size,active.length)
+  for(const [i,org] of s.clubs.entries())for(const uid of org[0])assert.equal(s.people[uid].club,i)
 })

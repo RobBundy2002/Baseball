@@ -1,3 +1,4 @@
+import {pitchArc} from './batting.js'
 import {teams} from './data/teams.js'
 import {schedule} from './franchise-engine.js'
 import {simulateGame} from './franchise-stats.js'
@@ -93,9 +94,9 @@ export function colorCall(g,clip){
 
 // These use the same release, break and plate coordinates as Game.pitchStep.
 export function pitchPoint(p,f){
-  const b=4*f*(1-f)
+  const b=pitchArc(p,f)
   return [(p.origin?.[0]??-.335*p.side)*(1-f)+p.x*.284*f+p.dx*b,
-    ((p.origin?.[1]??1.865)-1.027)*(1-f)+p.y*.432*f+(.09+p.dy)*b]
+    ((p.origin?.[1]??1.865)-1.027)*(1-f)+p.y*.432*f+.36*f*(1-f)+p.dy*b]
 }
 export function tunnel(a,b){
   const gap=f=>Math.hypot(...pitchPoint(a,f).map((v,i)=>v-pitchPoint(b,f)[i]))/.0254

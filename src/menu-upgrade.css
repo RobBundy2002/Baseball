@@ -282,3 +282,10 @@ dialog.winning-team{width:min(840px,95vw)}
 .scout-pair .release-chart small,.scout-pair .release-chart b{display:block}
 .scout-pair .release-chart small{font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gold)}
 .pregame.final{overflow:auto}
+
+.hud .scoreboard{scale:var(--bug-scale,1);transform-origin:left top}
+[data-markbases] .hud .bases i.occupied{background:repeating-linear-gradient(90deg,#fff 0 3px,#006397 3px 5px);outline:1px solid white}
+[data-markbases] .hud .outs i.occupied{background:#ffcf54;outline:1px solid #fff;box-shadow:inset 0 0 0 2px #09243f}
+[data-markbases] .hud :is(.bases,.outs) i:not(.occupied){background:#243248;outline:1px solid #99a9bf}
+[data-quiet] .hud :is(.scoreboard,.broadcast-card,.now-batting,.verdict,.run-added,.at-bat-strip){animation:none;transition:none}
+@media(max-width:480px){.hud .scoreboard{scale:min(1,var(--bug-scale,1))}}

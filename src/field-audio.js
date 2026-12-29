@@ -28,7 +28,7 @@ export function fieldMixer(clips){
       if(!context){
         try{
           context=new AudioContext()
-          for(const key of ['bat','mitt','cheer','slide','rally']){
+          for(const key of ['bat','mitt','cheer','slide','rally','crowd']){
             const panner=context.createStereoPanner()
             panner.connect(context.destination)
             context.createMediaElementSource(clips[key]).connect(panner)
@@ -37,6 +37,10 @@ export function fieldMixer(clips){
         }catch{return}
       }
       if(context?.state==='suspended')context.resume().catch(()=>{})
+    },
+    crowdAt(x){
+      const pan=panners.get('crowd')?.pan
+      if(pan)pan.setTargetAtTime(limit(x/285,-.28,.28),context.currentTime,.24)
     },
     set(key,info,index){
       const {rate,pan,volume}=fieldMix(key,info,index)

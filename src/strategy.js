@@ -33,6 +33,9 @@ export function pitchPlan(g,random=Math.random){
     if(finish&&p.dy>.3)score*=1.44
     if(last?.type===p.name)score*=history.at(-2)?.type===p.name?.12:.45
     if(last?.mph>92&&p.speed<85)score*=1.4
+    if(last&&finish&&Math.abs(last.mph-p.speed)>10)score*=1.23
+    if(behind&&g.balls===3&&p.dy>.28)score*=.69
+    if(last?.hit&&last.type===p.name)score*=.54
     if(g.pitcher.throws===g.hitter.bats&&['Slider','Sweeper'].includes(p.name))score*=1.31
     return score
   })
@@ -90,7 +93,20 @@ export function adjustChallenge(g){
   }
 }
 export const runnerRate=player=>(6.78+player.speed*.025)/27.432
-export const jump=(g,i)=>(i===g.steal||i===1&&g.doubleSteal)&&g.pitch?Math.max(0,g.pitch.wind+g.pitch.travel-(g.stealAt??.55))*runnerRate(g.on[i-1]):0
+export function leadDistance(g,i,time=Infinity){
+  if(!g.on[i-1]||i!==g.stealBase&&!(g.doubleSteal&&i===1))return 0
+  const base=(g.lead||0)/27.432
+  if(!g.pitch||g.steal===i||g.doubleSteal)return base
+  const f=Math.min(1,Math.max(0,(time-g.pitch.wind)/g.pitch.travel))
+  return base+(.52+.006*g.on[i-1].speed)*f*f*(3-2*f)/27.432
+}
+export function jump(g,i,time=Infinity){
+  if(!(i===g.steal||i===1&&g.doubleSteal)||!g.pitch)return 0
+  const runner=g.on[i-1]
+  const age=Math.max(0,Math.min(time,g.pitch.wind+g.pitch.travel)-(g.stealAt??.55))
+  const ramp=.19+.002*(100-runner.speed)
+  return (age<ramp?.5*age*age/ramp:age-ramp*.5)*runnerRate(runner)
+}
 
 export function handlingError(g,i,dive,height){
   const p=g.play

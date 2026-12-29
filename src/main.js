@@ -72,7 +72,8 @@ function applyPreferences(){
   const scale=(key,choices)=>choices.includes(config[key])?parseInt(config[key])/100:1
   document.documentElement.style.setProperty('--ui-scale',scale('uiScale',['90%','110%','120%']))
   document.documentElement.style.setProperty('--caption-scale',scale('captionSize',['125%','150%','175%']))
-  for(const key of ['contrast','quiet','largeText'])document.documentElement.toggleAttribute('data-'+key.toLowerCase(),!!config[key])
+  document.documentElement.style.setProperty('--bug-scale',scale('bugScale',['90%','110%','120%']))
+  for(const key of ['contrast','quiet','largeText','markBases'])document.documentElement.toggleAttribute('data-'+key.toLowerCase(),!!config[key])
   booth.volume=fieldMic.volume=(config.commentary??100)/100
 }
 applyPreferences()
@@ -127,6 +128,7 @@ function sound(key,info){
   if(key.startsWith('organ-'))clip.volume=.42
   if(key==='cheer')clip.volume=(game?.play?.homer||game?.walkoff||game?.phase==='final'?.98:game?.active?.38:.6)*(config.crowd??100)/100
   if(key==='cheer'&&!info)info={x:game?.ball?.[0]??0}
+  if(key==='cheer'&&!info&&game?.ball)info={x:game.ball[0]*.66}
   fieldAudio.set(key,info,game?.teams?.[1]?.index??opts.home.index)
   if(key!=='crowd')clip.currentTime=0
   clip.play().catch(()=>{})
@@ -333,7 +335,10 @@ function lobbyConnect(kind){
 }
 function roomMessage(m){
   if(m.type==='record'){remember(m);dirty=-1;return}
-  if(m.type==='pong'){net.ms=Math.max(0,Date.now()-m.at);if($('#net-ping'))$('#net-ping').textContent=latency();return}
+  if(m.type==='pong'){
+    const sample=Math.max(0,Date.now()-m.at)
+    net.ms=net.ms==null?sample:Math.round(net.ms*.65+sample*.35)
+    if($('#net-ping'))$('#net-ping').textContent=latency();return}
   if(m.type==='chat'||m.type==='notice')return note((m.type==='chat'?(game?.teams[m.side]?.id||'Player')+' · ':'')+m.message)
   if(m.type==='joined'){roomSide=m.side;roomCode=m.code}
   if(m.type==='queued')return note('Finding a '+m.mode+' opponent…')
@@ -1080,13 +1085,14 @@ function walkup(g){
   }
   if(g.phase!=='ready'&&g.phase!=='meter'||g.balls||g.strikes)return ''
   const h=g.hitter
-  const last=(g.atBats||[]).filter(a=>a.id===h.id).slice(0,3).reverse()
+  const history=g.opts.universeNotes?.[h.uid]
+  const last=(g.atBats||[]).filter(a=>a.half===g.half&&a.id===h.id).slice(0,3).reverse()
   return `<aside class="now-batting" style="${teamStyle(g.offense)}">
     ${logo(g.offense)}
     <div><small>Now batting · #${h.number}</small><strong>${h.name}</strong>
     <span>${h.hometown}${story(g)&&!story(g).includes(h.hometown)?' · '+story(g):''}</span>
     ${careerLine(g)?'<small class="career-line">Career · '+careerLine(g)+'</small>':''}
-    ${last.length?'<small class="at-bat-strip">Today · '+last.map(a=>a.what).join(' / ')+'</small>':''}
+    ${last.length?'<small class="at-bat-strip">Today · '+last.map(a=>a.what).join(' / ')+'</small>':history?'<small class="at-bat-strip">'+history+'</small>':''}
     </div></aside>`
 }
 // Keep ordinary calls in the scorebug. Leave the field clear for the next pitch.
@@ -1160,7 +1166,7 @@ function hud(){
   const bases=g.on.map(r=>'<i class="'+(r?'occupied':'')+'"></i>').join('')
   const counts=`<div class="counts">
     <div class="pitch-tally"><small>${g.zoneName} zone · Pitches</small> ${g.score[1-g.half].stint}</div>
-    <b><small>${g.half?'BOT':'TOP'}</small> ${g.inning}</b><div class="bases">${bases}</div>
+    <b><small>${g.half?'BOT':'TOP'}</small> ${g.inning}</b><div class="bases" role="img" aria-label="${g.on.some(Boolean)?'Runners on '+g.on.flatMap((r,i)=>r?['first','second','third'][i]:[]).join(', '):'Bases empty'}">${bases}</div>
     <span aria-label="${g.balls} balls, ${g.strikes} strikes">${g.balls}–${g.strikes}</span>
     <div class="outs" aria-label="${g.outs} outs">${[1,2,3].map(i=>'<i class="'+(i<=g.outs?'occupied':'')+'"></i>').join('')}</div></div>`
   let action='',sub='',guide='',control='',center=''
@@ -1268,8 +1274,8 @@ function hud(){
   ui.innerHTML=`<div class="hud${finishPlay?' is-finish':''}${g.active?' live-ball':''}${hints?' with-hints':''}${opts.championship?' finals':''}">
     ${overlayNet(g)}
     ${g.cage?'<div class="cage-board"><b>'+(opts.onlineDerby?g.teams[0].id+' '+runs[0]+' / '+g.teams[1].id+' '+runs[1]:g.opts.derby?.round?g.opts.derby.round+' · Beat '+g.opts.derby.target+' HR':g.opts.derby?'Home Run Derby':'Batting practice')+'</b><strong>'+g.drill.success+' HR</strong><span>'+(g.opts.derby?g.challenge.outs+' / '+(g.opts.onlineDerby&&g.inning>1?'1 OUT':'10 OUTS')+' · '+g.challenge.best+' FT BEST':g.drill.pitches+' PITCHES')+'</span></div>':'<div class="scoreboard"><div>'+score+'</div>'+counts+'</div>'}
-    ${pure||g.phase==='result'&&!practice||firstPitch&&g.hitting&&!dugoutNote?'':profile(g)}
-    ${!pure&&firstPitch&&!dugoutNote?introduction:''}
+    ${config.hideCards||pure||g.phase==='result'&&!practice||firstPitch&&g.hitting&&!dugoutNote?'':profile(g)}
+    ${!config.hideCards&&!pure&&firstPitch&&!dugoutNote?introduction:''}
     ${!pure&&dugoutNote?report(g):''}
     ${g.cage?'':g.challenge?'<aside class="session-tag">'+(opts.pro?'Career · '+opts.pro.xp+' XP':'Derby · '+g.challenge.hr+' HR')+' · '+(g.challenge.n+1)+' / '+g.challenge.limit+'</aside>':opts.practice?'<aside class="session-tag">'+(opts.tutorial?(opts.lesson+1)+' / 4 · '+lessons[opts.lesson].name:opts.practice==='bat'?'Batting':'Pitching')+' <b>'+g.drill.success+' / '+g.drill.pitches+'</b>'+(!opts.tutorial?(g.hitting?' hits':' strikes'):'')+'</aside>':''}
     <div class="toolbar">
@@ -1783,6 +1789,11 @@ function pollController(){
       else menuPad(panel,key)
       continue
     }
+    if(overlay==='universe'&&$('.universe')){
+      if(key==='x')$('.universe [data-u="exit"]')?.click()
+      else menuPad($('.universe'),key)
+      continue
+    }
     if(homeScreen&&!overlay){
       if(key==='x'&&!homeScreen.title)homeScreen.back()
       if(homeScreen.title){homeScreen.enter();break}
@@ -1833,6 +1844,7 @@ function frame(now){
     const bed=between?.058+.018*Math.sin(now*.0012):0
     const volume=pre?.part==='anthem'?.035:swell+bed+crowdLevel(game,now/1000,music.active)*(booth.active?.55:1)
     const boost=pre?.part==='anthem'?1:opts.championship?1.42:isRivalry(opts)?1.23:1
+    fieldAudio.crowdAt(game.active&&game.ball?game.ball[0]:0)
     const delta=clamp(volume*boost)*(config.crowd??100)/100-clips.crowd.volume
     clips.crowd.volume+=delta*(1-Math.exp(-dt*(delta>0?4.5:1.3)))
   }

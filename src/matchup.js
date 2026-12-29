@@ -103,19 +103,28 @@ export function choiceList(clubs,query,key){
 }
 
 export function menuPad(root,key){
-  const items=[...root.querySelectorAll('button:enabled,select:enabled,summary')].filter(el=>el.getClientRects().length)
+  const items=[...root.querySelectorAll('button:enabled,select:enabled,summary,input[type=checkbox]:enabled,input[type=range]:enabled')].filter(el=>el.getClientRects().length)
   const active=document.activeElement
   const index=items.indexOf(active)
   if(!items.length)return
   if(key===' '||key==='p'){
     if(index<0)return (root.querySelector('.start')||items[0]).focus()
-    if(active.tagName==='BUTTON'||active.tagName==='SUMMARY')active.click()
+    if(active.tagName==='BUTTON'||active.tagName==='SUMMARY'||active.type==='checkbox')active.click()
     return
   }
   const direction=['a','3','w','2'].includes(key)?-1:['d','1','s','4'].includes(key)?1:0
   if(!direction)return
+  if(index>=0&&active.type==='range'&&['a','3','d','1'].includes(key)){
+    if(direction>0)active.stepUp(5)
+    else active.stepDown(5)
+    active.dispatchEvent(new Event('input',{bubbles:true}))
+    return
+  }
   if(index>=0&&active.tagName==='SELECT'&&['a','3','d','1'].includes(key)){
-    active.selectedIndex=(active.selectedIndex+direction+active.options.length)%active.options.length
+    const options=Array.from(active.options).filter(option=>!option.disabled)
+    if(!options.length)return
+    const next=(options.indexOf(active.selectedOptions[0])+direction+options.length)%options.length
+    active.selectedIndex=options[next].index
     active.dispatchEvent(new Event('change',{bubbles:true}))
     return
   }

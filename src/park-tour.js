@@ -265,8 +265,16 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     atmosphere()
   }
   const angleMenu=root.querySelector('[name=angle]')
-  angleMenu.onchange=()=>{cut(+angleMenu.value);angleMenu.blur()}
+  let classStops=opening?.stops,stop=0
+  angleMenu.onchange=()=>{classStops=null;cut(+angleMenu.value);angleMenu.blur()}
   function cycleView(step){
+    if(classStops?.length){
+      stop=(stop+step+classStops.length)%classStops.length
+      const next=classStops[stop]
+      angle=monumentAngle+next.monument
+      change(next.club)
+      return
+    }
     const views=Array.from(angleMenu.options,o=>+o.value)
     cut(views[(views.indexOf(angle)+step+views.length)%views.length])
   }
@@ -343,6 +351,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     root.classList.toggle('tour-site',angle===11)
   }
   function act(action){
+    if(action==='prev'||action==='next')classStops=null
     if(action==='classic'){old=!old;return change(club.index)}
     if(action==='stroll')return setWalk(!strolling)
     if(action==='inward'||action==='outward'){
@@ -381,6 +390,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
   }
   root.onclick=e=>act(e.target.closest('button')?.dataset.tour)
   select.onchange=()=>{
+    classStops=null
     old=select.value.startsWith('old-')
     change(Number(select.value.replace('old-','')))
   }

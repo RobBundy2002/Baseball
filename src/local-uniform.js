@@ -133,7 +133,12 @@ export async function loadUniform(buffer,type){
   mat.normalScale.setScalar(.68)
   mat.metalness=0
   mat.map.anisotropy=4
-  const gloves=geo.clone(),tri=[],indices=geo.index.array
+  // Only skin weights and the index change on articulated players. Share the
+  // full-resolution positions, normals and UVs with the uncut uniform.
+  const gloves=new T.BufferGeometry(),tri=[],indices=geo.index.array
+  for(const [name,attr] of Object.entries(geo.attributes)){
+    gloves.setAttribute(name,name==='skinWeight'||name==='skinIndex'?attr.clone():attr)
+  }
   for(let i=0;i<indices.length;i+=3){
     const a=indices[i],b=indices[i+1],c=indices[i+2]
     if(!hands[a]||!hands[b]||!hands[c])tri.push(a,b,c)
@@ -163,7 +168,9 @@ export async function loadUniform(buffer,type){
     player.userData.sharedAthlete=true
     if(type)player.userData.kitMap=kit.shirt
     player.name=type?'League performance mesh':'Private performance mesh'
-    player.frustumCulled=false;player.castShadow=true;player.receiveShadow=true
+    // A conservative bound avoids CPU skinning for culling and includes dives.
+    player.boundingSphere=new T.Sphere(v(0,.92,0),2.24)
+    player.frustumCulled=true;player.castShadow=true;player.receiveShadow=true
     const bones=bind.map((p,i)=>{
       const bone=new T.Bone()
       bone.name=i===17?'RearForearmTwist':i===18?'LeadForearmTwist':'Uniform '+i

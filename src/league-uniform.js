@@ -69,7 +69,10 @@ export function dress(template,kit){
           float chin=jaw*(1.-smoothstep(.018,.052,side))*front;
           float nose=(1.-smoothstep(.004,.032,side))*(1.-smoothstep(.006,.036,abs(h-.68)))*front;
           float eyes=(1.-smoothstep(.007,.029,abs(h-.707)))*front*(1.-smoothstep(.048,.077,side));
-          transformed.x*=1.+jaw*.085*lowerShape.x+nose*.13*upperShape.y+eyes*.062*upperShape.z;
+          float cheek=front*smoothstep(.017,.046,side)*(1.-smoothstep(.046,.084,side))*(1.-smoothstep(.003,.047,abs(h-.681)));
+          transformed.z+=.003*cheek*(upperShape.z+.65*expression.y);
+          transformed.y+=.0017*cheek*expression.y;
+          transformed.x*=1.+.037*cheek*upperShape.x+jaw*.085*lowerShape.x+nose*.13*upperShape.y+eyes*.062*upperShape.z;
           transformed.y-=.004*lowerShape.y*chin;
           transformed.z+=.006*lowerShape.y*chin+.006*lowerShape.z*nose+.005*upperShape.x*eyes;
           // Follow the eye sockets and lip corners of each scan in bind space.
@@ -78,7 +81,7 @@ export function dress(template,kit){
           transformed.y-=dy*lid*(.09+.10*buildType+.29*expression.x+.08*expression.z);
           float corner=front*smoothstep(.005,.024,side)*(1.-smoothstep(.025,.058,side))*
             (1.-smoothstep(.006,.029,abs(position.y-mix(.649,.634,buildType))));
-          transformed.y+=corner*(.0018+.0042*expression.y);
+          transformed.y+=corner*(.0006+.0052*expression.y);
           transformed.x+=position.x*.092*corner*expression.y;
           transformed.z-=corner*.003*expression.y;
         }
@@ -94,7 +97,8 @@ export function dress(template,kit){
         transformed.z*=1.+.026*upper*(1.-sleeveWeight);
         float waist=smoothstep(.05,.185,position.y)*(1.-smoothstep(.19,.34,position.y))*(1.-sleeveWeight);
         transformed.z*=1.-.064*waist;
-        float pleat=sin(103.*position.y+21.*position.x+6.*position.z);
+        float fold=103.*position.y+21.*position.x+6.*position.z;
+        float pleat=.72*sin(fold+1.2*sin(23.*flank))+.28*sin(1.83*fold-32.*position.x);
         transformed.z+=waist*pleat*(.0014+.001*eyeAim.z);
         transformed.x+=waist*.0022*eyeAim.z;
         transformed.x*=1.-.035*waist;
@@ -123,7 +127,7 @@ export function dress(template,kit){
       float collar=y-min(.577,neckline);
       if(garment.w>.48){
         if((l<.18&&y<.32)||y<.18){
-          float stretch=.88+.10*smoothstep(.09,.28,y)+.024*sin(234.*y+z*90.);
+          float stretch=.88+.10*smoothstep(.09,.28,y)+.016*sin(234.*y+z*90.)+.03*sin(126.*y-x*32.)*(1.-smoothstep(.03,.11,abs(y-.205)));
           diffuseColor.rgb=sleeveTint*dark*stretch;
         }
         else {
@@ -146,7 +150,7 @@ export function dress(template,kit){
         vec3 tone=source/max(.023,l);
         float features=smoothstep(.02,.086,z)*(1.-smoothstep(.06,.099,side));
         float value=mix(clamp(face,.74,1.13),face,features*smoothstep(.57,.603,y));
-        vec3 complexion=skinTint*value*mix(vec3(1.),clamp(tone/vec3(1.53,.82,.52),.66,1.39),.38*features);
+        vec3 complexion=skinTint*value*mix(vec3(1.),clamp(tone/vec3(1.53,.82,.52),.66,1.39),.26*features);
         if(y<.59)complexion=mix(skinTint*(.83+.12*smoothstep(.51,.58,y)),complexion,smoothstep(.554,.590,y));
         float eyeY=mix(.708,.699,buildType);
         float lip=mix(.649,.634,buildType);
@@ -157,7 +161,8 @@ export function dress(template,kit){
         float pigment=1.-smoothstep(.0037,.006,length(pupil));
         vec3 eyeDetail=mix(source,iris*(.34+2.7*l),pigment*.48*smoothstep(.005,.024,l));
         eyeDetail*=1.-.54*(1.-smoothstep(.0017,.0029,length(pupil)));
-        eyeDetail+=vec3(.29)*(1.-smoothstep(.0003,.00095,length(pupil-vec2(-.0012,.0016))));
+        eyeDetail*=.84+.16*smoothstep(-.005,.001,-socket.y);
+        eyeDetail+=vec3(.18)*(1.-smoothstep(.0003,.00095,length(pupil-vec2(-.0012,.0016))));
         float lash=1.-smoothstep(.0005,.0018,abs(socket.y+.0018-8.*socket.x*socket.x));
         eyeDetail=mix(eyeDetail,skinTint*(.83-.61*lash),expression.x);
         complexion=mix(complexion,eyeDetail,eye*.95);
@@ -203,7 +208,7 @@ export function dress(template,kit){
         float shoulder=smoothstep(.402,.494,y);
         float wrinkle=sin(101.*y+10.*sin(16.*x+z*8.));
         float fabric=mix(shade,clamp(shade,.79,1.),shoulder);
-        float tuck=(1.-smoothstep(.092,.20,y))*(.04*wrinkle-.042);
+        float tuck=(1.-smoothstep(.092,.20,y))*(.05*wrinkle-.042)+.021*sin(76.*y+19.*x*sign(z))*(1.-smoothstep(.17,.35,y));
         diffuseColor.rgb=mix(jerseyTint,print,panel*(1.-shoulder))*fabric*(1.+tuck);
       }else if(y>.018&&l<.2)diffuseColor.rgb=beltTint*dark;
       else if(y>-.51){
@@ -215,6 +220,8 @@ export function dress(template,kit){
         float outsole=1.-smoothstep(-.973,-.96,y);
         float lace=smoothstep(.76,.94,l)*smoothstep(.028,.079,z);
         diffuseColor.rgb=mix(mix(sockTint,jerseyTint,lace),vec3(.82),outsole)*clamp(shade,.4,1.);
+        float scuff=outsole*(.5+.5*sin(318.*x+7.*cos(126.*z)))*clamp(wearMarks.z,0.,1.);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.177,.091),.42*scuff);
       }
       if(y>-.56&&y<.46&&garment.w<.48&&wearMarks.z>0.){
         float streak=.011*sin(93.*x)+.007*cos(370.*z);
@@ -224,11 +231,12 @@ export function dress(template,kit){
       }
       `)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        if(garment.y>.54)roughnessFactor=.74;
+        if(garment.y>.54)roughnessFactor=.74-.12*expression.z*smoothstep(.03,.09,garment.z);
         if(garment.y>.078&&garment.y<.49&&garment.w<.48){
           float weave=.5+.5*cos(garment.x*1260.)*cos(garment.y*990.);
           float attenuation=1.-smoothstep(.0008,.003,fwidth(garment.y));
-          roughnessFactor=mix(.84+.07*weave*attenuation,.96,wool);
+          float damp=smoothstep(.33,.46,garment.y)*(1.-smoothstep(.046,.14,abs(garment.x)))*clamp(wearMarks.z,0.,1.);
+          roughnessFactor=mix(.84+.07*weave*attenuation,.96,wool)-.08*damp;
           roughnessFactor=mix(roughnessFactor,mix(.45,.69,wool),lettering);
         }`)
   }

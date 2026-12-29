@@ -22,7 +22,9 @@ export function defenseFrame(g,ball,aspect){
   const x=bx+(dx-bx)*tracking,z=bz+(dz-bz)*tracking
   const h=Math.max(0,by-2)
   const spread=Math.max(distance*.77/(Math.min(1.6,aspect)),distance*.57,h*1.29)
-  const range=16+Math.min(target?165:54,spread*(target?1.35:1))+transfer*9
+  const finish=flight?smooth((flight.elapsed-flight.duration+.5)/.5):0
+  const tight=smooth((9-distance)/8)*(1-smooth(h/4))
+  const range=16-2.25*tight+Math.min(target?165:54,spread*(target?1.35:1))+transfer*(9-6*finish)
   const held=p.holder>=0?smooth((p.holdTime-.1)/.41):0
   const approach=smooth((g.age-.17)/.66)
   const weight=approach*(1-held*.35)

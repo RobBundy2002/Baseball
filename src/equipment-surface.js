@@ -57,7 +57,7 @@ function tile(kind){
       const pore=fleck(i>>1,j>>1)-.5
       const crease=Math.pow(.5+.5*sin(tau*(v*6+u*3)+sin(12*PI*u)),9)
       height=.55+.31*n+.28*pore-.18*crease
-      roughness=.58+.17*n+.14*pore+.11*crease-.15*smoothstep(sin(tau*u)*sin(tau*v),.2,.98)
+      roughness=.53+.18*n+.14*pore+.17*crease-.19*smoothstep(sin(tau*u)*sin(tau*v),.2,.98)
     }
     const k=4*(j*w+i)
     data[k]=Math.round(255*clamp(height,0,1))

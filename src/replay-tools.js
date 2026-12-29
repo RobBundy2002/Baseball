@@ -1,4 +1,4 @@
-import {pitchOverlay} from './coverage.js'
+import {pitchPoint,pitchOverlay} from './coverage.js'
 import {clamp} from './game.js'
 
 const grips={
@@ -99,8 +99,8 @@ export function reviewFrame(g,r,ui){
   lab.querySelector('.seams').setAttribute('transform',`rotate(${p.side*(spin+progress*850)} 60 60)`)
   const path=[]
   for(let i=0;i<=32;i++){
-    const f=i/32,b=4*f*(1-f)
-    path.push([183+(p.x*f+(p.origin?.[0]??-.335*p.side)/.284*(1-f)+p.dx*b/.284)*21,61-((1-f)*((p.origin?.[1]??1.865)-1.027)/.432+p.y*f+(.09+p.dy)*b/.432)*23])
+    const [x,y]=pitchPoint(p,i/32)
+    path.push([183+x/.284*21,61-y/.432*23])
   }
   lab.querySelector('.break-line').setAttribute('d','M'+path.map(pt=>pt.join(' ')).join('L'))
   const [x,y]=path[Math.round(progress*32)],dot=lab.querySelector('.break-dot')

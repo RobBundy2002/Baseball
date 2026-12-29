@@ -439,7 +439,9 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   const pitchAngle=league?-.077:-.053
   const fit=league?1/skullScale:1
   hat.position.z=hatOffset
-  hat.scale.set(fit*(woman?.91:.87),fit*.96,fit*(woman?.93:.90))
+  // Size the shell to the roster mesh. Custom scans retain their own fitted crown.
+  const band=league?(helmet?1.014:boxy?1.004:.994):1
+  hat.scale.set(fit*(woman?.91:.87)*band,fit*.96,fit*(woman?.93:.90)*(league&&helmet?1.012:1))
   if(league)head.matrixAutoUpdate=false
   const capMat=detail?new T.MeshStandardMaterial({vertexColors:true,
     roughness:helmet?(helmetFinish==='Matte'?.72:helmetFinish==='Satin'?.48:.29):.83}):fabric
@@ -647,8 +649,8 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   let walkedIn=false
   let staining=''
   const signature=((seed>>>8)%997)/997
-  function pose(t,{plateRise=1,postPitch=1,capturePose=null,anticipation=0,wind=0,portrait=false,studio=false,showcase=false,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    trackX=0,trackY=0,fatigue=0,sidearm=0,replay=false,calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,sideline=null,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,burst=null,gesture=0,lift=0,carrySide=0,duck=0,pile=null,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
+  function pose(t,{plateRise=1,postPitch=1,capturePose=null,pitchType=null,anticipation=0,wind=0,portrait=false,studio=false,showcase=false,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
+    trackX=0,trackY=0,confidence=64,fatigue=0,sidearm=0,replay=false,calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,sideline=null,salute=-1,waveHello=0,talk=0,mic=0,cup=null,greeting=null,emotion=0,slideStyle="",jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,burst=null,gesture=0,lift=0,carrySide=0,duck=0,pile=null,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,getUp=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
     const stain=slide>.62?'slide':dive>.72?'dive':''
     if(!replay&&stain&&stain!==staining)wear.stain(stain)
     staining=stain
@@ -663,7 +665,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     const cycle=sprint&&sprint.top>5.5?Math.min(4.18,Math.max(3.24,sprint.top*.448/pace))
       :gaitLength(sprint?.top??velocity,pace)
     stride=sprint?sprint.meters*2*pi/cycle:stride+speed*2*pi/cycle
-    const movement=ease(velocity,.04,1.07)
+    const movement=ease(velocity,.075,1.34)
     jog=sprint?movement:mix(jog,movement,1-Math.exp(-24*dt))
     const gait=runCycle(stride,velocity)
     const travel=cycle/(sprint?.scale||1)
@@ -680,7 +682,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     const footYaw=[-.17,.17],roll=[0,0]
     const signals=(catcher||pitch)&&!live?batterySigns(readyTime,sequence):null
     const sign=signals?.show||0
-    const recoil=catchAge<0?0:ease(catchAge,0,.06)*(1-ease(catchAge,.062,.192))
+    const recoil=catchAge<0?0:ease(catchAge,0,.052)*(1-ease(catchAge,.066,catcher?.235:.185))
     let close=0
     let strideScale=0
     const exchange=transfer
@@ -708,7 +710,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     }
     const take=batting?battingTake(driver,t,clamp(swing),ease(load,.28,1),recover):
       pitching||throwing?deliveryTake(driver,throwing||wind,!!throwing):
-      moving?driver.sample([velocity<2?'Walk':'Run',(stride/(2*pi)+1)%1]):null
+      moving?driver.sample(['Walk',(stride/(2*pi)+1)%1,1-gait.run],['Run',(stride/(2*pi)+1)%1,gait.run]):null
     if(hit){
       // Stances converge into the same hitting plane as the front foot plants.
       const s=clamp(swing),cock=ease(load,.28,1),active=1-recover
@@ -794,8 +796,16 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       const loadShift=coil*(1-unwind)*drive
       hip.x-=.106*attack+.021*loadShift
       hip.x+=.027*ease(s,.19,.46)*(1-unwind)*active
-      hipYaw+=.049*Math.sin(pi*ease(s,.15,.48))*active
+      const driveLead=Math.sin(pi*ease(s,.14,.45))*active*(1-square)
+      hipYaw+=(.074+.034*Number(power))*driveLead
+      turn-=.039*driveLead
+      hip.x+=.017*driveLead
+      // The lead foot takes weight before the rear shoulder comes through.
+      lean+=.024*driveLead
       const personal=stance*(1-cock)*(1-square)*drive
+      turn+=personal*(motionStyle.coil-.086)*1.4
+      hip.y+=personal*(.028-motionStyle.sit)
+      hipYaw+=personal*(motionStyle.stride-.1)*.74
       lean+=.066*(signature-.5)*personal
       tilt+=.042*(variant-.5)*personal
       footYaw[1]+=.15*(variant-.5)*personal
@@ -826,14 +836,14 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         const barrel=capture.barrel
         const contact=ease(s,.085,.35)*(1-ease(s,.46,.74))*active
         const past=s-impactPhase
-        const target=point(plane.x+past*1.29,plane.y+.145*past+1.36*past*past,plane.z+.09*past)
+        const target=point(plane.x+past*1.29,plane.y+(power?.28:.185)*past+1.36*past*past,plane.z+.09*past)
         // Flatten the measured barrel path into the selected plate plane.
         // Interpolate elevation separately so opposing headings cannot cancel.
         const level=ease(s,.147,.372)*(1-ease(s,.46,.71))*active
         const sweep=Math.atan2(barrel.x,barrel.z)
         const track=T.MathUtils.clamp(7.35*past,-1.86,1.79)
-        angle=mix(sweep>0&&s<.37?sweep-2*pi:sweep,track,level)
-        raise=mix(Math.asin(T.MathUtils.clamp(barrel.y,-1,1)),plane.angle+.64*past,level)
+        angle=track+Math.atan2(Math.sin(sweep-track),Math.cos(sweep-track))*(1-level)
+        raise=mix(Math.asin(T.MathUtils.clamp(barrel.y,-1,1)),plane.angle+(power?.94:.76)*past,level)
         barrel.set(Math.sin(angle)*Math.cos(raise),Math.sin(raise),Math.cos(angle)*Math.cos(raise))
         grip.copy(lead).add(point(0,.044,.012).applyQuaternion(capture.palms[1]))
           .addScaledVector(barrel,-lowerGrip).lerp(target,contact)
@@ -870,7 +880,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
           angle=mix(angle,endAngle,recover)
           raise=mix(raise,1.12,recover)+.82*Math.sin(pi*recover)
         }
-        const wrap=point(.116,.371,.319).applyEuler(finishFrame).add(hip)
+        const wrap=point(.116,.388,.36).applyEuler(finishFrame).add(hip)
         grip.lerp(wrap,unwind)
         if(s>.65)grip.lerp(wrap,ease(s,.65,.94)*active)
         gaze-=.44*attack
@@ -962,7 +972,8 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         poles[0].lerp(point(-.93,-.71,-.24),zone)
       }else{
         poles[0].multiplyScalar(.48).add(point(-.85,-.68,.18).applyEuler(finishFrame))
-        poles[1].multiplyScalar(.25).add(point(.56,-.53,.97).applyEuler(finishFrame)).lerp(point(.70,-.94,.28),.82*unwind)
+          .lerp(point(-.84,-.35,.78).applyEuler(finishFrame),ease(s,.48,.71)*active)
+        poles[1].multiplyScalar(.25).add(point(.56,-.53,.97).applyEuler(finishFrame)).lerp(point(1.08,-.61,.26).applyEuler(finishFrame),ease(s,.46,.66)*active)
       }
     }else if(studio&&pitch){
       hip.set(-.022,.987+breathe*.24,.012)
@@ -1103,15 +1114,20 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         tilt-=.041*shift*relax
         turn+=relax*(.06*shift-.034)
         gaze+=.069*relax*Math.sin(.75*phase)
+        hip.z+=.012*relax*Math.sin(phase*.7)
+        hipYaw+=.04*shift*relax
         nod+=.035*rest*readyLoad
       }
-      hipYaw=-.145*motion
+      hipYaw-=.145*motion
       if(run){
         gaze=watch*(1-slideT)
         nod=-lookUp*(1-slideT)
         turn+=gaze*(.38-.24*running)
         if(sprint){
           const brake=(sprint.brake||0)*running
+          const launch=(1-ease(sprint.meters,0,4.4))*running*(1-brake)
+          lean+=.14*launch
+          hip.y-=.046*launch
           hip.y-=.073*brake
           lean-=.18*brake
           tilt+=.218*(sprint.bank||0)*running
@@ -1131,7 +1147,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         const side=i?1:-1
         feet[i].set(side*((run?.135:.202)+.078*down),.069,-.11*down)
         if(captured){
-          const step=gait.step(side,sprint?Math.min(travel,gaitLength(velocity,pace)+.44*gait.run):travel,legScale)
+          const step=gait.step(side,travel,legScale)
           feet[i].lerp(point(step.x,step.y,step.z),running)
           roll[i]=step.roll*running
           footYaw[i]=mix(footYaw[i],side*.053,running)
@@ -1306,7 +1322,23 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       lean-=jump*.14
     }
     if(calling){fists[0].lerp(point(-.61,1.91,.27),calling);gaze-=.47*calling}
-    if(pivot){feet[0].y+=.23*pivot;feet[1].y+=.39*pivot;roll[1]+=.58*pivot;hip.y+=.11*pivot}
+    if(getUp){
+      const push=getUp*(1-ease(throwing,.02,.32))
+      hip.y-=.18*push
+      lean+=.19*push
+      tilt-=.134*push
+      feet[0].z-=.16*push
+      feet[1].z+=.14*push
+      knees[1].x+=.15*push
+    }
+    if(pivot){
+      // Turn over the planted inside foot and clear the incoming slide.
+      const clear=pivot*pivot
+      feet[0].y+=.061*clear;feet[1].y+=.274*clear
+      feet[1].x+=.109*pivot;feet[1].z+=.108*pivot
+      roll[1]+=.42*pivot;hip.y+=.063*clear
+      hipYaw+=.19*pivot;footYaw[0]+=.32*pivot
+    }
     if(stumble){tilt+=.46*stumble;hip.y-=.29*stumble;lean+=.35*stumble}
     if(carrySide&&run){
       const grip=carrySide<0?1:0
@@ -1604,9 +1636,14 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       }
       // Shut on impact and yield at the wrist and shoulder. The ball follows
       // the glove through this recoil and stays hidden inside the pocket.
-      const trap=catchAge<0?0:ease(catchAge,0,.044)*
+      const trap=catchAge<0?0:ease(catchAge,0,catcher?.038:.052)*
         (1-ease(catchAge,live?.096:.223,live?.197:.441))
-      pocket.scale.z=1-.25*trap
+      if(live&&catchAge>=0&&!bare&&!throwing){
+        const secure=ease(catchAge,0,.06)*(1-ease(exchange,.44,.94))
+        close=Math.max(close,.85*secure*(1-ease(catchAge,.38,.65)))
+      }
+      pocket.scale.z=1-.32*trap
+      pocket.scale.x=1-.115*trap
       pocket.position.z=-.029*trap
       close=Math.max(close,trap)
       if(recoil){
@@ -1645,10 +1682,15 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     const followThrough=pitch&&!live?ease(wind,.88,1.21)*(1-ease(wind,1.32,1.8)):0
     if(take&&!batting){
       const w=moving?jog:take.weight
+      const decel=throwing?ease(throwing,1.06,1.52)*(1-ease(throwing,1.65,2.49)):0
+      // Keep the capture intact through release. Carry momentum over the
+      // front knee while the throwing shoulder follows across the body.
+      hip.z+=decel*(.043+.04*strideScale)
+      hip.y-=decel*.033
       const scale=throwing&&!take.field?.58+.42*strideScale:1
       turn=mix(turn,take.turn*scale,w)
       hipYaw=mix(hipYaw,take.yaw*scale,w)
-      lean=mix(lean,take.lean*scale,w)
+      lean=mix(lean,take.lean*scale,w)+decel*.096*strideScale
       tilt=mix(tilt,take.tilt*scale,w)
       for(const [i,[thigh,shin,u,f]] of take.limbs.entries()){
         knees[i].lerp(thigh.clone().sub(shin).normalize(),w*(moving?1:.61))
@@ -1669,6 +1711,11 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     pelvis.position.copy(hip)
     pelvis.rotation.set(lean*(.76*followThrough+.72*(pile?.weight||0))+(hit?.115+.21*lean:0),hipYaw*(1-.44*followThrough),tilt*.28*followThrough+pelvicRoll,'YXZ')
     if(throwing&&sidearm)tilt+=sidearm*.22*ease(throwing,.26,.86)*(1-ease(throwing,1,1.65))
+    if(pitch&&!live){
+      const tension=clamp((64-confidence)/40,-.6,1)*(1-ease(wind,0,.48))
+      lean+=tension*.045
+      nod+=tension*.056
+    }
     if(pitch&&!live&&fatigue){
       const heavy=1-ease(wind,.05,.55)+ease(wind,1.13,1.65)
       lean+=.105*fatigue*heavy
@@ -1694,7 +1741,9 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     if(throwingPose){
       // Counter-rotate in world space to keep the eyes on the mitt as the
       // shoulders turn sideways and the trunk folds over the stride leg.
-      const look=new T.Quaternion().setFromEuler(new T.Euler(nod+.12*lean,gaze+turn*.12,tilt*.26,'YXZ'))
+      const focus=1-ease(throwing||wind,.82,1.18)
+      const look=new T.Quaternion().setFromEuler(new T.Euler(nod+.12*lean-.14*trackY*focus,
+        gaze+turn*.12+.19*trackX*focus,tilt*.26,'YXZ'))
       head.quaternion.copy(trunk.quaternion).invert().multiply(look)
       // The eyes can finish tracking the target. Share the last few
       // degrees with the chest instead of wringing the neck around.
@@ -1728,11 +1777,11 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       tail.rotation.x=.1+.2*lean+.112*bounce+(hit?.13:.39)*follow+.37*dive
       const lag=Math.sin(phase*2.14-.71)*.058*breeze
       const trail=hit?.09*ease(swing,.31,.62)*(1-ease(swing,.65,.99)):0
-      tail.rotation.y=lag-trail
+      tail.rotation.y=lag-trail+.037*Math.sin(phase*2.14-1.4)*Math.min(1,Math.abs(motion))
       tip.rotation.y=.13*breeze*Math.sin(phase*2.14-1.62)-trail*1.35
       tail.rotation.z=.17*breeze*Math.sin(t*5.4+variant)+.13*motion-.2*tilt-(hit?.085:.24)*follow
       tip.rotation.x=.077+.08*jog*Math.sin(2*stride-.83)-(hit?.028:.075)*follow
-      tip.rotation.z=.136*jog*Math.sin(stride-.78)-(hit?.06:.18)*follow
+      tip.rotation.z=.136*jog*Math.sin(stride-.78)-(hit?.06:.18)*follow+.024*breeze*Math.sin(3.3*t+variant)
     }
     // Keep the glove within the arm span, including high catches and dives.
     if(!run&&!hit&&live){
@@ -1744,7 +1793,10 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     throwGrip=hit||run||studio?0:throwing?ease(throwing,0,.26)*(1-ease(throwing,1,1.32)):
       pitch&&!live?ease(wind,.32,.54)*(1-ease(wind,1,1.13)):
       catcher&&!live?ease(returnThrow,.15,.32)*(1-ease(returnThrow,.55,.71)):0
-    if(throwGrip>0)grips[0]?.(.58-.41*ease(clock,.94,1.09))
+    if(throwGrip>0){
+      const curl=({Splitter:.49,Changeup:.74,Curveball:.69,Slider:.66}[pitchType]??.63)
+      grips[0]?.(mix(curl,.15,ease(clock,.952,1.064)))
+    }
     if(pitch&&!live&&!studio)fists[0].addScaledVector(point(...ballOffset),throwGrip)
     const socketAt=i=>point((i?1:-1)*shoulderWidth,.401*torsoScale,0).applyQuaternion(trunk.quaternion).add(hip)
     const upper=.311*torsoScale,lower=.272*torsoScale
@@ -1760,17 +1812,20 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       const guides=[0,1].map(i=>{
         const tangent=point(handle.z,0,-handle.x).normalize()
         const down=handle.clone().cross(tangent).normalize()
-        const guide=tangent.multiplyScalar(i?-1:1)
-        guide.addScaledVector(down,-.55)
+        // The bat rolls in both palms as the barrel wraps the shoulder.
+        // Keep the reference perpendicular to the handle across the roll.
+        const gripRoll=(i?.503:-.503)-(i?3.36:2.85)*ease(swing,i?.608:.55,i?.935:.919)*(1-recover)
+        const guide=tangent.multiplyScalar((i?-1:1)*Math.cos(gripRoll))
+        guide.addScaledVector(down,(i?-1:1)*Math.sin(gripRoll))
         return guide.normalize()
       })
       if(take?.adobe){
-        const release=ease(swing,.502,.632)*(1-recover)
+        const release=ease(swing,.53,.69)*(1-ease(recover,.57,.98))
         arms=recordedSwing(take,sockets,fists,poles,upper,lower,release)
         const grip=arms[1].grip
         grip.premultiply(new T.Quaternion().setFromUnitVectors(point(-1,0,0).applyQuaternion(grip),handle))
-        grips[0]?.(1-.73*release)
-      }else arms=batArms(sockets,fists,poles,handle,upper,lower,guides,1-ease(swing,.02,.21))
+        grips[0]?.(1-.73*ease(release,.03,.81))
+      }else arms=batArms(sockets,fists,poles,handle,upper,lower,guides,1-ease(swing,.02,.21),ease(swing,.47,.68)*(1-recover))
       if(walk)arms[1]=null
     }else if(take){
       const w=moving?jog:take.weight
@@ -1831,7 +1886,8 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       if(mirrored)ball.position.x*=-1
     }
     imported(capturePose?.bindPose,shut,clamp(mood+syllable*.56+((studio||portrait)?.56:.08)),focusEyes,
-      throwingPose?ease(throwing||wind,0,.35)*(1-ease(throwing||wind,1.55,2.21)):0,trackX,trackY,breeze*Math.sin(t*4.55+variant))
+      throwingPose?ease(throwing||wind,0,.35)*(1-ease(throwing||wind,1.55,2.21)):0,
+      trackX+.17*(1-focusEyes)*Math.tanh(5*Math.sin(t*1.88+variant)),trackY-.067*(1-focusEyes)*shut,breeze*Math.sin(t*4.55+variant))
     syncDistant?.()
   }
   // Expose body-space bat coordinates for replay tools and contact tests.

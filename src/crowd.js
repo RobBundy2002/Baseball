@@ -108,7 +108,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     const chantAge=(t-(root.userData.chantAt??-10))*chantRate(g?.teams?.[1]?.index??0)
     chant.value=chantAge>=0&&chantAge<6.3?chantAge:moment==='stretch'||moment==='playoffs'?cycle:g?.phase==='change'&&g.half===1&&g.inning===7?g.age*(.86+(g.teams[1].index%5)*.12):0
     rally.value=moment==='stretch'?cycle:g?.phase==='change'&&g.inning===7&&g.half===1?g.age:t-(root.userData.rallyAt??-10)
-    cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*3.6))
+    cheers.value+=(Number(cheer)-cheers.value)*(1-Math.exp(-dt*(cheer>cheers.value?5.6:2.35)))
     // The nearest sections stand and track the ball over the railing.
     const play=g?.play,ball=g?.ball,hit=moment==='homer'?{x:7,z:-114,age:cycle}:homeRunWave(g)
     const landing=g?.phase==='result'&&play&&(play.foul||play.homer&&g.age+play.elapsed>play.landing?.time-.31)&&root.userData.souvenir(g)
@@ -205,6 +205,8 @@ export function populate(root,fans,tint,hue,id='SLB'){
           vColor.rgb=bay<1.?vec3(.95,.93,.86):homeColor;
         }
         if(color.r>.92&&part.y<.5){
+          float fabricTint=fract(dot(instanceMatrix[3].xz,vec2(.787,.533)));
+          vColor.rgb*=.83+.26*fabricTint;
           if(style<.19&&part.x!=0.)vColor.rgb=mix(vColor.rgb,vec3(.94),.51);
           if(style>.7&&part.x!=0.)vColor.rgb=mix(vColor.rgb,headwear.rgb,.75);
           if(style>.36&&style<.6&&abs(position.x)<.004)vColor.rgb*=.83;
@@ -237,10 +239,13 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float reach=contactStrength*(1.-smoothstep(2.,15.,length(toward)));
         float flinch=reach*(1.-smoothstep(.9,3.5,length(toward)))*step(enthusiasm,.43);
         reach*=1.-.86*flinch;
-        float surge=0.;
+        float surge=0.,lookAcross=0.;
         if(homerImpact.z>=0.){
           float delay=distance(instanceMatrix[3].xz,homerImpact.xy)/66.;
           float lag=homerImpact.z-delay-.23*enthusiasm;
+          lookAcross=clamp((homerImpact.x-instanceMatrix[3].x)*.092,-1.,1.)*
+            smoothstep(-.25,.12,lag)*(1.-smoothstep(.77,1.72,lag))*
+            (1.-smoothstep(.12,.42,delay))*(1.-catchWeight);
           surge=smoothstep(0.,.32,lag)*(1.-smoothstep(1.09,1.95,lag));
         }
         float backing=abs(visitor-awayPlay);
@@ -259,7 +264,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
         }
         if(chant>0.){
           float call=sin(chant*6.25-1.1+enthusiasm*1.62-instanceMatrix[3].x*.087)*.5+.5;
-          float response=sin(chant*3.14+enthusiasm*1.14+sign(instanceMatrix[3].x)*1.57)*.5+.5;
+          float response=sin(chant*3.14+enthusiasm*1.14+sign(instanceMatrix[3].x)*1.57+.32*section)*.5+.5;
           stand=max(stand,response*smoothstep(.12,.68,enthusiasm)*smoothstep(.0,.32,chant)*(1.-smoothstep(5.7,6.3,chant)));
           energy=max(energy,stand*(.26+.74*call));
         }
@@ -334,13 +339,14 @@ export function populate(root,fans,tint,hue,id='SLB'){
         transformed.y+=rise*(legs?smoothstep(.04,.39,position.y):1.);
         if(legs)transformed.z-=stand*.18*smoothstep(.24,.32,position.z);
         float lift=legs?0.:smoothstep(.24,.74,position.y)*(1.-catchWeight);
-        transformed.x+=wave*.019*lift;
+        transformed.x+=(wave*.019+.097*lookAcross)*lift;
+        transformed.z+=.043*lift*stand*(1.-energy);
         float brace=smoothstep(.25,.97,transformed.y)*flinch;
         transformed.y-=brace*.18;
         transformed.z-=brace*.135;
         transformed.y+=wave*.007*lift;
         float chat=(1.-energy)*(1.-standing)*smoothstep(.54,.92,sin(phase+stadiumTime*.69));
-        float turn=.49*chat*sign(sin(phase))*smoothstep(.762,.855,position.y);
+        float turn=(.49*chat*sign(sin(phase))+.53*lookAcross)*smoothstep(.762,.855,position.y);
         transformed.xz=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*transformed.xz;
         transformed.x+=chat*.042*sign(sin(phase))*lift;
         vec2 toBall=homerImpact.xy-instanceMatrix[3].xz;

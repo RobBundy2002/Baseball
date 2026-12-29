@@ -89,8 +89,11 @@ export function onField(view,g){
     guest.root.position.set(...P(.55,.04,-2.25));guest.root.rotation.y+=rot
   }
   const speaking=.48+.33*Math.sin(t*26)+.18*Math.cos(t*41)
-  host.pose(t,{emotion:.44,talk:speaking*(1-reach),mic:reach})
-  guest.pose(t,{emotion:.65,talk:speaking*reach})
+  const listening=reach*Math.max(0,Math.sin((t-begin)*2.63))
+  host.root.rotation.y+=.07*reach
+  guest.root.rotation.y-=.06*(1-reach)
+  host.pose(t,{emotion:.44+.12*listening,lookUp:-.17*listening,talk:speaking*(1-reach),mic:reach})
+  guest.pose(t,{emotion:(coach?.38:.61)+.12*reach,watch:.12*Math.sin(t*1.4)*reach,talk:speaking*reach})
   let mic=view.models.get('finish|microphone')
   if(!mic){
     const root=new T.Group()

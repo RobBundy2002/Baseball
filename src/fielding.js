@@ -14,7 +14,8 @@ export function catchable(distance,height,dive=0){
 }
 
 export function throwSetup(distance,arm){
-  return (.222+.118*smooth(distance/32)+.084*smooth((distance-33)/35))*(1+(70-arm)*.002)
+  // The lab, on-field pose, relay estimate and ball all share this clock.
+  return (.222+.118*smooth(distance/32)+.084*smooth((distance-33)/35))*(1+(70-arm)*.002)-1/60
 }
 
 export function armRelease(slot=0){

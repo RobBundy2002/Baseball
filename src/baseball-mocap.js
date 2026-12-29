@@ -79,6 +79,34 @@ export function battingTake(rig,t,s,load,recover){
   const frame=mx?84.4+(s-.45)*(s<.45?43:35.63):35+(s-.45)*42
   const phase=mx?(frame-65.05*(1-load)*(1-smooth(s,0,.19)))/104:frame/59
   const m=rig.sample(['Idle_Stance',t/1.5%1,1-weight],['Swing',phase,weight])
+  if(recover>0&&recover<1&&ready<1){
+    // The recorded limbs are in player space. Cross-fading them there while
+    // the chest unwinds takes the shortest path straight through the ribs.
+    // Interpolate directions and palms relative to the moving shoulders.
+    const strike=rig.sample(['Swing',phase])
+    const idle=rig.sample(['Idle_Stance',t/1.5%1])
+    if(!mx){
+      // The CMU wrap ends just past a half turn from idle. Quaternion
+      // shortest-path interpolation would continue turning through the
+      // backstop. Unwind the torso along its original batting-side arc.
+      m.turn=lerp(clamp(strike.turn,-.63,2.36),idle.turn,recover)
+      m.yaw=lerp(strike.yaw,idle.yaw,recover)
+      m.lean=lerp(strike.lean,idle.lean,recover)
+      m.tilt=lerp(strike.tilt,idle.tilt,recover)
+    }
+    const chest=pose=>Q().setFromEuler(new T.Euler(pose.lean,pose.turn,pose.tilt,'YXZ'))
+    const from=chest(strike).invert(),to=chest(idle).invert(),now=chest(m)
+    for(const i of [0,1]){
+      for(const joint of [2,3]){
+        const a=strike.limbs[i][joint].applyQuaternion(from)
+        const b=idle.limbs[i][joint].applyQuaternion(to)
+        const rotation=Q().setFromUnitVectors(a,b)
+        m.limbs[i][joint].copy(a).applyQuaternion(Q().slerp(rotation,1-weight)).applyQuaternion(now)
+      }
+      m.palms[i].copy(strike.palms[i]).premultiply(from)
+        .slerp(idle.palms[i].premultiply(to),1-weight).premultiply(now)
+    }
+  }
   m.adobe=mx
   m.weight=weight
   // Both takes contain a one-handed finish. Use the lead hand's knuckle
@@ -89,8 +117,7 @@ export function battingTake(rig,t,s,load,recover){
 export function deliveryTake(rig,clock,field){
   const name=field?'Throw':'Pitch_Windup',mx=mixamo.has(name)
   if(field&&mx){
-    // Adobe Throw. The ball leaves the fingers on source frame 50.
-    // Retain one playback rate across release and ease out at the end.
+    // The trimmed fielding clip reaches the release target at frame 31.
     const frame=clock<1?31*clock:31+Math.min(50,(clock-1)*32)
     const m=rig.sample(['Throw',frame/81])
     m.weight=smooth(clock,0,.29)*(1-smooth(clock,1.83,2.54))
@@ -135,7 +162,11 @@ function elbowAt(a,b,pole,u,l){
   const d=ray.length(),h=(d*d+u*u-l*l)/(2*d)
   ray.normalize()
   const bend=plane(pole.clone(),ray)
-  if(bend.lengthSq()<1e-7)bend.copy(plane(V(0,-1,.12),ray))
+  // When a straightening arm makes its pole ambiguous, blend toward a
+  // stable elbow plane before normalization can amplify capture noise.
+  const fallback=plane(Math.abs(ray.y)<.93?V(0,-1,.12):V(0,0,-1),ray)
+  bend.addScaledVector(fallback,.14*(1-smooth(bend.length(),.01,.16)))
+  if(bend.lengthSq()<1e-7)bend.copy(fallback)
   return a.clone().addScaledVector(ray,h).addScaledVector(bend.normalize(),Math.sqrt(Math.max(0,u*u-h*h)))
 }
 // Swing/twist separation. Never use Euler angles for the wrist, including
@@ -180,14 +211,16 @@ export function freeArm(shoulder,target,pole,upper,lower,palm,ball,release,weigh
 // The CMU skeleton has no finger markers. Solve each elbow on the
 // intersection of the upper-arm and forearm spheres, keeping the knuckle
 // axis parallel to the shaft. The wrist socket stays at the glove cuff.
-export function batArms(sockets,fists,poles,handle,upper,lower,guide,rest){
+export function batArms(sockets,fists,poles,handle,upper,lower,guide,rest,wrap=0){
   return fists.map((position,i)=>{
     const x=handle.clone().multiplyScalar(i?-1:1)
     const shoulder=sockets[i],pole=poles[i]
     const rough=elbowAt(shoulder,position.clone(),pole,upper,lower+.044)
     const bias=plane(guide[i].clone(),x).normalize()
     const projected=plane(position.clone().sub(rough),x)
-    const y=projected.addScaledVector(bias,.061).normalize()
+    // Where the forearm and handle become parallel, a projected
+    // forearm alone has no stable roll. Follow the paired grip instead.
+    const y=projected.addScaledVector(bias,.061+.166*wrap).normalize()
     const q=basis(x,y)
     const wrist=V(0,-.044,-.012).applyQuaternion(q).add(position)
     const span=position.clone().sub(shoulder)
@@ -202,15 +235,16 @@ export function batArms(sockets,fists,poles,handle,upper,lower,guide,rest){
       elbow=elbowAt(shoulder,wrist.clone(),bend,upper,lower)
       const unit=wrist.clone().sub(elbow).normalize()
       const theta=unit.angleTo(y)
-      if(theta<=limit)break
+      const weight=smooth(theta,limit-.14,limit+.21)*(1-.76*wrap)
+      if(weight===0)break
       const axis=wrist.clone().sub(shoulder).normalize()
       const err=unit.clone().sub(y)
       const direction=plane(elbow.clone().sub(shoulder),axis).normalize()
       const delta=plane(plane(err,axis),direction)
-      bend.copy(direction).addScaledVector(delta,.81).normalize()
+      bend.copy(direction).addScaledVector(delta,.61*weight).normalize()
       if(step<7){
         const wanted=plane(unit,x)
-        y.addScaledVector(wanted,.54).normalize()
+        y.addScaledVector(wanted,.38*weight*(1-wrap)).normalize()
         q.copy(basis(x,y))
       }
     }
@@ -226,7 +260,13 @@ export function recordedSwing(take,sockets,fists,poles,upper,lower,release){
     const position=fists[i],shoulder=sockets[i]
     const [,,u,f]=take.limbs[i]
     const q=take.palms[i].clone()
-    const grip=take.palms[1].clone()
+    const along=fists[0].clone().sub(fists[1]).normalize()
+    const grip=q.clone()
+    // Align knuckles to the corrected shaft before solving either wrist.
+    const axis=V(i?-1:1,0,0).applyQuaternion(q)
+    const correction=Q().setFromUnitVectors(axis,along)
+    grip.premultiply(correction)
+    q.slerp(grip,i?1:1-release)
     const anchor=shoulder.clone()
     if(!i){
       const open=shoulder.clone().addScaledVector(u,upper).addScaledVector(f,lower)
@@ -248,6 +288,6 @@ export function recordedSwing(take,sockets,fists,poles,upper,lower,release){
     const palm=wrist.clone().add(V(0,.044,.012).applyQuaternion(q))
     if(i)fists[0].add(palm.clone().sub(position))
     position.copy(palm)
-    return {shoulder,wrist,elbow,position,q,grip:i?grip:null}
+    return {shoulder,wrist,elbow,position,q,grip:i?grip:null,knuckles:q}
   }).reverse()
 }

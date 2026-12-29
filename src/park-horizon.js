@@ -106,7 +106,11 @@ export function horizon(team,{box,beam,cylinder,put,night,sunset,animated=false}
   const [type,x]=feature,z=type==='lift'?-197:-182,s=Math.sign(x)
   const iron='#233044',cream='#faf0d2',brick='#9b493b',gold='#edb74d',mint='#2d7b7b'
   const color=team.primary,glow=night?'#ffe18f':sunset?'#ffd384':'#d3edee'
-  const light=(x,y,z,w,h,d=.28)=>put('lit',glow,x,y,z,w,h,d)
+  const light=(x,y,z,w,h,d=.28)=>{
+    const pane=Math.cos(x*17.79+y*13.7+z*.41)
+    const shade=night&&w<3&&h<4?(pane<-.58?'#526580':pane>.44?'#fff1cd':glow):glow
+    put('lit',shade,x,y,z,w,h,d)
+  }
   const dome=(c,x,y,z,r,h)=>put('globe',c,x,y,z,r*2,h*2,r*2)
   const pole=(x,y,z,w=.38)=>cylinder(iron,x,y/2,z,w,y)
   const torus=(c,x,y,z,r,w,begin=0,end=2*Math.PI)=>{

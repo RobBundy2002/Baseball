@@ -49,7 +49,8 @@ export function playerName(person){
   const recording=pronunciation(person)
   if(recording)return [recording]
   if(local.has(name))return [local.get(name)]
-  const parts=name.split(' ')
+  // Prefer exact recordings before matching a printed name with accents or a suffix.
+  const parts=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ (jr\.?|sr\.?|ii|iii|iv)$/,'').split(' ')
   if(parts.length!==2)return []
   const a=first.indexOf(parts[0]),b=last.indexOf(parts[1])
   const given=a>=0?'given-'+a:last.includes(parts[0])?'family-'+last.indexOf(parts[0]):null

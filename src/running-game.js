@@ -51,7 +51,7 @@ export function dashStep(g,dt){
   }
   if(g.doubleSteal){
     const trail=p.runners.find(r=>r.start===1)
-    trail.pos=Math.min(2,trail.pos+dt*trail.rate);trail.velocity=trail.rate
+    trail.pos=Math.min(2,trail.pos+dt*trail.rate);trail.velocity=trail.pos<2?trail.rate:0
     if(trail.pos>1.85&&!trail.slide)trail.slide={base:2,start:t,duration:.35}
   }
   if(p.throw){
@@ -83,7 +83,8 @@ export function dashStep(g,dt){
   }else g.stat(runner.player).cs++
   if(g.doubleSteal&&g.outs<3){
     const trail=g.on[0]
-    g.on[0]=null;g.on[1]=trail;g.stat(trail).sb++
+    g.on[0]=null;g.on[1]=trail
+    if(!out)g.stat(trail).sb++
   }
   g.stealResult=(out?'Caught stealing at ':g.doubleSteal?'Double steal · ':'Stole ')+labels[to]
   g.result(msg,detail,done)

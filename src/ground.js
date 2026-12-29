@@ -25,12 +25,12 @@ export function canvasTex(w,h,draw) {
   return tex
 }
 export const direction = (a,d)=>[d*Math.sin(a),-d*Math.cos(a)]
-export function field(team){
+export function field(team,pixelsPerMeter=16){
   const backstopRadius=foulTerritory(team)
   // One continuous surface for the turf, base paths, warning track and chalk.
   const rng=random(team.seed)
-  const texture = canvasTex(4096,3072,(ctx,w,h)=>{
-    ctx.scale(16,16)
+  const texture = canvasTex(256*pixelsPerMeter,192*pixelsPerMeter,(ctx,w,h)=>{
+    ctx.scale(pixelsPerMeter,pixelsPerMeter)
     ctx.translate(128,153)
     ctx.fillStyle='#344e40';ctx.fillRect(-128,-153,256,192)
     // Follow both quarter-circle foul corners and the outfield fence so
@@ -137,19 +137,24 @@ export function field(team){
     }
     // Multiscale grass and clay granularity.
     ctx.resetTransform()
-    const im=ctx.getImageData(0,0,w,h)
+    // Do not retain a second copy of the entire field while painting grain.
     let n=341
-    for(let i=0;i<im.data.length;i+=4){
-      n=Math.imul(1664525,n)+1013904223|0
-      const delta=n/160000000
-      im.data[i]+=delta;im.data[i+1]+=delta;im.data[i+2]+=delta
+    for(let row=0;row<h;row+=64){
+      const im=ctx.getImageData(0,row,w,Math.min(h-row,64)),data=im.data
+      for(let i=0;i<data.length;i+=4){
+        n=Math.imul(1664525,n)+1013904223|0
+        const delta=n/160000000
+        data[i]+=delta;data[i+1]+=delta;data[i+2]+=delta
+      }
+      ctx.putImageData(im,0,row)
     }
-    ctx.putImageData(im,0,0)
+    ctx.scale(pixelsPerMeter/16,pixelsPerMeter/16)
     for(let i=0;i<14000;i++){
       const x=2048+(rng()-.5)*340,y=(rng()>.45?2448:2153)+(rng()-.5)*120
       ctx.fillStyle=rng()>.5?'#fff0be24':'#4d1c002c';ctx.fillRect(x,y,rng()*1.7,.9)
     }
   })
+  texture.addEventListener('dispose',()=>{texture.image.width=texture.image.height=1})
   const mat = new T.MeshStandardMaterial({map:texture,roughness:1})
   // A second UV frequency keeps the dirt detailed up close at home plate.
   const noise=canvasTex(512,512,(ctx,w,h)=>{
@@ -197,7 +202,7 @@ export function field(team){
         float breakup=smoothstep(.13,.91,1.-grainValue*.67+wear*.54);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.16,.065),chalk*breakup*min(1.,traffic*wear+.23*moisture));`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.13+.18*grainValue,damp);`)
+        roughnessFactor=mix(roughnessFactor,.17+.22*grainValue,damp);`)
       .replace('#include <opaque_fragment>',`
         vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
         float sheen=pow(1.-abs(ray.y),3.)*(.38+.62*grainValue);
@@ -207,7 +212,7 @@ export function field(team){
         float ring=1.-smoothstep(.0,.045,abs(length(fract(cell)-.5)-pulse*.45));
         float lamp=pow(max(0.,dot(ray,normalize(vec3(.46,.34,-1.)))),64.);
         outgoingLight=mix(outgoingLight,reflection,.36*damp*sheen);
-        outgoingLight+=vec3(.9,.94,1.)*damp*(.23*lamp+.046*ring*(1.-pulse));
+        outgoingLight+=vec3(.9,.94,1.)*damp*(.19*lamp+.057*ring*(1.-pulse));
         #include <opaque_fragment>`)
   }
   const field=new T.Mesh(new T.PlaneGeometry(256,192),mat)

@@ -47,6 +47,10 @@ export function createBooth(mix=1){
     for(const source of playing)source.stop()
     playing.clear()
   }
+  // Keep decoded sounds bounded across rematches. Active sources hold
+  // their own buffers, so eviction never interrupts an in-progress call.
+  const sizes=new Map(),budget=32*1024*1024
+  let used=0
   function fetchClip(key){
     const file=typeof key==='number'?'booth':key
     if(!cache.has(file)){
@@ -57,8 +61,22 @@ export function createBooth(mix=1){
         if(!r.ok)throw Error('Missing booth clip')
         return r.arrayBuffer()
       }
-      cache.set(file,bytes().then(data=>context.decodeAudioData(data))
-        .catch(()=>{cache.delete(file);return null}))
+      cache.set(file,bytes().then(data=>context.decodeAudioData(data)).then(buffer=>{
+        const bytes=buffer.length*buffer.numberOfChannels*4
+        used+=bytes
+        sizes.set(file,bytes)
+        for(const [old,size] of sizes){
+          if(used<=budget)break
+          sizes.delete(old)
+          cache.delete(old)
+          used-=size
+        }
+        return buffer
+      }).catch(()=>{cache.delete(file);return null}))
+    }else if(sizes.has(file)){
+      const size=sizes.get(file)
+      sizes.delete(file)
+      sizes.set(file,size)
     }
     return cache.get(file)
   }
@@ -173,6 +191,7 @@ export function homerCall(g){
   if(margin===0)return live(5)
   if(margin>0&&margin<count)return live(6)
   if(p.rangeFeet>=450)return live(7)
+  if(p.air>4.85&&p.rangeFeet>407&&(g.inning+g.hitter.number)%3===0)return 'color-7'
   // Rotate the directional and scoring calls without changing a walk-off or grand slam.
   const choice=(g.score[1-g.half].pitches+g.inning+g.hitter.number+g.offense.index)%4
   return choice===0&&p.air>4.6?'color-7':live(choice===1||choice===2?direction:7+count)

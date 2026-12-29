@@ -145,7 +145,7 @@ export function interview(g,take=0){
   const side=Number(g.runs[1]>g.runs[0]),close=Math.abs(g.runs[1]-g.runs[0])===1
   const choices=[s.hr&&0,s.pitches&&1,s.rbi&&2,(s.h||s.bb)&&3,close&&4,5]
     .filter((v,i)=>i===0?!!s.hr:v>0)
-  const i=choices[Math.floor(take/2)%choices.length]
+  const i=g.walkoff&&s.rbi?(s.hr?0:2):s.hr>1?0:s.pitches&&s.so>=9?1:choices[Math.floor(take/2)%choices.length]
   const alt=take%2===1,guestOpen=Boolean((take+Math.floor(take/4))%2),guestClose=Boolean((take+Math.floor(take/3))%2),q=i===5?8:i
   const [question,answer]=exchanges[i]
   const woman=player.model==='woman'

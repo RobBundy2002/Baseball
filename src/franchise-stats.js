@@ -1,5 +1,5 @@
 // The first five keys preserve the legacy batting log. Compact arrays keep three saves manageable.
-export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g','hbp','hb','homeAB','homeHits','roadAB','roadHits']
+export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g','hbp','hb','homeAB','homeHits','roadAB','roadHits','sh']
 const empty=Object.fromEntries(statKeys.map(key=>[key,0]))
 export const newStatLine=()=>({...empty})
 const add=(line,key,n=1)=>{line[key]=(line[key]||0)+n}
@@ -38,8 +38,8 @@ export function recordResult(game,msg,done){
     return
   }
   const runs=play?.homer?play.runners.length:play?.runs||0
-  const sac=play?.caught&&runs
-  add(hitter,sac?'sf':'ab')
+  const sac=play?.caught&&runs&&play.outs===1
+  add(hitter,play?.sacBunt?'sh':sac?'sf':'ab')
   if(play?.dropped){add(hitter,'k');add(pitcher,'so')}
   if(msg==='Strikeout'){
     add(hitter,'k');add(pitcher,'so');out([catcher])
@@ -76,13 +76,14 @@ export function accumulate(s,id,line){
     const totals=log[id]??=statKeys.map(()=>0)
     statKeys.forEach((k,i)=>totals[i]=(totals[i]||0)+(line[k]||0))
   }
-  if(line.ab||line.bb||line.sf||line.hbp)s.batting[id]=s.box[id].slice(0,5)
+  if(line.ab||line.bb||line.sf||line.sh||line.hbp)s.batting[id]=s.box[id].slice(0,5)
 }
 export const innings=outs=>Math.floor(outs/3)+'.'+outs%3
 export function rates(st){
-  const pa=st.ab+st.bb+st.sf+(st.hbp||0)
+  const obpChances=st.ab+st.bb+st.sf+(st.hbp||0)
+  const pa=obpChances+(st.sh||0)
   const avg=st.ab?st.h/st.ab:null
-  const obp=pa?(st.h+st.bb+(st.hbp||0))/pa:null
+  const obp=obpChances?(st.h+st.bb+(st.hbp||0))/obpChances:null
   const slg=st.ab?(st.h+st.doubles+2*st.triples+3*st.hr)/st.ab:null
   const chances=st.po+st.assists+st.errors
   return {...st,avg,obp,slg,ops:slg===null?null:slg+obp,pa,chances,
@@ -109,10 +110,12 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
       const role=lead>=1&&lead<=3&&inning>=innings?'Closer':
         lead>=0&&lead<=3&&inning===innings-1?'Setup':'Long relief'
       const pool=mound.reserves?.filter(p=>p.relief&&!stats.has(p.id))||[]
-      const specialist=pool.find(p=>p.penRole===role)
+      const available=pool.filter(p=>(p.load||0)<35)
+      const rested=available.length?available:pool
+      const specialist=rested.find(p=>p.penRole===role)
       const tired=stat(pitchers[1-side]).pitches>90
       if((inning>6&&tired)||(specialist&&(role!=='Long relief'||tired||inning>=5&&lead<=-5))){
-        const arm=specialist??pool.find(p=>!p.penRole||p.penRole==='Middle')??pool[0]
+        const arm=specialist??rested.find(p=>!p.penRole||p.penRole==='Middle')??rested[0]
         if(arm)pitchers[1-side]=arm
       }
       const pitcher=pitchers[1-side],p=stat(pitcher)

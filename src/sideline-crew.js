@@ -253,11 +253,13 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
             const n=j*5+k,person=roster[n]
             if(!person)continue
             const lean=(k+panel)%3===0||person.staff
-            const f=Math.sin(t*1.45+n)
-            const reaction=n%5*.092
+            const f=Math.sin(t*(1.19+.075*(n%6))+n*2.39)
+            const reaction=.07+(n*7+side*3+panel)%11*.036
             const age=g?.active?g.age:(g?.play?.elapsed||0)+(g?.age||0)
             const attention=tracking?ease((age-reaction)*3):0
-            const rise=attention*(cheering||rounding?ease((age-.35-reaction)*1.63):0)
+            const tight=tracking&&g.inning>=g.opts.innings-1&&Math.abs(g.runs[0]-g.runs[1])<2
+            const rise=attention*(cheering||rounding?ease((age-.35-reaction)*1.63):
+              tight&&n%3!==0?.63*ease((age-.46-reaction)*1.8):0)
             const weight=cheering?(.67+.23*f)*ease(g.age*2.6-reaction)*Number(n%3!==1):0
             const spot=benchSpot(section,k,lean)
             if(lean)spot[2]=.535
@@ -277,7 +279,9 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
       for(const [i,person] of seated.entries()){
         const s=i<2?-1:1
         const x=s*(len*1.5+10.42)/2+(i%2?.72:-.72)
-        lineup(club,side,person,P(x,.05,(s<0?pen.layout?.left:pen.layout?.right)?.depth??3.24),rot-s*.21,{crouch:1,rest:.86})
+        const watchPlay=g?.active&&g.ball&&g.age>.25+i*.09
+        const track=watchPlay?Math.sin(Math.atan2(g.ball[0]-P(x,0,3)[0],g.ball[2]-P(x,0,3)[2])-rot):0
+        lineup(club,side,person,P(x,.05,(s<0?pen.layout?.left:pen.layout?.right)?.depth??3.24),rot-s*.21+.058*Math.sin(time*.78+i*2),{crouch:1,rest:.86,attention:watchPlay?.82:ready?.48:.12,watch:watchPlay?track:ready?s*.53:.08*Math.sin(time+i)})
       }
       if(ready)warmLane(place,club,pen,ready,time,ball)
     }
