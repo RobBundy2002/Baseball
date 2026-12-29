@@ -236,8 +236,13 @@ export async function universe(ui,{exit,tour,play}){
     const score=id=>metric==='streak'?s.streak[id]||0:stats(s,id,period)[metric]
     const direction=['era','whip'].includes(metric)?1:-1
     const ids=Object.keys(s[period]).map(Number).filter(id=>{
-      const row=s[period][id],p=person(id),min=period==='lines'?s.day:1
-      return (pitching?row.outs:row.ab)&&(!['avg','ops','era','whip'].includes(metric)||(pitching?row.outs:row.ab)>=min*1.5)&&
+      const row=s[period][id],p=person(id),games=period==='lines'?Math.max(0,s.day):1
+      // Full-season rate boards use 3.1 PA and one inning per team game.
+      // Career and playoff boards use a shorter sample.
+      const qualified=pitching?row.outs>=games*3:
+        (row.ab||0)+(row.bb||0)+(row.hbp||0)+(row.sf||0)>=(period==='lines'?games*3.1:25)
+      return (pitching?row.outs:(row.ab||0))&&
+        (!['avg','ops','era','whip'].includes(metric)||qualified)&&
         (!filter||p.name.toLowerCase().includes(filter.toLowerCase()))
     }).sort((a,b)=>(score(a)-score(b))*direction).slice(0,60)
     return panel('League leaders',`<div class="u-tools">${select('Type',posOptions,focus)}${select('Period',years,period)}
