@@ -147,3 +147,10 @@ html[data-quiet] .universe *{transition:none!important;animation:none!important}
 .universe .u-standings{min-width:0;max-width:100%}
 .universe .u-standings .u-scroll :is(td,th):first-child{padding-inline-start:clamp(12px,1.15vw,18px)}
 .universe .u-standings .u-link svg{flex-shrink:0;margin-inline-end:5px}
+
+.universe .u-years{display:flex;max-width:100%;gap:4px}
+.universe .u-years button{font-size:14px;padding:7px 10px;background:#0e2437;color:var(--gold);border-color:#695b40}
+.universe .u-years button:hover{background:var(--gold);color:#081627}
+.universe .u-report progress{flex:1 1 140px;max-width:320px;accent-color:var(--gold)}
+.universe .u-report button:disabled{opacity:.72;cursor:wait}
+@media(max-width:540px){.universe .u-years{width:100%}.universe .u-years button{flex:1;padding-inline:3px}}

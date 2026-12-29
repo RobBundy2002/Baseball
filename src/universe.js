@@ -9,6 +9,7 @@ import {affiliate,levels,locations,stages,groups,division,divisions,conferences,
 import {civicData} from './universe-city.js'
 import {checkpoint,loadSlot,saveSlot,deleteSlot,usedSlots} from './universe-save.js'
 
+const yearSteps=[10,20,30]
 const leagueSlots=range(10).map(i=>i+1)
 const modes=['Today','My players','Standings','Schedule','Leaders','Cities','Farm system','Postseason','All-Stars','Front office','History']
 const escape=v=>String(v).replace(/[&<>"']/g,k=>'&#'+k.charCodeAt(0)+';')
@@ -493,13 +494,14 @@ export async function universe(ui,{exit,tour,play}){
     const simulation=s?.winner!=null?button('roll','Advance to '+(s.year+1),'u-primary'):
       button('sim 1','Sim day','u-primary')+button('sim 7','Week')+button('sim 30','Month')+
       (s?.day<100?button('sim '+(100-s.day),'To playoffs'):'')+button('sim 130','To champion')
+    const longSim=`<div class="u-years" role="group" aria-label="Simulate multiple years">${yearSteps.map(n=>button('years '+n,'Sim '+n+' years')).join('')}</div>`
     root.innerHTML=`<div class="u-shell"><div class="u-mast">${button('exit',icon('prev')+' Menu')}
       <h1>League <i>Universe</i></h1><span class="u-save">${busy?'Saving…':error?'Unsaved':'Local save'}</span>
       ${select('Save slot',leagueSlots.map(n=>[n,'League '+n]),slot)}${button('newLeague','New league')}${s?button('backup','Backup')+button('deleteLeague','Delete league','u-danger'):''}</div>
       ${error?'<p class="u-error" role="alert">'+escape(error)+'</p>':''}
       ${!s?`<article class="u-welcome">${notice?'<p role="status">'+notice+'</p>':''}<small>Commissioner mode · Local league ${slot}</small><h2>All 50 states.<br>Your season.</h2><p>Start with the current rosters. Custom players stay on their teams and appear under My players. Pick a club to follow or oversee everyone.</p><div class="u-tools">${teamPick()}${button('create','Create league','u-primary')}</div></article>`:
       `<nav>${modes.map((m,i)=>button('tab '+i,m,m===tab?'active':'')).join('')}</nav>
-      <div class="u-desk"><div><small>${stamp(s)}</small><strong>${dateLabel(s.year,Math.min(s.day,s.winner!=null?s.day-1:s.day))}, ${s.year}</strong></div><div class="u-tools">${select('Game difficulty',[[0,'Rookie'],[1,'Pro'],[2,'All-Star']],s.difficulty??1)}${simulation}</div></div>
+      <div class="u-desk"><div><small>${stamp(s)}</small><strong>${dateLabel(s.year,Math.min(s.day,s.winner!=null?s.day-1:s.day))}, ${s.year}</strong></div><div class="u-tools">${select('Game difficulty',[[0,'Rookie'],[1,'Pro'],[2,'All-Star']],s.difficulty??1)}${simulation}${longSim}</div></div>
       <div class="u-report" aria-live="polite">${notice}</div>
       <div class="u-page">${screen(s)}</div>`}</div>`
     let moving=null
@@ -578,6 +580,54 @@ export async function universe(ui,{exit,tour,play}){
   async function commit(scroll=false){
     busy=true
     try{await persist()}finally{busy=false;render(scroll)}
+  }
+  async function simulateYears(count){
+    const s=current,start=s.year,target=start+count
+    const prompt=root.querySelector('.u-report')
+    const status=root.querySelector('.u-save')
+    clearOffer();busy=true;stopped=false
+    root.querySelectorAll('.u-mast,nav,.u-desk,.u-page').forEach(el=>{el.inert=true})
+    prompt.innerHTML=`<strong role="status"></strong><progress aria-label="Years simulated" max="${count}" value="0"></progress>`+
+      button('stop','Stop after season')+'<span></span>'
+    const bar=prompt.querySelector('progress'),label=prompt.querySelector('strong')
+    const stop=prompt.querySelector('button')
+    stop.focus({preventScroll:true})
+    stop.onclick=()=>{stopped=true;stop.disabled=true;stop.textContent='Stopping after this season…'}
+    status.textContent='Simulating…'
+    notice=''
+    try{
+      await saving
+      if(error)throw Error(error)
+      while(!stopped&&s.year<target){
+        const done=s.year-start
+        label.textContent=`Season ${s.year} · Year ${done+1} of ${count}`
+        let last=performance.now()
+        // Use the same schedules and offseason decisions as a single season.
+        while(advanceDay(s)){
+          if(performance.now()-last<45)continue
+          bar.value=done+Math.min(.97,s.day/116)
+          await delay()
+          last=performance.now()
+        }
+        if(!nextYear(s))throw Error('Could not archive the season.')
+        const recap=s.history.at(-1)
+        prompt.lastElementChild.textContent=recap.year+' champions · '+teams[recap.winner].state
+        status.textContent='Saving…'
+        await persist()
+        if(error)throw Error(error)
+        bar.value=s.year-start
+        status.textContent='Simulating…'
+        await delay()
+      }
+      const n=s.year-start
+      notice=`${n} ${n===1?'season':'seasons'} archived · Opening Day ${s.year}. `+button('tab '+modes.indexOf('History'),'View history')
+    }catch(e){
+      error=e.message
+      notice='Simulation stopped. '+escape(error)
+    }finally{
+      gameday=null;gameId=0;period='lines';yearIndex=-1;tab='Today'
+      busy=false;render(true)
+    }
   }
   async function simulate(days,open){
     const s=current,first=s.day
@@ -760,6 +810,14 @@ export async function universe(ui,{exit,tour,play}){
     if(cmd==='city'||cmd==='parade'){clearOffer();cityLevel=0;clubId=cmd==='parade'?s.winner:a;tab='Cities'}
     if(cmd==='weekly')tab='Week in review'
     if(cmd==='tour'||cmd==='parade')return tour(affiliate(clubId,cityLevel),cmd==='parade'?13:a,i=>civicData(s,i,cityLevel))
+    if(cmd==='years'&&yearSteps.includes(a)){
+      const prompt=root.querySelector('.u-report')
+      prompt.innerHTML=`<strong>Sim to Opening Day ${s.year+a}?</strong> Each year saves automatically. Drafts, free agency and Hall of Fame voting run automatically. Individual game logs reset. `+
+        button('runYears '+a,'Start simulation','u-primary')+button('cancel','Cancel')
+      prompt.querySelector('button').focus()
+      return
+    }
+    if(cmd==='runYears'&&yearSteps.includes(a))return simulateYears(a)
     if(cmd==='sim'||cmd==='single')return simulate(cmd==='single'?1:a,cmd==='single'?a:null)
     if(cmd==='now'){gameday=null;gameId=0}
     if(cmd==='clubGames'){gameday=null;dayRange='one';tab='Schedule'}
