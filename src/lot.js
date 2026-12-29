@@ -4,9 +4,9 @@ import {canvasTex,random} from './ground.js'
 const ivory='#fff1d4',steel='#162530',metal='#bdc4bd',black='#10161b'
 const red='#bc3426',gold='#ffb944'
 
-// Each lane has a truck, loaded cooler, folding table and a pair of
+// Each lane has a car, loaded cooler, folding table and a pair of
 // throwing partners. Keep tent poles out of the grill and the throwing lane.
-export function parkingLot(team,{root,put,box,beam,cylinder,sign,fan,motion}){
+export function parkingLot(team,{root,put,box,beam,cylinder,sign,fan,motion,parked}){
   const {primary:hue,secondary:trim}=team,r=random(team.seed)
   const asphalt=canvasTex(1536,640,c=>{
     c.fillStyle='#535967';c.fillRect(0,0,1536,640)
@@ -38,30 +38,11 @@ export function parkingLot(team,{root,put,box,beam,cylinder,sign,fan,motion}){
   })
   const ball=(c,x,y,z,w,h=w,d=w)=>put('globe',c,x,y,z,w,h,d)
   for(let i=0;i<5;i++){
-    const x=24+9*i,z=85,paint=[hue,'#c4c7cd','#315063',red,'#566455'][i]
+    const x=24+9*i,z=85
     const b=(c,u,y,v,w,h,d,...rot)=>box(c,x+u,y,z+v,w,h,d,...rot)
-    b(black,0,.47,-5,2.42,.3,5.1)
-    b(paint,0,.88,-5,2.56,.84,5.6)
-    b(steel,0,1.65,-5.72,2.43,.78,2.63)
-    b(paint,0,2.07,-5.72,2.54,.15,2.74)
-    b('#4b677a',0,1.65,-4.39,2.12,.59,.04)
-    b(black,0,1.32,-3.32,2.34,.04,1.99)
-    b(metal,0,.54,-2.13,2.62,.19,.28)
-    b(black,0,1.18,-2.18,.43,.09,.09)
-    b(steel,0,.64,-1.96,.56,.22,.02)
-    b(ivory,0,.64,-1.94,.44,.16,.03)
-    b('#cf4144',0,1.97,-4.31,.4,.08,.04)
+    parked.put([1,4,0,1,5][i],x,.024,z-5.12,Math.PI,0,i%3===2?1.04:1.15)
     for(const s of [-1,1]){
-      b(paint,s*1.22,1.29,-3.34,.13,.31,2.28)
-      b(paint,s*1.2,1.63,-4.45,.14,.76,.19)
-      b(black,s*1.38,1.61,-6.74,.27,.16,.22)
-      b('#b51a26',s*1.14,.98,-2.17,.23,.51,.11)
-      b(ivory,s*1.14,1.07,-2.1,.21,.073,.035)
       for(const q of [-1,1]){
-        const axle=z-5+q*1.82
-        for(const [c,dx,size,w] of [[black,1.21,.99,.31],[metal,1.38,.6,.04],[steel,1.41,.41,.04],[metal,1.44,.18,.04]]){
-          put('round',c,x+s*dx,.514,axle,size,w,size,0,0,Math.PI/2)
-        }
         cylinder(metal,x+s*2.23,1.41,z+q*2.23,.055,2.8)
         cylinder(steel,x+s*2.23,.11,z+q*2.23,.14,.2)
       }

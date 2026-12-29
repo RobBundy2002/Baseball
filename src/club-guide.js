@@ -74,7 +74,7 @@ function posterControls(team,season){
     <p>Choose the starters and uniform to include in your PNG.</p></div>
     <div class="cg-options">
     <label>Lineup<select data-roster><option value="fictional">Fictional players only</option>
-      <option value="personal">My local roster</option>${season?'<option value="season">Franchise lineup</option>':''}</select></label>
+      <option value="personal">My local roster</option>${season?'<option value="season">Legacy lineup</option>':''}</select></label>
     <label>Uniform<select data-jersey>${Object.entries(kitLabels).map(([id,label])=>`<option value="${id}" ${id===defaults.homeKit?'selected':''}>${label}</option>`).join('')}</select></label>
     <button data-export>Save PNG</button></div>
     <div class="cg-print"><canvas width="1200" height="1500" aria-label="Club poster preview"></canvas>
@@ -194,9 +194,9 @@ function guide(t,s){
       ${[[crest,'Shield'],[capMark,'Cap'],[stateMark,'State'],[flagPatch,'Sleeve']].map(([draw,label])=>`<div>${draw(t)}<small>${label}</small></div>`).join('')}</div>
       <div class="cg-swatch">${[t.primary,t.secondary,'#071524','#fff8e9'].map(c=>`<i style="background:${c}" title="${c}"></i>`).join('')}</div></article>
     <article><small>Retired numbers</small><h3>#${h.number} · ${h.legend}</h3>
-      <p>Founding captain${retired.length?' · Franchise numbers '+retired.map(n=>'#'+n).join(', '):''}</p></article>
+      <p>Founding captain${retired.length?' · Retired numbers '+retired.map(n=>'#'+n).join(', '):''}</p></article>
     ${series(t.id)}
-    <article><small>Championship banners</small>${banners(s?.history.filter(([,c])=>c===t.index),'No titles in this franchise yet.')}</article></div>`
+    <article><small>Championship banners</small>${banners(s?.history.filter(([,c])=>c===t.index),'No archived titles yet.')}</article></div>`
 }
 function banners(history,empty){
   if(!history?.length)return '<p>'+empty+'</p>'
@@ -211,7 +211,7 @@ function records(t,s,table){
     <article><small>Current roster · Season leaders</small>${leaders.length?Object.entries(stats).map(([k,name])=>{
       const [id,line]=leaders.reduce((best,p)=>p[1][k]>best[1][k]?p:best)
       return fact(name,line[k]?escape(playerName(id))+' · '+line[k]:'—')
-    }).join(''):'<p>Play a franchise game to see player totals.</p>'}</article>
+    }).join(''):'<p>Open League Universe to see current player totals.</p>'}</article>
     <article><small>League season records</small>${s?.history.length?Object.entries(stats).map(([k,name])=>{
       const r=s.records[k]
       return fact(name,r?escape(playerName(r[0]))+' · '+r[2]+' (S'+r[1]+')':'—')
@@ -220,7 +220,7 @@ function records(t,s,table){
 function museum(s){
   return `<div class="cg-hero" style="--team:#d38629">${trophy}<div><small>League museum · Championship gallery</small>
     <h1>States Cup</h1><p>Eight clubs. Three rounds. One champion.</p></div></div>
-    <article><h3>Roll of champions</h3>${banners(s?.history,'Finish a franchise season to hang the first banner.')}</article>
+    <article><h3>Roll of champions</h3>${banners(s?.history,'No championship banners in the archive.')}</article>
     <div class="cg-grid">${['Most valuable player','Pitcher of the year','Top defender'].map((title,j)=>`<article><small>${title}</small>
     ${s?.awards.length?s.awards.map((ids,i)=>fact('Season '+s.history[s.history.length-s.awards.length+i]?.[0],escape(playerName(ids[j])))).reverse().join(''):'<p>Awarded after the championship.</p>'}</article>`).join('')}</div>
     <h2>Founders’ gallery</h2><p>Explore the original captains and their retired numbers.</p>
@@ -241,7 +241,7 @@ export function openClubGuide(ui,team,onExit,tab='club'){
       <button data-exit>${icon('prev')} Back</button></div>
       <div class="cg-nav">${Object.entries(tabs).map(([key,title])=>`<button data-tab="${key}" aria-pressed="${tab===key}">${title}</button>`).join('')}
       <select aria-label="Browse club">${teams.map(c=>`<option value="${c.id}" ${c.id===t.id?'selected':''}>${c.state}</option>`).join('')}</select></div>
-      <small>${s?'Franchise '+(currentSlot()+1)+' · '+teams[s.club].state+' · Season '+s.year:'League archive · No active franchise'}</small>
+      <small>${s?'Legacy save '+(currentSlot()+1)+' · '+teams[s.club].state+' · Season '+s.year:'League archive'}</small>
       ${tab==='club'?guide(t,s):tab==='gallery'?ticketBook(t,s)+posterControls(t,s):tab==='league'?league(table):tab==='records'?records(t,s,table):museum(s)}</div>`
     if(tab==='gallery')drawPoster(root,t,s)
     root.scrollTop=0

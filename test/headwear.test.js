@@ -37,3 +37,15 @@ test('park roads span the downtown junction and stadium street without buildings
     }
   }
 })
+
+import {fitScanCrown} from '../src/local-uniform.js'
+test('scan visor and temple edges tuck inside the cap without moving the eyes',()=>{
+  const eye={x:.034,y:.661,z:.107}
+  fitScanCrown(eye)
+  assert.deepEqual(eye,{x:.034,y:.661,z:.107})
+  for(const sign of [-1,1])for(const [x,y,z] of [[.085,.698,.031],[.044,.712,.164],[.081,.717,-.082],[.072,.774,.053]]){
+    const p={x:x*sign,y,z}
+    fitScanCrown(p)
+    assert.ok(Math.hypot(p.x/.079,(p.z+.0062)/.09,Math.max(0,p.y-.723)/.077)<1.001)
+  }
+})

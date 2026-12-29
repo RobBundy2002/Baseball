@@ -9,9 +9,11 @@
     "build": "vite build",
     "test": "node --test",
     "test:games": "node scripts/full-games.mjs",
+    "test:seasons": "node scripts/league-soak.mjs",
     "test:parks": "node scripts/browser-check.mjs parks",
     "test:visual": "node scripts/browser-check.mjs visual",
     "benchmark": "node scripts/browser-check.mjs benchmark",
+    "test:memory": "node scripts/browser-check.mjs memory",
     "preview": "vite preview --host 127.0.0.1",
     "dev:multiplayer": "npm run build && node server.js",
     "start": "node server.js"

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {runThroughFirst} from '../src/finish.js'
+import {firstBaseArc,runThroughFirst} from '../src/finish.js'
 import {bases} from '../src/ground.js'
 test('force at first preserves stride through the base without changing scoring',()=>{
   const run=Object.freeze({start:0,throughFirst:true,out:true,outAt:3,pos:.92,meters:25,velocity:.3})
@@ -43,4 +43,22 @@ test('pitcher tracks home without an extreme head turn and neck pivot stays atta
       assert.ok(Math.abs(anchor.x)<1e-6&&Math.abs(anchor.z+.014)<1e-6)
     }
   }
+})
+
+test('a safe single carries momentum into a turn and returns to first without taking second',()=>{
+  const run={start:0,pos:1,velocity:0,meters:27.432,firstStride:{at:3,speed:8,meters:27.432}}
+  const a=runThroughFirst(run,3),b=runThroughFirst(run,3.25),c=runThroughFirst(run,3.68)
+  assert.ok(a.pace>b.pace&&b.pace>c.pace&&c.pace===0)
+  assert.ok(b.position[0]>bases[1][0]&&c.position[1]<bases[1][1]-2)
+  assert.equal(run.pos,1)
+  assert.deepEqual(runThroughFirst(run,5.45).position,bases[1])
+  assert.equal(runThroughFirst({...run,pos:1.2},3.7),null)
+})
+
+test('a runner going for two touches first with a continuous path',()=>{
+  const x=p=>bases[1][0]*(1-Math.abs(p-1))+firstBaseArc(p)
+  assert.equal(x(1),bases[1][0])
+  assert.ok(Math.abs(x(.9999)-x(1))<.00001)
+  assert.ok(Math.abs(x(1.0001)-x(1))<.00001)
+  assert.equal(firstBaseArc(1.2),0)
 })

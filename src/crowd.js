@@ -32,6 +32,25 @@ const easeFoul=t=>Math.max(0,Math.sin(Math.min(1,t/1.45)*Math.PI))
 
 // The lower terrace behind home gets seated figures with jointed arms.
 // Grouping the rest by section keeps the cost to nine instanced draws.
+export function playReaction(g){
+  const p=g?.play
+  if(g?.walkoff||p?.homer||p?.insideHomer)return 1
+  if(g?.cage||g?.warming)return 0
+  const defense=g?.half===0
+  if(p?.robbed||p?.outs>1)return defense?.96:.61
+  if(p?.runs)return defense?.57:.88
+  if(p?.caught&&(p.dive||p.jump))return defense?.81:.48
+  if(p?.hit)return defense?.31:.56
+  if(g?.phase==='result'&&g.msg==='Strikeout')return defense?(g.outs===3?.86:.54):.19
+  if(!g?.active||!p||p.dash)return 0
+  if(p.tag||p.throw?.base===4)return .68
+  if(p.throw)return p.throw.relay?.28:.22
+  if(p.ground)return .13
+  if(p.foul)return .17
+  // Build anticipation on a deep drive before the umpire makes a call.
+  return .14+.5*T.MathUtils.smoothstep(p.rangeFeet||0,266,405)*T.MathUtils.smoothstep(g.age,.25,1.49)
+}
+
 export function standFor(g){
   if(!g||g.cage)return false
   if(g.pregame?.part==='anthem')return true
@@ -207,6 +226,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
         if(color.r>.92&&part.y<.5){
           float fabricTint=fract(dot(instanceMatrix[3].xz,vec2(.787,.533)));
           vColor.rgb*=.83+.26*fabricTint;
+          vec3 trim=visitor>.5?visitors:homeColor;
+          if(style>.22&&style<.44&&position.y>.705)
+            vColor.rgb=mix(vColor.rgb,trim,.7*smoothstep(.05,.18,abs(position.x)));
+          if(style>.55&&style<.75&&part.x!=0.&&abs(position.y-.62)<.035)
+            vColor.rgb=mix(vColor.rgb,vec3(.94,.89,.8),.78);
           if(style<.19&&part.x!=0.)vColor.rgb=mix(vColor.rgb,vec3(.94),.51);
           if(style>.7&&part.x!=0.)vColor.rgb=mix(vColor.rgb,headwear.rgb,.75);
           if(style>.36&&style<.6&&abs(position.x)<.004)vColor.rgb*=.83;
@@ -236,7 +260,9 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float enthusiasm=fract(phase*3.718);
         float impulse=max(0.,sin(phase+stadiumTime*(4.9+enthusiasm*2.6)));
         vec3 toward=hitPoint-instanceMatrix[3].xyz;
-        float reach=contactStrength*(1.-smoothstep(2.,15.,length(toward)));
+        float reach=contactStrength*(1.-smoothstep(2.,11.+7.*enthusiasm,length(toward)));
+        reach*=mix(.55,1.,smoothstep(.05,.56,enthusiasm))+.12*impulse;
+        reach=min(reach,1.);
         float flinch=reach*(1.-smoothstep(.9,3.5,length(toward)))*step(enthusiasm,.43);
         reach*=1.-.86*flinch;
         float surge=0.,lookAcross=0.;

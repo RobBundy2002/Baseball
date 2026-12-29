@@ -86,14 +86,21 @@ export function headshot(team,person,home){
   if(typeof window==='undefined'||!window.WebGL2RenderingContext)return
   const kit=kitStyle(team.kit,home)
   const key=JSON.stringify([team.id,team.primary,team.secondary,team.uniforms,kit,person.name,appearanceKey(person)])
-  if(photos.has(key))return photos.get(key)
+  if(photos.has(key)){
+    const image=photos.get(key)
+    photos.delete(key)
+    photos.set(key,image)
+    return image
+  }
   studio??=createPortrait()
   stage??=document.createElement('div')
   studio.draw(stage,{...team,kit},person,false,'Headshot')
   const image=document.createElement('canvas')
   image.width=image.height=400
   image.getContext('2d').drawImage(stage.firstChild,0,0)
-  if(photos.size>=48)photos.delete(photos.keys().next().value)
+  // One active roster plus the opposing lineup. Drop older canvases on
+  // eviction without resizing an image that a scoreboard may still use.
+  if(photos.size>=26)photos.delete(photos.keys().next().value)
   photos.set(key,image)
   return image
 }

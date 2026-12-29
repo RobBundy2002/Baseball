@@ -21,6 +21,59 @@ const limbs=[-1,1].map(s=>type?[
 ])
 return [origin,origin,origin,origin,headBase,...limbs.flat(),limbs[0][4],limbs[1][4]]
 }
+// Work in head bind space, including the rear dip of the sweatband.
+export function fitScanCrown(p){
+  if(p.y<.667)return
+  const z=p.z+.0062, edge=.70174+.053*z-.008*smooth(-z,0,.095)
+  const bill=smooth(p.y,.689,.696)*smooth(z,.014,.043)
+  const blend=Math.max(bill,smooth(p.y-edge,-.019,-.007))
+  const rise=Math.max(0,p.y-.723)
+  const radius=Math.max(1,Math.hypot(p.x/.079,z/.09,rise/.077))
+  const k=1+blend*(1/radius-1)
+  p.x*=k
+  p.z=z*k-.0062
+  p.y+=rise*(k-1)+bill*Math.max(0,.717-p.y)
+}
+
+// Cover the scan's baked decals in bind space before skinning. Keep the
+// scanned face, collar, button placket, piping and undershirt unchanged.
+function scanKit(source,kit){
+  if(!kit.shirt)return source
+  const mat=source.clone()
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.clubMarks={value:kit.shirt}
+    shader.vertexShader='varying vec3 kitPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nkitPoint=position;')
+    shader.fragmentShader='varying vec3 kitPoint; uniform sampler2D clubMarks;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float lateral=abs(kitPoint.x), level=kitPoint.y, depth=kitPoint.z;
+      float along=(lateral-.17)*.52+(.396-level)*.854;
+      float outerSide=(lateral-.17)*.854-(.396-level)*.52;
+      float sleeve=smoothstep(.002,.017,outerSide)*smoothstep(-.031,-.014,along)
+        *(1.-smoothstep(.073,.083,along))*(1.-smoothstep(.045,.056,abs(depth)));
+      float front=smoothstep(.068,.091,depth)*(1.-smoothstep(.139,.152,lateral))
+        *smoothstep(.303,.322,level)*(1.-smoothstep(.422,.446,level));
+      vec2 crest=vec2(.5-sign(kitPoint.x)*depth/.084,.5-(along-.022)/.081);
+      vec2 chest=vec2(.5+kitPoint.x/.265,.5+(level-.372)/.086);
+      vec4 art=texture2D(clubMarks,clamp(chest,.002,.998)*vec2(1.,.5)+vec2(0.,.5));
+      vec4 badge=texture2D(clubMarks,clamp(crest,.002,.998)*vec2(.25,.5));
+      vec4 embroidery=mix(art,badge,step(front,sleeve));
+      float printed=max(front,sleeve);
+      vec3 clothBase=vec3(.755,.714,.675)*(.992+.008*cos(level*3600.));
+      // Fade into the original weave toward the edges of the print.
+      clothBase=mix(clothBase,diffuseColor.rgb,.42*(1.-smoothstep(.5,1.,printed))*smoothstep(.45,.73,diffuseColor.g));
+      diffuseColor.rgb=mix(diffuseColor.rgb,mix(clothBase,embroidery.rgb,embroidery.a),printed);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor,.83,printed);
+    `).replace('#include <normal_fragment_maps>',`
+      vec3 clothNormal=normal;
+      #include <normal_fragment_maps>
+      normal=normalize(mix(normal,clothNormal,printed));
+    `)
+  }
+  return mat
+}
 function skin(source,type){
   const woman=type==='woman'
   const geo=source.clone()
@@ -72,34 +125,17 @@ function skin(source,type){
       put(j,rest*(1-t+j));put(j+1,rest*(t-j))
     }
     const p=at(raw,y,z)
-    // Project only the generated visor onto a rounded scalp. The eyes
-    // and brow below the visor must remain in the original bind pose.
-    // The private scan includes a rigid visor. Tuck its vertices inside
-    // the new fitted crown at load time, leaving the source file intact.
-    if(!type&&p.y>.688&&(p.y>.706||p.z>.048)){
-      const front=p.z>.048&&p.y>.693
-      const k=front?1:smooth(p.y,.706,.73)
-      const r=Math.max(1,Math.hypot(p.x/.081,(p.z+.009)/.094,(Math.max(p.y-.729,0))/.081))
-      const fit=1+k*(1/r-1)
-      p.x*=fit;p.z=(p.z+.009)*fit-.009
-      if(front)p.y=Math.max(p.y,.718)
-      if(p.y>.729)p.y=.729+(p.y-.729)*fit
-    }
-    if(type&&p.y>.718){
-      const t=p.z>.112?1:smooth(p.y,.718,.735)
-      const width=woman?.087:.082
-      const length=woman?.098:.095
-      p.y-=.006*smooth(p.y,.75,.82)
-      const h=Math.max(0,(p.y-.738)/.091)
+    if(!type)fitScanCrown(p)
+    else if(p.y>.697){
+      const t=p.z>.112?1:smooth(p.y,.697,.723)
+      const width=woman?.08:.076,length=woman?.092:.089
+      p.y-=.011*smooth(p.y,.75,.82)
+      const h=Math.max(0,(p.y-.736)/.085)
       const radius=Math.sqrt(Math.max(.001,1-h*h))
       const r=Math.max(.001,Math.hypot(p.x/width,(p.z-.006)/length))
-      const k=1+t*(radius/r-1)
+      const k=1+t*(Math.min(1,radius/r)-1)
       p.x*=k
       p.z=.006+(p.z-.006)*k
-      if(p.z>.064){
-        const front=.006+length*Math.sqrt(Math.max(.01,radius*radius-(p.x/width)**2))
-        p.z=Math.min(p.z,front)
-      }
       const normal=v(p.x/width,h,(p.z-.006)/length).normalize()
       const smoothNormal=v().fromBufferAttribute(geo.attributes.normal,i).lerp(normal,t).normalize()
       geo.attributes.normal.setXYZ(i,smoothNormal.x,smoothNormal.y,smoothNormal.z)
@@ -166,7 +202,7 @@ export async function loadUniform(buffer,type){
   function bindMesh(geometry,material,kit){
     const player=new T.SkinnedMesh(geometry,material)
     player.userData.sharedAthlete=true
-    if(type)player.userData.kitMap=kit.shirt
+    if(kit.shirt)player.userData.kitMap=kit.shirt
     player.name=type?'League performance mesh':'Private performance mesh'
     // A conservative bound avoids CPU skinning for culling and includes dives.
     player.boundingSphere=new T.Sphere(v(0,.92,0),2.24)
@@ -189,7 +225,7 @@ export async function loadUniform(buffer,type){
       if(child===glove||child===bat||articulated&&palms.includes(child)||keep.has(child))continue
       child.visible=false
     }
-    const player=bindMesh(articulated?gloves:geo,type?dress(mat,kit):mat,kit)
+    const player=bindMesh(articulated?gloves:geo,type?dress(mat,kit):scanKit(mat,kit),kit)
     const bones=player.skeleton.bones
     body.add(player)
     const q=new T.Quaternion(),axis=v(),dir=v(),tmp=v()
@@ -215,7 +251,8 @@ export async function loadUniform(buffer,type){
       bone.matrix.multiply(align.makeRotationFromQuaternion(q.invert()))
       bone.matrixWorldNeedsUpdate=true
     }
-    return (bindPose,blink,smile,focus,delivery=0,trackX=0,trackY=0,flutter=0)=>{
+    return (bindPose,blink,smile,focus,delivery=0,trackX=0,trackY=0,flutter=0,sweat=0,speech=0,breath=0)=>{
+      if(type)player.material.userData.effort?.set(sweat,speech,breath)
       if(type)player.material.userData.eyeAim?.set(trackX,trackY,flutter)
       if(type)player.material.userData.expression.set(blink,smile,focus)
       if(type)bindPose=0

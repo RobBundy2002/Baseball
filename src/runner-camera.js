@@ -1,4 +1,5 @@
 import {Vector3} from 'three'
+import {runThroughFirst} from './finish.js'
 import {runnerPosition,clamp} from './game.js'
 import {smooth} from './fielding.js'
 
@@ -14,7 +15,9 @@ export function runnerToWatch(g){
 const shortest=a=>Math.atan2(Math.sin(a),Math.cos(a))
 
 export function runnerShot(g,r,previous,dt,aspect){
-  const [x,z]=runnerPosition(r.pos)
+  const clock=g.phase==='result'?g.play.elapsed+g.age:g.age
+  const through=runThroughFirst(r,clock)
+  const [x,z]=through?.position??runnerPosition(r.pos)
   const [bx,by,bz]=g.ball
   const distance=Math.hypot(bx-x,bz-z)
   const ballYaw=Math.atan2(bx-x,z-bz)
@@ -25,7 +28,7 @@ export function runnerShot(g,r,previous,dt,aspect){
   // heading rather than orbiting when the ball passes close to the runner.
   const weight=.27*clamp(Math.abs(r.velocity||0)*4)
   const desired=ballYaw+clamp(shortest(course-ballYaw),-1.55,1.55)*weight
-  const turn=smooth((distance-3)/9)*(1-Math.exp(-dt*6))
+  const turn=through?0:smooth((distance-3)/9)*(1-Math.exp(-dt*6))
   const yaw=fresh?desired:previous.yaw+shortest(desired-previous.yaw)*turn
   const elevation=Math.atan2(by-1.4,distance+5)
   const climb=clamp(elevation/.58)

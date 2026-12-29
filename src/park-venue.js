@@ -65,9 +65,16 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     uniforms.lo.value.copy(firstHorizon).lerp(amber,Math.min(1,dusk*2.4)).lerp(afterglow,after)
     if(time!==2){
       uniforms.sun.value.set(time===0?-.32+clock*.42:.5-.58*clock,time===0?.115-clock*.221:.65-clock*.31,-1).normalize()
-      key.position.set(-34+clock*58,time===0?35-clock*21:74-clock*30,25-clock*17)
+      // Match the field shadows to the sky disc. At twilight the
+      // floodlight bank becomes the key instead of a below-ground sun.
+      const sun=uniforms.sun.value
+      const blend=after*after*(3-2*after)
+      key.position.set(sun.x*76,Math.max(24,sun.y*96),sun.z*54)
+      key.position.x+=(28-key.position.x)*blend
+      key.position.z+=(33-key.position.z)*blend
+      key.shadow.radius=(time===0?2.24:1.58)+cloud*1.18+blend*.55
       key.color.copy(startKey).lerp(warm,dusk).lerp(moon,after)
-      key.position.y+=after*46
+      key.position.y+=blend*33
     }
     const stadiumFill=time===0?after*after*(3-2*after):0
     key.intensity=time===2?1.31:1.82*(1-cloud*.48-dusk*.22)+.16*stadiumFill

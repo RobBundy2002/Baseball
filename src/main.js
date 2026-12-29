@@ -195,7 +195,7 @@ function setting(label,field,values){
   return '<label class="setting"><span>'+label+'</span><select id="'+field+'">'+values.map(([key,value])=>'<option value="'+key+'" '+(opts[field]===key?'selected':'')+'>'+value+'</option>').join('')+'</select>'+icon('down')+'</label>'
 }
 let parkTimer
-let eventTitle='',reelLength=0
+let eventTitle='',reelLength=0,reelClips=[]
 const isRivalry=o=>rival(o.away.id)===o.home.id
 function series(o,winner){
   if(!isRivalry(o)||o.practice||o.franchise)return ''
@@ -248,6 +248,11 @@ function resetMenu(){
   scene=null
   booth.stop();fieldMic.stop();saves=availableGames(canResumeFranchise,sound);tutorialPause=false
   music.stop();music.muted=muted
+  if(game||view?.models?.size){
+    view?.releaseGame()
+    lastReplay=lastAtBat=deliveryCalled=null
+    reel=[];reelClips=[];replay=new Replay()
+  }
   game=null;keys.clear();overlay='';loading=0;dirty=-1
   clips.crowd.pause()
 }
@@ -567,7 +572,7 @@ function chooseSave(){
   saves=availableGames(canResumeFranchise,sound)
   showOverlay('resume-list',`<div class="sheethead"><h2>Resume game</h2>${closeButton()}</div>
     ${saves.map((g,i)=>`<button class="resume-slot" data-action="load-${i}">
-      <span>${g.opts.franchise?'Franchise · Slot '+(g.opts.franchiseSlot+1):'Exhibition'} · ${g.opts.home.stadium} ${icon('next')}</span>
+      <span>${g.opts.franchise?'Legacy season · Slot '+(g.opts.franchiseSlot+1):'Exhibition'} · ${g.opts.home.stadium} ${icon('next')}</span>
       ${scoreRibbon(g)}</button>`).join('')||'<p>No pending games</p>'}`)
 }
 function boxScore(){
@@ -603,6 +608,12 @@ function handleFeature(a){
   }
   else if(a==='go-drill'){hide();last=performance.now();dirty=-1;refresh()}
   else if(a==='box')boxScore()
+  else if(a==='player-reel'){
+    const ids=[...new Set(replay.highlights.flatMap(c=>(c.participants||[]).map(o=>o.id)))]
+    const id=ids[Number($('#reel-player')?.value)]
+    const picks=replay.highlights.filter(c=>c.participants?.some(o=>o.id===id))
+    if(picks.length)startReplay(true,picks)
+  }
   else if(a==='reel')startReplay(true)
   else if(a==='toggle-replay'){
     if(replay.reviewSide){reviewAction(replay,'tag',ui);return true}
@@ -739,6 +750,7 @@ function pause(){
       </section>
       <nav class="break-controls" aria-label="Game controls">
         ${btn('close','Resume game',icon('play')+'Resume','primary')}
+        ${opts.watching?'':'<label class="pause-level">Difficulty<select id="live-difficulty">'+levels.map((name,i)=>'<option value="'+i+'" '+(i===Number(game.opts.level)?'selected':'')+'>'+name+'</option>').join('')+'</select></label>'}
         ${game.canSub?btn('dugout','Substitutions',icon('swap')+'Substitutions'):''}${replayButton()}
         ${btn('box','View box score',icon('ball')+'Box score')}
         ${btn('options','Gameplay options',icon('settings')+'Game settings')}
@@ -897,8 +909,8 @@ function finish(){
     <span>${opts.multiplayer&&net.spectating?'Spectator · ':''}Final / ${game.inning}</span><h1>${team.nickname} win!</h1>
     <div class="star"><small>★ Player of the game</small><strong>${star.player.name}</strong><span>${star.summary}</span></div>
     ${lineScore()}${seasonResult?'<strong>'+seasonResult+'</strong>':''}
-    <div class="actions">${opts.universe?btn('universe','Return to league','League Universe','primary'):opts.multiplayer?gameOver(game,'primary'):opts.franchise?btn('season','Return to franchise','Return to franchise','primary'):btn('start','Rematch','Rematch','primary')}<button popovertarget="final-tools">More</button>${btn('menu','Main menu','Main menu')}</div>
-    <div id="final-tools" popover aria-label="More postgame options">${gameOver(game,'more')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${btn('box','Box score','Box score')}${btn('interview','Postgame interview','Interview')}${btn('final-card','Download score card','Save score card')}${!opts.multiplayer&&!opts.practice&&game.runs[0]!==game.runs[1]?btn('victory-photo','View winning lineup photo','Team photo'):''}${!opts.universe&&!opts.franchise&&!opts.multiplayer&&!opts.practice?btn('final-swap','Swap host and visitor, keep your club','Swap sides')+btn('final-park','Pick a host club and stadium','Change park'):''}</div></div>`
+    <div class="actions">${opts.universe?btn('universe','Return to league','League Universe','primary'):opts.multiplayer?gameOver(game,'primary'):opts.franchise?btn('legacy-season','Return to legacy save','Return to save','primary'):btn('start','Rematch','Rematch','primary')}<button popovertarget="final-tools">More</button>${btn('menu','Main menu','Main menu')}</div>
+    <div id="final-tools" popover aria-label="More postgame options">${gameOver(game,'more')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${playerReels()}${btn('box','Box score','Box score')}${btn('interview','Postgame interview','Interview')}${btn('final-card','Download score card','Save score card')}${!opts.multiplayer&&!opts.practice&&game.runs[0]!==game.runs[1]?btn('victory-photo','View winning lineup photo','Team photo'):''}${!opts.universe&&!opts.franchise&&!opts.multiplayer&&!opts.practice?btn('final-swap','Swap host and visitor, keep your club','Swap sides')+btn('final-park','Pick a host club and stadium','Change park'):''}</div></div>`
 }
 
 function dugout(){
@@ -954,11 +966,23 @@ function studioAction(action){
     status.textContent=recording?'Recording… Keep this tab visible.':'Playing selection…'
   }catch{status.textContent='Video recording failed. Try another browser.'}
 }
-function startReplay(highlights=false){
+function playerReels(){
+  const players=new Map()
+  for(const clip of replay.highlights)for(const p of clip.participants||[])players.set(p.id,p.name)
+  if(!players.size)return ''
+  const labels=[...players].map(([id,name],i)=>{
+    const count=replay.highlights.filter(c=>c.participants?.some(o=>o.id===id)).length
+    const text=String(name).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+    return '<option value="'+i+'">'+text+' · '+count+(count===1?' play':' plays')+'</option>'
+  })
+  return '<label class="slb-reel-picker">Player highlights<select id="reel-player">'+labels.join('')+'</select></label>'+btn('player-reel','Watch the selected player','Watch player')
+}
+function startReplay(highlights=false,picks=replay.highlights){
   if(!canReplay()||loading||replay.playing)return
   music.stop();booth.stop();fieldMic.stop()
   lastReplay=replay.saved
-  reel=highlights?[...replay.highlights]:[]
+  reelClips=highlights?[...picks]:[]
+  reel=reelClips.slice()
   reelLength=reel.length
   hide();keys.clear();playClip(reel.shift()||lastReplay)
 }
@@ -992,7 +1016,7 @@ function playClip(clip){
     ${replayHeader(clip,reelLength-reel.length,reelLength,network)}
     ${replayTools(clip)}
     ${studioControls(clip)}
-    ${reelLength>1?`<nav class="reel-nav" aria-label="Game highlights">${replay.highlights.map((h,i)=>
+    ${reelLength>1?`<nav class="reel-nav" aria-label="Game highlights">${reelClips.map((h,i)=>
       `<button data-action="highlight-${i}" aria-current="${h===clip}" aria-label="Highlight ${i+1}, ${h.label}">${h.deciding?'Final':(h.half?'▼':'▲')+h.inning}</button>`).join('')}</nav>`:''}
     <div class="replay-strip"><strong>${clip.verdict}${reelLength?' · '+clip.scoreline:''}</strong>
       <span>${pitch.name}${pitch.mph?' · '+pitch.mph+' MPH':''}${clip.stats?' · '+clip.stats:''}</span>
@@ -1035,7 +1059,7 @@ function endReplay(){
     called='';lastSave=''
   }
   stopCut(true);autoCut=false
-  replay.saved=lastReplay||replay.saved;reel=[];reelLength=0
+  replay.saved=lastReplay||replay.saved;reel=[];reelClips=[];reelLength=0
   replay.playing=false;dirty=-1;keys.clear();last=performance.now()
   if(game.phase==='ready'&&game.hitting)game.age=0
   refresh()
@@ -1089,7 +1113,7 @@ function walkup(g){
   const last=(g.atBats||[]).filter(a=>a.half===g.half&&a.id===h.id).slice(0,3).reverse()
   return `<aside class="now-batting" style="${teamStyle(g.offense)}">
     ${logo(g.offense)}
-    <div><small>Now batting · #${h.number}</small><strong>${h.name}</strong>
+    <div><small>${g.opts.championship?'States Cup':g.opts.postseason?'Postseason':'Now batting'} · #${h.number}</small><strong>${h.name}</strong>
     <span>${h.hometown}${story(g)&&!story(g).includes(h.hometown)?' · '+story(g):''}</span>
     ${careerLine(g)?'<small class="career-line">Career · '+careerLine(g)+'</small>':''}
     ${last.length?'<small class="at-bat-strip">Today · '+last.map(a=>a.what).join(' / ')+'</small>':history?'<small class="at-bat-strip">'+history+'</small>':''}
@@ -1144,9 +1168,10 @@ function hud(){
       if(g.phase!=='change'&&(urgent||space&&!booth.active)){
         const lead=situation(g)??cue(g)
         const fresh=(id)=>!replay.recentCalls?.includes(id)
-        const useColor=color&&fresh(color)&&(p||color.startsWith('spots-')||g.score[1-g.half].pitches%2===1)
-        const primary=analyst&&fresh(analyst)?analyst:lead
-        const call=g.reviewResult?color:useColor?[lead,color].flat().filter(c=>c!=null):primary
+        const useColor=color&&fresh(color)&&color!==lead&&(p||color.startsWith('spots-')||g.score[1-g.half].pitches%2===1)
+        const backup=lead!=null&&!fresh(lead)&&!urgent?cue(g):null
+        const primary=analyst&&fresh(analyst)?analyst:backup!=null&&fresh(backup)?backup:lead
+        const call=g.reviewResult?color:useColor?[...new Set([lead,color].flat().filter(c=>c!=null&&(urgent||fresh(c))))]:primary
         if(call!=null&&(urgent||[call].flat().every(fresh))){
           rememberCall(g,call)
           announce(call,!!g.reviewResult||g.walkoff||g.play?.homer||g.msg==='Hit by pitch')
@@ -1327,7 +1352,7 @@ function refresh(){
       const keyPlay=closeThrow(p)||!p.throw&&(p.dropped||p.broken||p.homer||p.rangeFeet>360)
       const space=roomForComment(game,config.pureBroadcast)
       const call=liveCall(game)
-      if(call!=null&&(keyPlay||space&&!booth.active&&!p.throw&&!replay.recentCalls?.includes(call))){
+      if(call!=null&&!replay.recentCalls?.includes(call)&&(keyPlay||space&&!booth.active&&!p.throw)){
         rememberCall(game,call)
         announce(call)
       }
@@ -1336,8 +1361,11 @@ function refresh(){
         if(call!=null)fieldMic.call('diamondMic-'+call,true)
       }
     }
-    if(!booth.active&&!p.throw&&p.holder<0&&p.air>3&&game.age>2.2&&game.age<p.air&&p.rangeFeet>365&&lastAtBat!==p){
-      lastAtBat=p;announce(game.station==='Coastline'?'host-24':p.rangeFeet>425?'host-23':'calls-13')
+    if(!booth.active&&!p.throw&&!p.foul&&!p.ground&&!p.wallHit&&p.holder<0&&p.air>3&&game.age>2.2&&game.age<p.air&&p.rangeFeet>365&&lastAtBat!==p){
+      lastAtBat=p
+      const deep=game.station==='Coastline'?'host-24':p.rangeFeet>425?'host-23':'calls-13'
+      const call=[deep,'calls-13'].find(id=>!replay.recentCalls?.includes(id))
+      if(call){rememberCall(game,call);announce(call)}
     }
   }
   if(game.active&&game.age>=hs){
@@ -1506,7 +1534,8 @@ document.addEventListener('click',e=>{
   if(a==='play-now')return setup()
   if(handleFeature(a))return
   if(a==='universe')return openWorld()
-  if(a==='season')return clubhouse()
+  if(a==='season')return openWorld()
+  if(a==='legacy-season')return clubhouse()
   if(a==='kits'){
     clearTimeout(parkTimer);overlay='kits'
     return openKits(ui,opts,setup)
@@ -1541,10 +1570,10 @@ document.addEventListener('click',e=>{
   if(a==='replay')return startReplay()
   if(a.startsWith('highlight-')&&reelLength&&replay.playing){
     const index=Number(a.slice(10))
-    if(!replay.highlights[index])return
+    if(!reelClips[index])return
     booth.stop();fieldMic.stop()
-    reel=replay.highlights.slice(index+1)
-    return playClip(replay.highlights[index])
+    reel=reelClips.slice(index+1)
+    return playClip(reelClips[index])
   }
   if(a==='skip-replay')return endReplay()
   if(a==='big-board'&&game?.opts.multiplayer)return roomPause()
@@ -1668,6 +1697,14 @@ document.addEventListener('input',e=>{
   }
 })
 document.addEventListener('change',e=>{
+  if(e.target.id==='live-difficulty'&&game&&!game.opts.multiplayer&&overlay==='paused'){
+    const level=Number(e.target.value)
+    if(![0,1,2].includes(level))return
+    opts.level=game.opts.level=level
+    dirty=-1
+    if(!game.play&&view.screen)view.strikeZone(game)
+    return
+  }
   if(e.target.id==='restore-profile')return restoreAccount(e.target.files[0])
   if(e.target.id==='net-team')return sendRoom({type:'club',id:e.target.value})
   const {setting}=e.target.dataset

@@ -74,8 +74,8 @@ export function checkedPhase(swing,time){
 }
 
 export function pitchArc(pitch,t){
-  const late=({Slider:.23,Cutter:.17,Changeup:.14,Splitter:.32,Sinker:.21,Sweeper:.26,Curveball:.09}[pitch.name??pitch.type]??0)
-  return 4*t*(1-t)*(1-late*(1-t))*(1-.09*(pitch.fatigue||0))
+  const late=({Slider:.23,Cutter:.17,Changeup:.14,Splitter:.32,Sinker:.21,Sweeper:.26,Curveball:.09,Slurve:.19,'Circle change':.18}[pitch.name??pitch.type]??0)
+  return 4*t*(1-t)*(1-(late+(pitch.lateBreak||0))*(1-t))*(1-.09*(pitch.fatigue||0))
 }
 
 // Project the lateral miss onto the bat. Positive offsets are toward the
@@ -91,4 +91,33 @@ export function barrelContact(hitter,x,aimX,timing){
   const loft=(style.loft-.43)*24
   const spray=pull*(depth*5.15+inside*(inside<0?.40:.30)+(style.coil-.096)*.64)
   return {miss,loss,loft,spray}
+}
+
+// Estimate the shortest approach of the ball center to the moving barrel.
+// Work in metres in the hitter's frame. The two moving axes span the
+// barrel and the relative path of the ball through the contact window.
+export function barrelStrike(hitter,pitch,aim,timing,power=false){
+  const side=hitter.bats==='L'?1:-1
+  const hit=barrelContact(hitter,pitch.x,aim[0],timing)
+  const grip=contactGrip(-aim[0]*side,aim[1])
+  const yaw=clamp(timing*4.1,-.61,.61),c=Math.cos(grip.angle)
+  const axis=[-Math.sin(yaw)*c,Math.sin(grip.angle),Math.cos(yaw)*c]
+  const length=.657
+  // Contact hitters can adjust the plane late, within a limited range.
+  const control=clamp(((hitter.contact??70)-50)/50)
+  const lift=(pitch.y-aim[1])*.432
+  const residual=lift*(power?.149:.123)*(1-.20*control)+Math.sign(lift)*Math.max(0,Math.abs(lift)-.35)*.27
+  const ball=[0,length*axis[1]+residual,length*axis[2]+hit.miss]
+  const speed=(pitch.mph||90)*.44704+(power?34:30)
+  const velocity=[speed,4.5+(pitch.dy||0)*6,Math.sin(yaw)*15]
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+  const along=dot(velocity,axis),proj=dot(ball,axis)
+  const moment=clamp((dot(ball,velocity)-proj*along)/(dot(velocity,velocity)-along**2),-.007,.007)
+  const u=clamp(proj-along*moment,.103,.858)
+  const gap=ball.map((d,i)=>d-moment*velocity[i]-u*axis[i])
+  const radius=.037+.014+.019*clamp((u-.27)/.31)
+  const distance=Math.hypot(...gap)
+  const edge=clamp(distance/radius)
+  return {...hit,barrel:u,distance,radius,contact:distance<=radius,
+    loss:clamp(hit.loss+.105*edge**3,0,.35),loft:hit.loft+Math.sign(gap[1])*edge**2*4}
 }

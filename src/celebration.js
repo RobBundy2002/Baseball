@@ -173,8 +173,11 @@ export function finishScene(view,g,t,dt){
     const pos=roundBases(f),ahead=roundBases(f+.007).sub(pos)
     const salute=(person.number+g.offense.index)%3
     const beat=Math.sin(Math.PI*sat((f-(salute===0?1.02:salute===1?1.84:2.73))/.46))
-    const fist=Math.max(beat*.8,smooth((f-2.99)/.52))
-    pose(person,pos,angle(ahead),ahead.length()/(.007*4.5),fist*.91,({'Point skyward':1,'Fist pump':4,'Salute':5,'Bat toss':3})[person.celebration]||1)
+    const wave=smooth((f-3.25)/.23)*(1-smooth((f-3.65)/.31))
+    const fist=Math.max(beat*.84,wave)
+    const gesture=wave>0?7:({'Point skyward':1,'Fist pump':7,'Salute':5,'Bat toss':3})[person.celebration]||1
+    const turn=angle(ahead)+.17*sign*wave
+    pose(person,pos,turn,ahead.length()/(.007*4.5),fist*.9,gesture)
     return pos
   }
   const follow=homer&&arrival<0
@@ -278,7 +281,7 @@ export function finishScene(view,g,t,dt){
     const crowdIn=gather*((closeMate?.34:.25)+.075*Math.sin(phase*.75)-recoil*.39)
     spot.addScaledVector(forward(facing),crowdIn)
     const shout=smooth((f-.72)/.28)*(.89+.11*Math.sin(phase))
-    const reaction=[7,1,2,4,5,7,2][(i+style)%7]
+    const reaction=[7,1,2,10,5,8,2][(i+style+person.number)%7]
     const burst={age:since-wait*.74,power:.6+.4*rng(),side,hero:false}
     let yaw=facing+.12*settle*Math.sin(phase),speed=pace,cheer=shout,landing=null
     if(g.walkoff){
@@ -306,7 +309,10 @@ export function finishScene(view,g,t,dt){
       spot.addScaledVector(lane,depart*(3.8+i*.28))
       yaw=heading(yaw,angle(lane),smooth(awayTime*2.75))
       speed+=6*awayTime*(1-awayTime)*(3.8+i*.28)/1.94
-      cheer*=1-smooth(awayTime*3)
+      const welcome=smooth((arrival+.54-wait*.4)/.44)*(1-smooth((arrival-.45-wait*.48)/.58))
+      spot.addScaledVector(forward(facing),.27*welcome)
+      yaw+=side*.16*welcome
+      cheer*= (.68+.32*welcome)*(1-smooth(awayTime*3))
     }
     pose(person,spot,yaw,speed,cheer,reaction,0,recoil*(closeMate?.37:.11),burst,landing)
   }
@@ -315,16 +321,18 @@ export function finishScene(view,g,t,dt){
     const next=roundBases(progress+.095)
     const inside=vec(0,0,-19.4).sub(subject).setY(0).normalize()
     const sight=next.clone().sub(subject).normalize()
-    const camera=subject.clone().addScaledVector(inside,7.6).addScaledVector(sight,4.3)
+    const sweep=Math.sin(Math.PI*Math.min(1,progress/4))
+    const camera=subject.clone().addScaledVector(inside,7.6+1.65*sweep).addScaledVector(sight,4.3-.97*sweep)
     camera.y=2.05+3.65*smooth((progress-1.04)/.62)*(1-smooth((progress-2.21)/.65))
     view.shot(camera,subject.clone().lerp(next,.38).setY(.95),Math.max(31,44/aspect))
   }else{
     const close=smooth((arrival+1.48)/2.74)
     const focus=subject.clone().lerp(center,follow?.1:.24*(1-cameraTrack))
-    const angle=sign*(-.5+.66*close+.075*Math.sin(age*1.8)-.37*cameraTrack)
+    const angle=sign*(-.5+.66*close+.075*Math.sin(age*1.8)-.37*cameraTrack+.18*Math.sin(seed)*close)
     const camera=focus.clone().addScaledVector(forward(angle),11.3-5.94*close+.61*smooth((arrival-1.1)/1.42))
     if(p?.caught)camera.x-=3.15*(1-cameraTrack)
-    camera.y=3.06-1.59*close+.056*Math.sin(age*4.4)+1.39*cameraTrack
+    camera.y=3.06-1.59*close+.056*Math.sin(age*4.4)+1.39*cameraTrack+
+      (g.opts?.championship?1.85*smooth((arrival-2.4)/2.7):0)
     view.shot(camera,focus.setY(1.12-.45*tumble),Math.max(36,55/aspect))
   }
 }

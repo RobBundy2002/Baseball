@@ -81,7 +81,8 @@ export function createMitt({glove,mesh,detail=true,leather,seam,kind='infield'})
   // From dished center via the raised heel to a convex back. The finger
   // stalls overlap the upper rim while the heel stays clear of the wrist.
   const palm=(a,r,z)=>[W*r*cos(a)*(1+.086*sin(a)),Y*r*sin(a)-.005,z]
-  const rings=[[.001,.038,.56],[.31,.04,.66],[.62,.052,.86],[.83,.072,.94],
+  const inset=catcher?.016:deep?.012:.006
+  const rings=[[.001,.038-inset,.47],[.31,.04-inset*.79,.61],[.62,.052-inset*.32,.85],[.83,.072,.94],
     [.946,.082,1],[1,.063,.9],[1,.015,.79],[.91,-.014,.66],[.66,-.043,.85],[.001,-.061,1]]
   base.surface(rings.length,detail?32:14,hide,(j,a)=>{
     const [r,z,shade]=rings[j]
@@ -90,6 +91,12 @@ export function createMitt({glove,mesh,detail=true,leather,seam,kind='infield'})
   const arc=(n,a,b,point)=>Array.from({length:n+1},(_,j)=>point(mix(a,b,j/n)))
   base.strip(edge,arc(detail?24:11,PI*.96,PI*2.04,a=>palm(a,.938,.081)),.0058)
   if(detail){
+    // Parallel running stitches and a darker break-in crease.
+    for(let j=0;j<26;j++){
+      const a=3.23+j*.111
+      base.strip(stitching,[palm(a,.89,.079),palm(a+.067,.89,.079)],.00085)
+    }
+    base.strip(dark,arc(17,2.49,5.05,a=>palm(a,.56,.051-inset*.38)),.0013)
     for(let i=0;i<15;i++){
       const a=PI+.204*i
       base.strip(laces,[palm(a,.826,.073),palm(a+.032,.95,.089),palm(a+.075,1.025,.052),

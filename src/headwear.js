@@ -26,7 +26,7 @@ function crown(a,t,helmet){
 export function billPoint(u,v,helmet=false){
   const span=helmet?.083:.081
   const x=span*u*(1-.145*v**4)
-  const inner=(helmet?.113:.107)*sqrt(1-(x/(helmet?.102:.095))**2)
+  const inner=(helmet?.110:.104)*sqrt(1-(x/(helmet?.102:.095))**2)
   const outer=(helmet?.171:.178)-.033*u*u-.029*u**8
   return [x,.009-.004*u*u-(.007+.013*u*u)*v,inner+(outer-inner)*v]
 }
@@ -88,6 +88,17 @@ export function headwear({cap,trim=cap,helmet=false,catcher=false,detail=true}){
     }
   }else for(const s of [-1,1]){
     // Integrated ear guard with a recessed port and moulded channels.
+    // Cushion follows the curved ear flap instead of extending below it.
+    if(detail){
+      add(grid(12,6,(u,v)=>{
+        const [x,y,z]=crown(s*(Math.PI*.5+(u-.5)*.89),v*.285,true)
+        return [x*.932,y+.002,z*.955]
+      },s>0),tint(dark,1.55))
+      cord(tint(dark,1.43),.0029,...Array.from({length:17},(_,i)=>{
+        const [x,y,z]=crown(s*(1.08+.058*i),.005,true)
+        return [x*.955,y,z*.96]
+      }))
+    }
     const port=[s*.106,-.044,.003]
     add(new T.CylinderGeometry(.014,.014,.003,18).rotateZ(PI/2).translate(...port),dark)
     if(detail){

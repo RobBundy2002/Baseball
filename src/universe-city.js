@@ -43,6 +43,15 @@ export function dressCity(team,{scene,avenue,box,panel}){
   box(ink,0,y,z,w,1.86,.23)
   panel(0,y+.28,z+.13,w-.34,1.16,c.title,ink,c.parade?gold:ivory)
   panel(0,y-.64,z+.15,w-.34,.66,c.feature,team.primary,ivory)
+  // A permanent walk of champions beside the avenue survives the parade.
+  for(const [k,year] of c.champs.slice(-8).reverse().entries()){
+    const side=k%2?1:-1,x=(avenue-1.6)*side,d=11+Math.floor(k/2)*7
+    box(ink,x,2.4,d,.12,4.8,.12)
+    box(gold,x,4.86,d,.24,.17,.24)
+    box(team.primary,x,3.48,d,.15,2.36,1.52)
+    panel(x-side*.09,3.9,d,1.43,.72,'CUP',ink,gold,-side*Math.PI/2)
+    panel(x-side*.09,3.12,d,1.43,.72,String(year),team.primary,ivory,-side*Math.PI/2)
+  }
   if(!c.parade)return
   const float=new T.Group()
   float.name='States Cup victory parade'

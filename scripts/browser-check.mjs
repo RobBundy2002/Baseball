@@ -10,7 +10,7 @@ const mode=process.argv[2],update=process.argv.includes('--update')
 const baseline='test/visual',output='node_modules/.cache/baseball-checks'
 const samples=Number(process.env.FRAMES||24)
 const threshold=Number(process.env.VISUAL_THRESHOLD||.003)
-assert.ok(['visual','benchmark','parks'].includes(mode),'Choose visual, parks or benchmark')
+assert.ok(['visual','benchmark','parks','memory'].includes(mode),'Choose visual, parks, memory or benchmark')
 assert.ok(Number.isInteger(samples)&&samples>=6&&samples<=500,'FRAMES must be 6–500')
 assert.ok(threshold>=0&&threshold<=1,'VISUAL_THRESHOLD must be a fraction between 0 and 1')
 
@@ -109,6 +109,32 @@ async function visuals(page){
   await snapshot(page,'editor')
 }
 
+async function memoryCheck(page){
+  await page.setViewportSize({width:768,height:432})
+  const client=await page.context().newCDPSession(page)
+  const samples=[]
+  // Identical matchups, uniforms and time of day for each lap. Ignore
+  // the warm-up lap while the shared textures and shader programs load.
+  for(let lap=0;lap<4;lap++){
+    for(const club of [1,32,46]){
+      const assets=await page.evaluate(i=>window.fixture.gameMemory(i),club)
+      await client.send('HeapProfiler.collectGarbage')
+      const {usedSize}=await client.send('Runtime.getHeapUsage')
+      const row={lap,...assets,heapMiB:+(usedSize/1048576).toFixed(2)}
+      samples.push(row)
+      console.log(JSON.stringify(row))
+    }
+  }
+  await writeFile(join(output,'memory.json'),JSON.stringify(samples,null,2))
+  for(const end of samples.slice(-3)){
+    const base=samples.find(r=>r.club===end.club&&r.lap===1)
+    for(const key of ['geometries','textures','programs']){
+      assert.ok(end[key]<=base[key]+2,end.club+' retained '+(end[key]-base[key])+' more '+key)
+    }
+    assert.ok(end.heapMiB<=base.heapMiB+8,end.club+' JS heap increased by over 8 MiB')
+  }
+}
+
 async function performanceCheck(page){
   const results=[]
   for(const [width,height] of [[768,432],[1280,720]]){
@@ -159,7 +185,8 @@ try{
     await window.fixture.setup()
   })
   console.log('Chromium '+browser.version()+' · '+mode)
-  if(mode==='benchmark')await performanceCheck(page)
+  if(mode==='memory')await memoryCheck(page)
+  else if(mode==='benchmark')await performanceCheck(page)
   else if(mode==='parks')await parkChecks(page)
   else await visuals(page)
   assert.deepEqual(errors,[],'Unexpected browser errors: '+errors.join(' | '))

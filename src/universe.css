@@ -143,3 +143,7 @@ html[data-quiet] .universe *{transition:none!important;animation:none!important}
  .universe .u-scroll th:first-child{z-index:3}
  .universe .u-scroll td:first-child button{white-space:normal;max-width:34vw}
 }
+
+.universe .u-standings{min-width:0;max-width:100%}
+.universe .u-standings .u-scroll :is(td,th):first-child{padding-inline-start:clamp(12px,1.15vw,18px)}
+.universe .u-standings .u-link svg{flex-shrink:0;margin-inline-end:5px}

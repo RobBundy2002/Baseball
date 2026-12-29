@@ -126,7 +126,9 @@ export function scoreboard(team,scale=2) {
       if(next>0&&next<=3)rect(x,y,5,41,gold)
       const [first,...rest]=person.name.split(' ')
       const last=person.lastName||rest.join(' ')
-      const tint=active?'#091629':deck?gold:'#a5bccf'
+      const tint=active?'#091629':deck?gold:'#d6e7f3'
+      const hits=state.stats?.get(person.id)?.h||0
+      if(!active&&hits>=2)rect(x+272,y+4,6,33,gold)
       text(i+1,x+13,y+22,25,22,tint)
       text((last?first[0]+'. '+last:first).toUpperCase(),x+43,y+22,30,176,active?'#091629':white)
       text(positionAt(club,i),x+228,y+22,25,46,tint)
@@ -188,8 +190,8 @@ export function scoreboard(team,scale=2) {
       text(first,700,235,56,431)
       text(surname.join(' '),695,315,101,438,white,true)
       rect(700,374,428,3,'#6988a3')
-      text(line.h+' FOR '+line.ab,700,413,51,210,gold)
-      text(line.hr+' HR   '+line.bb+' BB',949,414,34,177)
+      text((line.h??0)+' FOR '+(line.ab??0),700,413,51,210,gold)
+      text((line.hr??0)+' HR   '+(line.bb??0)+' BB',949,414,34,177)
       const season=hitter.season
       const rate=n=>n==null?'—':n.toFixed(3).replace(/^0/,'')
       let detail=season?.pa?
@@ -333,7 +335,7 @@ export function scoreboard(team,scale=2) {
         game.walkoff?homeRun?'WALK-OFF HR':'WALK-OFF':'HOME RUN']:null
     state=game&&{festival,cage:game.cage,drill:game.drill,challenge:game.challenge,teams:game.teams,runs:game.runs,inning:game.inning,half:game.half,
       town,start:3*Math.floor(((game.score?.[0]?.pitches||0)+(game.score?.[1]?.pitches||0))/2),
-      hitter,line:game.stats?.get(hitter?.id)??{ab:0,h:0,hr:0,bb:0},
+      hitter,stats:game.stats,line:game.stats?.get(hitter?.id)??{ab:0,h:0,hr:0,bb:0},
       pitcher:game.pitcher,on:game.on,score:game.score,
       last:game.heat?.at(-1)?.pitcherId===game.pitcher?.id?game.heat?.at(-1):null,
       pitches:game.score?.[1-game.half]?.stint??game.score?.[1-game.half]?.pitches??0,

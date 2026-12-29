@@ -3,12 +3,14 @@ import {canvasTex} from './ground.js'
 
 // Three translucent penumbras in a single instanced draw complement the
 // moving key-light shadow. Subdivision keeps the shadows on the mound.
-export function nightLights(root,key,rim){
+export function nightLights(root,key,rim,twilight=false){
   const cross=new T.DirectionalLight(0xfff2d7,.87)
   cross.position.set(47,36,-11)
-  key.position.set(-47,36,-11)
-  key.shadow.intensity=.55
-  rim.position.set(18,36,38)
+  if(!twilight){
+    key.position.set(-47,36,-11)
+    key.shadow.intensity=.55
+    rim.position.set(18,36,38)
+  }else cross.intensity=0
   root.add(cross)
   const silhouette=canvasTex(96,192,c=>{
     c.filter='blur(5px)'
@@ -42,10 +44,14 @@ export function nightLights(root,key,rim){
   root.add(shadows)
   const lamps=[[-30,32],[30,32],[51,-122]]
   return crew=>{
+    const strength=twilight?T.MathUtils.smoothstep(root.userData.night??0,.13,.88):1
+    cross.intensity=strength*(.78+.09*(root.userData.cover||0))
+    mat.opacity=.146*strength
     shadows.count=0
+    if(strength<.01)return
     if(!crew?.visible)return
     for(const actor of crew.children){
-      if(!actor.visible)continue
+      if(!actor.visible||shadows.count+lamps.length>shadows.instanceMatrix.count)continue
       const {x,z}=actor.position
       for(const [lx,lz] of lamps){
         const dx=x-lx,dz=z-lz,d=Math.max(.01,Math.hypot(dx,dz))

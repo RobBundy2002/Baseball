@@ -1,3 +1,4 @@
+import {pitchArc} from './batting.js'
 import {appearanceSeed} from './appearance.js'
 
 export const pitches=[
@@ -8,15 +9,25 @@ export const pitches=[
   {name:'Sinker',speed:93,dx:-.28,dy:.2},
   {name:'Cutter',speed:91,dx:.22,dy:.09},
   {name:'Splitter',speed:87,dx:-.05,dy:.38},
-  {name:'Sweeper',speed:82,dx:.5,dy:.19}
+  {name:'Sweeper',speed:82,dx:.5,dy:.19},
+  {name:'Circle change',speed:82,dx:-.225,dy:.29},
+  {name:'Slurve',speed:81,dx:.31,dy:.34}
 ]
-const combinations=[[0,1,2,3],[4,5,2,6],[0,7,5,3],[4,1,6,3],[0,5,2,6],[0,7,2,4]]
+const combinations=[[0,1,2,3],[4,5,2,6],[0,7,5,3],[4,1,6,3],[0,5,2,6],[0,7,2,4],[4,1,8,5],[0,9,6,8]]
 export function repertoire(player){
   const seed=appearanceSeed(player.id)
   return combinations[(seed>>>12)%combinations.length].map((n,i)=>{
     const p=pitches[n],grade=(seed>>>(i*5))%11-5
-    return {...p,speed:p.speed+Math.round(grade*.45),dx:p.dx*(1+.04*grade),dy:p.dy*(1+.03*grade)}
+    return {...p,lateBreak:((seed>>>(i*4+3))%17-8)*.012,speed:p.speed+Math.round(grade*.45),dx:p.dx*(1+.04*grade),dy:p.dy*(1+.03*grade)}
   })
+}
+
+export function tunnelDeception(a,b){
+  const middle=p=>[p.x*.284*.55+(p.dx||0)*pitchArc(p,.55),p.y*.432*.55+(p.dy||0)*pitchArc(p,.55)]
+  const [ax,ay]=middle(a),[bx,by]=middle(b)
+  const early=Math.hypot(ax-bx,ay-by)
+  const late=Math.hypot((a.x-b.x)*.284,(a.y-b.y)*.432)
+  return Math.max(0,1-early/.105)*Math.min(1,Math.max(0,(late-early-.075)/.22))
 }
 
 // Sequence off the last pitches to this hitter. Stay away from a recently
@@ -63,7 +74,10 @@ export function manageCPU(g){
     const pressure=g.on.filter(Boolean).length>=2&&Math.abs(diff)<4
     const threshold=protect?55:pressure?41:25
     if(staff.length&&g.energy<threshold){
-      const matchup=arm=>arm.arm+(arm.throws===g.hitter.bats?4:0)+.095*arm.field
+      const upcoming=[0,1,2].map(i=>g.offense.roster[(g.score[g.half].order+i)%9])
+      const matchup=arm=>arm.arm+.095*arm.field+
+        upcoming.reduce((v,h,i)=>v+(h?.bats===arm.throws?4-i:0),0)+
+        (arm.penRole==='Closer'?(protect&&g.inning>=g.opts.innings?6:-4):0)
       const arm=staff.reduce((a,b)=>matchup(a)>matchup(b)?a:b)
       const selected=protect||pressure?arm:staff[0]
       staff.splice(staff.indexOf(selected),1)
@@ -141,4 +155,24 @@ export function loosePitch(g,edge){
     }else g.on[i+1]=runner
     g.on[i]=null
   }
+}
+
+// Read the game situation before rolling the CPU's timing and aim errors.
+export function battingPlan(g,edge,seen){
+  const protect=g.strikes===2, take=g.balls===3&&!g.strikes
+  const discipline=(g.hitter.contact-70)*.002
+  const late=g.inning>=g.opts.innings-1
+  const margin=g.score[g.half].runs-g.score[1-g.half].runs
+  const drive=!!g.on[2]&&g.outs<2&&Math.abs(margin)<=1
+  const rally=late&&margin< -1
+  const ahead=g.balls>=2&&g.strikes<2&&g.balls>g.strikes
+  const zone=edge<=1, middle=edge<.64
+  const base=edge>1.34?(protect?.145:.083)-discipline:!zone?(take?.075:protect?.47:.29)-discipline:protect?.95:take?.21:.76
+  const select=!protect&&(ahead||rally)&&!middle
+  const chance=base+(middle?Math.min(.1,seen*.03)+(drive?.09:0):select?-.105:0)
+  const power=.29+(g.hitter.power-75)*.005+(ahead&&middle?.18:0)-(rally?.11:0)
+  const approach=protect?'protect':drive?'sacrifice':rally?'rally':ahead?'attack':'normal'
+  return {approach,chance:Math.max(.018,Math.min(.985,chance)),
+    power:protect?.09:Math.max(.05,Math.min(.62,power-(zone?0:.17))),
+    spread:protect?.9:rally?.95:1, lift:drive&&!protect?.059:0}
 }

@@ -276,12 +276,13 @@ function honors(s){
 }
 
 function savesPanel(s,backup){
-  return `<section class="fr-panel"><h3>Franchise saves</h3><p>Switch between three independent careers on this browser. Games save after each final score.</p>
+  return `<section class="fr-panel"><h3>Legacy saves</h3><p>Continue or export an older season here. Start new seasons in League Universe.</p>
   <div class="fr-slots">${[0,1,2].map(id=>{
     const game=read(id)
+    if(!game)return ''
     return `<div class="fr-save ${id===currentSlot()?'current':''}"><small>Save ${id+1}</small>
       ${game?tag(game.club):'<h3>Empty</h3>'}<p>${game?'Season '+game.year+' · '+label(game):'Start with any of the 50 clubs.'}</p>
-      ${button('slotpick-'+id,game?'Open franchise':'Choose club')}</div>`
+      ${button('slotpick-'+id,'Continue season')}</div>`
   }).join('')}</div></section>
   <section class="fr-panel"><h3>Backup and restore · Save ${currentSlot()+1}</h3>
   <p>Backups omit local player profiles, audio files and unfinished games. Including roster edits adds personal information you entered for any club. Keep the file private.</p>
@@ -296,6 +297,11 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
   const root=document.createElement('div')
   root.className='franchise'
   ui.replaceChildren(root)
+  if(!read()){
+    const first=[0,1,2].find(id=>read(id))
+    if(first==null)return onExit()
+    selectSlot(first)
+  }
   let s=read(), selecting=!s, panel=0, notice='', confirm='', query=''
   const draft = {club:(defaults.user?defaults.home:defaults.away).index,innings:defaults.innings,level:defaults.level,time:defaults.time}
   const tabs=['Clubhouse','Schedule','Standings','Lineup','Trades','Playoffs','Front office','Stats','Trophy room']
@@ -329,7 +335,7 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
       <nav aria-label="Franchise">${tabs.map((tab,i)=>button('tab-'+i,tab,i===panel?'selected':'')).join('')}</nav>
       <div class="fr-alert" role="status" ${notice?'':'hidden'}>${notice}</div>
       ${content[panel]()}
-      <footer>${button('new','New franchise','fr-link')}<em>${temporary()?'Storage unavailable · Session only':'Saved on this browser'}</em></footer>`
+      <footer><em>${temporary()?'Storage unavailable · Session only':'Saved on this browser'}</em></footer>`
   }
   function draw(reset=false){
     const listTop=root.querySelector('.fr-list')?.scrollTop||0
@@ -413,6 +419,7 @@ export function openFranchise(ui,{settings:defaults,onExit,onPlay}){
     }
     if(cmd==='saves'){saving=!saving;backup=null;return draw(true)}
     if(cmd==='slotpick'){
+      if(!read(i))return
       selectSlot(i);s=read();selecting=!s;panel=0;saving=false;query='';backup=null
       offer={other:((s?.club??0)+1)%teams.length,slot:0,end:0}
       return draw(true)

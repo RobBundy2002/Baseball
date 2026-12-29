@@ -88,7 +88,12 @@ export function onField(view,g){
     host.root.position.set(...P(-.55,.04,-2.25));host.root.rotation.y+=rot
     guest.root.position.set(...P(.55,.04,-2.25));guest.root.rotation.y+=rot
   }
-  const speaking=.48+.33*Math.sin(t*26)+.18*Math.cos(t*41)
+  // Leave space for a breath and pass the microphone during the pause.
+  const beat=lines.findLastIndex(line=>line[0]<=t)
+  const phrase=t-(lines[beat]?.[0]??0)
+  const remaining=(lines[beat+1]?.[0]??g.interview.duration)-t
+  const envelope=smooth(phrase/.12)*smooth((remaining-.12)/.21)
+  const speaking=envelope*(.48+.33*Math.sin(t*26)+.18*Math.cos(t*41))
   const listening=reach*Math.max(0,Math.sin((t-begin)*2.63))
   host.root.rotation.y+=.07*reach
   guest.root.rotation.y-=.06*(1-reach)
@@ -108,7 +113,7 @@ export function onField(view,g){
   }
   mic.root.visible=true
   mic.hand.getWorldPosition(mic.root.position)
-  mic.root.rotation.set(-.48,-.05,.39-.97*reach)
+  mic.root.rotation.set(-.48+.08*(1-envelope),-.05,.39-.97*reach+.035*listening)
   mic.root.rotateOnWorldAxis(v(0,1,0),coach?bay(view,side).rot:0)
   const close=smooth((t-begin+.3)/.89)*(1-smooth((t-end+.42)/.64))
   if(coach){
@@ -118,7 +123,7 @@ export function onField(view,g){
   }
   const aspect=view.camera.aspect
   view.shot(v(x+.16-.22*close,1.58,z+3.35-.28*close),
-    v(x+.09*close,1.36+.05*close,z),Math.max(26,45/aspect))
+    v(x+.24*close,1.36+.085*close,z),Math.max(26,45/aspect)-2.4*close)
 }
 
 export function ceremony(view,g,age,dt){

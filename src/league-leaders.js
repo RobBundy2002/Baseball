@@ -79,12 +79,12 @@ export function openLeaders(ui,{onExit,slot}){
   let rows=players(saves[source],career)
   const $=q=>root.querySelector(q)
   root.innerHTML=`<div class="ll-wrap">
-    <div class="ll-top">${brand}<button type="button" data-ll="exit">${icon('prev')} ${slot===undefined?'Back':'Franchise'}</button></div>
+    <div class="ll-top">${brand}<button type="button" data-ll="exit">${icon('prev')} ${slot===undefined?'Back':'Legacy save'}</button></div>
     <div class="ll-title"><h1 tabindex="-1">League leaders</h1><div class="ll-sources">
       <label>Roster<select name="source">${options([[-1,'Exhibition · 50 clubs'],...saves.flatMap((s,i)=>s?[[i,'Save '+(i+1)+' · '+teams[s.club].id+' · Season '+s.year]]:[])],source)}</select></label>
       <label class="ll-period" hidden>Period<select name="period"><option value="0">Season</option><option value="1">Career</option></select></label></div>
     </div>
-    <nav aria-label="Leaderboard category">${groups.map(({name},i)=>`<button type="button" data-ll="group-${i}">${name}</button>`).join('')}</nav>
+    <nav aria-label="Leaderboard category">${groups.map(({name},i)=>i&&!saves.some(Boolean)?'':`<button type="button" data-ll="group-${i}">${name}</button>`).join('')}</nav>
     <div class="ll-filters">
       <label>Find a player<input type="search" placeholder="Name, state or #"></label>
       <label>Club<select name="club"></select></label>
@@ -136,7 +136,7 @@ export function openLeaders(ui,{onExit,slot}){
     $('[data-ll=prev]').disabled=!page
     $('[data-ll=next]').disabled=page+1>=pages
     if(!total){
-      $('.ll-results').innerHTML=`<div class="ll-empty"><h2>${group&&!s?'Start a franchise':'No results'}</h2><p>${group&&!s?'Play or simulate a franchise game to unlock season and career statistics.':group?'Try another metric or filter. Only players with recorded opportunities appear in these rankings.':'Try another name, position or club.'}</p></div>`
+      $('.ll-results').innerHTML=`<div class="ll-empty"><h2>${group&&!s?'Season statistics':'No results'}</h2><p>${group&&!s?'Open League Universe for current season and career statistics.':group?'Try another metric or filter. Only players with recorded opportunities appear in these rankings.':'Try another name, position or club.'}</p></div>`
       return
     }
     const cards=page===0?ranked.slice(0,3).map(p=>`<button type="button" data-ll="player-${p.id}" class="ll-card" style="--ink:${teams[p.club]?.primary||'var(--lime)'}">

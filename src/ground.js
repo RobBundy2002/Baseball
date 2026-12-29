@@ -121,10 +121,8 @@ export function field(team,pixelsPerMeter=16){
     disk(0,0,4.1,dirt)
     disk(0,-18.44,2.8,dirt)
     for(let s of [-1,1]){
-      const distance=fence(team,s*Math.PI/4)/Math.SQRT2
-      ctx.beginPath();ctx.moveTo(0,.2);ctx.lineTo(s*distance,-distance+.2)
-      ctx.lineWidth=.12;ctx.strokeStyle='#fff6de';ctx.stroke()
-      ctx.lineWidth=.06;ctx.strokeRect(.37*s,-1.12,1.16*s,2)
+      // Plate chalk is rendered analytically in the turf material.
+      ctx.strokeStyle='#fff6de';ctx.lineWidth=.06
       ctx.save()
       ctx.rotate(s*Math.PI/4)
       ctx.strokeRect(4.55*s,-30,2*s,5.7)
@@ -161,11 +159,12 @@ export function field(team,pixelsPerMeter=16){
     const im=ctx.createImageData(w,h)
     for(let p=0;p<im.data.length;p+=4){
       const k=160+95*rng()
-      im.data.set([k,k,k,255],p)
+      im.data[p]=im.data[p+1]=im.data[p+2]=k;im.data[p+3]=255
     }
     ctx.putImageData(im,0,0)
   })
   noise.wrapS=noise.wrapT=T.RepeatWrapping
+  noise.anisotropy=4
   const daylight={value:new T.Vector3()}
   const moisture={value:0},rainTime={value:0},wear={value:0},cut={value:new T.Vector2(1,0)},weather={value:new T.Vector4()}
   mat.onBeforeCompile=shader=>{
@@ -178,10 +177,33 @@ export function field(team,pixelsPerMeter=16){
         float clay=smoothstep(.03,.105,diffuseColor.r-diffuseColor.g);
         float damp=moisture*clay;
         float grass=smoothstep(.018,.09,diffuseColor.g-diffuseColor.r);
-        float nearMask=1.-smoothstep(6.,24.,length(vViewPosition));
+        float nearMask=1.-smoothstep(10.,35.,length(vViewPosition));
         float blade=texture2D(grain,vMapUv*vec2(146.,62.)+vec2(.12,.51)).r;
         diffuseColor.rgb *= mix(1.,grainValue,.46)*(1.-damp*.39);
         vec2 fieldPoint=vMapUv*vec2(256.,192.)-vec2(128.,39.);
+        // Worn launch points and stride channels. Dirt darkens as it packs.
+        // World-space chalk, with an anti-aliased edge at every zoom.
+        vec2 linePoint=vec2(abs(fieldPoint.x),fieldPoint.y);
+        vec2 edge=abs(linePoint-vec2(.95,.12))-vec2(.58,1.);
+        float outline=abs(max(edge.x,edge.y))-.027;
+        float foulLine=abs(linePoint.x-linePoint.y-.2)*.7071-.054;
+        float lineDist=min(outline,max(foulLine,max(-linePoint.y-.2,linePoint.y-(fieldPoint.x<0.?${(fence(team,-Math.PI/4)/Math.SQRT2).toFixed(2)}:${(fence(team,Math.PI/4)/Math.SQRT2).toFixed(2)}))));
+        float aa=clamp(fwidth(lineDist)*.65,.001,.2);
+        float lineOpacity=1.-smoothstep(-aa,aa,lineDist);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.98,.92,.79),lineOpacity*(.945+.05*grainValue));
+        float grit=texture2D(grain,fieldPoint*vec2(.111,.096)).r;
+        float detail=nearMask*(1.-lineOpacity)*(1.-smoothstep(.012,.046,fwidth(fieldPoint.y)));
+        // Fine rake marks run across the packed dirt. Grass fibers follow
+        // the club's mowing axis. Both disappear before they can alias.
+        float rake=sin(157.*fieldPoint.y+5.*grit+fieldPoint.x*10.);
+        float fiber=sin(dot(fieldPoint,cutAxis)*215.+11.*blade);
+        diffuseColor.rgb*=1.+nearMask*clay*.33*(grit-.66)+detail*(.046*clay*rake+.052*grass*fiber);
+        vec2 boxPrint=vec2(abs(fieldPoint.x)-.86,fieldPoint.y);
+        float cleats=1.-smoothstep(.048,.155,length(vec2(boxPrint.x,abs(boxPrint.y)-.37)));
+        vec2 strideMark=vec2(fieldPoint.x+.04,fieldPoint.y-17.63);
+        float drag=1.-smoothstep(.065,.24,length(vec2(strideMark.x,strideMark.y*.22)));
+        float divot=smoothstep(.18,.82,wear)*clay*max(cleats,drag);
+        diffuseColor.rgb*=1.-divot*(.34+.07*sin(110.*fieldPoint.y));
         float stripe=smoothstep(-.2,.2,sin(dot(fieldPoint,cutAxis)*.42))-.5;
         vec2 drift=fieldPoint*.043+parkWeather.x*vec2(.105,-.051);
         float billow=.26*sin(2.32*drift.x+drift.y)+.17*cos(3.1*drift.y-drift.x);
@@ -202,6 +224,7 @@ export function field(team,pixelsPerMeter=16){
         float breakup=smoothstep(.13,.91,1.-grainValue*.67+wear*.54);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.16,.065),chalk*breakup*min(1.,traffic*wear+.23*moisture));`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        roughnessFactor-=grass*(.09+.06*stripe)+detail*(.043*clay*rake+.047*grass*fiber);
         roughnessFactor=mix(roughnessFactor,.17+.22*grainValue,damp);`)
       .replace('#include <opaque_fragment>',`
         vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
@@ -211,6 +234,14 @@ export function field(team,pixelsPerMeter=16){
         float pulse=fract(rainTime*1.74+fract(dot(floor(cell),vec2(.753,.291))));
         float ring=1.-smoothstep(.0,.045,abs(length(fract(cell)-.5)-pulse*.45));
         float lamp=pow(max(0.,dot(ray,normalize(vec3(.46,.34,-1.)))),64.);
+        lamp+=pow(max(0.,dot(ray,normalize(vec3(-.58,.36,-1.)))),76.);
+        // Overlapping stadium light pools, soft enough to preserve the ball.
+        vec2 center=fieldPoint-vec2(0.,42.);
+        float banks=exp(-dot(center,center)*.00031)+.46*exp(-dot(fieldPoint,fieldPoint)*.0034);
+        outgoingLight*=1.+(banks-.34)*.078*(1.-parkLight.z);
+        float pools=smoothstep(.38,.81,moisture)*smoothstep(.32,.68,billow*.35+.5)*clay;
+        reflection=mix(reflection,vec3(.075,.105,.15),.86*(1.-parkLight.z));
+        outgoingLight=mix(outgoingLight,reflection,pools*(.085+.26*sheen));
         outgoingLight=mix(outgoingLight,reflection,.36*damp*sheen);
         outgoingLight+=vec3(.9,.94,1.)*damp*(.19*lamp+.057*ring*(1.-pulse));
         #include <opaque_fragment>`)

@@ -6,7 +6,7 @@ import {bases} from '../src/ground.js'
 import {ballRadius,skipHeight,rollDistance} from '../src/fielding.js'
 import {Replay} from '../src/replay.js'
 import {roundBases} from '../src/celebration.js'
-import {celebrationStart,finishHero,plateTime,hasFinish,visibleRuns} from '../src/finish.js'
+import {celebrationStart,finishHero,plateTime,hasFinish,visibleRuns,runThroughFirst} from '../src/finish.js'
 import {runnerToWatch,runnerShot} from '../src/runner-camera.js'
 import {rates} from '../src/franchise-stats.js'
 import {restore,snapshot} from '../src/checkpoint.js'
@@ -195,4 +195,57 @@ test('varying direction just before the relay cannot bait a trailing fielder int
     }
     assert.ok(!g.active&&!r.scored,'Unresolved rundown or free homer in scenario '+i)
   }
+})
+
+test('first-base turn maintains the stride without ordering a double',()=>{
+  const g=game(),p=start(g),r=p.runners.at(-1)
+  r.pos=.998;r.velocity=r.rate;r.meters=r.pos*27.432
+  for(let i=0;i<5;i++)g.tick(dt,none)
+  assert.equal(r.pos,1)
+  assert.ok(r.firstStride.speed>5)
+  assert.equal(r.goal,1)
+  for(let i=0;i<30;i++)g.tick(dt,none)
+  assert.equal(r.pos,1)
+  g.liveInput('w')
+  let meters=runThroughFirst(r,g.age).meters
+  assert.ok(meters>27.432)
+  for(let i=0;i<120;i++){
+    g.tick(dt,hold)
+    const next=runThroughFirst(r,g.age)?.meters??r.meters
+    assert.ok(next>=meters&&next-meters<.14,'continuous stride when leaving the turn')
+    meters=next
+  }
+  assert.ok(r.pos>1.19)
+})
+
+test('a sliced foul stays visible in flight and never adds a third strike',()=>{
+  for(const strikes of [0,2]){
+    const g=game(),p=start(g,1.7,23,30)
+    g.strikes=strikes;p.deadFoul='Foul ball'
+    for(let i=0;i<24;i++)g.tick(dt,none)
+    assert.ok(g.active&&g.ball[0]>2)
+    finish(g)
+    assert.equal(g.strikes,Math.min(2,strikes+1))
+    assert.equal(g.outs,0)
+  }
+})
+
+test('beating a throw at first carries the batter straight through the bag',()=>{
+  const g=game(),p=start(g),r=p.runners[0]
+  r.pos=.999;r.velocity=r.rate;r.meters=r.pos*27.432
+  p.ground=true
+  g.possess(5)
+  g.throwTo(1)
+  p.throw.elapsed=p.throw.duration-.03
+  g.tick(dt,none)
+  assert.equal(r.pos,1)
+  assert.ok(r.firstStride.straight)
+  for(const time of [.05,.18,.3,.67,1.1]){
+    const step=runThroughFirst(r,r.firstStride.at+time)
+    const dx=step.position[0]-bases[1][0],dz=step.position[1]-bases[1][1]
+    assert.ok(dx>0&&dz<0&&step.turn<=0)
+    if(time<.3)assert.ok(Math.abs(dx+dz)<1e-6)
+  }
+  assert.equal(runThroughFirst(r,r.firstStride.at+4.31),null)
+  assert.equal(r.goal,1)
 })

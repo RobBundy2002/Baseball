@@ -6,7 +6,6 @@ import {dispose} from './park.js'
 import {parkCamera} from './park-tour.js'
 import {rosterFor} from './rosters.js'
 import {read} from './franchise-saves.js'
-import {standings} from './franchise-engine.js'
 import {career,rank} from './showcase.js'
 import './home.css'
 
@@ -14,8 +13,7 @@ const v=(...p)=>new Vector3(...p)
 let lastMode=''
 const modes=[
   ['play-now','Play Now','play','Pick your clubs, uniforms and game length.'],
-  ['universe','League Universe','trophy','Simulate 50 clubs, track your players and visit living cities.'],
-  ['season','Franchise','trophy','Build a roster and take it through the postseason.'],
+  ['universe','League Universe','trophy','Manage a club, play games or simulate seasons across 50 teams.'],
   ['career','Road to Glory','user','Earn a starting job, one at-bat at a time.'],
   ['derby','Home Run Derby','ball','Take on seven sluggers or swing for a solo record.'],
   ['training','Practice','controls','Take swings, work on pitches or run the tutorial.'],
@@ -36,13 +34,17 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     all.unshift(['continue','Continue','replay',g.teams[0].id+' '+g.runs[0]+' – '+g.runs[1]+' '+g.teams[1].id+'  ·  '+g.label])
   }
   const groups={customize:['options','settings'],extras:['highlights','leaders']}
+  // Old saves remain accessible, but only Universe starts new seasons.
+  if([0,1,2].some(slot=>read(slot))){
+    groups.extras.push('legacy-season')
+    all.push(['legacy-season','Legacy saves','replay','Continue or export a season from the old Franchise mode.'])
+  }
   const root=all.filter(([key])=>!Object.values(groups).some(items=>items.includes(key)))
   root.push(['customize','Customize','settings','Settings and rosters.'],['extras','Extras','trophy','Replay Library and League Central.'])
   let list=root,section=''
-  const pro=career(),season=read()
-  const clubProfile=season?teams[season.club]:pro?teams[pro.club]:opts.user?opts.home:opts.away
-  const record=season&&standings(season).find(r=>r.club===season.club)
-  const profile=record?clubProfile.id+' · '+record.w+'–'+record.l:pro?rank(pro)+' · '+pro.xp+' XP':clubProfile.id+' · Club guide'
+  const pro=career()
+  const clubProfile=pro?teams[pro.club]:opts.user?opts.home:opts.away
+  const profile=pro?rank(pro)+' · '+pro.xp+' XP':clubProfile.id+' · Club guide'
   const seed=Math.floor(Math.random()*teams.length)
   let title=first,selected=Math.max(0,list.findIndex(([key])=>key===lastMode)),parkIndex,actor,role
   const stages=[0,1,4,5]
@@ -68,7 +70,7 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     if(!section)lastMode=key
     ui.querySelector('.home-hint').textContent=hint
     if(focus)buttons[selected].focus()
-    const next=['season','training','leaders'].includes(key)?'pitch':key==='settings'?'guest':'bat'
+    const next=['universe','training','leaders'].includes(key)?'pitch':key==='settings'?'guest':'bat'
     if(role!==next){
       if(actor)dispose(actor.root)
       role=next

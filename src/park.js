@@ -93,13 +93,13 @@ export function ballpark(team,time,density=16){
   key.castShadow=true
   key.shadow.mapSize.set(density*128,density*128)
   Object.assign(key.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:.5,far:165})
-  key.shadow.radius=2.4
-  key.shadow.normalBias=.009
+  key.shadow.radius=night?3.1:sunset?2.45:1.65
+  key.shadow.normalBias=night?.009:.006
   key.shadow.bias=-.0002
   root.add(key)
   const rim=new T.DirectionalLight(sunset?0xffb267:0xc5deff,1.3)
   rim.position.set(10,20,-60);root.add(rim)
-  if(night)root.userData.floodShadows=nightLights(root,key,rim)
+  if(night||sunset)root.userData.floodShadows=nightLights(root,key,rim,sunset)
   const wind={value:new T.Vector2()}
   // Static details are grouped by primitive so the crowd and railings cost a few draws.
   const batches=new Map(), temp=new T.Object3D()
@@ -604,7 +604,7 @@ export function ballpark(team,time,density=16){
     box('#9caeb5',...at(0,y+h/2),w,.13,.81,-a)
     sign(...at(0,y,.393),w-.34,h-.22,-a,texture,true)
   }
-  const board=scoreboard(team,density===8?1.5:2)
+  const board=scoreboard(team,density===8?1.25:2)
   board.texture.anisotropy=16
   board.texture.colorSpace=T.SRGBColorSpace
   root.userData.board=board.update
@@ -622,7 +622,11 @@ export function ballpark(team,time,density=16){
       c.fillStyle=i>0?hue:white;c.fillRect(0,0,192,96)
       c.fillStyle=dark;c.fillRect(0,0,192,8);c.fillRect(0,88,192,8)
       c.textAlign='center';c.font='italic 900 74px "Barlow Condensed"'
-      c.fillText(i>0?id:'SLB',96,73,158)
+      const winner=team.universeCity?.champs?.at(-1)
+      if(i<0&&winner){
+        c.fillStyle=dark;c.font='italic 900 44px "Barlow Condensed"'
+        c.fillText('CUP '+winner,96,64,173)
+      }else c.fillText(i>0?id:'SLB',96,73,158)
     })
     const cloth=new T.Mesh(new T.PlaneGeometry(3.7,1.85,10,2),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
     cloth.position.set(...point(i*boardW*.31+1.85,py+2.45));cloth.rotation.y=-screen.yaw
@@ -633,7 +637,8 @@ export function ballpark(team,time,density=16){
     const map=canvasTex(768,112,c=>{
       c.fillStyle='#091d38';c.fillRect(0,0,768,112)
       c.fillStyle='#ffce6b';c.font='italic 900 71px "Barlow Condensed"';c.textAlign='center'
-      c.fillText('CHAMPIONSHIP   /   '+team.id,384,82,744)
+      const titles=team.universeCity?.champs||[]
+      c.fillText(titles.length?team.id+'   /   CUP WINNERS   '+titles.slice(-4).join('   '):'CHAMPIONSHIP   /   '+team.id,384,82,744)
     })
     const flag=new T.Mesh(new T.PlaneGeometry(13,1.9),new T.MeshBasicMaterial({map}))
     flag.position.set(side*23,11.61,46.74);flag.visible=false;root.add(flag);postseason.push(flag)
@@ -673,7 +678,7 @@ export function ballpark(team,time,density=16){
     const previewHomeRun=preview?.moment==='homer'
     crowdMotion(t,cheer,game,economy)
     replayFeed(game)
-    for(const flag of postseason)flag.visible=!!(game?.opts?.postseason||game?.opts?.championship||preview?.moment==='playoffs')
+    for(const flag of postseason)flag.visible=!!(team.universeCity?.champs?.length||game?.opts?.postseason||game?.opts?.championship||preview?.moment==='playoffs')
     const record=game?.opts?.records?.[1]
     const games=record?record.w+record.l:0
     const fall=game?.opts?.championship?.82:Math.max(0,Math.min(.7,(games-32)/24))
@@ -692,8 +697,8 @@ export function ballpark(team,time,density=16){
     }
     const light=sky.material.uniforms
     root.userData.night=light.night.value
-    const reach=16/Math.max(19,key.position.y)
-    turf.userData.daylight.value.set(-key.position.x*reach,-key.position.z*reach,1-light.night.value)
+    const reach=16/Math.max(19,key.position.y)*(1-shut)
+    turf.userData.daylight.value.set(-key.position.x*reach,-key.position.z*reach,(1-light.night.value)*(1-shut))
     turf.userData.weather.value.set(game?.time??t,cloud*(1-shut)*(1-light.night.value),light.sun.value.x,light.sun.value.y)
     moveRoof(game?.time??t,cloud)
     root.userData.tram?.(game?.time??t)

@@ -78,6 +78,28 @@ function cheek(atlas,start){
   }
   return sum
 }
+// Shared one-channel relief for the GLB uniforms. Keep the original skin
+// pigment and lighting across the head and neck, even when the source
+// portrait has very different lighting. No per-player texture allocation.
+export function portraitRelief(src){
+  if(!src)return null
+  const pixels=new Uint8Array(14*w*h)
+  const luminance=(r,g,b)=>.22*r+.7*g+.08*b
+  for(let i=0;i<14;i++){
+    const start=i*stride,mean=Math.max(1,luminance(...cheek(src,start)))
+    for(let j=0;j<w*h;j++){
+      const k=start+j*3
+      pixels[i*w*h+j]=Math.min(255,Math.round(128*luminance(src[k],src[k+1],src[k+2])/mean))
+    }
+  }
+  const map=new T.DataTexture(pixels,w,14*h,T.RedFormat)
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.needsUpdate=true
+  return map
+}
+
 export function leagueFace({parent,mesh,seed,skin,hair,eyes,woman,boxy,detail,facial,atlas=library}){
   if(!atlas)return null
   // The roster slot drives the face, independent of pose, scene and uniform.

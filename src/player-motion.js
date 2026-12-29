@@ -34,16 +34,23 @@ export function batterySigns(t,sequence){
   }
 }
 
-export function batterRoutine(time,sequence,variant,walkedIn=false){
-  if(time<0)return {tug:0,tap:0}
-  // The first pitch of a plate appearance includes a walk to the box.
-  // Keep a separate window after the walk for tapping the plate.
-  const t=time%4.8
-  const adjust=beat(t,.04,.32,.69,1.035)
-  if(walkedIn&&time<4.8)return {tug:0,tap:beat(t,1.85,2.31,2.36,2.84)}
-  const touch=beat(t,.045,.505,.55,1.06)
-  return {tug:(sequence+variant)%2===0?adjust:0,
-    tap:(sequence+variant)%2===0?0:touch}
+// Give each hitter a signature entrance. Between pitches, choose a lighter
+// reset from the pitch count. Never restart the entrance while waiting.
+export function batterRoutine(time,sequence,seed,walkedIn=false){
+  const t=time-(walkedIn?1.85:0)
+  const signature=(seed>>>8)%7
+  const kind=walkedIn?signature:1+((seed>>>15)+sequence)%6
+  const pulse=beat(t,0,.34,.5,.94)*(walkedIn?1:.46)
+  const action=i=>kind===i?pulse:0
+  return {
+    tap:kind===0?beat(t,0,.46,.51,.99):0,
+    tug:action(1),
+    waggle:action(2)*Math.sin(13*t),
+    point:action(3),
+    dig:action(4),
+    rock:action(5)
+    // The seventh entrance is a quiet set, with no extra gesture.
+  }
 }
 
 // Time and position at each landmark. Nonuniform cubic interpolation shares
@@ -137,4 +144,11 @@ export function fieldThrow(t,distance){
     turn:(pose.turn*blend+.63*follow*(1-blend))*scale*effort,
     lean:(-.14*coil+.19*drive+.31*scale*follow)*effort,
     tilt:(pose.tilt*.68+(side?.095:0))*blend*scale}
+}
+
+// Ease into the existing Hermite coast without adding a second burst of speed.
+export function finishPhase(s){
+  if(s<=.68)return s
+  const u=Math.min(1,(s-.68)/.32)
+  return s-.012*u*u*(1-u)*(1-u)
 }

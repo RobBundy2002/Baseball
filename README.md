@@ -2,7 +2,7 @@
 
 [Play online or against the CPU](https://state-league-baseball.onrender.com/Baseball/) · [GitHub Pages edition](https://robbundy2002.github.io/Baseball/)
 
-Choose from 50 fictional state clubs and play an exhibition or manage a franchise against the CPU. The away club bats first and the home club hosts. Select a logo to browse teams, then choose your side, difficulty, 1–9 innings and a day, sunset or night game.
+Choose from 50 fictional state clubs and play an exhibition or manage a club in League Universe. The away club bats first and the home club hosts. Select a logo to browse teams, then choose your side, difficulty, 1–9 innings and a day, sunset or night game.
 
 ## Where to start
 
@@ -13,12 +13,12 @@ Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a 
 - **Stadium Explorer** or the park name below **Play ball** opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). The Chapel tour uses [UVA Today's exterior photograph](https://news.virginia.edu/content/renovations-slated-university-chapel) as a modeling reference. All venues and sponsor brands are fictional.
 - **Derby** gives one hitter ten outs against a pitcher. A home run keeps the round going. A miss, foul or ball in the park costs an out. Takes are free. Play solo or draw an eight-hitter bracket. Win three matchups for the title. CPU hitters use their own ratings, with longest homer breaking a tie. The leaderboard stays in this browser.
 - **Road to Glory** follows a single hitter from a pinch-hitting role to the starting lineup. Spend training points between games. **Play Now → Options → Rivalry** sets up a nearby opponent and tracks your exhibition series.
-- **Extras → League Central** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. Pick a franchise save for season and career statistics.
+- **Extras → League Central** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. For standings and season statistics in a new league, open League Universe.
 
 - **Practice → Guided tutorial** runs four live drills. Practice batting and pitching separately with unlimited pitches.
 - **Customize → Settings** changes graphics quality, camera distance, commentary, adaptive difficulty, controller input and key assignments. In a game, use **Esc → Game settings**.
-- **Customize → Rosters** edits players. Open **Franchise** for a season, lineup and front office.
-- **Continue** reopens an unfinished game. Exhibition and the three franchise slots have separate checkpoints. The game saves between pitches, when the page closes if possible, and on **Esc → Save & leave**. A manual save can capture a live throw. Browser storage must be available. Finish or abandon a game to clear its checkpoint. Replays and uniform stains last only for the open session.
+- **Customize → Rosters** edits players. Open **League Universe** to start a season and manage a lineup.
+- **Continue** reopens an unfinished game. Exhibitions and legacy seasons have separate checkpoints. The game saves between pitches, when the page closes if possible, and on **Esc → Save & leave**. A manual save can capture a live throw. Browser storage must be available. Finish or abandon a game to clear its checkpoint. Replays and uniform stains last only for the open session.
 
 ## SLB Sports
 
@@ -85,7 +85,7 @@ Every player has an entrance track. Select a built-in track or use a local audio
 
 The broadcast uses recorded introductions for the league roster. To add a pronunciation, save the player first, then choose **Add name clip** in the roster editor. Choose a WAV of their full name up to 1.7 seconds and 300 KB. A player without a matching clip gets a generic call. An optional private `announcer.json` next to the local roster maps names to base64 WAVs. Only the loopback dev server loads these recordings. The game never submits names to a speech service. Turn off commentary in game settings to silence the announcer and interviews. After the final out, an on-field interview features the winning team's standout player. Press Space to skip it or select Interview on the final screen to watch again.
 
-Profiles and franchise saves use localStorage. Name clips use localStorage. Uploaded walk-up tracks use IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
+League Universe saves use IndexedDB. Profiles and legacy seasons use localStorage. Name clips use localStorage. Uploaded walk-up tracks use IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
 
 ## League Universe
 
@@ -95,13 +95,15 @@ In **History → Hall of Fame**, retirees with at least 300 career points get up
 
 Every inductee gets a bronze monument at their final club’s park, including players already in the Hall. Use **History → View monument** or **Cities → Monuments** and select a name in the camera menu. The court displays up to three statues at a time.
 
-## Franchise
+## Legacy season saves
+
+**Extras → Legacy saves** appears only if this browser already has a Franchise save. Open an old season there to continue playing or export a backup. Legacy seasons keep their own rules and histories. They do not automatically transfer into League Universe.
 
 The trophy room tracks championship seasons, awards and records. Retire a number to reserve it across seasons or restore it later. Winning a played championship triggers a skippable team celebration.
 
 Each regular season has 49 games per club, one against every opponent. The best eight qualify for single-elimination playoffs, with the higher seed hosting. Play games or simulate them. Played and simulated games both update the standings and batting, pitching and fielding totals. Check season and career leaders, records and awards. Trades, training, batting order, injuries and rehab affect upcoming games. The front office handles contracts, annual budgets, free agency and a rookie draft. Payroll and roster rules are simplified for the game.
 
-Pick from three browser-local franchise slots. Profile edits follow player identities through trades. A new franchise takes its starting ratings from Settings. Existing seasons retain trained ratings. A season backup includes ratings, player IDs, schedules, history and office data. You can opt in to include saved player edits. Keep exports private. Identity fields, developer roster defaults, uploaded tracks, unfinished games and replays are excluded.
+Profile edits follow player identities through trades. Existing seasons retain trained ratings. A season backup includes ratings, player IDs, schedules, history and office data. You can opt in to include saved player edits. Keep exports private. Identity fields, developer roster defaults, uploaded tracks, unfinished games and replays are excluded.
 
 ## Local development
 

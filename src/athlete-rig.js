@@ -29,9 +29,19 @@ export function articulatedHand(parent,mesh,woman,side,color,gloved,onBat=false)
       // Seat the interior surface against the tape while retaining the
       // thickness of the knuckles and the contour of the wrist opening.
       const r=Math.hypot(u,v)
-      const contact=1-T.MathUtils.smoothstep(r,.019,.039)
+      const contact=1-T.MathUtils.smoothstep(r,.021,.041)
       const scale=r<.018?.018/Math.max(.0001,r):1+contact*(.018/r-1)*.92
       grip.setXYZ(i,grip.getX(i)*(.98-.05*pad),u*scale,v*scale)
+    }
+  }else if(!gloved){
+    // Leave the palm and cuff in place. Shape the finger pads around the
+    // ball while allowing the open-hand morph to release it.
+    for(let i=0;i<grip.count;i++){
+      const x=grip.getX(i),y=grip.getY(i),z=grip.getZ(i)
+      const pad=T.MathUtils.smoothstep(rest.getY(i),.012,.063)
+      const r=Math.max(.001,Math.hypot(x,y-.008,z-.039))
+      const k=1+pad*T.MathUtils.clamp((.039-r)/r,-.095,.19)
+      grip.setXYZ(i,x*k,.008+(y-.008)*k,.039+(z-.039)*k)
     }
   }
   const index=hand.tris.slice()

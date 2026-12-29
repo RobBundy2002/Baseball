@@ -103,6 +103,10 @@ export class Replay {
       clip.rank=g.walkoff?15:p?.homer||p?.insideHomer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:clip.spectacular?7:p?.dive?5:g.msg==='Strikeout'?3:1
       clip.scoreline=g.teams.map((team,i)=>team.id+' '+g.runs[i]).join(' · ')
       clip.label=g.label+' · '+g.hitter.lastName
+      const fielders=[...new Set([p?.catchIndex,p?.holder,...(p?.touches||[])])]
+        .filter(i=>Number.isInteger(i)&&i>=0&&i<=8).map(i=>g.defender(i))
+      clip.participants=[g.hitter,g.pitcher,...fielders,...(p?.runners||[]).filter(r=>r.scored||r.out).map(r=>r.player)]
+        .filter(o=>o?.id!=null).map(o=>({id:o.id,name:o.name}))
       clip.half=g.half;clip.inning=g.inning
       clip.deciding=!!g.walkoff||(!g.opts.practice&&g.inning>=g.opts.innings&&g.outs>=3&&
         (g.runs[1]>g.runs[0]||g.half===1&&g.runs[0]>g.runs[1]))

@@ -289,3 +289,15 @@ dialog.winning-team{width:min(840px,95vw)}
 [data-markbases] .hud :is(.bases,.outs) i:not(.occupied){background:#243248;outline:1px solid #99a9bf}
 [data-quiet] .hud :is(.scoreboard,.broadcast-card,.now-batting,.verdict,.run-added,.at-bat-strip){animation:none;transition:none}
 @media(max-width:480px){.hud .scoreboard{scale:min(1,var(--bug-scale,1))}}
+
+.slb-reel-picker{display:grid;gap:6px;margin-block:6px;text-align:left;color:#c5d9f1;font:600 14px Barlow,sans-serif}
+.slb-reel-picker select{width:100%;min-width:0;background:#10273c;color:white;padding:8px;border-radius:5px;border:1px solid #587791}
+#final-tools:has(.slb-reel-picker){max-height:82dvh;max-width:94vw;overflow:auto}
+.hud.finals .scoreboard{border-color:#dbb775;box-shadow:0 4px 26px #0007,inset 0 1px #ffe8a1}
+@media(max-width:560px){.hud .slb-impact{max-width:94vw}.hud .slb-impact b{display:none}.hud .slb-impact span{font-size:10px;flex:1 1 auto}}
+
+.u-scroll tr[draggable=true] { cursor: grab }
+.u-scroll tr[draggable=true]:active { cursor: grabbing }
+.u-scroll th button.u-sort { padding: 4px 0; min-height: 0; background: transparent; border: 0; color: inherit; font: inherit }
+.u-scroll th[aria-sort=ascending] button::after { content: " ↑" }
+.u-scroll th[aria-sort=descending] button::after { content: " ↓" }

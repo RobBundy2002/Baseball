@@ -149,6 +149,29 @@ export function sidelines({team,dugouts,pens,root,box,beam,cylinder}){
           block(trim,px,y-.066,2.718,.26,.036,.153)
         }
       }
+      // A magnetic lineup board, marker tray, and a water station sit
+      // on the back wall of the two end bays, clear of the walkout.
+      if(i!==0&&x!==door){
+        const u=x-i*w*.177
+        block(frame,u,1.54,2.996,.87,1.19,.07)
+        block('#e5e8df',u,1.54,2.95,.818,1.124,.027)
+        block(primary,u,2.014,2.926,.798,.14,.018)
+        for(let j=0;j<9;j++){
+          const y=1.895-.097*j
+          block(j%3?primary:secondary,u-.29,y,2.923,.082,.061,.026)
+          block(ink,u-.055,y,2.928,.22+.025*(j%4),.019,.012)
+          block(steel,u+.253,y,2.928,.125,.016,.012)
+        }
+        block(steel,u,1.003,2.906,.84,.034,.102)
+        block(ink,u+.135,1.038,2.884,.214,.033,.031)
+        const station=x+i*w*.181
+        block(frame,station,.408,2.76,.88,.785,.62)
+        block(chalk,station,.809,2.76,.914,.064,.66)
+        cylinder('#cc5426',...P(station,1.139,2.76),.54,.594)
+        cylinder(chalk,...P(station,1.45,2.76),.57,.086)
+        block(chalk,station,.928,2.46,.097,.069,.117)
+        for(let k=0;k<4;k++)cylinder(chalk,...P(station+.325,.892+k*.026,2.58),.095,.103)
+      }
       // Spare rosin, tape and folded towels share a shelf under the lockers.
       for(const s of [-1,1]){
         const u=x+s*w*.306

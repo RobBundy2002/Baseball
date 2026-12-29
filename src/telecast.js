@@ -65,7 +65,7 @@ function highlight(p){
 }
 export function weekly(){
   const data=roundup(read())
-  const label=data.saved?'Active franchise • Last '+data.days+' game days':'Simulated league • Last seven days'
+  const label=data.saved?'Legacy season • Last '+data.days+' game days':'Simulated league • Last seven days'
   const pages=[]
   const final=(game,title,voice)=>{
     if(!game)return

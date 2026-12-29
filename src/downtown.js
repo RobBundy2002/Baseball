@@ -1,3 +1,4 @@
+import {roadCars} from './road-cars.js'
 import {createFan} from './plaza-fans.js'
 import {dressCity} from './universe-city.js'
 import * as T from 'three'
@@ -245,6 +246,7 @@ export function downtown(team,time){
   paving.wrapS=paving.wrapT=T.RepeatWrapping;paving.repeat.set(9,28)
   const floor=new T.Mesh(new T.PlaneGeometry(40,101),new T.MeshLambertMaterial({map:paving}))
   floor.rotation.x=-pi/2;floor.position.z=-1.5;scene.add(floor)
+  const curb=[]
   if(paradeDay){
     box('#464953',0,.022,-1,9,.029,95)
     for(const side of sides){
@@ -265,12 +267,10 @@ export function downtown(team,time){
       for(let j=-6;j<=6;j++)box(cream,j,.023,s*10,.52,.01,2.3)
       for(let j=-45;j<=35;j+=16){
         const x=s*5.8,z=j+s*2
-        box(pick([team.primary,'#ecb655','#9b4336','#b8caca']),x,.59,z,1.96,.84,4.3)
-        box('#2f404d',x,1.19,z,1.74,.57,2.4);box('#afb7b6',x,1.5,z,1.76,.12,2.46)
-        for(const k of sides){
-          put('lit',s===1?cream:'#f8543e',x+k*.69,.66,z+2.16,.4,.16,.08)
-          for(const q of sides)put('round',metal,x+k*.95,.37,z+1.36*q,.7,.2,.7,0,0,pi/2)
-        }
+        const model=Math.floor(rng()*6)
+        if(Math.abs(Math.abs(z)-10)<3.5)continue
+        curb.push([model,x,.024,z,s===1?pi:0])
+        shadow(x,z,2.02,4.5)
       }
     }
   }
@@ -354,6 +354,10 @@ export function downtown(team,time){
       cylinder(metal,lamp,.33,z-1,.33,.64)
       put('globe',night||sunset?'#ffdc8b':cream,lamp,4.08,z-1,.55,.72,.55)
       put('spire',metal,lamp,4.53,z-1,.78,.36,.78)
+      if(night){
+        put('lit','#ffda97',lamp,4.12,z-1,.43,.51,.46)
+        put('lit','#e3b172',front-s*.24,3.58,z,.08,.055,7.46)
+      }
       if(i%2===1)panel(lamp+s*.58,2.85,z-.97,1,.68,team.id,team.primary,cream)
     }
     if(!paradeDay&&plaza&&i%3===0){
@@ -429,32 +433,23 @@ export function downtown(team,time){
     panel(side*avenue-side*.64,4.2,9,7,1,team.universeCity?(side===1?team.universeCity.farm:'CLUB MUSEUM'):side===1?'THE BALLPARK GRILL':team.city.toUpperCase()+' KITCHEN',team.primary,cream,-side*pi/2)
   }
   const parade=dressCity(team,{scene,avenue,box,panel})
-  const cars=[]
-  for(let n=0;n<(plaza||paradeDay?8:16);n++){
-    const side=n%2?1:-1
-    const car=new T.Group(),paint=pick([team.primary,cream,'#bc4239','#5695b8','#eeb448'])
-    function part(color,x,y,z,w,h,d){
-      const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}))
-      m.position.set(x,y,z);car.add(m)
-    }
-    part(paint,0,.61,0,1.88,.78,4.28)
-    part('#314859',0,1.24,-.24,1.68,.53,2.37)
-    part(paint,0,1.54,-.24,1.72,.1,2.4)
-    for(const s of sides){
-      part('#fff2ba',s*.67,.72,2.15,.41,.22,.05)
-      part('#ed3f2f',s*.67,.72,-2.15,.41,.22,.05)
-      for(const d of sides)part(metal,s*.91,.34,d*1.34,.2,.61,.66)
-    }
-    car.rotation.y=n<8?side*pi/2:side===1?0:pi
-    cars.push(t=>{
-      const u=((t*7+Math.floor(n/2)*26+side*5+104)%104)-52
-      car.position.set(...(n<8?[side*u*2.6,0,cross+side*1.87]:[-side*2.3,0,side*u]))
-    })
-    scene.add(car)
-  }
+  const fleet=roadCars(scene,true,night)
   function walk(t){
     parade?.(t)
-    cars.forEach(fn=>fn(t))
+    fleet.begin()
+    for(const row of curb)fleet.put(...row)
+    for(let n=0;n<24;n++){
+      const sign=n%2?1:-1
+      const u=((t*8.6+Math.floor(n/2)*26+sign*5+104)%104)-52
+      if(n<8)fleet.put(n,sign*u*2.6,.044,cross+sign*1.87,sign*pi/2)
+      else if(n<16){
+        if(!plaza&&!paradeDay)fleet.put(n,-sign*2.3,.044,sign*u,sign===1?0:pi)
+      }else{
+        const street=streets[0]*(n<20?-1:1)
+        fleet.put(n,street-sign*1.87,.043,sign*u,sign===1?0:pi)
+      }
+    }
+    fleet.finish()
     for(const {mesh,z,velocity,pose} of people){
       mesh.position.z=z+velocity*t
       pose(t)

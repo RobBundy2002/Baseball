@@ -113,7 +113,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
         </select></label>
         <label>Attendance<select name="crowd"><option value="1">Full house</option><option value=".75">75% full</option><option value=".45">45% full</option><option value=".15">Early arrivals</option></select></label>
         <label>Weather<select name="weather"><option value="auto">Live weather</option><option value="clear">Clear skies</option><option value="storm">Thunderstorm</option></select></label>
-        <label>Franchise year<select name="year">${upgrades.map((s,i)=>'<option value="'+(i+1)+'">'+(i+1)+' · '+s+'</option>').join('')}</select></label>
+        <label>Ballpark year<select name="year">${upgrades.map((s,i)=>'<option value="'+(i+1)+'">'+(i+1)+' · '+s+'</option>').join('')}</select></label>
         <label>Season<select name="season"><option value="summer">Summer</option><option value="spring">Spring</option><option value="autumn">Autumn</option></select></label>
         <button type="button" data-tour="rally" hidden>Start the wave</button>
         <button type="button" data-tour="chant" hidden>Lead chant</button>

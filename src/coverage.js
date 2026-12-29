@@ -51,7 +51,7 @@ export function hitNumbers(p){
 export function contactGraphic(p){
   const n=hitNumbers(p)
   if(!n)return ''
-  return `<aside class="slb-impact"><b>Ball tracking</b><span>Exit velocity<strong>${n.exit} mph</strong></span>${Number.isFinite(p.rangeFeet)?'<span>'+(p.landing?'Distance':'Projected')+'<strong>'+p.rangeFeet+' ft</strong></span>':''}</aside>`
+  return `<aside class="slb-impact"><b>Ball tracking</b><span>Exit velocity<strong>${n.exit} mph</strong></span><span>Launch angle<strong>${n.angle}°</strong></span>${Number.isFinite(p.rangeFeet)?'<span>'+(p.landing?'Distance':'Projected')+'<strong>'+p.rangeFeet+' ft</strong></span>':''}</aside>`
 }
 export function coachBreak(g){
   if(g.phase!=='change'||g.rainDelay||!g.half||g.inning!==Math.ceil(g.opts.innings/2))return

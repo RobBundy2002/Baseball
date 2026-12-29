@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {airframe} from './aircraft.js'
+import {roadCars} from './road-cars.js'
 import {landmarkMotion} from './park-horizon.js'
 import {streetZ,roadLevel} from './riverfront.js'
 
@@ -41,15 +43,14 @@ export function passingScene(root,water,seed,id,site,hue){
   }
   const rail=['CO','GA','IN','AL','WY','ID','ND','IA','NJ'].includes(id)
   const bridge=['OH','OR','PA','SC'].includes(id)
-  const car=(x,y,z,side,i,grade=0)=>{
-    piece(['#9d4430','#dae0da','#386584','#e6bd53'][i%4],x,y+.63,z,4.3,1.06,1.65,grade)
-    piece('#304153',x,y+1.37,z,2.41,.56,1.53,grade)
-    piece('#ffe6ad',x+side*2.1,y+.65+side*grade*2,z+.83,.4,.32,.23)
-    piece('#d53123',x-side*2.1,y+.65-side*grade*2,z+.83,.35,.31,.22)
-  }
+  const airliner=airframe()
+  root.add(airliner)
+  const fleet=roadCars(root)
+  const car=(x,y,z,side,i,grade=0)=>fleet.put(i,x,y,z,side*Math.PI/2,grade)
   return (t,economy,celebrating)=>{
     if(root.userData.boats)root.userData.boats.value=economy?-1:t+seed%120
-    parts.visible=!economy
+    fleet.begin(!economy)
+    parts.visible=airliner.visible=!economy
     if(fixed)fixed.visible=!!economy
     if(!parts.visible)return
     const clock=t+seed%120
@@ -63,7 +64,8 @@ export function passingScene(root,water,seed,id,site,hue){
       piece(walk?'#193e33':'#62e781',s*4.3,3.98,101+s*5.5,.62,.24,.24)
       for(let i=0;i<4;i++){
         const pos=plazaVehicle(t,i),x=pos*s,z=101+s*2.36
-        const bus=i===0,w=bus?9.2:4.36
+        if(i){car(x,.05,z,s,i+(s===1?1:0));continue}
+        const bus=true,w=9.2
         piece(bus?'#dba935':['#d6e1e3','#c94c3f','#326088'][i-1],x,bus?1.46:.77,z,w,bus?2.43:.91,bus?2.51:1.86)
         piece('#20415b',x-.14*s,bus?1.99:1.44,z,bus?8.83:2.65,bus?.87:.67,bus?2.55:1.69)
         if(bus)for(let k=-3;k<=3;k++)piece('#dcccb0',x+k*1.14,1.99,z,.1,.91,2.6)
@@ -79,18 +81,12 @@ export function passingScene(root,water,seed,id,site,hue){
       const heading=j%2?1:-1
       const progress=((clock*8.3+j*27+side*11)%106+106)%106
       const x=side*70-heading*1.9,z=160+heading*(progress-53)
-      piece(['#a6352c','#e7e0d5',hue,'#c6a34c'][j],x,.69,z,1.78,.91,4.3)
-      piece('#233c50',x,1.31,z,1.64,.57,2.43)
-      for(const s of [-1,1]){
-        piece('#272937',x,.35,z+s*1.34,1.91,.62,.64)
-        piece('#fff5bf',x+s*.57,.76,z+heading*2.14,.36,.23,.11)
-        piece('#d43628',x+s*.57,.72,z-heading*2.14,.42,.21,.11)
-      }
+      fleet.put(j+(side>0?1:0),x,.05,z,heading===1?0:Math.PI)
     }
     const x=clock*11%890-445
-    piece('#dddfe4',x,98,-276,16,1.5,1.75)
-    piece('#c3d1dc',x,98,-276,3,.35,17)
-    piece('#b44828',x-7,99,-276,1.7,3.1,.63,-.32)
+    const bank=Math.sin(x*.009+seed%11)
+    airliner.position.set(x,98+.026*x,-276+12*bank)
+    airliner.rotation.set(-.036,Math.PI/2-.108*Math.cos(x*.009+seed%11),.14*bank,'YXZ')
     for(let i=0;i<7;i++){
       const y=37+i*.42+1.1*Math.sin(clock*.72+i)
       const a=.46*Math.sin(clock*5.4+i)
@@ -144,6 +140,7 @@ export function passingScene(root,water,seed,id,site,hue){
         for(let n=-2;n<=2;n++)piece('#ffeac2',x+n*2.7,18.97,-199.87,1.96,.83,.12)
       }
     }
+    fleet.finish()
     parts.instanceColor.needsUpdate=parts.instanceMatrix.needsUpdate=true
   }
 }

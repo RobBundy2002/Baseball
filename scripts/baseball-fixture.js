@@ -90,3 +90,21 @@ export async function stadium(index){
   ctx.drawImage(view.renderer.domElement,0,0,128,72)
   return canvas.toDataURL().split(',')[1]
 }
+
+export async function gameMemory(index){
+  const home=teams[index],away=teams[(index+5)%teams.length]
+  let seed=729+index
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  view.setPark(home,options.time)
+  game=new Game({...options,home,away},()=>{})
+  game.deliver()
+  game.age=game.pitch.wind*.43
+  view.park.userData.board(game,'')
+  await view.park.userData.boardReady()
+  render()
+  await new Promise(resolve=>requestAnimationFrame(resolve))
+  render()
+  if(view.renderer.getContext().isContextLost())throw Error('WebGL context lost between games')
+  const {geometries,textures}=view.renderer.info.memory
+  return {club:home.id,geometries,textures,programs:view.renderer.info.programs.length}
+}

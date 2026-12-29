@@ -65,12 +65,12 @@ export function crossesGlove(previous,ball,from,to,dive=0){
 // Separate the hops from the roll. Each impact loses vertical speed, so
 // successive skips get both lower and shorter until the ball rests on turf.
 export const ballRadius=.037
-export function skipHeight(age,up){
+export function skipHeight(age,up,restitution=.47){
   for(let n=0;n<6&&up>.31;n++){
     const hang=2*up/9.81
     if(age<hang)return ballRadius+4.905*age*(hang-age)
     age-=hang
-    up*=.47
+    up*=restitution
   }
   return ballRadius
 }

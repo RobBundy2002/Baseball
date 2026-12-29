@@ -51,11 +51,13 @@ export function playerName(person){
   if(local.has(name))return [local.get(name)]
   // Prefer exact recordings before matching a printed name with accents or a suffix.
   const parts=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ (jr\.?|sr\.?|ii|iii|iv)$/,'').split(' ')
-  if(parts.length!==2)return []
+  if(parts.length<2)return []
+  // Keep the first and family name when the roster includes middle initials.
+  if(parts.length>2)parts.splice(1,parts.length-2)
   const a=first.indexOf(parts[0]),b=last.indexOf(parts[1])
   const given=a>=0?'given-'+a:last.includes(parts[0])?'family-'+last.indexOf(parts[0]):null
   const family=b>=0?'family-'+b:first.includes(parts[1])?'given-'+first.indexOf(parts[1]):null
-  return given&&family?[given,family]:[]
+  return given&&family?[given,family]:family?[family]:[]
 }
 
 export function playerCall(person,role,variation=0){

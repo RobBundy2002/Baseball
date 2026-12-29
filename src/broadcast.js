@@ -147,7 +147,7 @@ export function closeThrow(p){
   const th=p.throw
   return !!th&&!th.carry&&p.runners.some(r=>!r.out&&!r.scored&&r.rate>0&&
     (r.retouch?r.start===th.base:r.goal>=th.base&&r.pos<th.base)&&
-    Math.abs(Math.abs(th.base-r.pos)/r.rate-th.duration-(th.relayTime||0))<.32)
+    Math.abs(Math.abs(th.base-r.pos)/r.rate-Math.max(0,th.duration-(th.elapsed||0))-(th.relayTime||0))<.32)
 }
 export function liveCall(g){
   const p=g.play

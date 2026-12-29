@@ -50,11 +50,16 @@ export function trajectory(speed,degrees,initial,wall,env={}){
   const track=env.track??warningTrack({})
   const onTrack=distance>=wall-track.width
   const hop=onTrack?track.hop:distance>(env.cutout??28)&&distance<(env.lip??44)?1.11:1
-  const up=Math.min(4.6,(gravity*air-vy)*.39*hop)
+  // Topspin skids through the first hop. Backspin checks the forward
+  // roll and lifts the rebound. Wet soil absorbs more vertical energy.
+  const spin=clamp((env.spin||0)/2500,-1,1)
+  const soil=distance>(env.cutout??28)&&distance<(env.lip??44)?env.dirt:env.grass
+  const bounce=clamp(soil??1,.72,1.12)**.64
+  const up=Math.min(4.6,(gravity*air-vy)*.39*hop*bounce*(1+.16*spin))
   const after=rollPath(distance,roll*(onTrack?.87:1),wall,env)
   const flight=t=>t<=air?travel(t):distance+after(t-air)
   const range=t=>Math.min(wall-.55,flight(t))
-  const elev=t=>t<=air?initial+vy*t-gravity*t*t/2:skipHeight(t-air,up)
+  const elev=t=>t<=air?initial+vy*t-gravity*t*t/2:skipHeight(t-air,up,clamp(.47*bounce+.024*spin,.32,.54))
   return {flight,elev,range,distance,air}
 }
 

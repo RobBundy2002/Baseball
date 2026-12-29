@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {Vector3,Color} from 'three'
 import {player} from '../src/player.js'
 import {teams} from '../src/data/teams.js'
-import {defaultAppearance,athleteChoices} from '../src/appearance.js'
+import {appearanceSeed,defaultAppearance,athleteChoices} from '../src/appearance.js'
 import {throwRelease} from '../src/fielding.js'
-import {batterySigns,fieldThrow,throwPhase} from '../src/player-motion.js'
+import {batterRoutine,batterySigns,fieldThrow,throwPhase} from '../src/player-motion.js'
 import {pitchingPose,release,ballOffset} from '../src/pitching.js'
 
 function actor(role,hand='R',options={}){
@@ -116,9 +116,11 @@ test('the battery can shake off a sign, reset and nod while the hitter taps the 
   const catcher=actor('catch')
   catcher.pose(0,{readyTime:.43,sequence:2})
   assert.ok(joint(catcher,'rearHand').position.y<.4)
-  const hitter=actor('bat')
+  // Only hitters with the plate-tap entrance lower the barrel to the plate.
+  const {id}=teams.flatMap(team=>team.roster).find(p=>batterRoutine(2.34,1,appearanceSeed(p.id),true).tap===1)
+  const hitter=actor('bat','R',{id})
   hitter.pose(0,{walk:.8})
-  hitter.pose(0,{readyTime:2.34,sequence:1})
+  hitter.pose(0,{readyTime:2.34,sequence:1,walkedIn:true})
   const barrel=hitter.bat.localToWorld(vec(0,.858,0))
   assert.ok(barrel.y>0&&barrel.y<.04)
   assert.ok(barrel.z>.7&&barrel.z<.98)

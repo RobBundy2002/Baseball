@@ -188,6 +188,20 @@ export function parkApproach(team,{box,cylinder,put,sign,lettering}){
     }
   }
   box('#ad9d86',0,.041,154,129,.061,3.34)
+  // Curb ramps and low guide lights along the pedestrian boulevard.
+  for(const s of [-1,1]){
+    for(let j=0;j<7;j++){
+      const x=s*(7+j*8)
+      box('#e1c897',x,.087,155.24,1.18,.03,.44)
+      cylinder(steel,x,.46,155.24,.134,.79)
+      put('lit','#ffdfae',x,.83,155.24,.17,.097,.17)
+    }
+    for(const z of [119,133,147]){
+      box(steel,s*4.43,.36,z,.77,.45,2.44)
+      for(let i=-1;i<=1;i++)box('#bc8958',s*4.43+i*.22,.615,z,.184,.06,2.58)
+      box('#9b6b48',s*4.78,.85,z,.08,.44,2.5)
+    }
+  }
   // A real cross street joins the central walk to the two arterial roads.
   box(asphalt,0,-.01,159.5,134,.062,6)
   for(let i=-10;i<=10;i++)if(i)box(white,i*6,.039,159.5,2.7,.015,.105)

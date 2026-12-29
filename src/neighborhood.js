@@ -3,6 +3,7 @@ import {parkApproach} from './park-approach.js'
 import {heritage,rivalry,rival} from './data/heritage.js'
 import {diningDeck,suiteLounge} from './club-terrace.js'
 import * as T from 'three'
+import {roadCars} from './road-cars.js'
 import {parkingLot} from './lot.js'
 import {plazaFans} from './plaza-fans.js'
 import {canvasTex} from './ground.js'
@@ -81,14 +82,15 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
       put('leaf','#40713f',x,4.2,111,5,6,5)
     }
   }
+  const parked=roadCars(root,true,false,true)
   for(let i=0;i<8;i++){
     const x=-20+i*5
     if(Math.abs(x)>3)box(ivory,x,.021,86,.08,.03,15)
     if(x===-5||x===0)continue
     for(const s of [-1,1]){
       if((i+s)%3===0)continue
-      box([steel,ivory,hue,'#7a857c'][i%4],x+2.5,.58,86+4*s,2.3,1.16,4.7)
-      box('#344e5d',x+2.5,1.36,86+4*s,2.1,.55,2.52)
+      parked.put((i+2+s)%6,x+2.5,.035,86+4*s,s===1?Math.PI:0)
+      box('#333a43',x+2.5,.021,86+4*s,1.92,.011,4.26)
     }
   }
   // West concourse. Shopfronts face east onto the plaza.
@@ -156,7 +158,8 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
   box(hue,-26, .48,73,1.04,.96,2.48)
   box(ivory,-26,.98,73,1.11,.09,2.58)
   sign(-25.45,.54,73,2.31,.53,Math.PI/2,lettering('AUTOGRAPHS',hue,ivory))
-  parkingLot(team,{root,put,box,beam,cylinder,sign,fan,motion})
+  parkingLot(team,{root,put,box,beam,cylinder,sign,fan,motion,parked})
+  parked.finish()
   // A fictional ring of honor. Never reuse an active uniform number.
   const used=new Set(team.roster.map(p=>+p.number))
   const archive=heritage[team.id],honors=[]
@@ -219,9 +222,16 @@ export function districtLife(team,{root,box,beam,cylinder,put,sign}){
     selected=n
     return spot(n)
   }
-  root.userData.visitMonuments=(camera,dispose)=>{
-    plaza.visible=Math.hypot(camera.position.x-33,camera.position.z-64)<62
-    if(!plaza.visible)return
+  // The camera above first can be close to the plaza while pointing the
+  // opposite way. Never bake bronze player meshes for an offscreen court.
+  const court=new T.Sphere(v(40,3,64),17)
+  const clip=new T.Matrix4(),frustum=new T.Frustum()
+  root.userData.visitMonuments=(camera,dispose,canBuild=true)=>{
+    camera.updateMatrixWorld()
+    const nearby=camera.position.distanceToSquared(court.center)<72**2
+    const visible=nearby&&frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(court)
+    gallery.visible=plaza.visible=visible
+    if(!visible||!canBuild)return
     if(!plaza.children.length)honors.forEach((honor,i)=>plaza.add(statue(honor,i,dispose)))
     if(!bays)return
     const first=Math.min(Math.floor(selected/3)*3,members.length-bays)
