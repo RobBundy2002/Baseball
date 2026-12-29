@@ -280,7 +280,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     cut(views[(views.indexOf(angle)+step+views.length)%views.length])
   }
   function change(i){
-    club=affiliate((i+teams.length)%teams.length,farm)
+    club=initial.customPark&&i===initial.index&&!old?initial:affiliate((i+teams.length)%teams.length,farm)
     const archive=root.querySelector('[data-tour="classic"]')
     archive.hidden=!!farm||!classic(club)
     if(old&&classic(club))club=classic(club)
@@ -296,6 +296,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     if(city){
       club={...club,universeCity:city(club.index)}
       root.querySelector('[name=season]').value=club.universeCity.season.toLowerCase()
+      root.querySelector('[name=year]').value=String(Math.min(upgrades.length,club.universeCity.seasonNumber||1))
     }
     const members=club.universeCity?.retired?.slice().reverse()??[]
     if(members.length){

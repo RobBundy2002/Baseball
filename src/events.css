@@ -1,0 +1,30 @@
+.event-sheet{width:min(92vw,790px);background:linear-gradient(140deg,#112e49,#061526);color:#f2f6fa;border:1px solid #688297;border-top:4px solid #ffd577}
+.event-sheet .sheet{width:100%;padding:clamp(16px,3vw,34px)}
+.event-sheet h3,.event-sheet summary{margin:16px 0 10px;color:#ffd577}
+.event-sheet p{color:#c4d6e7;line-height:1.45}
+.event-sheet .primary{background:#ffd577;color:#0b1b30}
+.event-sheet .sheethead{margin-bottom:clamp(20px,3vh,32px)}
+.event-sheet .ev-tiles{grid-auto-rows:1fr;gap:16px}
+.event-sheet .ev-tiles button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:7px;padding:18px;min-height:108px;background:linear-gradient(125deg,#264969,#122a45);border-left:3px solid #729bbb}
+.event-sheet .ev-tiles strong{line-height:1.12}
+.event-sheet .ev-row .primary{margin-top:0}
+.ev-tiles,.ev-seeds,.ev-designer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ev-tiles button:is(:hover,:focus-visible){color:#ffd577;border-color:#ffd577;background:#244960}
+.ev-tiles strong{font:italic 800 26px var(--display);text-transform:uppercase}
+.ev-tiles span{font-weight:500;color:#d0e1ee;line-height:1.25}
+.event-sheet label{display:grid;gap:6px;min-width:0;color:#bcd0e2;font-weight:600}
+.event-sheet :is(select,input){width:100%;min-width:0;padding:10px;border:1px solid #48657d;border-radius:4px;background:#0d223a;color:white;accent-color:#ffd577}
+.event-sheet input[type=color]{height:42px;padding:3px}
+.event-sheet input[type=range]{padding:0}
+.ev-row,.ev-club{display:flex;gap:10px;align-items:center}
+.ev-club{flex:1;font-weight:700}
+.ev-club svg{width:36px;height:36px}
+.ev-row{flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #ffffff19;margin-bottom:8px}
+.ev-row>label,.ev-row>div{flex:1 1 130px;min-width:0}
+.ev-row button{border:1px solid #66829a;padding:10px 15px;border-radius:4px}
+.ev-designer{align-items:center}
+.ev-designer svg{width:100%}
+.event-sheet [role=status]{color:#ffe298}
+@media(min-height:551px){.game-list:has(button:nth-child(11)) button{min-height:max(40px,5.9vh);font-size:min(3.4vw,4.25vh)}}
+@media(max-width:760px) and (min-height:551px){.game-list:has(button:nth-child(11)) button{font-size:min(6vw,4vh)}}
+@media(max-width:540px){.ev-tiles,.ev-designer{grid-template-columns:1fr}.ev-tiles button{min-height:70px;padding:10px}.ev-designer svg{height:145px}}

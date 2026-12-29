@@ -14,7 +14,9 @@ Press any button at the title screen. Use ↑ and ↓ and Enter, a pointer or a 
 - **Full pregame** opens with a park tour and the visiting lineup. The managers meet the umpire at home plate. Both clubs line up for the anthem, with five jets arriving 51 seconds in. Home starters warm up as the PA calls their names. The first baseman sends grounders around the infield while outfielders play catch. After the manager is introduced, the catcher throws to the shortstop covering second. Relievers stay seated until you choose **Subs → Warm up**. Press **N** for the next scene or **Space** to skip. Choose Abbreviated or Instant in settings for a shorter start.
 - **Stadium Explorer** or the park name below **Play ball** opens the grandstand, skyline, dugout, bullpen, outfield and aerial cameras. Use the arrow keys to switch views. Choose a park and light without changing the matchup. [Virginia's Rotunda camera](https://robbundy2002.github.io/Baseball/?park=VA) shows the Charlottesville backdrop. Its geometry takes inspiration from [UVA's Rotunda report, figures 172–173](https://officearchitect.virginia.edu/sites/officearchitect/files/2024-02/UVARotundaHSRUpdate2022.pdf#page=289). The Chapel tour uses [UVA Today's exterior photograph](https://news.virginia.edu/content/renovations-slated-university-chapel) as a modeling reference. All venues and sponsor brands are fictional.
 - **Derby** gives one hitter ten outs against a pitcher. A home run keeps the round going. A miss, foul or ball in the park costs an out. Takes are free. Play solo or draw an eight-hitter bracket. Win three matchups for the title. CPU hitters use their own ratings, with longest homer breaking a tie. The leaderboard stays in this browser.
-- **Road to Glory** follows a single hitter from a pinch-hitting role to the starting lineup. Spend training points between games. **Play Now → Options → Rivalry** sets up a nearby opponent and tracks your exhibition series.
+- **Road to Glory** offers an original hitter career and a separate path from AA to the majors as a pitcher, two-way player or position player. Pick **Original hitter career** to continue a previous hitter save.
+- **More modes** includes Postseason, Tournament, Vintage seasons, Manager mode, a four-club Fantasy draft, and Park designer. Each competition saves progress in the current browser.
+- **Play Now → Options → Rivalry** sets up a nearby opponent and tracks your exhibition series.
 - **Extras → League Central** ranks all 800 exhibition players. Search by name, club or number, change the ranking category or select a player for a full card. For standings and season statistics in a new league, open League Universe.
 
 - **Practice → Guided tutorial** runs four live drills. Practice batting and pitching separately with unlimited pitches.
@@ -95,7 +97,17 @@ The broadcast uses recorded introductions for the league roster. To add a pronun
 
 League Universe saves use IndexedDB. Profiles and legacy seasons use localStorage. Name clips use localStorage. Uploaded walk-up tracks use IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
 
+## Park designer
+
+Open **More modes → Park designer**. Search for a feature, pick a result and click a blue seating section. The dark sections protect scoreboard, signage and center-field sightlines. Place grass lettering directly on the turf. Select a numbered marker to move, resize or remove it. Grandstands and bleachers use fixed sizes.
+
+Expand **Field, seating and host city** to adjust five fence distances, wall height, seat color, mowing pattern and host city. **Save design** stores one layout in the current browser. **Tour park** and **Play here** save it before opening the venue. An exhibition here uses the host club and a preset visiting club.
+
 ## League Universe
+
+From an empty slot, select your club and choose **50-team fantasy draft** to redistribute all 900 active players. Pick first in an 18-round snake draft or finish automatically. A manual pick saves the draft after the CPU teams finish their turns. **Create league** keeps the current rosters. The four-club draft in More modes is a separate competition.
+
+Manage a staff, review chemistry and morale, negotiate extensions, and compare the three-year payroll impact of a trade. During the offseason, scout up to five prospects per club and make one international academy signing per club. Championship years appear on the infield fascia, and each park progresses through construction, suites and a ring of honor over its first four seasons.
 
 Each browser can hold ten independent leagues. Select an empty slot and choose **Create league**, or use **New league** to find a free slot. **Delete league** asks for confirmation and removes that slot's seasons from this browser.
 

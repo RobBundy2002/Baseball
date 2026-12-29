@@ -13,6 +13,15 @@ export function rakePass(g){
   return {x,z:z-3.24+Math.min(g.age,3.4)*1.92}
 }
 
+// The second crew works the opposite side with a slight delay. Keep the
+// same path for the rake blades and the cleared strips of infield dirt.
+export function rakeCrews(g){
+  const first=rakePass(g)
+  if(!first)return []
+  const second=rakePass({...g,inning:(g.inning||2)+1,age:Math.max(0,g.age-.32)})
+  return [first,second]
+}
+
 export function departures(g){
   if(!g?.runs||g.warming||g.opts?.championship||g.opts?.postseason||g.inning<Math.max(2,g.opts.innings-1))return 0
   return smooth((Math.abs(g.runs[0]-g.runs[1])-4)/6)*(g.inning>=g.opts.innings?.37:.19)

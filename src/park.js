@@ -12,6 +12,7 @@ import {sidelines} from './park-sidelines.js'
 import {nightLights,breeze,foliage} from './park-lights.js'
 import {districtLife} from './neighborhood.js'
 import {entrance} from './park-arrival.js'
+import {parkPieces} from './park-pieces.js'
 import {roofMascot} from './park-mascot.js'
 import * as T from 'three'
 import {weatherRoof,improvements} from './park-season.js'
@@ -153,7 +154,7 @@ export function ballpark(team,time,density=16){
   border.rotation.x=-PI/2;border.position.y=.007;border.scale.setScalar(1.127);root.add(border)
   const plateMesh=new T.Mesh(new T.ShapeGeometry(plate),new T.MeshBasicMaterial({color:0xfffafa,side:T.DoubleSide}))
   plateMesh.rotation.x=-PI/2;plateMesh.position.y=.012;root.add(plateMesh)
-  const seats=team.historic?'#204c37':['#234363','#294057','#20304b','#266568','#335270'][seed%5]
+  const seats=team.customPark?.seats|| (team.historic?'#204c37':['#234363','#294057','#20304b','#266568','#335270'][seed%5])
   const chairs=bowlSeats(root,team,seats)
   const people=['#fff5e5','#aa3142','#e1a349','#aabbc9','#4b6491','#253548',hue,hue,'#f2f4ee','#263c56','#809a9d',hue,'#324467','#ddd7c9']
   const skin=['#9b6341','#ddb084','#864834','#f3c3a0','#643c31','#bb7954','#df9970']
@@ -165,7 +166,7 @@ export function ballpark(team,time,density=16){
   const site=cityView(team,cf,plan.side)
   let signal
   const {screen,ads,open,terrace}=seating(team),{w:boardW,h:boardH,y:boardY,point}=screen
-  const {stakes}=design(id,team.historic)
+  const {stakes}=team.customPark??design(id,team.historic)
   const wallColor=({lodge:'#174333',forge:'#26374a',clock:'#254a44',mission:'#633b36',sail:'#104665',bridge:'#193254',garage:'#343841',barn:'#532c30',silo:'#284850'})[plan.style]||'#143c40'
   const foam=[],quads=[],padUV=[]
   const pressure={value:new T.Vector4()}
@@ -181,6 +182,24 @@ export function ballpark(team,time,density=16){
   }
   // Quarter-circle returns keep the seats continuous past each foul pole.
   const firstLeft=sections+curve+straight+backstop
+  // Reserve the infield fascia on the two foul lines. Years are saved in
+  // the league yearbook, so they also appear on ordinary game days.
+  const victories=team.universeCity?.champs||[]
+  const honors=team.affiliateLevel?[]:victories.slice(-straight*2).reverse().map(year=>
+    canvasTex(1024,96,(ctx,w,h)=>{
+      ctx.fillStyle=team.primary;ctx.fillRect(0,0,w,h)
+      ctx.fillStyle='#ffc862';ctx.fillRect(0,0,w,5);ctx.fillRect(0,h-5,w,5)
+      for(const x of [58,w-58]){
+        ctx.beginPath()
+        for(let k=0;k<10;k++){
+          const a=k*Math.PI/5,r=k%2?15:34
+          ctx.lineTo(x+Math.sin(a)*r,h/2-Math.cos(a)*r)
+        }
+        ctx.fill()
+      }
+      ctx.textAlign='center';ctx.fillStyle='#fff5d7';ctx.font='italic 900 69px "Barlow Condensed"'
+      ctx.fillText(year+'   STATES CUP CHAMPIONS',w*.5,72,w-206)
+    }))
   function foulLine(s){
     const dist=fence(team,s*PI/4)
     const add=(u,w,h,d,y,zone)=>node(s*(u+w)/Math.SQRT2,(w-u)/Math.SQRT2,h,d,y,zone)
@@ -552,7 +571,10 @@ export function ballpark(team,time,density=16){
       {
         const L=seat(a,top+3.47,lip-.06),R=seat(b,top+3.47,lip-.06)
         const [sx,sy,sz]=along(L,R,.5)
-        sign(sx,sy,sz,distance(L,R)*.985,.65,facing(L,R),ribbon.maps[i%2],true)
+        const n=i<firstLeft?2*(firstLeft-backstop-1-i):2*(i-firstLeft)+1
+        const title=honors[n]
+        const face=sign(sx,sy,sz,distance(L,R)*.985,.65,facing(L,R),title||ribbon.maps[i%2],!title)
+        if(title)face.name='States Cup '+victories.at(-1-n)
       }
       const [y,r]=tier(stands.profile.rows,lip,top+4.28,true)
       stands.bay({a,b,top,end,y,r,i,leaves,travel})
@@ -568,6 +590,7 @@ export function ballpark(team,time,density=16){
   const streamers=entrance(team,{root,box,beam,cylinder,put,sign,night,glazing})
   glazing.finish()
   root.userData.wet=0
+  const custom=parkPieces(root,team,{box,put,sign,night})
   const mascot=roofMascot(root,team,dugouts)
   root.userData.tour={team,site,screen,dugouts,pens,cf,arrival:root.userData.arrival,stretch:root.userData.stretch}
   const padding=new T.BufferGeometry()
@@ -655,7 +678,7 @@ export function ballpark(team,time,density=16){
       c.fillText(titles.length?team.id+'   /   CUP WINNERS   '+titles.slice(-4).join('   '):'CHAMPIONSHIP   /   '+team.id,384,82,744)
     })
     const flag=new T.Mesh(new T.PlaneGeometry(13,1.9),new T.MeshBasicMaterial({map}))
-    flag.position.set(side*23,11.61,46.74);flag.visible=false;root.add(flag);postseason.push(flag)
+    flag.position.set(side*23,11.61,46.74);flag.rotation.y=PI;flag.visible=false;root.add(flag);postseason.push(flag)
   }
   const seasonal=!dry&&!['island','tropical','arctic'].includes(b)&&!['CA','FL','HI','AK'].includes(id)
   const autumn=new T.Color(['VT','NH','ME','NY','PA','VA','MI','WI'].includes(id)?'#ff9139':'#fabb62')
@@ -688,7 +711,7 @@ export function ballpark(team,time,density=16){
       preview.celebration.age=preview.cycle
     }
     const eventGame=preview?.moment==='rain'?{phase:'change',rainDelay:true,age:preview.cycle,time:t,half:1}:game
-    build(preview?.year||game?.opts?.seasonYear||1)
+    build(preview?.year||team.universeCity?.seasonNumber||game?.opts?.seasonYear||1)
     const previewHomeRun=preview?.moment==='homer'
     crowdMotion(t,cheer,game,economy)
     replayFeed(game)
@@ -713,6 +736,7 @@ export function ballpark(team,time,density=16){
     root.userData.night=light.night.value
     const reach=16/Math.max(19,key.position.y)*(1-shut)
     turf.userData.daylight.value.set(-key.position.x*reach,-key.position.z*reach,(1-light.night.value)*(1-shut))
+    turf.userData.windOffset.value.copy(light.drift.value)
     turf.userData.weather.value.set(game?.time??t,cloud*(1-shut)*(1-light.night.value),light.sun.value.x,light.sun.value.y)
     moveRoof(game?.time??t,cloud)
     root.userData.tram?.(game?.time??t)
@@ -723,7 +747,7 @@ export function ballpark(team,time,density=16){
       glow.material.opacity=night?.67+.067*cloud:.018+.68*fade*fade*(3-2*fade)+.077*cloud
     })
     root.userData.wet=weather(t,cloud*(1-shut),economy)
-    outsideLife(t,game)
+    outsideLife(t,game);custom(t,game)
     staff(t,game,economy);fireworks(previewHomeRun?preview.celebration:game);mascot(t,game)
     const gust=breeze(game?.time??t,team.seed,cloud)
     gust.strength*=1-.87*shut
@@ -804,7 +828,19 @@ export function ballpark(team,time,density=16){
     }))continue
     if(harbor(team)*Math.atan2(x,-z)>.45&&harbor(team)*Math.atan2(x,-z)<.87&&Math.hypot(x,z)<181)continue
     if(dry){
-      put('rock','#955b45',x,1,z,h,.63*h,h,2*rng());continue
+      put('rock','#955b45',x,1,z,h,.63*h,h,2*rng())
+      if(i%3===0){
+        const u=x+h*.39,v=z+h*.23
+        if(id==='AZ'){
+          cylinder('#416c53',u,2.68,v,.42,5.36)
+          for(const s of [-1,1]){
+            const y=2+s*.54
+            beam('#446d52',[u,y,v],[u+s*.75,y+.32,v],.31)
+            cylinder('#446d52',u+s*.75,y+1,v,.32,1.54)
+          }
+        }else for(const s of [-1,1])put('leaf','#777e4c',u+s*.78,1.8,v,3.4,2.1,2.8,s)
+      }
+      continue
     }
     if(b==='prairie'&&i%4!==0)continue
     cylinder('#574636',x,h*.4,z,.48,h*.92)
@@ -815,7 +851,16 @@ export function ballpark(team,time,density=16){
       }
     }else if(alpine||['ME','VT','OR','WA','NH'].includes(id)){
       for(let j=0;j<3;j++)put('needle',j%2?'#215440':'#1d4b3f',x,h*(.38+j*.19),z,h*(.62-j*.09),h*.61,h*.58)
-    }else put('leaf',['#316648','#497b37','#285740'][i%3],x,h*.51,z,h*.66,h*.86,h*.7)
+    }else{
+      const willow=['LA','MS','GA','AL'].includes(id),prairie=b==='prairie'
+      const shade=['#316648','#497b37','#285740'][i%3]
+      const wide=willow?.94:prairie?.44:.71
+      put('leaf',shade,x,h*.6,z,h*wide,h*.75,h*.64)
+      for(const side of [-1,1]){
+        beam('#624a3c',[x,h*.29,z],[x+side*h*wide*.31,h*.53,z+side*.54],.18)
+        put('leaf',side<0?shade:'#3e713c',x+side*h*wide*.29,h*(willow?.41:.54),z+side*.64,h*wide*.49,h*(willow?.72:.46),h*.46)
+      }
+    }
   }
   // Landmarks framed just outside the batter's eye.
   if(id==='VA'){

@@ -2,6 +2,7 @@ import {teams,makeRoster,freshName,positionCodes,isLocalStarter} from './data/te
 import {rosterFor,hasEdits,skills} from './rosters.js'
 import {simulateGame,newStatLine,rates} from './franchise-stats.js'
 import {groups,conference,calendar,needed,affiliate,occasions,stages} from './universe-data.js'
+import {clubhouse,coached,developStaff,tradeYears,morale} from './universe-staff.js'
 import {snapshotSeasonArchive} from './universe-archive.js'
 
 export const range=n=>Array.from({length:n},(_,i)=>i)
@@ -278,7 +279,12 @@ export function scout(s,p,club){
   const range=Math.max(1,Math.round(8-6*confidence)-bonus)
   const bias=Math.sin(57.2*p.uid+club*27.79+s.year*.32)
   const grade=cap(Math.round(p.potential+range*bias*.7))
-  return {grade,low:cap(grade-range),high:cap(grade+range)}
+  const focus=s.reports?.[club]?.includes(p.uid)
+  const uncertainty=focus?Math.max(1,Math.ceil(range/2)):range
+  const projected=focus?Math.round((grade+p.potential)/2):grade
+  const tools=skills.slice().sort((a,b)=>p[b]-p[a])
+  return {grade:projected,low:cap(projected-uncertainty),high:cap(projected+uncertainty),
+    strength:tools[0],weakness:tools.at(-1),focus,eta:Math.max(0,Math.round((79-value(p))/4))}
 }
 export function draftBoard(s,club){
   const strategy=s.plans?.[club]||'Balanced'
@@ -291,10 +297,37 @@ export function draftBoard(s,club){
   }
   return s.draft.map(id=>[id,rank(id)]).sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(([id])=>id)
 }
-export function extend(s,id,years){
+export function scoutVisit(s,club,id){
+  if(!s.clubs[club]||!s.draft.includes(id))return false
+  const ids=(s.reports??={})[club]??=[]
+  if(ids.length>=5||ids.includes(id))return false
+  ids.push(id);return true
+}
+export function recruit(s,club,id){
+  if(!s.clubs[club]||!s.draft.includes(id)||!s.people[id].international||s.recruits?.[club]!=null)return false
+  const p=s.people[id],academy=s.clubs[club][3]
+  const out=academy[p.slot]
+  if(s.people[out].custom&&s.locked)return false
+  s.people[out].level=-1
+  p.club=club;academy[p.slot]=id
+  ;(s.recruits??={})[club]=id
+  s.draft.splice(s.draft.indexOf(id),1)
+  log(s,p.name+' signs with '+teams[club].nickname,'International academy signing · '+p.hometown,club,id,'Contract')
+  return true
+}
+export function extend(s,id,years,offer){
   const p=s.people[id]
   if(!p||p.level||p.years!==1||![2,3,4].includes(years))return 'Unavailable'
-  const annual=Math.round(salary(p)*(1.13-.035*(years-2))*10)/10
+  let annual=Math.round(salary(p)*(1.13-.035*(years-2))*10)/10
+  if(offer!=null){
+    if(!Number.isFinite(offer)||offer<.7||offer>55)return 'Offer must be between $0.7M and $55M.'
+    const mood=morale(s,p,clubhouse(s,p.club).chemistry)
+    const ask=Math.round(annual*(1+(65-mood)*.002+(p.age<27?.04:0))*10)/10
+    if(offer<ask)return 'Counteroffer · $'+ask+'M per year for '+years+' years.'
+    const total=s.clubs[p.club][0].reduce((n,uid)=>n+(uid===id?offer:s.people[uid].salary),0)
+    if(total>payrollLimit(s))return 'Offer exceeds the club payroll limit.'
+    annual=Math.round(offer*10)/10
+  }
   if(years>2&&p.age+years>38)return 'Prefers a shorter contract'
   if(years>2&&p.age<27&&p.potential>value(p)+5)return 'Wants to reach free agency sooner'
   p.years+=years
@@ -388,6 +421,7 @@ export function leagueTicker(s,away){
 export function lineup(s,club,level=0,versus='R'){
   const pool=s.clubs[club][level]
   const used=new Set(),players=pool.map(id=>s.people[id])
+  const room=level?null:clubhouse(s,club)
   const games=gamesPlayed(s,club),card=cardFor(s,club)
   const active=players.slice(0,10).map((p,k)=>{
     if(!level){
@@ -399,7 +433,8 @@ export function lineup(s,club,level=0,versus='R'){
     }
     used.add(p.uid)
     const hot=Math.min(3,Math.floor((s.streak[p.uid]||0)/4))
-    return {...p,contact:cap(p.contact+hot),relief:false}
+    const dressed={...p,contact:cap(p.contact+hot),relief:false}
+    return room?coached(s,club,dressed,room):dressed
   })
   const reserves=players.filter(p=>!p.injury&&!used.has(p.uid)&&!rotation.includes(p.slot)).map(p=>({...p,relief:p.pos===9}))
   if(!level){
@@ -415,7 +450,7 @@ export function lineup(s,club,level=0,versus='R'){
   if(level)return {...affiliate(club,level),roster:active,reserves}
   for(const p of reserves)if(p.relief)p.penRole=card.roles?.[p.slot]||'Middle'
   const order=(versus==='L'&&card.left||card.batting).slice()
-  return {...affiliate(club,level),roster:[...order.map(k=>active[k]),active[9]],fielders:active,order,reserves}
+  return {...affiliate(club,level),manager:room.staff.name,roster:[...order.map(k=>active[k]),active[9]],fielders:active,order,reserves}
 }
 // Only a game being played or watched needs the board's pregame snapshot.
 // lineup() already creates detached players, including pinch hitters and
@@ -464,6 +499,7 @@ function finish(s,a,b,res,level=0){
   const post=s.day>=100
   if(!post)board(s,level,a,b,runs)
   const win=Number(runs[1]>runs[0]),winner=[a,b][win]
+  if(!level){developStaff(s,a,a===winner);developStaff(s,b,b===winner)}
   const game={a,b,runs,innings,players:[],hits}
   for(const side of [0,1]){
     const club=clubs[side]
@@ -593,13 +629,15 @@ export function assessTrade(s,left,right){
   const fit=Math.min(10,Math.max(-12,gain*(contending?.68:.22)))
   const committed=sum(outgoing,p=>Math.max(0,p.salary-salary(p))*Math.max(0,p.years-1))
   const financial=Math.max(0,cost-(contending?9:4))*.75+Math.min(8,committed*.19)
-  const margin=offered-asking+fit-financial-(outgoing.length>incoming.length?5:0)
+  const projection=tradeYears(s,incoming,outgoing)
+  const longCost=projection.slice(1).reduce((n,p)=>n+Math.max(-14,Math.min(14,p.delta))*.13,0)
+  const margin=offered-asking+fit-financial-longCost-(outgoing.length>incoming.length?5:0)
   const accepted=margin>=0
   const reason=accepted?(gain>0?'The deal improves their starting group.':cost<0?'They like the return and the payroll relief.':'The return meets their asking price.'):
     financial>3?'Too much added payroll. Offer a cheaper player.':
     fit<-3?'They would lose too much from the starting group. Include a ready replacement.':
     contending?'They want more immediate impact. Try a stronger starter.':'They want more long-term value. Include a younger player with upside.'
-  return {accepted,reason,ours,theirs,contending,offered,asking,fit,financial,margin,
+  return {accepted,reason,ours,theirs,contending,offered,asking,fit,financial,margin,projection,
     change:[payroll(ours)-payroll(s.clubs[a]),cost],gain,custom:ids.some(id=>s.people[id].custom)}
 }
 // Find the smallest improvement that satisfies the other club's actual
@@ -667,7 +705,7 @@ function develop(s){
         const coach=s.trainers?.[t.index]
         const specialty=coach==null?0:pitcher(s.people[coach])===pitcher(p)?.062:.021
         const academy=p.international&&s.staff?.[t.index]?.[0]===2?.042:0
-        const odds=.37+specialty+academy+.012*Math.min(14,p.potential-value(p))+.018*Math.max(-5,26-p.age)
+        const odds=.37+specialty+academy+Math.min(.048,(s.leadership?.[t.index]?.xp||0)*.00017)+.012*Math.min(14,p.potential-value(p))+.018*Math.max(-5,26-p.age)
         if(value(p)<p.potential&&rand(s)<odds){
           const focus=skills[(s.staff?.[t.index]?.[1]||0)-1]
           const skill=rand(s)<.5?(focus||skillTier(p)):skills[pick(s,skills.length)]
@@ -741,7 +779,7 @@ function awardNight(s){
   uniqueNames(s)
 }
 export function advanceDay(s,live=null){
-  if(s.winner!==null)return false
+  if(s.winner!==null||s.fantasy)return false
   const schedule=fixtures(s),post=s.day>=100,day=s.day
   if(live&&!schedule.some(([a,b])=>a===live.a&&b===live.b))throw Error('That game is no longer on the schedule.')
   const completed=schedule.map(([a,b])=>finish(s,a,b,live&&live.a===a?live:runMatch(s,a,b)))
@@ -863,6 +901,7 @@ export function nextYear(s){
   Object.assign(report,snapshotSeasonArchive(s))
   report.champions=s.clubs[s.winner][0].slice();report.deals=s.deals
   report.market=[]
+  report.recruits=s.recruits||{}
   report.payroll=s.clubs.map(([ids])=>Math.round(ids.reduce((n,id)=>n+s.people[id].salary,0)*10)/10)
   const markets=Object.values(s.offers||{}).filter(o=>marketEligible(s,o.club,o.id)&&
     s.offers[o.club+'-'+s.people[o.id].slot]===o)
@@ -872,7 +911,10 @@ export function nextYear(s){
   s.history.push(report)
   // The draft replaces one academy player per club. Keep every level full.
   for(const i of order){
-    const id=draftBoard(s,i)[0]
+    // Preserve this winter's international signing at its academy position.
+    const protectedSlot=s.people[s.recruits?.[i]]?.slot
+    const choices=draftBoard(s,i)
+    const id=choices.find(uid=>s.people[uid].slot!==protectedSlot)??choices[0]
     const p=s.people[id],org=s.clubs[i]
     const out=org[3][p.slot]
     s.people[out].level=-1
@@ -951,7 +993,7 @@ export function nextYear(s){
     }
   }
   election(s,report)
-  s.offers={}
+  s.offers={};s.recruits={};s.reports={}
   s.year++
   uniqueNames(s)
   opening(s)

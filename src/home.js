@@ -14,8 +14,9 @@ let lastMode=''
 const modes=[
   ['play-now','Play Now','play','Pick your clubs, uniforms and game length.'],
   ['universe','League Universe','trophy','Manage a club, play games or simulate seasons across 50 teams.'],
-  ['career','Road to Glory','user','Earn a starting job, one at-bat at a time.'],
+  ['career','Road to Glory','user','Hit, pitch, play both ways or lock a defensive position.'],
   ['derby','Home Run Derby','ball','Take on seven sluggers or swing for a solo record.'],
+  ['ev-hub','More modes','trophy','Postseason, tournaments, vintage seasons, fantasy draft, park designer and manager mode.'],
   ['training','Practice','controls','Take swings, work on pitches or run the tutorial.'],
   ['leaders','League Central','cpu','Compare player ratings, season stats and career leaders.'],
   ['settings','Rosters','swap','Edit players, equipment and walk-up music.'],

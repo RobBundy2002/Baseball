@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {bases,random,canvasTex} from './ground.js'
-import {rakePass} from './park-events.js'
+import {rakeCrews} from './park-events.js'
 
 // Stamp a small reusable map onto each patch of clay. Rebuild from the
 // pitch count when scrubbing so replays never add wear to the live game.
@@ -65,8 +65,7 @@ function fieldDetail(park){
     const p=g.play,t=g.active?g.age:(p?.elapsed||0)+g.age
     if(!g.replay){
       if(match!==g.cameraId){furrow=ridges.count=track=grass.count=0;match=g.cameraId;frame=-1;feet=null;scuffs=clay.count=0;slides=new WeakSet()}
-      const rake=rakePass(g)
-      if(rake)for(const mesh of [clay,ridges])for(let i=0;i<mesh.count;i++){
+      if(g.phase==='change')for(const rake of rakeCrews(g))for(const mesh of [clay,ridges])for(let i=0;i<mesh.count;i++){
         const data=mesh.instanceMatrix.array,offset=i*16
         if(data[offset+15]&&Math.abs(data[offset+12]-rake.x)<3.22&&data[offset+14]<=rake.z&&data[offset+14]>rake.z-6.6){
           mesh.setMatrixAt(i,scraped)
@@ -170,7 +169,8 @@ export function fieldEffects(park){
     const record=g?.opts?.records?.[1]
     const angle=((record?record.w+record.l:0)+(park.userData.tour?.team?.index||0))%6*Math.PI/6
     plane.userData.cut.value.set(Math.cos(angle),Math.sin(angle))
-    plane.userData.wear.value=Math.min(.87,Math.sqrt(pitches/180))
+    const traffic=g?.score?.reduce((sum,line)=>sum+(line.hits||0)+(line.walks||0),0)||0
+    plane.userData.wear.value=Math.min(1,Math.sqrt((pitches+traffic*2)/215)*(1+wet*.19))
     for(const m of marks){
       m.visible=pitches>0
       m.material.opacity=Math.min(.95,.06+.052*Math.sqrt(pitches))

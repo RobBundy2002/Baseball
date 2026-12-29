@@ -39,6 +39,7 @@ import {times} from './park.js'
 import {replayTools,reviewFrame,reviewAction} from './replay-tools.js'
 import {hasFinish,visibleRuns,finishHero,trot,resultTime} from './finish.js'
 import {crowdLevel} from './ball-contact.js'
+import {eventsUI,completeEvent} from './event-menu.js'
 import {showcaseUI,rival,interview,weekendTarget} from './showcase.js'
 import {runnerToWatch} from './runner-camera.js'
 import {Replay} from './replay.js'
@@ -465,6 +466,11 @@ function closeOverlay(){
   hide()
 }
 const closeButton=()=>btn('close','Close',icon('close'),'close')
+const competitions=eventsUI({show:showOverlay,btn,close:closeButton,start,exhibition,
+  home:()=>{hide();if(!homeScreen)mainMenu()},tour:(club,back)=>{
+    leaveHome();hide();clearTimeout(parkTimer);overlay='tour'
+    openTour(ui,view,club,exhibition.time,back)
+  }})
 const special=showcaseUI({show:showOverlay,btn,close:closeButton,start,exhibition,menu:()=>{hide();if(!homeScreen)mainMenu()}})
 function picker(i){
   const current=opts[slot(i)],other=opts[slot(1-i)],library=readLibrary()
@@ -580,7 +586,9 @@ function boxScore(){
   boxTables(game,$('.stat-pages'))
 }
 function handleFeature(a){
-  if(special.handle(a))return true
+  if(a==='ev-classic')return special.handle('career')
+  if(a==='career')return competitions.handle('ev-path')
+  if(competitions.handle(a)||special.handle(a))return true
   if(a==='multiplayer'){openLobby()}
   else if(a==='lobby-host'||a==='lobby-join')lobbyConnect(a==='lobby-host'?'host':'guest')
   else if(a==='lobby-start')sendRoom({type:'start'})
@@ -659,7 +667,7 @@ function start(match=exhibition,resume=null){
   entryKey=introduced='';music.unlock();music.stop();music.muted=muted
   opts={...(!resume?savedKits():{}),...match,adaptive:config.adaptive};replay=new Replay();seasonResult=undefined;steps=0
   hide();clearTimeout(parkTimer);keys.clear()
-  if(!opts.universe&&!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
+  if(!opts.mode&&!opts.universe&&!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
   if(!resume&&match===exhibition){
     rememberClubs(opts)
     rememberMatch(opts,heritage===opts.home.id,lineupCards)
@@ -759,7 +767,7 @@ function pause(){
           ${btn('big-board','View stadium scoreboard and scouting charts',icon('cpu')+'Scoreboard & charts')}
           <div class="pause-tools">${tools()}</div>
         </details>
-        ${!opts.universe&&!opts.practice?btn('save-game','Save and leave','Save & leave'):''}${btn('end','End game','End game')}
+        ${!opts.mode&&!opts.universe&&!opts.practice?btn('save-game','Save and leave','Save & leave'):''}${btn('end','End game','End game')}
       </nav>
     </div>`)
   $('.break-controls .primary').focus({preventScroll:true})
@@ -896,10 +904,10 @@ function finish(){
     ui.innerHTML='<div class="pregame final">'+logo(winner)+'<h1>'+winner.nickname+' win the derby</h1><h2>'+game.runs.join(' – ')+' HR</h2>'+gameOver(game)+btn('menu','Main menu','Main menu')+'</div>';return
   }
   if(seasonResult===undefined){
-    if(!opts.weekend)recordHistory(game)
+    if(!opts.weekend&&!opts.mode)recordHistory(game)
     discardGame(game);clips.crowd.pause();sound('cheer')
     if(opts.championship)announce('calls-39',true)
-    seasonResult=opts.weekend?'All-Star Weekend · Exhibition':opts.universe?recordWorldGame(game):opts.multiplayer?eventTitle:opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
+    seasonResult=opts.mode?completeEvent(game):opts.weekend?'All-Star Weekend · Exhibition':opts.universe?recordWorldGame(game):opts.multiplayer?eventTitle:opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
     postgame=!opts.practice&&config.presentation==='Full'
     if(opts.championship)return beginScene('ceremony')
     if(postgame||!opts.practice&&!opts.multiplayer)return beginInterview()
@@ -910,8 +918,8 @@ function finish(){
     <span>${opts.multiplayer&&net.spectating?'Spectator · ':''}Final / ${game.inning}</span><h1>${team.nickname} win!</h1>
     <div class="star"><small>★ Player of the game</small><strong>${star.player.name}</strong><span>${star.summary}</span></div>
     ${lineScore()}${seasonResult?'<strong>'+seasonResult+'</strong>':''}
-    <div class="actions">${opts.universe?btn('universe','Return to league','League Universe','primary'):opts.multiplayer?gameOver(game,'primary'):opts.franchise?btn('legacy-season','Return to legacy save','Return to save','primary'):btn('start','Rematch','Rematch','primary')}<button popovertarget="final-tools">More</button>${btn('menu','Main menu','Main menu')}</div>
-    <div id="final-tools" popover aria-label="More postgame options">${gameOver(game,'more')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${playerReels()}${btn('box','Box score','Box score')}${btn('interview','Postgame interview','Interview')}${btn('final-card','Download score card','Save score card')}${!opts.multiplayer&&!opts.practice&&game.runs[0]!==game.runs[1]?btn('victory-photo','View winning lineup photo','Team photo'):''}${!opts.universe&&!opts.franchise&&!opts.multiplayer&&!opts.practice?btn('final-swap','Swap host and visitor, keep your club','Swap sides')+btn('final-park','Pick a host club and stadium','Change park'):''}</div></div>`
+    <div class="actions">${opts.mode?btn('ev-'+opts.mode.kind,'Return to mode','Return to mode','primary'):opts.universe?btn('universe','Return to league','League Universe','primary'):opts.multiplayer?gameOver(game,'primary'):opts.franchise?btn('legacy-season','Return to legacy save','Return to save','primary'):btn('start','Rematch','Rematch','primary')}<button popovertarget="final-tools">More</button>${btn('menu','Main menu','Main menu')}</div>
+    <div id="final-tools" popover aria-label="More postgame options">${gameOver(game,'more')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${playerReels()}${btn('box','Box score','Box score')}${btn('interview','Postgame interview','Interview')}${btn('final-card','Download score card','Save score card')}${!opts.multiplayer&&!opts.practice&&game.runs[0]!==game.runs[1]?btn('victory-photo','View winning lineup photo','Team photo'):''}${!opts.mode&&!opts.universe&&!opts.franchise&&!opts.multiplayer&&!opts.practice?btn('final-swap','Swap host and visitor, keep your club','Swap sides')+btn('final-park','Pick a host club and stadium','Change park'):''}</div></div>`
 }
 
 function dugout(){
@@ -1300,6 +1308,20 @@ function hud(){
     if(g.hitting&&g.phase==='ready'&&!g.cage&&!opts.multiplayer)action=''
   }
   if(pure&&!hints&&!g.active&&!opts.multiplayer&&(!g.stealBase||g.phase!=='ready'))action=sub=''
+  if(g.managing&&['ready','delivery','live'].includes(g.phase)){
+    action='Manager · '+(g.hitting?'Offense':'Defense')
+    guide=control=''
+    sub=g.phase==='ready'?(g.hitting?({b:'Bunt',c:'Take'}[g.orderCall]||'Swing away')+(g.steal?' · Steal':''):g.shift+' · '+(g.orderCall?g.arsenal[g.pitchId].name:'Pitcher choice')):'Watching play'
+    if(g.phase==='ready')control='<div class="pitchlist">'+(g.hitting?
+      btn('keyb','Bunt','Bunt')+btn('keyc','Take','Take')+(g.stealBase?btn('keye','Steal',g.steal?'Cancel steal':'Steal'):''):
+      g.arsenal.map((v,i)=>btn('key'+(i+1),v.name,v.name,g.orderCall===String(i+1)?'chosen':'')).join('')+btn('keyf','Shift','Shift'))+
+      btn('action','Play pitch','Play','primary')+'</div>'
+  }else if(g.path&&['ready','delivery','live'].includes(g.phase)){
+    if(g.active?g.hitting?g.autoBat:g.autoField:g.hitting?g.autoBat:g.autoPitch){
+      control=guide=''
+      action=g.path.label;sub=!g.hitting&&g.active?'Cover your position':'Teammates playing'
+    }
+  }
   const lower=action||sub?`<div class="left">${sub?`<small>${sub}</small>`:''}${action?`<h2>${action}</h2>`:''}</div>`:''
   ui.innerHTML=`<div class="hud${finishPlay?' is-finish':''}${g.active?' live-ball':''}${hints?' with-hints':''}${opts.championship?' finals':''}">
     ${overlayNet(g)}
@@ -2014,7 +2036,7 @@ function frame(now){
   }
   if(game&&!loading){
     previewHitter(game)
-    const held=opts.watching?new Set():priorPad.size?new Set([...keys,...priorPad]):keys
+    const held=opts.watching||game.managing||game.path&&game.hitting&&game.autoBat?new Set():priorPad.size?new Set([...keys,...priorPad]):keys
     // Don't fast-forward through the swing window after a delayed frame.
     // Keep 120 Hz collision steps, with at most four per displayed pitch frame.
     const batting=game.hitting&&game.phase==='delivery'&&!opts.watching

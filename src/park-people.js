@@ -1,6 +1,6 @@
 import {headwear} from './headwear.js'
 import {pedestrianLight} from './passing-scene.js'
-import {departures,gateOpen,tarpFront,rakePass} from './park-events.js'
+import {departures,gateOpen,tarpFront,rakeCrews} from './park-events.js'
 import {sidelineCrew} from './sideline-crew.js'
 import * as T from 'three'
 import {skinTones} from './appearance.js'
@@ -267,10 +267,14 @@ export function parkPeople(root,home,dugouts,pens,aisles=[]){
         link(new T.Vector3(x,.23,z),new T.Vector3(x+.23,.51,z),.031,white)
       }
     }else if(g?.phase==='change'&&!g.half){
-      const rake=rakePass(g)
-      for(let j=0;j<4;j++){
-        const x=rake.x+(j-1.5)*1.61-.78,z=rake.z+1.48
-        actor([x,.012,z],0,attendants,j,{step:.81*Math.sin(g.age*6.3+j),rake:true,clock:time})
+      for(const [k,rake] of rakeCrews(g).entries()){
+        const age=Math.max(0,g.age-k*.32)
+        const stride=.81*Math.min(1,age*6,Math.max(0,3.4-age)*5)
+        for(let j=0;j<4;j++){
+          const n=k*4+j,scale=.91+.13*(n%5)/4
+          const x=rake.x+(j-1.5)*1.61-.78*scale,z=rake.z+1.48*scale
+          actor([x,.012,z],0,attendants,n,{step:stride*Math.sin(age*6.3+j),crouch:.12+.06*Math.sin(age*4+j),rake:true,clock:time})
+        }
       }
     }
     for(const [i,[a,b]] of aisles.entries()){

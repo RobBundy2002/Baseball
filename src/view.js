@@ -98,7 +98,7 @@ export class View {
   }
   setPark(team,time){
     const density=this.quality==='Performance'?8:this.quality==='High'?16:12
-    const key=[density,team.id,time,!!team.historic,team.turfCut,team.primary,team.secondary,team.universeCity&&JSON.stringify(team.universeCity)].join('|')
+    const key=[density,team.id,time,JSON.stringify(team.customPark),team.stadium,!!team.historic,team.turfCut,team.primary,team.secondary,team.universeCity&&JSON.stringify(team.universeCity)].join('|')
     if(key===this.currentPark)return
     this.currentPark=key
     if(this.city){dispose(this.city.scene);this.city=null}
@@ -202,7 +202,7 @@ export class View {
       el.style.left=(50+50*x*this.screen.dir)+'%';el.style.top=(50-50*y)+'%'
     }
     const aim=this.zone.querySelector('b')
-    aim.hidden=g.phase==='result'||g.replay||released&&!g.hitting
+    aim.hidden=g.managing||!!g.path&&(g.hitting?g.autoBat:g.autoPitch)||g.phase==='result'||g.replay||released&&!g.hitting
     marker(aim,...(g.swing&&g.hitting?g.swing.aim:g.aim))
     const loc=this.zone.querySelector('span')
     const assist=g.hitting&&!g.replay&&Number(g.opts.level)===0&&g.phase==='delivery'&&!!g.pitch
@@ -595,8 +595,8 @@ export class View {
         this.look.lerp(nextLook,cut==='seats'?1:1-Math.exp(-dt*(response|| (g.replay?17:5.6))))
         this.shot(this.follow,this.look,cut==='souvenir'?Math.max(32,Math.min(54,39/aspect)):cut==='arc'?Math.max(44,72/aspect):g.replay?44:this.fieldFov)
         if(g.active&&!g.cage&&!g.replay&&!p.dash&&!p.deadFoul){
-          this.cursor.visible=!g.hitting
-          this.cursor.position.copy(flat(g.fielders[p.selected],.075))
+          this.cursor.visible=!g.hitting&&!g.managing
+          this.cursor.position.copy(flat(g.fielders[g.path?.lock??p.selected],.075))
           this.drop.visible=(!!defense||g.opts.level===0)&&p.holder<0&&!p.throw
           const [cx,cz]=g.fielders[p.selected]
           const [tx,tz]=p.target

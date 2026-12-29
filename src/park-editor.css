@@ -1,0 +1,19 @@
+.event-sheet:has(.pe-layout){width:min(1100px,96vw)}
+.pe-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr);gap:22px}
+.pe-title,.pe-tools,.pe-coordinates,#pe-list{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.pe-title{justify-content:space-between;color:#ffe2a3}
+.pe-coordinates label{flex:1}
+.pe-layout button{padding:8px 11px;background:#264965;color:#f4f9ff;border:1px solid #66829a;border-radius:5px;font-size:14px}
+.pe-layout button:is(:hover,:focus-visible){border-color:#ffd577}
+.event-sheet .pe-layout [hidden]{display:none}
+.pe-layout>div{min-width:0}
+#pe-tip{min-height:2.9em;margin:6px 0;font-size:14px}
+.pe-layout button[aria-pressed=true]{background:#ffda82;color:#0a2136}
+.pe-layout button:disabled{opacity:.5}
+.pe-layout .pe-tools,.pe-layout label{margin:10px 0}
+#pe-map{width:100%;border:1px solid #38546c;border-radius:9px;background:radial-gradient(ellipse at bottom,#20415a,#061a30);cursor:crosshair;margin-top:12px}
+#pe-map [data-item]{cursor:pointer}
+#pe-list{max-height:104px;overflow:auto}
+.pe-settings summary{cursor:pointer}
+.pe-settings .ev-seeds{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+@media(max-width:700px){.pe-layout{display:flex;flex-direction:column-reverse;gap:10px}}

@@ -66,7 +66,14 @@ export function attendance(g){
   const draw=away?.w+away?.l?away.w/(away.w+away.l):.5
   const rivalry=g.rivalry
   const primetime=g.opts?.time===2?.024:0
-  const races=played>=32&&record.w>=played*.51?.04:0
+  const city=g.opts?.home?.universeCity
+  const place=city?.place
+  const form=record?.last||[]
+  const momentum=form.length>=5?.012*(form.reduce((n,result)=>n+Number(result),0)-form.length*.5):0
+  const drawBonus=played>20&&draw>.585?.029:0
+  const race=played>=32&&place!=null?(place<=2?.061:place>=4?-.085:0):0
+  const rings=city?.champs?.includes(city.year-1)?.055:0
+  const races=race+momentum+drawBonus+rings+(played>=32&&record.w>=played*.51?.04:0)
   const weekday=played?0:(((g.opts?.home?.index??0)*7+(g.opts?.away?.index??0)*3)%11)*.006
   const seats=g.opts?.championship||g.opts?.postseason?1:Math.min(1,interest+.13*(draw-.5)+(rivalry?.061:0)+primetime+races-weekday)
   return seats*(1-departures(g))*(g.warming?.63+.37*Math.min(1,(g.time||0)/45):1)
@@ -240,6 +247,12 @@ export function populate(root,fans,tint,hue,id='SLB'){
           if(style<.19&&part.x!=0.)vColor.rgb=mix(vColor.rgb,vec3(.94),.51);
           if(style>.7&&part.x!=0.)vColor.rgb=mix(vColor.rgb,headwear.rgb,.75);
           if(style>.36&&style<.6&&abs(position.x)<.004)vColor.rgb*=.83;
+          if(style>.82&&part.x==0.){
+            float seam=1.-smoothstep(.002,.009,abs(abs(position.x)-.075));
+            vColor.rgb=mix(vColor.rgb,trim,.8*seam);
+          }
+          if(style<.105&&part.x==0.&&position.y>.67)
+            vColor.rgb=mix(vColor.rgb,trim,.77);
         }
         if(part.y>2.5)vColor.rgb=color;
 
@@ -291,6 +304,11 @@ export function populate(root,fans,tint,hue,id='SLB'){
         float ordinary=smoothstep(lag,lag+.57,cheers)*smoothstep(.21,.86,fract(phase*.47))*(1.-.56*backing);
         float energy=max(reach,max(surge,ordinary*(homerImpact.z>=0.?.34:1.)));
         float stand=smoothstep(lag,lag+.55,standing)*smoothstep(.05,.64,fract(phase*.314));
+        // Pocket celebrations in the sections supporting the play. Let
+        // the opposite fans settle back while a nearby group jumps up.
+        float bounce=sin(stadiumTime*(5.2+section)+phase*.07)*.5+.5;
+        float groupRise=ordinary*smoothstep(.37,.86,section)*(1.-backing);
+        stand=max(stand,groupRise*(.76+.24*bounce));
         if(rallyTime>=0.&&rallyTime<6.){
           vec2 p=instanceMatrix[3].xz+vec2(0.,49.);
           float phaseAngle=atan(p.y,p.x);

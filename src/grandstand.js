@@ -89,7 +89,17 @@ export function grandstand(team,plan,{panel,beam,put,seat,night,sunset,pane=pane
         for(let n=0;n<6;n++)beam(edge,arch(n/6),arch((n+1)/6),.11)
       }
       if(k%3!==0)lit(r(.19,2.51,.63),r(.81,2.51,.63),.11,.21,night?'#ffd48c':ivory)
-      if(k%4!==0){
+      if(k%4===0){
+        // Corner booths have banquettes, a table and hanging lamps.
+        beam(lining,r(.13,1.37,1.27),r(.87,1.37,1.27),.42)
+        beam(accent,r(.13,1.66,1.49),r(.87,1.66,1.49),.27)
+        beam(edge,r(.49,.99,.68),r(.49,1.58,.68),.084)
+        beam(wood?'#a87750':frame,r(.21,1.59,.68),r(.77,1.59,.68),.16)
+        for(const x of [.26,.74]){
+          beam(frame,r(x,2.3,.92),r(x,2.79,.92),.034)
+          lit(r(x-.058,2.29,.92),r(x+.058,2.29,.92),.14,.24,night?'#ffd995':'#d7b894')
+        }
+      }else{
         // A backlit flat panel and a bar underneath it.
         const glow=k%2?'#598ab3':'#417872'
         lit(r(.22,2.09,1.47),r(.78,2.09,1.47),.66,.08,glow)
@@ -108,7 +118,29 @@ export function grandstand(team,plan,{panel,beam,put,seat,night,sunset,pane=pane
     const depth=3.44
     const across=(color,y0,y1,d)=>panel(color,P(-1.2,y0,d),P(1.2,y0,d),P(1.2,y1,d),P(-1.2,y1,d))
     across('#091523',0,2.05,depth-.04)
+    // A split passage with recessed service doors and light spilling in
+    // from the cross aisle. Use the stadium's structural palette inside.
     across(accent,2.04,2.64,-.04)
+    for(const side of [-1,1]){
+      const x=side*.58,back=depth-.09
+      panel(wood?'#805339':'#304250',P(x-.46,0,back),P(x+.46,0,back),P(x+.46,1.9,back),P(x-.46,1.9,back))
+      beam(edge,P(x-.42,.89,back-.05),P(x+.42,.89,back-.05),.068)
+      lit(P(x-.32,1.39,back-.05),P(x+.32,1.39,back-.05),.47,.036,night?'#edbd84':'#829ba5')
+      beam(accent,P(side*1.18,1.27,.1),P(side*1.18,1.27,depth),.16)
+      lit(P(side*.94,.039,.06),P(side*.94,.039,depth-.27),.036,.051,night?'#ffe29c':'#a4b9b4')
+    }
+    for(const d of [1.22,2.51]){
+      beam(frame,P(-1.16,1.96,d),P(1.16,1.96,d),.095)
+      for(const s of [-1,1])beam(frame,P(s*1.16,0,d),P(s*1.16,1.96,d),.082)
+    }
+    if(arched||classic){
+      for(let j=0;j<8;j++){
+        const key=t=>P(1.14*Math.cos(t*Math.PI/8),1.62+.4*Math.sin(t*Math.PI/8),-.08)
+        beam(masonry,key(j),key(j+1),.13)
+      }
+    }else if(wood||saw){
+      for(const s of [-1,1])beam(wood?lining:frame,P(s*1.12,1.48,-.09),P(s*.63,2.04,-.09),.12)
+    }
     panel(steel,P(-1.2,0),P(1.2,0),P(1.2,0,depth),P(-1.2,0,depth))
     panel(shadow,P(-1.2,2.04),P(1.2,2.04),P(1.2,2.04,depth),P(-1.2,2.04,depth))
     panel('#697782',P(-1.2,2.64),P(1.2,2.64),P(1.2,2.64,depth),P(-1.2,2.64,depth))

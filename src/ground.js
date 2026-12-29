@@ -81,6 +81,16 @@ export function field(team,pixelsPerMeter=16){
     outline(track.width)
     ctx.save();ctx.clip()
     mowOutfield(ctx,team)
+    for(const item of team.customPark?.items||[]){
+      if(item.type!=='paint')continue
+      ctx.save()
+      ctx.translate(item.x,item.z)
+      ctx.rotate(Math.atan2(item.x,-item.z))
+      ctx.font='italic 900 '+(6*item.scale)+'px "Barlow Condensed"'
+      ctx.textAlign='center';ctx.fillStyle='#fffee4bd'
+      ctx.fillText(item.label||team.id,0,0,21)
+      ctx.restore()
+    }
     // Soft variation across the larger mowing passes and striped perimeter cut.
     const turfNoise=random(team.seed+315)
     for(let i=0;i<630;i++){
@@ -218,12 +228,12 @@ export function field(team,pixelsPerMeter=16){
   noise.wrapS=noise.wrapT=T.RepeatWrapping
   noise.anisotropy=4
   const daylight={value:new T.Vector3()}
-  const moisture={value:0},rainTime={value:0},wear={value:0},cut={value:new T.Vector2(1,0)},weather={value:new T.Vector4()}
+  const windOffset={value:new T.Vector2()},moisture={value:0},rainTime={value:0},wear={value:0},cut={value:new T.Vector2(1,0)},weather={value:new T.Vector4()}
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.parkLight=daylight;shader.uniforms.grain={value:noise};shader.uniforms.parkWeather=weather
+    shader.uniforms.cloudOffset=windOffset;shader.uniforms.parkLight=daylight;shader.uniforms.grain={value:noise};shader.uniforms.parkWeather=weather
     shader.uniforms.wear=wear;shader.uniforms.cutAxis=cut
     shader.uniforms.moisture=moisture;shader.uniforms.rainTime=rainTime
-    shader.fragmentShader='uniform sampler2D grain; uniform vec3 parkLight; uniform float moisture,rainTime,wear; uniform vec2 cutAxis; uniform vec4 parkWeather;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D grain; uniform vec3 parkLight; uniform float moisture,rainTime,wear; uniform vec2 cutAxis,cloudOffset; uniform vec4 parkWeather;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>
         float grainValue=texture2D(grain,vMapUv*vec2(74.,56.)).r;
         float clay=smoothstep(.03,.105,diffuseColor.r-diffuseColor.g);
@@ -266,9 +276,19 @@ export function field(team,pixelsPerMeter=16){
         float divot=smoothstep(.18,.82,wear)*clay*max(cleats,drag);
         diffuseColor.rgb*=1.-divot*(.34+.07*sin(110.*fieldPoint.y));
         float stripe=smoothstep(-.2,.2,sin(dot(fieldPoint,cutAxis)*.42))-.5;
-        vec2 drift=fieldPoint*.043+parkWeather.x*vec2(.105,-.051);
+        // The grooves at every bag deepen and darken under foot traffic.
+        vec2 lanes=vec2(linePoint.x,abs(linePoint.y-19.397));
+        float pathDist=abs(lanes.x+lanes.y-19.397)*.7071;
+        float scuff=(1.-smoothstep(.12,.83,pathDist+.25*(flecks-.5)))*smoothstep(.06,.86,wear);
+        float track=max(scuff,compact*wear);
+        diffuseColor.rgb*=1.-clay*track*(.13+.22*moisture);
+        float dew=moisture*grass*(.36+.59*blade);
+        diffuseColor.rgb*=1.-.18*dew;
+        vec2 drift=fieldPoint*.043+cloudOffset*vec2(4.2,-4.2);
         float billow=.26*sin(2.32*drift.x+drift.y)+.17*cos(3.1*drift.y-drift.x);
         float shade=smoothstep(-.27,1.52,sin(drift.x)+cos(drift.y*1.37)+billow);
+        // Two scales of cloud cover share the sky's wind vector.
+        shade=mix(shade,smoothstep(.35,.81,texture2D(grain,drift*.091).r),.28);
         float glint=.092+.107*abs(dot(cutAxis,parkWeather.zw));
         diffuseColor.rgb*=1.+grass*(nearMask*(blade-.94)*.30+glint*stripe);\n        diffuseColor.rgb*=vec3(1.)-vec3(.25,.225,.17)*shade*parkWeather.y;
         // Project the curved home-plate roof and supporting ribs across
@@ -286,7 +306,8 @@ export function field(team,pixelsPerMeter=16){
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.16,.065),chalk*breakup*min(1.,traffic*wear+.23*moisture));`)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor-=grass*(.09+.06*stripe)+detail*(.043*clay*rake+.047*grass*fiber);
-        roughnessFactor=mix(roughnessFactor,.17+.22*grainValue,damp);`)
+        roughnessFactor=mix(roughnessFactor,.17+.22*grainValue,damp);
+        roughnessFactor=mix(roughnessFactor,.27+.11*blade,dew);`)
       .replace('#include <opaque_fragment>',`
         vec3 ray=transformDirectionByInverseViewMatrix(reflect(-normalize(vViewPosition),normal),viewMatrix);
         float sheen=pow(1.-abs(ray.y),3.)*(.38+.62*grainValue);
@@ -300,7 +321,8 @@ export function field(team,pixelsPerMeter=16){
         vec2 center=fieldPoint-vec2(0.,42.);
         float banks=exp(-dot(center,center)*.00031)+.46*exp(-dot(fieldPoint,fieldPoint)*.0034);
         outgoingLight*=1.+(banks-.34)*.078*(1.-parkLight.z);
-        float pools=smoothstep(.38,.81,moisture)*smoothstep(.32,.68,billow*.35+.5)*clay;
+        float pools=smoothstep(.38,.81,moisture)*smoothstep(.42,.78,grit*.74+track*.24+compact*.16)*clay;
+        outgoingLight+=vec3(.69,.81,.94)*dew*(.14*lamp+.06*sheen);
         reflection=mix(reflection,vec3(.075,.105,.15),.86*(1.-parkLight.z));
         outgoingLight=mix(outgoingLight,reflection,pools*(.085+.26*sheen));
         outgoingLight=mix(outgoingLight,reflection,.36*damp*sheen);
@@ -310,7 +332,7 @@ export function field(team,pixelsPerMeter=16){
   const field=new T.Mesh(new T.PlaneGeometry(256,192),mat)
   field.userData.daylight=daylight
   field.name='turf';field.userData.moisture=moisture;field.userData.rainTime=rainTime
-  field.userData.noise=noise;field.userData.weather=weather;field.userData.wear=wear;field.userData.cut=cut
+  field.userData.windOffset=windOffset;field.userData.noise=noise;field.userData.weather=weather;field.userData.wear=wear;field.userData.cut=cut
   field.rotation.x=-Math.PI/2
   field.position.z=-57
   field.receiveShadow=true

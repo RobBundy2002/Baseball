@@ -116,11 +116,33 @@ flowchart TD
 - **Players.** [league-uniform.js](../src/league-uniform.js) loads bundled athlete meshes. [baseball-mocap.js](../src/baseball-mocap.js) samples animation clips with a Three.js mixer. [player.js](../src/player.js) combines those samples with procedural poses, [running](../src/running.js), equipment and hand placement. Check both handednesses in the [portrait studio](../src/portrait.js) and in play. Local hit-by-pitch detection can use a posed mesh. Headless games use the geometric fallback.
 - **Presentation.** [pregame-plan.js](../src/pregame-plan.js) and [pregame.js](../src/pregame.js) coordinate opening scenes. [broadcast.js](../src/broadcast.js), [pa.js](../src/pa.js) and [field-audio.js](../src/field-audio.js) handle commentary, announcements and field sounds. [replay.js](../src/replay.js) samples the play and retains highlights. [replay-studio.js](../src/replay-studio.js) supplies editing controls. [highlights.js](../src/highlights.js) stores exported media.
 
+## Careers, event modes and custom parks
+
+```mermaid
+flowchart LR
+  Home["home.js"] --> Actions["main.js → event-menu.js"]
+  Actions --> Rules["events.js · career and tournament state"]
+  Actions --> Designer["park-editor.js · search and placement"]
+  Designer --> Geometry["data/parks.js · fence, caps and decks"]
+  Designer --> Props["park-pieces.js · scenery and mascot"]
+  Designer --> Field["ground.js · turf and lettering"]
+  Geometry --> View["park.js · 3D park"]
+  Props --> View
+  Field --> View
+  Rules --> Game["game.js · position lock or manager controls"]
+  Game --> Results["completeEvent · progress and results"]
+  Results --> Actions
+```
+
+The original hitter career still uses the showcase path. The new careers use a role and player slot with promotion thresholds of 40 and 105 XP. Event brackets, career progress and the single park design use separate `slb:events:v1:` local storage keys. Custom parks keep the host club identity and carry their own dimensions, seating and items. The park cache includes the design so editing a park invalidates its geometry.
+
 ## League Universe
 
 ```mermaid
 flowchart TD
   Open["Create or load a slot"] --> Schedule["fixtures for the current day"]
+  Open -->|new fantasy league| Draft["universe-draft.js · 18 rounds"]
+  Draft -->|900 picks complete| Schedule
   Schedule -->|play one| Live["Game and recordWorldGame"]
   Schedule -->|simulate| Sim["runMatch and simulateGame"]
   Live --> Day["advanceDay"]
@@ -141,6 +163,8 @@ flowchart TD
 2. `recordWorldGame()` checks the slot, year and day before passing a played box to `advanceDay()`. The engine validates the fixture and resolves the other games. [All-Star Weekend](../src/all-star-weekend.js) uses exhibitions that leave the schedule unchanged.
 3. The regular season spans 100 days. The engine schedules the festival at day 50 and builds the postseason bracket at day 100. `nextYear()` captures the completed season through [universe-archive.js](../src/universe-archive.js). Career hit charts combine available archived locations with current hits.
 4. When changing Hall of Fame rules, distinguish eligibility from election and loading existing results. `restoreHallVotes()` recovers recorded winning ballots from affected older saves.
+
+The active draft is saved with the league. The engine blocks day advancement until every club has a legal roster. `universe-staff.js` supplies manager experience, morale, trade projections and career highlights from recorded game lines. `universe-city.js` derives championship years and the venue season from the yearbook. Stadium builder changes stay separate from league history.
 
 ## Storage and privacy
 

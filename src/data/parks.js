@@ -88,11 +88,11 @@ function project(a,b,span,offset){
 }
 export function fence(team,angle){
   const q=Math.max(0,Math.min(24,12+angle/bayAngle)),i=Math.min(7,Math.floor(q/3))
-  const {stakes}=design(team.id,team.historic)
+  const {stakes}=team.customPark??design(team.id,team.historic)
   return .3048*project(stakes[i],stakes[i+1],3*bayAngle,(q-3*i)*bayAngle)
 }
 export function cap(team,i){
-  const {caps:h}=design(team.id,team.historic),k=Math.min(3,Math.floor(i/6))
+  const {caps:h}=team.customPark??design(team.id,team.historic),k=Math.min(3,Math.floor(i/6))
   // Level sections with short sloping transitions between different heights.
   return .3048*(h[k]+(h[k+1]-h[k])*Math.max(0,Math.min(1,(i-k*6-2)/2)))
 }
@@ -109,6 +109,8 @@ export function wallPanel(team,angle){
 }
 export function deck(team,i){
   if(team.affiliateLevel)return {upper:false,rows:(team.affiliateLevel===2?9:11)+team.seed%2}
+  const item=team.customPark?.items?.find(obj=>obj.bay===i)
+  if(item)return {upper:item.type==='upper',rows:item.type==='lower'?10:14+team.seed%3}
   const {left,right}=design(team.id,team.historic)
   const rows=14+team.seed%3
   const outside=i<0||i>=24
