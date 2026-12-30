@@ -210,6 +210,12 @@ export function finishScene(view,g,t,dt){
   }
 
   const mates=g.offense.roster.filter(person=>person.id!==hero.id)
+  // Different players lead the charge each time, stable across replay seeks.
+  const order=random(seed^0x59a3df)
+  for(let i=mates.length-1;i>0;i--){
+    const j=Math.floor(order()*(i+1))
+    const other=mates[j];mates[j]=mates[i];mates[i]=other
+  }
   // Pick two bench players for the cooler. Players already on the bases
   // join the celebration from their own paths, including the winning runner.
   const runnerFor=person=>p?.runners.find(r=>r.player.id===person.id)
@@ -256,8 +262,9 @@ export function finishScene(view,g,t,dt){
     // Irregular fan, with a moving opening for the camera and the two carriers.
     const side=(i%2?1:-1)*sign
     const closeMate=i<2
-    const a=side*([0,0,1.39,1.47,.73,.84,.16,1.89,1.94][i]??.33)
-    const radius=(i<4?1.58:2.16)+rng()*.34
+    const group=Math.floor((i-9)/2)
+    const a=side*([0,0,1.39,1.47,.73,.84,.16,1.89,1.94][i]??(.28+group*.45))
+    const radius=(i<4?1.58:i<9?2.16:3.18+.19*(group%2))+rng()*.34
     const goal=center.clone().add(closeMate?vec(side*(1.01+rng()*.15),0,.07+rng()*.29):vec(Math.sin(a)*radius,0,-Math.cos(a)*radius))
     const duration=Math.max(.42,start.distanceTo(goal)/(6.8+rng()*1.85))
     const wait=.04+rng()*.61
@@ -281,7 +288,8 @@ export function finishScene(view,g,t,dt){
     const gather=smooth((since-.09)/.58)
     const crowdIn=gather*((closeMate?.34:.25)+.075*Math.sin(phase*.75)-recoil*.39)
     spot.addScaledVector(forward(facing),crowdIn)
-    const shout=smooth((f-.72)/.28)*(.89+.11*Math.sin(phase))
+    const response=.52+.21*wait+.12*Math.sin(person.number*2.1)**2
+    const shout=smooth((f-response)/(1-response))*(.84+.16*Math.sin(phase))*(1-.49*smooth((since-1.1-wait*2)/.64))
     const reaction=[7,1,2,10,5,8,2][(i+style+person.number)%7]
     const burst={age:since-wait*.74,power:.6+.4*rng(),side,hero:false}
     let yaw=facing+.12*settle*Math.sin(phase),speed=pace,cheer=shout,landing=null
@@ -334,7 +342,9 @@ export function finishScene(view,g,t,dt){
       speed+=6*awayTime*(1-awayTime)*(3.8+i*.28)/1.94
       const welcome=smooth((arrival+.54-wait*.4)/.44)*(1-smooth((arrival-.45-wait*.48)/.58))
       spot.addScaledVector(forward(facing),.27*welcome)
-      yaw+=side*.16*welcome
+      const bounce=sat((arrival+.31-.48*wait)/.43)
+      if((person.number+style)%3===0)spot.y+=.115*4*bounce*(1-bounce)*settle
+      yaw+=side*(.13+.09*wait)*welcome
       cheer*= (.68+.32*welcome)*(1-smooth(awayTime*3))
     }
     pose(person,spot,yaw,speed,cheer,reaction,0,recoil*(closeMate?.37:.11),burst,landing)

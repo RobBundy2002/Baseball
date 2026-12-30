@@ -10,6 +10,22 @@ function db(){
   })
   return connection
 }
+// Keep the picker cheap even with ten multi-decade saves. Index updates
+// commit in the same transaction as the snapshot they describe.
+export function slotSummary(s){
+  return {name:s.leagueName,year:s.year,day:s.day,club:s.favorite,record:s.table?.[0]?.[s.favorite],
+    draft:!!s.fantasy,champion:s.winner}
+}
+export async function slotDirectory(){
+  const database=await db()
+  const store=database.transaction('seasons').objectStore('seasons')
+  const keys=store.getAllKeys(IDBKeyRange.bound(1,10))
+  const rows=Array.from({length:10},(_,i)=>store.get('summary-'+(i+1)))
+  return new Promise((resolve,reject)=>{
+    store.transaction.oncomplete=()=>resolve(new Map(keys.result.map(n=>[n,rows[n-1].result])))
+    store.transaction.onabort=()=>reject(store.transaction.error||Error('Cannot open league directory.'))
+  })
+}
 export async function loadSlot(slot){
   const database=await db()
   return new Promise((resolve,reject)=>{
@@ -32,6 +48,7 @@ export async function saveSlot(slot,s){
       }
       try{
         store.put({...s,revision:revision+1},slot)
+        store.put(slotSummary(s),'summary-'+slot)
         store.put(revision+1,key)
       }catch(e){tx.abort();reject(e)}
     }
@@ -61,7 +78,7 @@ export async function deleteSlot(slot,revision){
         tx.abort()
         return
       }
-      store.delete(slot);store.delete(key);store.delete('backup-'+slot)
+      store.delete(slot);store.delete(key);store.delete('backup-'+slot);store.delete('summary-'+slot)
     }
     tx.oncomplete=()=>resolve()
     tx.onabort=()=>reject(tx.error||Error('The league could not be deleted.'))
@@ -85,6 +102,7 @@ export async function checkpoint(slot,revision,restore=false){
       store.put(primary.result,key)
       if(restore){
         store.put({...copy.result,revision:revision+1},slot)
+        store.put(slotSummary(copy.result),'summary-'+slot)
         store.put(revision+1,'revision-'+slot)
       }
     }

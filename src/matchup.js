@@ -128,5 +128,25 @@ export function menuPad(root,key){
     active.dispatchEvent(new Event('change',{bubbles:true}))
     return
   }
-  items[index<0?0:(index+direction+items.length)%items.length].focus()
+  // Follow the visible rows and columns, including wrapped button groups.
+  // Use document order at a boundary or when there is no focused control.
+  const fallback=items[index<0?0:(index+direction+items.length)%items.length]
+  if(index<0)return fallback.focus()
+  const vertical=['w','2','s','4'].includes(key)
+  const origin=active.getBoundingClientRect()
+  let best=null,score=Infinity
+  for(const button of items){
+    if(button===active)continue
+    const r=button.getBoundingClientRect()
+    const x=(r.left+r.right-origin.left-origin.right)/2
+    const y=(r.top+r.bottom-origin.top-origin.bottom)/2
+    const along=direction*(vertical?y:x),side=Math.abs(vertical?x:y)
+    if(along<5||side>along*2+25)continue
+    const gap=vertical?Math.max(0,r.left-origin.right,origin.left-r.right):Math.max(0,r.top-origin.bottom,origin.top-r.bottom)
+    const cost=along+side*.42+gap*2
+    if(cost<score){score=cost;best=button}
+  }
+  const next=best??fallback
+  next.focus({preventScroll:true})
+  next.scrollIntoView({block:'nearest',inline:'nearest'})
 }

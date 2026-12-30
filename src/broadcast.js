@@ -202,6 +202,7 @@ export function situation(g){
     if(p?.homer)return homerCall(g)
     if(g.opts.championship&&p?.runs&&g.opts.time===2&&!g.walkoff)return 'host-25'
     if(g.walkoff)return number%2?play(27):line(28)
+    if(p?.robbed)return play(26)
     if(p?.outs===2)return live(16)
     if(p?.hit&&g.stat(g.hitter).h>=2&&!p.runs)
       return g.stat(g.hitter).h===2&&g.hitter.model!=='woman'?'host-10':'host-11'
@@ -215,7 +216,6 @@ export function situation(g){
     if(g.msg==='Strikeout'&&!g.swing&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.8)return live(15)
     if(p?.hit&&p.runs===1&&!p.caught)return live(17)
     if(g.energy<32&&p?.hit&&!g.outs)return live(12)
-    if(p?.robbed)return play(26)
     if(g.msg==='Hit by pitch')return play(23)
     if(g.msg==='Sacrifice fly')return number%2?play(29):line(25)
     if(g.appeal)return play(30)

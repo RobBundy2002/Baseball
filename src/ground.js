@@ -1,6 +1,7 @@
 import {warningTrack} from './playing-surface.js'
 import * as T from 'three'
 import {mowOutfield} from './turf.js'
+import {uniformArt} from './uniform-art.js'
 import {fence} from './data/teams.js'
 export const backstopRadius=13.7
 export function foulTerritory(team){
@@ -90,6 +91,26 @@ export function field(team,pixelsPerMeter=16){
       ctx.textAlign='center';ctx.fillStyle='#fffee4bd'
       ctx.fillText(item.label||team.id,0,0,21)
       ctx.restore()
+    }
+    // Keep the club insignia on the grass outside the coach's box.
+    // Painting here subjects the ink to the same grain, rain and shadows.
+    if(!team.customPark){
+      const marks=uniformArt(team)
+      for(const side of [-1,1]){
+        ctx.save()
+        ctx.rotate(side*Math.PI/4)
+        ctx.translate(side*(backstopRadius-6.4),-38)
+        ctx.rotate(-side*Math.PI/2)
+        ctx.globalAlpha=team.historic?.58:.81
+        if(team.historic)ctx.drawImage(marks.cap,-2.35,-2.35,4.7,4.7)
+        else{
+          ctx.drawImage(side<0?marks.shield:marks.state,-2.1,-2.1,4.2,4.2)
+          ctx.fillStyle='#fff4d4'
+          for(const s of [-1,1])for(const offset of [-.19,.19])
+            ctx.fillRect(s*3.57-1.16,offset,2.32,.105)
+        }
+        ctx.restore()
+      }
     }
     // Soft variation across the larger mowing passes and striped perimeter cut.
     const turfNoise=random(team.seed+315)

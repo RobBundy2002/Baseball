@@ -37,8 +37,11 @@ export function hub(){
     <small id="net-storage">Profile key and recent games are saved on this browser.</small>
     </details>`
 }
-export function formats(){
-  return `<div class="online-tiles"><button data-net="casual">Find opponent</button><button data-net="ranked">Ranked · 3 innings</button>
+export function formats(team){
+  return `<label class="season-club">Club for seasons and matchmaking <select id="season-club">${clubs(team)}</select></label>
+    <div class="online-tiles"><button data-net="casual">Find opponent</button><button data-net="ranked">Ranked · 3 innings</button>
+    <button data-net="season">Host season · 2–8 clubs</button>
+    ${/^[A-Z2-9]{5}$/.test(read('season-code',''))?'<button data-net="season-return">Return to season '+read('season-code','')+'</button>':''}
     <button data-net="derby">Host a derby</button><button data-net="cup">Host a 4-player cup</button></div>
     <details class="player-hub"><summary>Private game rules</summary>
     <label>Pitch clock <select id="net-clock"><option value="0">Off</option><option>10</option><option>15</option><option>20</option></select></label>
@@ -125,6 +128,20 @@ export function privateMenu(m,seat){
     <button data-net="consent" data-value="${!m.consent[side]}">${m.consent[side]?'Withdraw consent':'Allow sharing'}</button>
     ${share?'<button data-net="share">'+(m.shared[side]?'Lineup sent':'Send my '+id+' lineup')+'</button>':''}</details>`
 }
+export function seasonPanel(m){
+  save('season-code',m.code)
+  const members=m.table.slice().sort((a,b)=>a.i-b.i)
+  const name=i=>escape(members[i].team),game=m.games[m.index]
+  const ready=m.ready[m.me]===m.index&&m.index>=0
+  const next=game?(game.final?'Championship':'Round '+game.round)+' · '+name(game.a)+' at '+name(game.b):''
+  const action=!m.games.length?(m.me===0&&members.length>1?'<button data-net="season-lock">Close registration and schedule</button>':'Waiting for the host to start') :
+    m.champion!=null?'Champions · '+name(m.champion):game?next+(m.active?' · Game in progress':' <button data-net="season-ready" data-index="'+m.index+'">'+(ready?'Waiting · cancel':'Ready to play')+'</button>'):'Waiting for other results'
+  return '<div class="slb-season"><h3>Season '+m.code+'</h3><p>Share this code with friends. Each club plays every opponent home and away for three innings. Top two by wins, then run differential, play the final.</p>'+
+    '<strong>'+action+'</strong><table><thead><tr><th>Club</th><th>Player</th><th>W–L</th><th>Diff</th></tr></thead><tbody>'+
+    m.table.map(p=>'<tr><td>'+escape(p.team)+'</td><td>'+escape(p.name)+(p.i===m.me?' · You':m.ready[p.i]>=0?' · Ready':m.online[p.i]?' · Online':'')+'</td><td>'+p.w+'–'+p.l+'</td><td>'+p.diff+'</td></tr>').join('')+
+    '</tbody></table><details><summary>Schedule and results</summary>'+m.games.map(g=>'<p>'+(g.final?'Final':g.round)+' · '+name(g.a)+' at '+name(g.b)+(g.win!=null?' · '+(g.forfeit?'Forfeit':g.runs.join('–'))+' · '+name(g.win)+' won':'')+'</p>').join('')+
+    '</details><small>'+(m.saved?'Rejoin with this code and the same profile.':'Server memory only. This season will be lost on restart.')+'</small></div>'
+}
 export function networkActions(el,connect){
   const a=el.dataset.net
   if(el.dataset.remove){friends=friends.filter(id=>id!==el.dataset.remove);save('pals',friends);query();return true}
@@ -149,7 +166,10 @@ export function networkActions(el,connect){
     const players=rosterFor(teams.find(t=>t.id===club)).slice(0,10).map(({name,bats,throws,model,arm,power,field,speed,contact})=>({name,bats,throws,model,arm,power,field,speed,contact}))
     sendRoom({type:'lineup',club,players})
   }
-  if(['watch','cup','ranked','casual','derby','recover'].includes(a))connect(a)
+  if(a==='season-return'){$('#lobby-code').value=read('season-code','');connect('guest')}
+  if(a==='season-ready')sendRoom({type:'seasonReady',index:+el.dataset.index})
+  if(a==='season-lock')sendRoom({type:'lockSeason'})
+  if(['season','watch','cup','ranked','casual','derby','recover'].includes(a))connect(a)
   return true
 }
 export function overlayNet(g){
@@ -163,7 +183,7 @@ export function gameOver(g,section='all'){
   const rematch=!g.opts.ranked&&!g.opts.round?'<button class="primary" data-net="rematch">Rematch</button>':''
   const friend=row?`<button data-net="friend" data-id="${escape(row.id)}">Add opponent</button>`:''
   const status=g.opts.ranked&&row?(row.change>0?'+':'')+row.change+' Elo':
-    g.opts.round==='Semifinal'&&row?.win?'Waiting for the other semifinal':''
+    g.opts.round?.startsWith('Season')?'Result recorded · Return through Online Play':g.opts.round==='Championship'&&row?.win?'Season champions':g.opts.round==='Semifinal'&&row?.win?'Waiting for the other semifinal':''
   if(section==='primary')return rematch+status
   if(section==='more')return friend
   return '<div class="actions">'+rematch+friend+status+'</div>'

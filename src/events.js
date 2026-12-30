@@ -16,6 +16,26 @@ export function newPath(club,role,slot){
 function squad(team,players){
   return {...team,roster:players.slice(0,10),reserves:players.slice(10).map((p,i)=>({...p,relief:i>=3}))}
 }
+export function chapter(c){
+  const level=pathLevel(c),player=c.role==='pitch'
+  const plots=[
+    ['The call-up','Earn a place in the big-league lineup.'],
+    ['One step away','The staff is watching for consistency at AAA.'],
+    ['First impressions','Give the AA coaches something to write home about.']
+  ]
+  const [title,intro]=plots[level]
+  const journal=c.chapters||[]
+  const last=journal[0],run=journal.findIndex(x=>!x.met)
+  const streak=run<0?journal.length:run
+  const detail=last&&last.club!==levels[level]?'Your promotion is official. The new staff wants to see what earned you the call.':
+    streak>=3?'The coaching staff has seen you deliver '+streak+' times in a row. Keep the streak alive.':
+    last&&!last.met&&journal[1]&&!journal[1].met?'Two missed assignments. The manager wants one clean game to reset.':
+    last&&!last.met?'Last time out, the target slipped away. Pick a new approach today.':intro
+  const win=c.games%3===2,home=c.games%2===0
+  const scene=win?'A series decider':last&&last.club!==levels[level]?'A new clubhouse':home?'In front of the home crowd':'On the road'
+  return {title:scene+' · '+title,detail,choices:win?['Win the series finale',player?'Record six outs':'Get on base twice']:
+    player?['Strike out two','Throw six scoreless outs']:['Collect a hit','Drive in a run or record two outs']}
+}
 export function pathGame(c){
   const level=pathLevel(c),side=c.games%2?0:1
   const club=i=>{
@@ -41,13 +61,24 @@ export function pathGame(c){
 export function creditPath(c,g){
   if(c.games!==g.opts.mode.round)return ''
   const s=g.stats.get(g.opts.mode.star)||{}
-  const earned=5+(s.so||0)*2+(s.outs||0)+(s.h||0)*4+(s.hr||0)*4+(s.assists||0)*3+(s.po||0)*2+
+  const story=chapter(c)
+  const won=g.runs[g.opts.user]>g.runs[1-g.opts.user]
+  const targets=c.games%3===2?[won,c.role==='pitch'?s.outs>=6:(s.h||0)+(s.bb||0)>=2]:
+    c.role==='pitch'?[s.so>=2,s.outs>=6&&!s.er]:[s.h>=1,s.rbi>=1||s.po>=2]
+  const goal=story.choices[c.goal],met=goal&&targets[c.goal]
+  const earned=(met?4:0)+5+(s.so||0)*2+(s.outs||0)+(s.h||0)*4+(s.hr||0)*4+(s.assists||0)*3+(s.po||0)*2+
     (g.runs[g.opts.user]>g.runs[1-g.opts.user]?5:0)
   const before=pathLevel(c)
   for(const k of ['h','ab','hr','so','outs','er','po','assists','errors'])c.totals[k]=(c.totals[k]||0)+(s[k]||0)
+  if(goal){
+    const entries=c.chapters??=[]
+    entries.unshift({game:c.games+1,goal,met:!!met,club:levels[before]})
+    if(met)c.trust=(c.trust||0)+1
+    delete c.goal
+  }
   c.games++;c.xp+=earned
   const line=levels[before]+' · '+g.runs.join('–')+' · +'+earned+' XP'+(before!==pathLevel(c)?' · Promoted to '+levels[pathLevel(c)]:'')
-  c.log.unshift(line);c.log.length=Math.min(6,c.log.length)
+  c.log.unshift(line+(goal?(met?' · Goal met (+4 XP)':' · Goal missed') :''));c.log.length=Math.min(6,c.log.length)
   return line
 }
 

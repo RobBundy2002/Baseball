@@ -2,6 +2,7 @@ import {boardLayout,signLocations,rearRail,towerX} from './video-wall.js'
 import {rotundaCenter,campusScale} from './rotunda.js'
 import {bases,foulTerritory} from './ground.js'
 import {clamp} from './game.js'
+import {runEstimate} from './basepaths.js'
 export function foulLimit(angle,pole,team){
   const backstopRadius=foulTerritory(team)
   const gap=Math.abs(angle)-Math.PI/4
@@ -24,22 +25,64 @@ export function updateConfidence(g,msg){
 export function coachSignal(g,r){
   if(!r||r.out||r.scored)return ''
   if(r.retouch||!g.play.ground&&!g.play.caught&&r.start&&g.outs<2)return 'Tag up'
-  const p=g.play,next=Math.min(4,Math.floor(r.pos)+1)
-  const bag=bases[next]
-  const eta=(next-r.pos)/r.rate
-  const b=g.ball
-  const delay=p.holder>=0?.18:p.throw?0:Math.hypot(g.fielders[p.selected][0]-b[0],g.fielders[p.selected][1]-b[2])/8+.36
-  const arrival=delay+Math.hypot(b[0]-bag[0],b[2]-bag[1])/35
-  return r.forced||eta+.15<arrival?'Go':'Hold'
+  if(r.readHold||r.goal<r.pos)return 'Hold'
+  const next=Math.min(4,Math.floor(r.pos)+1)
+  return r.forced||canBeatThrow(g,r,next)?'Go':'Hold'
 }
-export function avoidCollision(g,dt){
+
+function canBeatThrow(g,r,bag){
+  const p=g.play,th=p.throw
+  const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+  let arrival
+  if(th){
+    const remaining=Math.max(0,th.duration-th.elapsed)+(th.relayTime||0)
+    arrival=remaining+(th.base===bag?0:.46+gap(bases[th.base],bases[bag])/35)
+  }else if(p.holder>=0&&g.throwTime){
+    arrival=Math.max(0,p.gather-p.holdTime)+g.throwTime(bag)
+  }else{
+    const glove=g.fielders[p.selected]
+    const spot=p.target??[g.ball[0],g.ball[2]]
+    const retrieve=gap(glove,spot)/(g.reachSpeed?.(p.selected)||8)
+    const arm=g.defender?.(p.selected)?.arm??80
+    arrival=retrieve+.48+gap(spot,bases[bag])/(26+arm*.112)
+  }
+  return runEstimate(r,bag,g.wet)+.2<arrival
+}
+
+// Give the runner a decision before the turn, and name the bag to avoid
+// confusing a stop at the next base with a retreat to the previous one.
+export function runnerAdvice(g,r){
+  if(!r||r.out||r.scored||g.opts.watching)return ''
   const p=g.play
-  if(p.collision&&g.age-p.collision.at<.6)return
+  if(r.retouch||!p.ground&&!p.caught&&r.start&&g.outs<2)return 'Tag up'
+  if(g.opts.level!==0||p.foul||!p.ground&&!p.caught||r.slide)return ''
+  const names=['','1B','2B','3B','Home']
+  if(r.readHold)return 'Hold '+names[r.start]
+  const bag=Math.ceil(r.pos)
+  if(!bag||bag>=4||bag-r.pos>.41||r.goal<bag)return ''
+  const blocked=p.runners.some(other=>other!==r&&!other.out&&!other.scored&&other.pos>r.pos&&other.goal<=bag+1&&bag<3)
+  return !blocked&&canBeatThrow(g,r,bag+1)?'Go '+names[bag+1]:'Hold '+names[bag]
+}
+export function avoidCollision(g,dt,starts=g.fielders.slice()){
+  const p=g.play
+  const recent=p.collision&&g.age-p.collision.at<.6
   for(let i=2;i<9;i++){
     if(i===p.selected)continue
     const a=g.fielders[p.selected],b=g.fielders[i]
     const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz)
-    if(d>=(i>=6?4.6:4))continue
+    // Keep all separation within the defender's remaining movement budget.
+    // The ball owner keeps the line. Only the supporting player peels off.
+    const steer=(x,z)=>{
+      const [sx,sz]=starts[i]
+      const scale=Math.min(1,g.reachSpeed(i)*dt/Math.max(.0001,Math.hypot(x-sx,z-sz)))
+      g.fielders[i]=[sx+(x-sx)*scale,sz+(z-sz)*scale]
+    }
+    if(recent&&p.collision.pair?.includes(i)){
+      const push=dt*4.5*(1-(g.age-p.collision.at)/.6)
+      steer(b[0]+(d>.001?dx/d:1)*push,b[1]+(d>.001?dz/d:0)*push)
+      continue
+    }
+    if(d>=(i>=6?6:4.8))continue
     // Give the primary glove the lane, even before bodies overlap.
     if(d>=2.5){
       const target=p.target
@@ -47,21 +90,22 @@ export function avoidCollision(g,dt){
       const u=target[0]-a[0],v=target[1]-a[1],span=Math.hypot(u,v)
       if(span<.2||dx*u+dz*v<=0)continue
       const side=(u*dz-v*dx)/span
-      const step=Math.sign(side||1)*Math.max(0,1.34-Math.abs(side))*dt*2/span
-      g.fielders[i]=[b[0]-v*step,b[1]+u*step]
+      const along=(dx*u+dz*v)/span
+      if(along>span+1.3)continue
+      const urgency=Math.min(1,3.3/Math.max(.1,along))
+      const step=Math.sign(side||1)*Math.max(0,1.52-Math.abs(side))*dt*2.6*urgency/span
+      steer(b[0]-v*step,b[1]+u*step)
       continue
     }
     if(d<.83&&(!p.collision||g.age-p.collision.at>.92)){
       p.collision={at:g.age,pair:[p.selected,i]}
       const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0
-      const impulse=(1.42-d)*.5
-      g.fielders[p.selected]=[a[0]-nx*impulse,a[1]-nz*impulse]
-      g.fielders[i]=[b[0]+nx*impulse,b[1]+nz*impulse]
+      steer(b[0]+nx*dt*4.5,b[1]+nz*dt*4.5)
       p.looseUntil=g.age+.31;g.revision++
       return
     }
     const lateral=(2.5-d)*dt*3/Math.max(.01,d)
-    g.fielders[i]=[b[0]+dx*lateral,b[1]+dz*lateral]
+    steer(b[0]+dx*lateral,b[1]+dz*lateral)
   }
 }
 export function coachAt(g,base){

@@ -2,7 +2,7 @@ import {teams,positionCodes} from './data/teams.js'
 import {rosterFor} from './rosters.js'
 import {logo} from './art.js'
 import {editor} from './park-editor.js'
-import {paths,pathLevel,stages,pathGame,creditPath,newPath,customPark,competition,nextFixture,eventTeam,simulateEvent,advanceEvent,pool,draft} from './events.js'
+import {chapter,paths,pathLevel,stages,pathGame,creditPath,newPath,customPark,competition,nextFixture,eventTeam,simulateEvent,advanceEvent,pool,draft} from './events.js'
 import './events.css'
 
 const titles={path:'Road to Glory',post:'Postseason',cup:'Tournament',heritage:'Vintage seasons',manager:'Manager mode',park:'Park designer',draft:'Fantasy draft'}
@@ -74,8 +74,8 @@ export function eventsUI({show,close,btn,start,home,exhibition,tour}){
       render()
     }
   }
-  function builder(){
-    design=editor({open,select,clubs,row,button,back,previous:load('park'),initial:exhibition.home.index})
+  function builder(previous=load('park')){
+    design=editor({open,select,clubs,row,button,back,previous,initial:exhibition.home.index,importDesign:builder})
   }
   function begin(){
     if(kind==='manager'){
@@ -97,8 +97,12 @@ export function eventsUI({show,close,btn,start,home,exhibition,tour}){
     const footer=row(button('replace','New '+titles[kind].toLowerCase()),back())
     if(kind==='path'){
       const star=rosterFor(teams[s.club])[s.slot]
+      const plot=chapter(s)
+      const chapterView='<h3>'+plot.title+'</h3><p>'+plot.detail+' Choose a goal for four bonus XP. Completed goals · '+(s.trust||0)+'</p>'+
+        row(...plot.choices.map((label,i)=>button('goal'+i,(s.goal===i?'✓ ':'')+label,s.goal===i)))+
+        (s.chapters?.length?'<details><summary>Career journal</summary>'+s.chapters.slice(0,20).map(x=>'<p>'+x.club+' · Game '+x.game+' · '+x.goal+' · '+(x.met?'Completed':'Missed')+'</p>').join('')+'</details>':'')
       return open(row(tile(s.club),'<strong>'+star.name+' · '+paths[s.role]+'</strong>')+'<h3>'+stages[2-pathLevel(s)]+'</h3><p>'+roleStats(s)+'</p>'+
-        '<p>AAA at 40 XP · Majors at 105 XP. Play your role and teammates handle the rest.</p>'+row(button('play1','Play next game',true),button('classic','Original hitter career'))+s.log.map(x=>'<p>'+x+'</p>').join('')+footer)
+        '<p>AAA at 40 XP · Majors at 105 XP. Play your role and teammates handle the rest.</p>'+chapterView+row(button('play1','Play next game',true),button('classic','Original hitter career'))+s.log.map(x=>'<p>'+x+'</p>').join('')+footer)
     }
     if(s.picks&&s.picks.length<40){
       const left=positionCodes.slice(0,10).flatMap((p,k)=>s.picks.some(([owner,,i])=>owner===0&&k===i)?[]:[[k,p]])
@@ -127,6 +131,7 @@ export function eventsUI({show,close,btn,start,home,exhibition,tour}){
       else if(a==='replace')open('<p>Creating a new save replaces your current progress in this mode.</p>'+row(button('setup','Continue'),button(kind,'Keep playing')))
       else if(a==='setup')configure()
       else if(a==='begin')begin()
+      else if(kind==='path'&&['goal0','goal1'].includes(a)){state.goal=+a.at(-1);persist();board()}
       else if(a==='pick'||a==='auto'){
         if(a==='pick')draft(state,number('slot'),number('source'))
         else while(state.picks.length<40){

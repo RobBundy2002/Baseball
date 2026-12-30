@@ -69,6 +69,14 @@
 .cg-print{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,1fr);gap:clamp(15px,3vw,40px);align-items:center}
 .cg .cg-print canvas{display:block;position:static;inset:auto;width:100%;height:auto;max-width:570px;border:1px solid var(--line);box-shadow:0 10px 22px #0004}
 .cg-print ol{padding:0;list-style:none}
+.cg .cg-options button:disabled{opacity:.52;cursor:progress}
+.cg .cg-nav button:focus-visible,.cg .cg-nav select:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+@media(max-width:580px){
+ .cg .cg-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .cg .cg-nav button{padding-inline:6px;justify-content:center}
+ .cg .cg-nav select{grid-column:1/-1;width:100%;margin:0}
+ .cg .cg-hero{flex-wrap:wrap}
+}
 .cg-print li{display:grid;grid-template-columns:2em 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font:700 clamp(1rem,1.9vw,1.42rem) var(--display);overflow-wrap:anywhere}
 .cg-print li b,.cg-print li span{color:var(--lime)}
 .cg .cg-poster [role=status]{font-size:.9rem;margin:17px 0 0}

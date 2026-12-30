@@ -1,4 +1,4 @@
-import {bases} from './ground.js'
+import {livePoint} from './basepaths.js'
 import {smooth} from './fielding.js'
 
 // A tag starts with possession. Reach the runner's body or sliding feet
@@ -7,8 +7,7 @@ export function tagAttempt(p,fielders,r,t){
   if(r.out||r.scored||r.retouch||r.forced||r.protectedTo&&r.pos<r.protectedTo||p.throw||p.holder<0||!p.pickup)return null
   const n=Math.floor(r.pos),f=r.pos-n
   if(n<1||n>=4||f<.00001||f>.99999)return null
-  const a=bases[n],b=bases[n+1],loc=fielders[p.holder]
-  const x=a[0]+(b[0]-a[0])*f,z=a[1]+(b[1]-a[1])*f
+  const [x,z]=livePoint(r,t),loc=fielders[p.holder]
   const distance=Math.hypot(x-loc[0],z-loc[1])
   if(distance>2.45)return null
   const age=Math.max(t-p.pickup.at,p.holdTime||0)

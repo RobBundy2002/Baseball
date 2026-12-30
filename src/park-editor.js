@@ -2,6 +2,7 @@ import {teams} from './data/teams.js'
 import {fence,bearing,bayAngle} from './data/parks.js'
 import {seating,rearRail} from './video-wall.js'
 import {customPark} from './events.js'
+import {parkDesign} from './park-file.js'
 import {turfCuts} from './turf.js'
 import './park-editor.css'
 
@@ -36,7 +37,7 @@ export function spot(team,type,x,z){
   const bay=bays.sort((a,b)=>Math.abs(a+.5-target)-Math.abs(b+.5-target))[0]
   return {bay}
 }
-export function editor({open,select,clubs,row,button,back,previous,initial}){
+export function editor({open,select,clubs,row,button,back,previous,initial,importDesign}){
   const d=previous||{team:initial,name:'Union Field',distances:[325,375,405,375,325],height:9,seats:'#24445d',cut:turfCuts[0]}
   let items=d.items||[],active=-1,tool='pine',undo=[]
   open('<div class="pe-layout"><div><div class="pe-title"><b>Outfield plan</b><span id="pe-count"></span></div>'+
@@ -50,11 +51,35 @@ export function editor({open,select,clubs,row,button,back,previous,initial}){
     '<details class="pe-settings"><summary>Field, seating and host city</summary><div class="ev-seeds"><label>Park name<input id="ev-name" maxlength="32"></label>'+
     select('Host city','club',clubs,d.team)+select('Mowing pattern','cut',turfCuts.map(x=>[x,x]),d.cut)+'<label>Seats<input type="color" id="ev-seats"></label>'+
     cuts.map((name,i)=>'<label><span>'+name+' · <output></output></span><input type="range" id="ev-d'+i+'" min="'+[295,340,365,340,295,6][i]+'" max="'+[365,410,435,410,365,30][i]+'" value="'+(d.distances[i]??d.height)+'"></label>').join('')+
-    '</div></details>'+row(button('host','Play here',true),button('tour','Tour park'),button('save','Save design'),back()))
+    '</div></details><div class="pe-tools"><button id="pe-export" type="button">Download park</button><label>Open park file <input id="pe-import" type="file" accept=".json"></label></div>'+row(button('host','Play here',true),button('tour','Tour park'),button('save','Save design'),back()))
   const $=id=>document.getElementById(id),svg=$('pe-map')
   $('ev-name').value=d.name;$('ev-seats').value=d.seats
   const design=()=>({name:$('ev-name').value.trim(),team:+$('ev-club').value,cut:$('ev-cut').value,seats:$('ev-seats').value,
     height:+$('ev-d5').value,distances:cuts.slice(0,5).map((_,i)=>+$('ev-d'+i).value),items})
+  const validate=data=>parkDesign(data,catalog.map(([key])=>key))
+  $('pe-export').onclick=()=>{
+    try{
+      const file=JSON.stringify({format:'slb-park-1',design:validate(design())},null,2)
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(new Blob([file],{type:'application/json'}))
+      link.download='stadium-'+teams[design().team].id+'.json'
+      link.click()
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+    }catch(e){$('pe-tip').textContent=e.message}
+  }
+  $('pe-import').onchange=async e=>{
+    const file=e.target.files[0]
+    if(!file)return
+    try{
+      if(file.size>32768)throw Error()
+      const record=JSON.parse(await file.text())
+      if(record.format!=='slb-park-1')throw Error()
+      const clean=validate(record.design)
+      if(!svg.isConnected)return
+      importDesign(clean)
+      $('pe-tip').textContent='Design loaded. Save to replace the local design.'
+    }catch{if(svg.isConnected)$('pe-tip').textContent='Choose a valid State League Baseball park file.'}
+  }
   const team=()=>customPark(teams[+$('ev-club').value],{...design(),name:'Field'})
   const point=(t,i)=>{const a=bearing(i),r=fence(t,a);return [Math.sin(a)*r,-Math.cos(a)*r]}
   const rail=(t,i)=>{const [x,,z]=rearRail(t,i);return [x,z]}
@@ -144,7 +169,7 @@ export function editor({open,select,clubs,row,button,back,previous,initial}){
   $('ev-club').onchange=()=>{
     const t=team(),reserved=seating(t)
     // Preserve designs when the host's scoreboard occupies a different section.
-    const taken=new Set(reserved.open)
+    const taken=new Set([...reserved.open,reserved.terrace])
     const available=Array.from({length:24},(_,i)=>i).filter(i=>!taken.has(i))
     const count=items.filter(item=>item.bay!=null).length
     if(count>available.length){

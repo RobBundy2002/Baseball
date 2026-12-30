@@ -5,7 +5,16 @@ import {ballRadius,skipHeight} from './fielding.js'
 import {blueprint} from './park-venue.js'
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-export function battedBall(q,power,rating,under,derby,random=Math.random){
+// A glancing strike retains more of the incoming direction as contact
+// moves behind the plate. Top contact skids, undercuts climb into the seats.
+export function foulContact(q,angle,under,mph=90,random=Math.random){
+  const back=clamp((Math.abs(angle)-1.03)/.62,0,1)
+  const lift=clamp(under,-.55,.7)
+  const loft=19+back*32+lift*67+(random()-.5)*19
+  const speed=(15+q*20+(mph-90)*.11)*(1-.37*back-.23*Math.abs(lift))
+  return {speed:clamp(speed,9,37),elevation:clamp(loft,-21,82)}
+}
+export function battedBall(q,power,rating,under,derby,random=Math.random,mph=90,edge=0){
   // Positive means the barrel passes under the ball. Above the equator
   // the upper envelope falls quickly, even on a well-timed power swing.
   // Well-timed contact through the center previously launched too low
@@ -13,7 +22,7 @@ export function battedBall(q,power,rating,under,derby,random=Math.random){
   const quality=clamp((q-.56)/.35,0,1)
   const barrelFit=derby?0:quality*quality*(3-2*quality)*clamp((under+.2)/.19,0,1)*clamp((.7-under)/.34,0,1)
   const attack=(derby?24:12)+(power?5:0)+barrelFit*(power?3.7:5.1)
-  const spread=derby?8:12
+  const spread=derby?8:12-3.5*barrelFit*(1-edge)
   const lift=attack+under*48+(random()*2-1)*spread
   const elevation=clamp(under<0?Math.min(lift,attack+spread+under*108):lift,-35,79)
   const barrel=clamp(q,0,1.08)
@@ -21,7 +30,8 @@ export function battedBall(q,power,rating,under,derby,random=Math.random){
     +(random()-.5)*4.4-Math.abs(under)*2
   const perfect=power&&rating>=90&&q>=.99&&under>=-.04&&under<.24
   const bonus=perfect&&random()<.035?(derby?3.8:2.45):0
-  const speed=clamp(pace+bonus,17,bonus?55.2:Math.min(53.3,48+(rating-65)*.18))
+  const transfer=derby?0:clamp((mph-90)*.095,-1.7,1.2)*quality*(1-edge)
+  const speed=clamp(pace+bonus+transfer,17,bonus?55.2:Math.min(53.3,48+(rating-65)*.18))
   return {speed,elevation}
 }
 

@@ -54,7 +54,8 @@ export function sunCycle(sky,key,fill,rim,fog,team,time){
     previous=elapsed
     const clock=sunTime*(.64+sunTime*(1.08-.72*sunTime))
     const front=.5+.3*Math.sin(elapsed*.037+seed)+.2*Math.cos(elapsed*.097+seed)
-    const cloud=g?.rainDelay?1:front*(dry?.28:stormy?.94:.68)
+    const mode=g?.opts?.weather
+    const cloud=mode==='clear'?0:g?.rainDelay?1:mode==='showers'?.73+.25*Math.cos(elapsed*.043):front*(dry?.28:stormy?.94:.68)
     const dusk=time===0?clock:time===1?clock*.32:0
     uniforms.drift.value.set(elapsed*.024,elapsed*.006)
     uniforms.cover.value=cloud
@@ -218,7 +219,15 @@ export function celebration(root,team,cf){
 // Thin, wind-driven showers appear as a front crosses a humid park.
 // Each segment wraps in the shader, keeping the buffer static.
 export function showers(root,team){
-  if(!['arctic','island','coast','tropical','forest','lake','bayou','bay'].includes(team.biome))return ()=>0
+  // A dry forecast costs no particle buffers. Create the rain system only
+  // when a front actually reaches the park, including in dry climates.
+  let rain
+  return (t,cloud,economy)=>{
+    if(!rain&&cloud>.69)rain=rainSystem(root,team)
+    return rain?.(t,cloud,economy)??0
+  }
+}
+function rainSystem(root,team){
   const rnd=random(team.seed+61),points=[]
   for(let i=0;i<9500;i++){
     const x=rnd()*182-91,z=rnd()*167-139,y=rnd()*43

@@ -126,7 +126,16 @@ test('season cycle maintains scouting order, contracts, workload and draft owner
   while(advanceDay(s)){}
   assert.ok(s.table[0].every(row=>row.w+row.l===100))
   const planned=draftBoard(s,0)
+  const vet=s.people[s.clubs[0][2][2]]
+  vet.age=38
   assert.ok(nextYear(s))
+  assert.equal(vet.retired,2026)
+  assert.equal(vet.level,-2)
+  const replacement=s.people[s.clubs[0][2][2]]
+  assert.equal(replacement.level,2)
+  assert.equal(replacement.slot,2)
+  assert.equal(replacement.club,0)
+  assert.ok(replacement.age<26)
   const picks=s.history.at(-1).picks
   assert.equal(new Set(picks.map(([,who])=>who)).size,50)
   const i=picks.findIndex(([club])=>club===0)

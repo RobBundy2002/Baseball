@@ -74,7 +74,7 @@ export function league(dir=process.env.SLB_DATA_DIR||join(homedir(),'.local/shar
       }
       p.rating+=change;p[i===winner?'w':'l']++
       p.history.unshift({at:Date.now(),vs:ps[1-i].name,id:ps[1-i].id,score:g.runs,clubs:g.teams.map(t=>t.id),
-        side:i,win:winner===i,ranked:!!r.ranked,change,reason,mode:g.opts.onlineDerby?'Derby':r.cup?'Cup':'Game'})
+        side:i,win:winner===i,ranked:!!r.ranked,change,reason,mode:r.queue==='season'?'Season':g.opts.onlineDerby?'Derby':r.cup?'Cup':'Game'})
       p.history.length=Math.min(50,p.history.length)
     }
     save();store?.submit(ps)

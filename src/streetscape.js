@@ -42,6 +42,8 @@ function facadesMesh(root,blocks,sky,glow,glass){
         float r=hash(cell+floor(bay.z*119.));
         float late=hash(cell+vec2(37.,19.));
         float lights=smoothstep(r*.83,r*.83+.24,dusk*.88);
+        float band=sin(world.y*1.67+bay.z*18.)*.5+.5;
+        float distant=smoothstep(.44,1.8,max(fwidth(bay.x),fwidth(bay.y)));
         if(late>.81)lights*=smoothstep(-.52,-.38,cos(drift.x*(.72+late)+r*41.));
         vec2 q=fract(bay.xy),edge=abs(q-.5);
         vec2 aa=clamp(fwidth(bay.xy)*.52,.009,.27);
@@ -62,6 +64,12 @@ function facadesMesh(root,blocks,sky,glow,glass){
         float sill=1.-smoothstep(.027,.045+aa.y,abs(q.y-.133));
         masonry*=.83+q.y*.18+.39*sill;
         vec3 c=mix(masonry,pane,frame.x*frame.y*(1.-abs(n.y)));
+        // Average tiny panes into a continuous facade, retaining floor
+        // bands and silhouettes without subpixel flashing on a moving pan.
+        vec3 average=mix(masonry,mix(vec3(.083,.137,.182),glow*.29,dusk),.41);
+        c=mix(c,average*(.94+.12*band),distant*.87*(1.-abs(n.y)));
+        float groundGlow=1.-smoothstep(0.,12.,world.y-12.);
+        c+=glow*dusk*groundGlow*.047*(1.-abs(n.y));
         c*=.93+.12*n.z-.26*n.x;
         c=mix(c,mix(vec3(.34,.46,.59),vec3(.018,.035,.085),night),smoothstep(169.,350.,-world.z)*.63);
         gl_FragColor=vec4(c,1.);

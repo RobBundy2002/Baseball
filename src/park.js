@@ -806,7 +806,7 @@ export function ballpark(team,time,density=16){
       glow.scale.set(28,17,1);glow.position.set(x+Math.sin(rot)*1.2,h,z+Math.cos(rot)*1.2);root.add(glow);glows.push(glow)
     }
   }
-  box(water?'#3d849e':dry?'#b47c52':'#45643c',0,-2,-100,610,2,530)
+  box(water?'#3d849e':dry?'#b47c52':'#45643c',0,-2,-100,1600,2,1600)
   if(id==='AK')chugach(root,sky,time,{put,box,beam})
   else{
     ridgelines(root,team,sky)

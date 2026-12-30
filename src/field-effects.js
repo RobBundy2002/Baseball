@@ -56,7 +56,7 @@ function fieldDetail(park){
   let furrow=0
   const footprint=new WeakMap()
   const scraped=new T.Matrix4().makeScale(0,0,0)
-  let track=0,frame=-1,match,feet,scuffs=0,slides=new WeakSet()
+  let track=0,frame=-1,match,feet,scuffs=0,slides=new WeakMap()
   return (g,wet)=>{
     pools.visible=wet>.06
     pools.material.opacity=wet*(.31+.048*Math.sin((g?.time||0)*4))
@@ -64,7 +64,7 @@ function fieldDetail(park){
     if(!g){ridges.count=grass.count=clay.count=0;return}
     const p=g.play,t=g.active?g.age:(p?.elapsed||0)+g.age
     if(!g.replay){
-      if(match!==g.cameraId){furrow=ridges.count=track=grass.count=0;match=g.cameraId;frame=-1;feet=null;scuffs=clay.count=0;slides=new WeakSet()}
+      if(match!==g.cameraId){furrow=ridges.count=track=grass.count=0;match=g.cameraId;frame=-1;feet=null;scuffs=clay.count=0;slides=new WeakMap()}
       if(g.phase==='change')for(const rake of rakeCrews(g))for(const mesh of [clay,ridges])for(let i=0;i<mesh.count;i++){
         const data=mesh.instanceMatrix.array,offset=i*16
         if(data[offset+15]&&Math.abs(data[offset+12]-rake.x)<3.22&&data[offset+14]<=rake.z&&data[offset+14]>rake.z-6.6){
@@ -84,10 +84,11 @@ function fieldDetail(park){
           }
         }
         const slide=runner.slide
-        if(!slide||slides.has(slide)||t<slide.start+slide.duration*.68)continue
-        slides.add(slide)
-        const [x,z]=bases[slide.base],from=bases[slide.base-1]
-        const a=Math.atan2(from[1]-z,from[0]-x)+(p.dash?.pickoff?Math.PI:0)
+        if(!slide||slides.get(runner)===slide.start||t<slide.start+slide.duration*.68)continue
+        slides.set(runner,slide.start)
+        const base=p.dash?.to||slide.base
+        const [x,z]=bases[base],from=bases[p.dash?.pickoff?base+1:base-1]
+        const a=Math.atan2(from[1]-z,from[0]-x)
         for(const side of [-1,1]){
           const d=.89,offset=.238*side
           obj.rotation.set(0,-a,0)

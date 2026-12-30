@@ -12,7 +12,7 @@ test('local designs whitelist color values, uniforms and park cuts',()=>{
   const input={primary:'#112233',secondary:'red',turfCut:'Rings',uniforms:{state:{cloth:'#114455',trim:'url(x)'},bonus:{cap:'#224466'}}}
   assert.deepEqual(cleanDesign(input),{primary:'#112233',turfCut:'Rings',uniforms:{state:{cloth:'#114455'}}})
   assert.equal(cleanDesign({turfCut:'misspelled'}).turfCut,'')
-  assert.equal(kitStyles.length,6)
+  assert.equal(kitStyles.length,9)
   for(const kit of kitStyles){
     const club={...teams[1],kit}
     const result=kitColors({...club,...cleanDesign(input)},false)

@@ -90,17 +90,21 @@ export function manageCPU(g){
     const staff=g.defense.pen
     const protect=late&&diff<=0&&diff>=-3
     const pressure=g.on.filter(Boolean).length>=2&&Math.abs(diff)<4
-    const threshold=protect?55:pressure?41:25
+    const mound=g.score[1-g.half]
+    const trouble=Math.max(0,55-(g.confidence??64))
+    const workload=Math.min(10,(g.pitcher.load||0)*.22)
+    const threshold=(protect?55:pressure?41:25)+workload+trouble*(pressure?.46:.22)
     if(staff.length&&g.energy<threshold){
       const upcoming=[0,1,2].map(i=>g.offense.roster[(g.score[g.half].order+i)%9])
+      const role=protect?(g.inning>=g.opts.innings?'Closer':'Setup'):late||pressure?'Middle':'Long relief'
       const matchup=arm=>arm.arm+.095*arm.field+
         upcoming.reduce((v,h,i)=>v+(h?.bats===arm.throws?4-i:0),0)+
-        (arm.penRole==='Closer'?(protect&&g.inning>=g.opts.innings?6:-4):0)
-      const arm=staff.reduce((a,b)=>matchup(a)>matchup(b)?a:b)
-      const selected=protect||pressure?arm:staff[0]
+        (arm.penRole===role?8:arm.penRole==='Closer'?-9:0)-.29*(arm.load||0)
+      const rested=staff.filter(arm=>(arm.load||0)<35)
+      const selected=(rested.length?rested:staff).reduce((a,b)=>matchup(a)>=matchup(b)?a:b)
       staff.splice(staff.indexOf(selected),1)
       g.defense.roster[9]={...selected,relief:true}
-      g.score[1-g.half].stint=0;g.score[1-g.half].exposure=0;g.confidence=64
+      mound.stint=0;mound.exposure=0;mound.cold=0;g.confidence=64
       g.events.unshift({name:selected.name,inning:g.label,what:'New pitcher'})
     }
   }else if(late&&diff<=0&&g.offense.bench.length){

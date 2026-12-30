@@ -29,6 +29,20 @@ export function closeOn(from,to,speed,dt,brake=1.65){
   return [from[0]+dx*step,from[1]+dz*step]
 }
 
+// Spend available time braking into a catch. When coverage is tight,
+// use the full running speed instead of snapping the last step to the bag.
+export function receiveStep(from,to,speed,remaining,dt){
+  const dx=to[0]-from[0],dz=to[1]-from[1],d=Math.hypot(dx,dz)
+  if(!d||speed<=0||dt<=0)return from
+  const cruise=d/speed
+  const brake=Math.min(.28,2*cruise,2*Math.max(0,remaining-cruise))
+  const fast=Math.max(0,cruise-brake*.5)
+  const u=brake?Math.min(1,Math.max(0,(dt-fast)/brake)):0
+  const step=speed*(Math.min(dt,fast)+brake*u*(1-.5*u))
+  if(step>=d-1e-8)return to.slice()
+  return [from[0]+dx*step/d,from[1]+dz*step/d]
+}
+
 // Keep the other gloves moving throughout the gather and throw. Preserve
 // the original assignments on a relay and leave the throwing lane clear.
 export function supportThrow(g,dt){
@@ -82,7 +96,10 @@ export function throwFault(g,th,random=Math.random){
     th.bag=th.destination
     const pull=(random()>.5?1:-1)*(1.55+random()*1.9)/len
     th.destination=[th.bag[0]+dz*pull,th.bag[1]-dx*pull]
-    Object.assign(th,throwPath(th.start,th.destination,arm.throws==='L'?-1:1))
+    const cover=g.fielders[th.receiver]
+    const wait=Math.max(0,Math.hypot(cover[0]-th.destination[0],cover[1]-th.destination[1])/g.reachSpeed(th.receiver)-th.duration)
+    th.setup+=wait;th.duration+=wait
+    Object.assign(th,throwPath(th.start,th.destination,arm.throws==='L'?-1:1,false,th.slot))
   }
 }
 export function bobble(t){

@@ -6,7 +6,7 @@ import {designFields,cleanDesign,resetDesign,saveDesign} from './club-design.js'
 import {brand,icon,logo} from './art.js'
 import {rosterFor} from './rosters.js'
 
-export const kitLabels={home:'Home',away:'Away',alternate:'Alternate I',alternate2:'Alternate II',state:'State',throwback:'Throwback'}
+export const kitLabels={home:'Home',away:'Away',alternate:'Alternate I',alternate2:'Alternate II',state:'State',throwback:'Founders',wool:'1940s',pullover:'1970s',roadBlue:'1980s'}
 export const kitStyles=Object.keys(kitLabels)
 const validKit=value=>kitStyles.includes(value)?value:'standard'
 export const kitStyle=(kit,home)=>kitStyles.includes(kit)?kit:home?'home':'away'
@@ -31,6 +31,9 @@ function preset(team,style){
     const cloth=blend(trim,navy,.54)
     return {cloth,pants:'#f8f7f4',cap:cloth,trim:blend(trim,'#ffffe9',.28)}
   }
+  if(style==='wool')return {cloth:'#d5cfc1',pants:'#cdc6b7',cap:blend(trim,navy,.57),trim:blend(trim,'#35262b',.44)}
+  if(style==='pullover')return {cloth:blend(trim,'#321827',.28),pants:'#fff0cf',cap:blend(accent,trim,.16),trim:accent}
+  if(style==='roadBlue')return {cloth:'#b3d3e8',pants:'#aacae3',cap:blend(trim,navy,.22),trim:blend(trim,'#101d38',.31)}
   if(style==='throwback'){
     const cap=blend(trim,'#391e1b',.51)
     return {cloth:'#f6e3bd',pants:'#f4e1ba',cap,trim:blend(trim,'#76342a',.32)}
@@ -81,6 +84,9 @@ function collection(team){
     away:['Road colors',team.state+' takes the front of the jersey when the club travels.'],
     state:['State edition','A silhouette of '+team.state+' pairs with the state flag on the sleeve.'],
     throwback:[h.year+' · Founders’ edition',h.story],
+    wool:['1940s · Road flannel',team.city+' in serif lettering on heather gray with a dark wool cap.'],
+    pullover:['1970s · Pullover','A wide chest band and contrasting cap in '+team.nickname+' colors.'],
+    roadBlue:['1980s · Powder blue','Matching sky blue pants, twin racing stripes and the '+team.id+' monogram.'],
     alternate:['Mascot edition',team.mascot+' replaces the initials on a dark cap.'],
     alternate2:['Heritage cream','The light alternate picks up the accent from the '+team.city+' palette.']
   }

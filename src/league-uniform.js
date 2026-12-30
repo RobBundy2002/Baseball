@@ -56,7 +56,7 @@ export function faceIdentity(seed,woman){
 export function dress(template,kit){
   const {cloth,trim,ink,skin,pants,shirt,armSleeve,hair,facial,mirrored,woman,frame,variant,boxy,round,eyeWear}=kit
   const mat=template.clone()
-  const vintage=kit.kitStyle==='throwback'
+  const vintage=kit.kitStyle==='throwback'||kit.kitStyle==='wool'
   mat.roughness=vintage?.96:.86
   mat.normalScale.setScalar(vintage?.57:.43)
   const rgb=x=>new Color(x)
@@ -327,9 +327,12 @@ export function dress(template,kit){
         float panel=smoothstep(.018,.068,abs(z));
         lettering=smoothstep(.09,.28,length(print-jerseyTint))*panel;
         float shoulder=smoothstep(.402,.494,y);
-        float wrinkle=sin(101.*y+10.*sin(16.*x+z*8.));
+        float strain=eyeAim.z*sign(x)*smoothstep(.025,.15,abs(x));
+        float wrinkle=sin(101.*y+10.*sin(16.*x+z*8.)+1.3*strain+.53*effort.z);
         float fabric=mix(shade,clamp(shade,.79,1.),shoulder);
         float tuck=(1.-smoothstep(.092,.20,y))*(.05*wrinkle-.042)+.021*sin(76.*y+19.*x*sign(z))*(1.-smoothstep(.17,.35,y));
+        float biasFold=89.*y-36.*abs(x)+.65*effort.z-2.7*strain;
+        tuck+=.035*strain*sin(biasFold)*(1.-smoothstep(.21,.41,y))*(1.-smoothstep(.8,2.8,fwidth(biasFold)));
         float hem=1.-smoothstep(.0007,.002,abs(y-.094+.008*cos(15.*x)));
         float damp=smoothstep(.26,.46,y)*(1.-smoothstep(.025,.14,abs(x)))*effort.x;
         diffuseColor.rgb=mix(jerseyTint,print,panel*(1.-shoulder))*fabric*(1.+tuck-.07*hem-.084*damp);
@@ -353,9 +356,12 @@ export function dress(template,kit){
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.177,.091),.42*scuff);
       }
       if(y>-.56&&y<.46&&garment.w<.48&&wearMarks.z>0.){
-        float streak=.011*sin(93.*x)+.007*cos(370.*z);
+        float streak=.011*sin(93.*x)+.007*cos(370.*z)+.13*x;
+        float dust=smoothstep(.1,.95,wearMarks.z);
         float dirt=max(wearMarks.x*(1.-smoothstep(.05,.25,abs(y+.25+streak))),
           wearMarks.y*smoothstep(.01,.07,z)*(1.-smoothstep(.02,.18,abs(y-.24+streak))));
+        float kneecap=1.-smoothstep(.025,.087+.069*dust,abs(y+.42+streak));
+        dirt=max(dirt,wearMarks.x*kneecap*(.46+.36*sign(x))*smoothstep(-.02,.06,z));
         float smear=smoothstep(.04,.12,abs(x))*(1.-smoothstep(.045,.14,abs(y+.431+streak)));
         float turf=smear*wearMarks.y*wearMarks.z*(.34+.15*cos(119.*y+143.*x));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.147,.231,.064),turf);
@@ -365,15 +371,17 @@ export function dress(template,kit){
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         if(garment.y>.54){
           float forehead=smoothstep(.68,.728,garment.y)*(1.-smoothstep(.737,.77,garment.y));
-          roughnessFactor=.75+.046*pores*macro-(.04*expression.z+(.18+.15*forehead)*effort.x)*smoothstep(.03,.09,garment.z);
+          float skinSheen=smoothstep(.018,.078,garment.z)*(1.-smoothstep(.02,.061,abs(garment.x)));
+          roughnessFactor=.76-.07*skinSheen+.046*pores*macro-(.04*expression.z+(.18+.15*forehead)*effort.x)*smoothstep(.03,.09,garment.z);
         }
         if(garment.y<-.851)roughnessFactor=mix(.82,.49,smoothstep(-.965,-.91,garment.y));
         if(garment.y>.018&&garment.y<.078&&l<.2)roughnessFactor=.49;
         if(garment.y>.078&&garment.y<.49&&garment.w<.48){
-          float weave=.5+.5*cos(garment.x*1260.)*cos(garment.y*990.);
+          float weave=.5+.5*cos(garment.x*1260.+garment.y*240.)*cos(garment.y*990.);
+          float rib=.5+.5*cos(garment.y*420.+garment.x*470.);
           float attenuation=1.-smoothstep(.0008,.003,fwidth(garment.y));
           float damp=smoothstep(.33,.46,garment.y)*(1.-smoothstep(.046,.14,abs(garment.x)))*clamp(wearMarks.z,0.,1.);
-          roughnessFactor=mix(.84+.07*weave*attenuation,.96,wool)-.08*damp;
+          roughnessFactor=mix(.83+(.08*weave+.03*rib)*attenuation,.96,wool)-.12*damp;
           roughnessFactor=mix(roughnessFactor,mix(.45,.69,wool),lettering);
         }`)
   }

@@ -32,6 +32,16 @@ export function throwPath(start,target,side,first=false,slot=0){
   }
 }
 
+// Blend only the edges of a throw into the posed sockets. A very short
+// exchange still reserves the middle of the flight for the ballistic path.
+export function socketBlend(th){
+  const flight=th.duration-th.setup
+  if(th.carry||flight<=0)return [0,0]
+  const elapsed=th.elapsed-th.setup
+  return [1-smooth(elapsed/Math.min(.062,flight*.28)),
+    1-smooth((flight-elapsed)/Math.min(th.scoop?.042:.075,flight*.29))]
+}
+
 export function thrownBall(th){
   const flight=th.duration-th.setup
   const t=clamp((th.elapsed-th.setup)/flight)

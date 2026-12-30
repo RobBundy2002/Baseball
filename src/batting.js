@@ -4,7 +4,7 @@ import {swingStyle} from './swing-styles.js'
 // Times are seconds. Aim is expressed in half-widths and half-heights of the zone.
 export const impactTime=.176
 export const impactPhase=.45
-export const stances=['Balanced','Open','Compact','Upright']
+export const stances=['Balanced','Open','Compact','Upright','Spread','Closed','High hands']
 export const boxOffset=.857
 export const boxDepth=.066
 // Leave room for the ball and the barrel to touch at their surfaces.
@@ -59,7 +59,7 @@ export function breakChance(inside,mph,quality){
 
 // Match the load to the delivery without shifting the actual contact time.
 export function loadPhase(pitch,time,stance){
-  const cue=({Compact:.07,Upright:-.035,Open:-.055}[stance]??0)
+  const cue=({Compact:.07,Upright:-.035,Open:-.055,Spread:.035,Closed:-.025,'High hands':-.045}[stance]??0)
   const ease=x=>{x=clamp(x);return x*x*(3-2*x)}
   const start=pitch.wind*(.49+cue)
   return ease((time-start)/(pitch.wind-start+.085))*(1-ease((time-pitch.wind-pitch.travel+.16)/.36))

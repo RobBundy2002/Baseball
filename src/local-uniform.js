@@ -38,13 +38,15 @@ export function fitScanCrown(p){
 // Cover the scan's baked decals in bind space before skinning. Keep the
 // scanned face, collar, button placket, piping and undershirt unchanged.
 function scanKit(source,kit){
-  if(!kit.shirt)return source
+  if(!kit.shirt&&!kit.wearMarks)return source
   const mat=source.clone()
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.clubMarks={value:kit.shirt}
+    shader.uniforms.clubMarks={value:kit.shirt??null}
+    shader.uniforms.showPrint={value:kit.shirt?1:0}
+    shader.uniforms.soilMarks={value:kit.wearMarks??new T.Vector3()}
     shader.vertexShader='varying vec3 kitPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nkitPoint=position;')
-    shader.fragmentShader='varying vec3 kitPoint; uniform sampler2D clubMarks;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='varying vec3 kitPoint; uniform sampler2D clubMarks; uniform float showPrint; uniform vec3 soilMarks;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       float lateral=abs(kitPoint.x), level=kitPoint.y, depth=kitPoint.z;
       float along=(lateral-.17)*.52+(.396-level)*.854;
@@ -58,14 +60,23 @@ function scanKit(source,kit){
       vec4 art=texture2D(clubMarks,clamp(chest,.002,.998)*vec2(1.,.5)+vec2(0.,.5));
       vec4 badge=texture2D(clubMarks,clamp(crest,.002,.998)*vec2(.25,.5));
       vec4 embroidery=mix(art,badge,step(front,sleeve));
-      float printed=max(front,sleeve);
+      float printed=max(front,sleeve)*showPrint;
       vec3 clothBase=vec3(.755,.714,.675)*(.992+.008*cos(level*3600.));
       // Fade into the original weave toward the edges of the print.
       clothBase=mix(clothBase,diffuseColor.rgb,.42*(1.-smoothstep(.5,1.,printed))*smoothstep(.45,.73,diffuseColor.g));
       diffuseColor.rgb=mix(diffuseColor.rgb,mix(clothBase,embroidery.rgb,embroidery.a),printed);
+      if(soilMarks.z>0.&&level<.43&&lateral<.2){
+        float scuff=level+.013*sin(93.*kitPoint.x)+.008*cos(299.*depth)+.13*kitPoint.x;
+        float slideDirt=soilMarks.x*(1.-smoothstep(.04,.21,abs(scuff+.33)))*(.6+.23*sign(kitPoint.x));
+        float diveDirt=soilMarks.y*smoothstep(.01,.07,depth)*(1.-smoothstep(.016,.175,abs(scuff-.234)));
+        float pigment=max(slideDirt,diveDirt)*soilMarks.z*(.58+.15*sin(241.*lateral+421.*level));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.10,.041),pigment);
+      }
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(roughnessFactor,.83,printed);
+      float closeup=1.-smoothstep(.00055,.0028,fwidth(kitPoint.y));
+      float thread=.5+.5*cos(kitPoint.x*1250.+kitPoint.y*150.)*cos(kitPoint.y*1030.);
+      roughnessFactor=mix(roughnessFactor,.73+.09*thread*closeup,printed);
     `).replace('#include <normal_fragment_maps>',`
       vec3 clothNormal=normal;
       #include <normal_fragment_maps>

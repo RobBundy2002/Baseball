@@ -23,10 +23,18 @@ export function riverfront(root,team,site,sky,{box,put,cylinder}){
         float t=drift.x*23.;
         float wave=sin(pos.z*4.+sin(pos.x*1.8+t)+t*2.)+.48*cos(pos.z*10.+pos.x*.76-t);
         float x=pos.x+wave*.88;
-        float path=pow(max(0.,cos(x*.39)),16.);
+        // Break the reflections into small parallel streaks below the quay
+        // lamps. Fade high frequencies before distant shots can shimmer.
+        float ripple=sin(pos.z*13.+t+2.1*sin(pos.x*.78-t));
+        float clear=1.-smoothstep(.04,.55,fwidth(pos.z));
+        float path=pow(max(0.,cos((x+.28*ripple*clear)*.392699)),16.);
+        float distanceFade=1.-smoothstep(-224.,-154.,pos.z);
         vec3 c=mix(base,lo,.17+.068*wave);
-        c=mix(c,vec3(.012,.032,.062)+vec3(1.,.55,.19)*path*(.18+wave*.105),night);
+        c=mix(c,vec3(.012,.032,.062)+vec3(1.,.55,.19)*path*(.22+wave*.11+.05*clear*ripple)*distanceFade,night);
         c+=vec3(.6,.8,.93)*smoothstep(1.3,1.5,wave)*(.34-.26*night);
+        vec3 dir=normalize(cameraPosition-pos);
+        float glint=pow(1.-abs(dir.y),4.)*(.038+.03*wave);
+        c+=mix(lo,vec3(.23,.33,.52),night)*glint;
         if(boats>=0.)for(int i=0;i<3;++i){
           float dir=i==1?1.:-1.;
           float tail=mod(boats*2.2+float(i)*129.,394.)-197.-pos.x*dir;
@@ -84,6 +92,28 @@ export function riverfront(root,team,site,sky,{box,put,cylinder}){
       }
     }
     box('#6c655e',site.x,0,site.z+6,width,6,31)
+    // Give the shoreline a paved promenade, planted setbacks and a lit
+    // pedestrian edge. Leave the water channel and beacon rocks clear.
+    if(!['HI','ME','VT'].includes(id)){
+      const z=site.z+14,x=site.x
+      const park=id==='MO'
+      box(park?'#547348':'#a49b89',x,3.06,z,width-.3,.12,14.5)
+      box('#d4c6ab',x,3.15,z+3.9,width,.09,2.6)
+      box('#9f9685',x,3.16,z,3,.14,14)
+      box('#cfc1a6',x,3.16,z+7.1,width,.47,.62)
+      for(const side of [-1,1]){
+        const n=Math.max(1,Math.floor((width/2-3)/6))
+        for(let i=0;i<n;i++){
+          const u=x+side*(3+(i+.5)*(width/2-3)/n)
+          box('#59544e',u,3.28,z+1.1,4,.4,1.68)
+          box('#5a7844',u,3.52,z+1.1,3.76,.24,1.48)
+          cylinder('#695642',u,4.46,z+1.1,.21,2)
+          put('leaf',i%2?'#416443':'#577945',u,6.23,z+1.1,3.48,3.79,3.16)
+          cylinder('#41454a',u,4.71,z+5.85,.13,3.18)
+          put('lit',night?'#ffe2a1':'#d2cec2',u,6.38,z+5.85,.45,.54,.45)
+        }
+      }
+    }
     for(let i=0;i<25;i++)put('rock',lake?'#485563':'#867b70',site.x+(rng()-.5)*width,1,site.z-9,8,6+rng()*3,9,rng()*3)
     if(id==='VT'||id==='ME'){
       for(let i=0;i<28;i++)put('rock','#545f66',site.x+i*2-26,2,site.z+Math.sin(i*.18)*3,6,6+rng()*6,8,rng())

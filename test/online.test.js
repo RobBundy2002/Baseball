@@ -16,8 +16,8 @@ import {restore,snapshot} from '../src/checkpoint.js'
 const options={away:'AK',home:'VA',level:1,time:1,innings:3,user:0}
 const game=user=>new Game({...options,user,away:teams[1],home:teams[46]},()=>{})
 const key=i=>({key:String(i).padStart(64,'0'),name:'Tester '+i,avatar:i})
-function lobby(t){
-  const hub=attachLobby(createServer(),null)
+function lobby(t,dir=null){
+  const hub=attachLobby(createServer(),dir)
   t.after(()=>hub.close())
   return i=>{
     const w=new EventEmitter(),log=[]
@@ -29,6 +29,25 @@ function lobby(t){
     return w
   }
 }
+test('season invite locks clubs and starts the correct fixture only once both are ready',t=>{
+  const peer=lobby(t),a=peer(1),b=peer(2),late=peer(3)
+  a.msg('season',{team:'AK'})
+  const code=a.read('season').code
+  b.msg('join',{code,team:'VA'})
+  b.msg('lockSeason')
+  assert.equal(a.read('season').games.length,0)
+  a.msg('lockSeason')
+  late.msg('join',{code,team:'TN'})
+  assert.ok(late.read('error'))
+  assert.equal(b.read('season').games.length,2)
+  a.msg('seasonReady',{index:0})
+  assert.equal(a.read('start'),undefined)
+  b.msg('seasonReady',{index:0})
+  assert.equal(a.read('start').round,'Season · Round 1')
+  assert.equal(b.read('start').options.home,'VA')
+  assert.ok(!JSON.stringify(a.read('season')).includes(key(1).key))
+})
+
 test('ranked identities retain results across restarts without publishing credentials',t=>{
   const dir=mkdtempSync(join(tmpdir(),'slb-league-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
@@ -74,6 +93,32 @@ test('queue matches different profiles, observers are read-only and only the dis
   const wrong=peer(4);wrong.msg('resume',{code,token});assert(wrong.read('error'))
   const right=peer(2);right.msg('resume',{code,token});assert(right.read('start').resume)
   assert.equal(right.room,a.room)
+})
+test('a private season resumes after restart and plays through the championship',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'slb-season-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  let code
+  for(let i=0;i<=3;i++){
+    const peer=lobby(t,dir),a=peer(1),b=peer(2)
+    a.msg(code?'join':'season',{code,team:'AK'})
+    code=a.read('season').code
+    b.msg('join',{code,team:'VA'})
+    if(!i)a.msg('lockSeason')
+    const board=a.read('season')
+    assert.ok(board.saved)
+    assert.equal(board.games.filter(g=>g.win!=null).length,i)
+    if(i===3){
+      assert.equal(board.champion,board.games.at(-1).a)
+      break
+    }
+    for(const w of [a,b])w.msg('seasonReady',{index:i})
+    const r=a.room,g=r.match.game
+    for(const p of r.peers)p.msg('ready')
+    g.half=1;g.inning=3;g.score[0].runs=1;g.outs=3;g.set('result');g.age=2
+    a.msg('press',{key:' ',turn:r.match.turn})
+    assert.ok(r.scored)
+    a.close();b.close()
+  }
 })
 test('four-player cup sends only both semifinal winners to the final',t=>{
   const peer=lobby(t),a=peer(1),b=peer(2),c=peer(3),d=peer(4)

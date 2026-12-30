@@ -136,7 +136,19 @@ flowchart LR
 
 The original hitter career still uses the showcase path. The new careers use a role and player slot with promotion thresholds of 40 and 105 XP. Event brackets, career progress and the single park design use separate `slb:events:v1:` local storage keys. Custom parks keep the host club identity and carry their own dimensions, seating and items. The park cache includes the design so editing a park invalidates its geometry.
 
+## Online seasons
+
+[seasons.js](../server/seasons.js) keeps schedules and results by invite code. Both players must agree to the same fixture before the lobby launches it. Existing room logic handles reconnects and forfeits. Both players disconnecting through the grace period releases the fixture for retry. Season results do not change ranked Elo.
+
+The server saves public profile fields, club IDs, fixtures and results in `seasons.json` under `SLB_DATA_DIR`. Use a persistent directory to retain seasons across deployments. Supabase standings sync excludes these files. One server owns the schedule.
+
 ## League Universe
+
+[development.js](../src/development.js) manages facility budgets, ten-game training reviews, career leaders and broadcast facts. Each live affiliate game replaces exactly one simulation at the chosen level in `advanceDay`. Major and affiliate results use separate stats and standings.
+
+`leagueBaseline()` samples the nine regular hitters and three starting pitchers per organization. It passes league-relative offsets into simulated major-league matchups so that training gains across the entire league do not inflate scoring. The cache is scoped to the world, simulation day and current stats table. The simulation leaves stored player ratings intact. Minor leagues and games played on the field use their own calculations.
+
+`broadcastLineup()` adds prior championships to the team copy used by the presentation. Only previous home games in the current season count toward the defending champion's home opener.
 
 ```mermaid
 flowchart TD
@@ -153,7 +165,9 @@ flowchart TD
   Table -->|more games| Schedule
   Table -->|championship complete| Year["nextYear and season archive"]
   Year --> Schedule
+  Table --> Guide["club-guide.js · club history and season leaders"]
   Table --> Save["Save slot with revision"]
+  Save --> Directory["Slot summary in the same transaction"]
   Year --> Save
 ```
 
@@ -170,7 +184,7 @@ The active draft is saved with the league. The engine blocks day advancement unt
 
 | Data | Location and owner |
 | --- | --- |
-| Universe slots 1–10 | [universe-save.js](../src/universe-save.js) uses the `seasons` object store in IndexedDB database `slb-universe`. A transaction checks the slot revision before writing. Restore swaps the current snapshot with its backup. Delete removes the slot, revision and backup. |
+| Universe slots 1–10 | [universe-save.js](../src/universe-save.js) uses the `seasons` object store in IndexedDB database `slb-universe`. A transaction checks the slot revision before writing. Slot labels use compact `summary-<slot>` entries so opening the selector does not load every world. Restore swaps the current snapshot with its backup. Delete removes the slot, summary, revision and backup. |
 | Exhibition and legacy games | [checkpoint.js](../src/checkpoint.js) stores JSON in local storage. Restore reconnects player references and reconstructs trajectories. Universe, practice and multiplayer bypass this path. [franchise-saves.js](../src/franchise-saves.js) manages legacy seasons separately. |
 | Player edits and audio | [rosters.js](../src/rosters.js) validates local storage overrides. [walkups.js](../src/walkups.js) uses IndexedDB for personal tracks. [pa.js](../src/pa.js) stores pronunciation clips in local storage. |
 | Replay library | [highlights.js](../src/highlights.js) uses IndexedDB `slb-highlights`. In-memory replay frames and exported videos have separate lifetimes. |

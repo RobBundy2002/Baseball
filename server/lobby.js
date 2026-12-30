@@ -1,3 +1,4 @@
+import {seasonDesk} from './seasons.js'
 import {WebSocketServer} from 'ws'
 import {randomInt,randomBytes} from 'node:crypto'
 import {networkInterfaces} from 'node:os'
@@ -38,9 +39,11 @@ function status(r){
 export function attachLobby(server,dir,store,rankings){
   const rooms=new Map(),cups=new Map(),queue=new Set(),db=league(dir,store,rankings)
   const wss=new WebSocketServer({server,path:'/multiplayer',maxPayload:8192})
+  const busy=w=>[...queue].some(q=>w.profile===q.profile)||[...rooms.values()].some(r=>!r.scored&&r.players.includes(w.profile))
+  const seasons=seasonDesk(dir,send,unique,(a,b,label)=>pair(a,b,'season',null,label),busy)
   function unique(){
     let id
-    do{id=code()}while(rooms.has(id)||cups.has(id))
+    do{id=code()}while(rooms.has(id)||cups.has(id)||seasons.has(id))
     return id
   }
   function create(options){
@@ -52,6 +55,7 @@ export function attachLobby(server,dir,store,rankings){
   }
   function end(r,message){
     if(!rooms.delete(r.code))return
+    seasons.release(r)
     both(r,{type:'ended',message})
     for(const w of all(r))if(w?.room===r){w.room=null;w.close()}
   }
@@ -86,11 +90,19 @@ export function attachLobby(server,dir,store,rankings){
       seat(w,r,i)
     }
     start(r)
+    return r
+  }
+  function findOpponent(ws){
+    const spread=ws.mode==='ranked'?100+Math.floor((Date.now()-ws.queuedAt)/5000)*100:Infinity
+    const gap=w=>Math.abs(w.profile.rating-ws.profile.rating)
+    return [...queue].filter(w=>w.mode===ws.mode&&w.profile!==ws.profile&&w.readyState===1&&gap(w)<=spread)
+      .sort((a,b)=>gap(a)-gap(b)||a.queuedAt-b.queuedAt)[0]
   }
   function settle(r,winner,reason='Final'){
     if(r.scored)return
     r.scored=true
     db.settle(r,winner,reason)
+    seasons.release(r,winner,reason)
     r.peers.forEach((w,i)=>send(w,{type:'record',player:r.players[i],winner,reason,round:r.round}))
     r.expires=Date.now()+600000
     if(!r.cup||r.round==='Final')return
@@ -154,6 +166,9 @@ export function attachLobby(server,dir,store,rankings){
         return
       }
       if(queue.has(ws))return
+      if(ws.season||!ws.room&&(m.type==='season'||m.type==='join'&&seasons.has(m.code))){
+        return seasons.handle(ws,m,club(m.team)?m.team:'VA')
+      }
       if(!ws.room){
         if(rooms.size+queue.size+cups.size>=128&&['queue','host','cup'].includes(m.type))return error(ws,'Server busy. Try again later.')
         if(m.type==='queue'||m.type==='cup'||m.type==='join'&&cups.has(m.code)){
@@ -163,9 +178,9 @@ export function attachLobby(server,dir,store,rankings){
             if([...queue].some(w=>w.profile===ws.profile)||[...rooms.values()].some(r=>!r.scored&&r.players.includes(ws.profile)))
               return error(ws,'Finish or rejoin your current game before queuing.')
             ws.mode=m.ranked?'ranked':'casual'
-            const matches=[...queue].filter(w=>w.mode===ws.mode&&w.profile!==ws.profile&&w.readyState===1)
-            matches.sort((a,b)=>Math.abs(a.profile.rating-ws.profile.rating)-Math.abs(b.profile.rating-ws.profile.rating))
-            if(matches.length)return pair(matches[0],ws,ws.mode)
+            ws.queuedAt=Date.now()
+            const rival=findOpponent(ws)
+            if(rival)return pair(rival,ws,ws.mode)
             queue.add(ws)
             return send(ws,{type:'queued',mode:ws.mode})
           }
@@ -223,7 +238,7 @@ export function attachLobby(server,dir,store,rankings){
         return
       }
       if(r.scored){
-        if(m.type==='rematch'&&!r.cup&&!r.ranked&&r.peers.every(Boolean)){
+        if(m.type==='rematch'&&!r.cup&&!r.ranked&&r.queue!=='season'&&r.peers.every(Boolean)){
           r.rematch.add(side)
           if(r.rematch.size===2)start(r)
           else both(r,{type:'notice',message:'Rematch requested · Both players must accept'})
@@ -243,7 +258,7 @@ export function attachLobby(server,dir,store,rankings){
       }
     })
     ws.on('close',()=>{
-      queue.delete(ws)
+      queue.delete(ws);seasons.leave(ws)
       if(ws.cup){
         const c=ws.cup;c.members=c.members.filter(p=>p!==ws)
         if(!c.members.length)cups.delete(c.code)
@@ -261,7 +276,16 @@ export function attachLobby(server,dir,store,rankings){
       status(r)
     })
   })
+  let searchAt=0
   const timer=setInterval(()=>{
+    if(queue.size>1&&Date.now()>=searchAt){
+      searchAt=Date.now()+1000
+      for(const w of queue){
+        if(w.readyState!==1)continue
+        const rival=findOpponent(w)
+        if(rival)pair(w,rival,w.mode)
+      }
+    }
     for(const r of rooms.values()){
       if(Date.now()>r.expires){
         if(r.match&&!r.scored&&r.peers.filter(Boolean).length===1)settle(r,r.peers[1]?1:0,'Forfeit')

@@ -40,6 +40,7 @@
 .hud .bottom .left small{display:block;letter-spacing:.055em;font-size:.78rem}
 .hud .bottom .left h2{font-size:clamp(19px,2.5vh,29px);line-height:1;margin-top:3px}
 .hud .left #coach{color:var(--gold);font:italic 800 1.29rem/1 var(--display)}
+.hud .throws button.recommended:not(.chosen){box-shadow:inset 0 -3px var(--lime)}
 .hud .left:has(#coach:empty):has(small:first-child:last-child){display:none}
 .hud .bottom .guidebar{margin-inline:auto}
 .hud .runner-list,.hud .throws,.hud .pitchlist{background:#05162bef;border-radius:4px;gap:4px;padding:4px}

@@ -1,0 +1,13 @@
+.def-grid{display:grid;grid-template-columns:minmax(7em,1fr) repeat(2,minmax(4em,5em));align-items:center;gap:.5rem;margin:1rem 0}
+.def-grid input,.universe #u-price{min-width:0;width:100%;color:inherit;font:inherit;background:#142d44;border:1px solid #658199;border-radius:5px;padding:.5rem}
+.universe #u-price{max-width:7em}
+.slb-season{display:grid;gap:.65rem;padding:.8rem;background:#0d2236;border:1px solid #405168;border-radius:10px;text-align:left}
+.slb-season table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+.slb-season :is(td,th){border-bottom:1px solid #fff2;padding:.45rem;overflow-wrap:anywhere}
+.slb-season strong{color:var(--lime)}
+.season-club{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;font-weight:600;padding:.6rem 0}
+.season-club select{min-width:0;max-width:100%;flex:1 1 13rem}
+.slb-season details{max-height:12rem;overflow:auto}
+.slb-season summary{cursor:pointer}
+.pe-tools input[type=file]{max-width:100%}
+@media(max-width:920px){.broadcast .replay-controls{flex-wrap:wrap}.broadcast .replay-controls .timeline{order:-1;flex-basis:100%}}

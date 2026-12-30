@@ -1,3 +1,4 @@
+import {trainingDay,facilityLevel} from './development.js'
 import {teams,makeRoster,freshName,positionCodes,isLocalStarter} from './data/teams.js'
 import {rosterFor,hasEdits,skills} from './rosters.js'
 import {simulateGame,newStatLine,rates} from './franchise-stats.js'
@@ -34,7 +35,7 @@ function person(s,original,club,slot,level,custom=false){
     trait:['Steady','Workhorse','Showman','Captain','Competitor'][pick(s,5)],injury:0}
   delete p.race
   if(level)for(const k of skills)p[k]=cap(p[k]-level*6)
-  p.potential=cap(value(p)+(level?10+pick(s,23):pick(s,10)))
+  p.potential=cap(value(p)+(level?5+Math.floor(21*rand(s)**1.6):pick(s,10)))
   p.salary=level?.7:salary(p)
   s.people.push(p)
   if(custom)s.watch.push(id)
@@ -106,7 +107,7 @@ function rookieClass(s){
     for(let j=0;j<2;j++){
       const k=(t.index*2+j)%10
       const id=person(s,pool[k],t.index,k,3)
-      s.people[id].potential=74+pick(s,26)
+      s.people[id].potential=Math.max(value(s.people[id]),68+Math.floor(32*rand(s)**2.5))
       const origin=t.index*2+j
       if((origin+s.year)%4===0){
         const city=academies[(Math.floor(origin/4)+s.year)%academies.length]
@@ -381,8 +382,9 @@ export function milestones(s,id){
   if(s.hall.includes(id))add(p.inducted??p.retired,'Hall of Fame','No. '+p.number+' retired')
   return events.sort((a,b)=>a.year-b.year)
 }
+export const ballotMinimum=p=>p.pos===9?500:hallThreshold
 export function ballot(s){
-  return s.people.filter(p=>p.retired&&p.retired<s.year&&!s.hall.includes(p.uid)&&s.year-p.retired<=hallYears&&hallPoints(p,s.career[p.uid]||{})>=(p.pos===9?500:hallThreshold))
+  return s.people.filter(p=>p.retired&&p.retired<s.year&&!s.hall.includes(p.uid)&&s.year-p.retired<=hallYears&&hallPoints(p,s.career[p.uid]||{})>=ballotMinimum(p))
     .map(p=>({p,points:hallPoints(p,s.career[p.uid]),vote:!!s.hallVotes?.[p.uid],attempt:s.year-p.retired}))
     .sort((a,b)=>b.points-a.points)
 }
@@ -471,18 +473,45 @@ export function lineup(s,club,level=0,versus='R'){
 // injury replacements. Use the current world's regular season by player ID.
 export function broadcastLineup(s,club,opponent){
   const team=lineup(s,club,0,nextArm(s,opponent).throws)
+  const titles=s.history.filter(row=>row.winner===club).map(row=>row.year)
+  team.titleSeason=titles.at(-1)
+  team.titleCount=titles.length
+  team.defendingChampion=team.titleSeason===s.year-1
+  team.titleOpener=team.defendingChampion&&!s.boxes.some(day=>day.some(game=>game.b===club))
   for(const player of [...team.roster,...team.reserves]){
     const line=s.lines?.[player.uid]
     const season=line&&stats(s,player.uid)
-    if(season?.pa>0)player.season=season
+    if(season?.pa>0||season?.outs>0)player.season=season
   }
+  team.seasonMarks=Object.fromEntries([['h','hits'],['hr','homers'],['sb','steals'],['rbi','RBI']]
+    .map(([key,label])=>[key,s.records?.['Season '+label]?.amount??0]))
   return team
 }
+// Rate production against the actual major-league talent pool. Save a
+// consistent reference through the day's fixtures, including resumed games.
+// New season tables invalidate the cache even if the schedule repeats.
+const baselines=new WeakMap()
+export function leagueBaseline(s){
+  const cached=baselines.get(s)
+  if(cached?.day===s.day&&cached?.lines===s.lines)return cached.offset
+  let contact=0,power=0,arm=0,arms=0,bats=0
+  for(const [major] of s.clubs){
+    for(let k=0;k<major.length;k++){
+      const p=s.people[major[k]]
+      if(k<9){contact+=p.contact;power+=p.power;bats++}
+      if(rotation.includes(k)){arm+=p.arm;arms++}
+    }
+  }
+  const offset={contact:contact/bats-71,power:power/bats-70,arm:arm/arms-70}
+  baselines.set(s,{lines:s.lines,day:s.day,offset})
+  return offset
+}
+
 export function runMatch(s,a,b,level=0,stopAfter){
   const teamsInGame=[lineup(s,a,level,nextArm(s,b).throws),lineup(s,b,level,nextArm(s,a).throws)]
   const hits=[],innings=[[],[]],duels=[]
   const home=teamsInGame[1]
-  const tracking={stopAfter,park:level?.003:(390-home.dims[1])*.00027,
+  const tracking={stopAfter,baseline:level?null:leagueBaseline(s),park:level?.003:(390-home.dims[1])*.00027,
     plate:(h,p)=>{if(!level)duels.push([h.uid,p.uid,0])},
     hit:(h,p,d,n,side)=>{
       if(level)return
@@ -645,13 +674,25 @@ export function assessTrade(s,left,right){
   const financial=Math.max(0,cost-(contending?9:4))*.75+Math.min(8,committed*.19)
   const projection=tradeYears(s,incoming,outgoing)
   const longCost=projection.slice(1).reduce((n,p)=>n+Math.max(-14,Math.min(14,p.delta))*.13,0)
-  const margin=offered-asking+fit-financial-longCost-(outgoing.length>incoming.length?5:0)
+  // A replacement at a weak position is worth more than a redundant
+  // reserve. A club chasing the postseason pays a premium at the deadline.
+  const needs=range(10).filter(k=>{
+    const starter=s.people[s.clubs[b][0][k]]
+    return starter.injury>6||value(starter)<70
+  })
+  const fills=needs.filter(k=>{
+    const p=s.people[theirs[0][k]],old=s.people[s.clubs[b][0][k]]
+    return !p.injury&&p.uid!==old.uid&&(old.injury>6||value(p)>value(old))
+  })
+  const timing=contending&&s.day>=60&&s.day<75&&s.winner==null
+  const urgency=Math.min(5,fills.length*(timing?2.5:1.35))+(timing?Math.max(-3,Math.min(3,gain*.2)):0)
+  const margin=offered-asking+fit+urgency-financial-longCost-(outgoing.length>incoming.length?5:0)
   const accepted=margin>=0
   const reason=accepted?(gain>0?'The deal improves their starting group.':cost<0?'They like the return and the payroll relief.':'The return meets their asking price.'):
     financial>3?'Too much added payroll. Offer a cheaper player.':
     fit<-3?'They would lose too much from the starting group. Include a ready replacement.':
     contending?'They want more immediate impact. Try a stronger starter.':'They want more long-term value. Include a younger player with upside.'
-  return {accepted,reason,ours,theirs,contending,offered,asking,fit,financial,margin,projection,
+  return {accepted,reason,ours,theirs,contending,offered,asking,fit,financial,margin,projection,needs,fills,urgency,timing,
     change:[payroll(ours)-payroll(s.clubs[a]),cost],gain,custom:ids.some(id=>s.people[id].custom)}
 }
 // Find the smallest improvement that satisfies the other club's actual
@@ -704,6 +745,7 @@ export function swap(s,id,other,manual=false){
     x.custom&&s.locked&&(!manual||p.level!==q.level)))return false
   const org=s.clubs[p.club]
   org[p.level][p.slot]=other;org[q.level][q.slot]=id
+  if(manual)p.manualYear=q.manualYear=s.year
   for(const key of ['level','slot','pos']){
     const v=p[key];p[key]=q[key];q[key]=v
   }
@@ -719,15 +761,26 @@ function develop(s){
         const coach=s.trainers?.[t.index]
         const specialty=coach==null?0:pitcher(s.people[coach])===pitcher(p)?.062:.021
         const academy=p.international&&s.staff?.[t.index]?.[0]===2?.042:0
-        const odds=.37+specialty+academy+Math.min(.048,(s.leadership?.[t.index]?.xp||0)*.00017)+.012*Math.min(14,p.potential-value(p))+.018*Math.max(-5,26-p.age)
+        const odds=.26+specialty+academy+Math.min(.048,(s.leadership?.[t.index]?.xp||0)*.00017)+.012*Math.min(14,p.potential-value(p))+.018*Math.max(-5,26-p.age)
         if(value(p)<p.potential&&rand(s)<odds){
           const focus=skills[(s.staff?.[t.index]?.[1]||0)-1]
           const skill=rand(s)<.5?(focus||skillTier(p)):skills[pick(s,skills.length)]
-          p[skill]=cap(p[skill]+1+(s.coaches[t.index]!=null?1:0))
+          p[skill]=cap(p[skill]+1+(s.coaches[t.index]!=null&&rand(s)<.24?1:0))
         }
       }
-      const slot=pick(s,9),p=s.people[org[level][slot]],q=s.people[org[level-1][slot]]
-      if(!p.custom&&!q.custom&&value(p)>value(q)+2)swap(s,p.uid,q.uid)
+      // Evaluate the whole depth chart, including starters, before making
+      // one promotion. Avoid undoing a manual move or bumping an injured vet.
+      let best=null
+      for(const [slot,id] of org[level].entries()){
+        const p=s.people[id],q=s.people[org[level-1][slot]]
+        if(!q||p.custom||q.custom||p.injury||q.injury||p.manualYear===s.year||q.manualYear===s.year||
+           pitcher(p)!==pitcher(q)||p.age>33&&level>1)continue
+        const edge=value(p)-value(q)
+        const upside=Math.min(2,Math.max(0,p.potential-value(p))*.08)
+        const priority=edge+upside+Math.min(1,(s.farm[id]?.g||0)/45)
+        if(edge>2&&(!best||priority>best.priority))best={id,other:q.uid,priority}
+      }
+      if(best)swap(s,best.id,best.other)
     }
   }
 }
@@ -796,11 +849,14 @@ export function advanceDay(s,live=null){
   if(s.winner!==null||s.fantasy)return false
   const schedule=fixtures(s),post=s.day>=100,day=s.day
   if(live&&!schedule.some(([a,b])=>a===live.a&&b===live.b))throw Error('That game is no longer on the schedule.')
-  const completed=schedule.map(([a,b])=>finish(s,a,b,live&&live.a===a?live:runMatch(s,a,b)))
+  const division=live?.division??0
+  if(![0,1,2].includes(division)||division&&(post||day%2))throw Error('No affiliate game scheduled today.')
+  const result=(a,b,level)=>live&&division===level&&live.a===a?live:runMatch(s,a,b,level)
+  const completed=schedule.map(([a,b])=>finish(s,a,b,result(a,b,0)))
   s.boxes.push(completed)
   if(!post){
     if(day%2===0){
-      s.minor.push(schedule.map(([a,b])=>[a,b,...[1,2].map(level=>finish(s,a,b,runMatch(s,a,b,level),level).runs)]))
+      s.minor.push(schedule.map(([a,b])=>[a,b,...[1,2].map(level=>finish(s,a,b,result(a,b,level),level).runs)]))
     }
     for(const [i,org] of s.clubs.entries()){
       for(const id of org[0]){
@@ -808,6 +864,11 @@ export function advanceDay(s,live=null){
         if(p.injury>0){
           p.injury--
           if(p.rehab&&p.injury===0){
+            if(p.rehab==='fast'&&rand(s)<.22-.045*facilityLevel(s,i,'medical')){
+              p.injury=3;p.rehab='rest'
+              log(s,p.name+' needs three more games','Medical staff paused the accelerated return.',i,id,'Medical')
+              continue
+            }
             p.rehab=false
             p.recovered=s.day
             log(s,p.name+' cleared for return','Completed a supervised rehab assignment.',i,id,'Medical')
@@ -820,7 +881,7 @@ export function advanceDay(s,live=null){
         }
       }
     }
-    if(day%10===9)develop(s)
+    if(day%10===9){trainingDay(s,()=>rand(s));develop(s)}
     if(day>20&&day<74&&day%4===1)frontOffice(s)
     else if(s.block.length&&day<75){const [a,b]=s.block.shift();if(rand(s)<.78&&s.people[a].club!==s.people[b].club)trade(s,[a],[b])}
     if(day%7===6){
@@ -841,12 +902,13 @@ export function advanceDay(s,live=null){
   }
   return true
 }
-export function rehab(s,club,id){
+export function rehab(s,club,id,plan='normal'){
+  if(!['normal','fast'].includes(plan))return false
   const p=s.people[id]
   if(!p||p.club!==club||p.level!==0||p.injury<3||p.rehab||s.day>=100)return false
   if(s.clubs[club][0].some(uid=>s.people[uid].rehab))return false
-  p.rehab=true
-  p.injury-=Math.max(1,Math.floor(p.injury/4))
+  p.rehab=plan==='fast'?'fast':true
+  p.injury=Math.max(1,p.injury-Math.max(1,Math.floor(p.injury/4))-(plan==='fast'?2:0)-Math.floor(facilityLevel(s,club,'medical')/2))
   log(s,p.name+' starts rehab',p.injury+' games until reevaluation.',club,id,'Medical')
   return true
 }
@@ -944,8 +1006,12 @@ export function nextYear(s){
   for(const p of s.people.slice()){
     if(p.level<0)continue
     p.age++;p.years--;p.injury=0;p.rehab=false;delete p.recovered
-    const experience=(s.lines[p.uid]?.g??s.farm[p.uid]?.g??0)
-    const growth=p.age>32?-1-pick(s,p.age>35?3:2):p.age<28&&value(p)<p.potential?Math.min(p.potential-value(p),1+pick(s,p.age<24?3:2)):0
+    const experience=(s.lines[p.uid]?.g||0)+(s.farm[p.uid]?.g||0)
+    const before=value(p)
+    const primary=skillTier(p)
+    const room=p.potential-before
+    const growth=p.age>32?-1-pick(s,p.age>35?3:2):
+      p.age<28&&room>0?Math.min(room,pick(s,p.age<24?3:2)+(room>12?1:0)):0
     // Speed declines earlier than pitch command and contact. Season
     // experience and a gradual ceiling keep veterans from aging in lockstep.
     const peak=27+((p.uid*7+3)%5)
@@ -953,12 +1019,29 @@ export function nextYear(s){
       let change=growth
       if(skill==='speed'&&p.age>=peak+1)change-=p.age>34?2:1
       if((skill==='contact'||skill==='arm'&&pitcher(p))&&p.age<peak+6&&change<0)change++
-      if(experience>40&&p.age<peak&&value(p)<p.potential)change+=pick(s,2)
+      if(experience>(pitcher(p)?15:40)&&p.age<peak&&value(p)<p.potential)change+=pick(s,2)
+      // Players specialize as they mature. Secondary skills do not all
+      // increase at the same rate as a prospect's strongest tool.
+      if(change>0&&skill!==primary&&((p.uid+skills.indexOf(skill)+p.age)%3===0||value(p)>=p.potential))change--
+      if(p.age>peak+4&&skill==='field'&&p.age%2===0)change--
       p[skill]=cap(p[skill]+change)
     }
+    p.lastDevelopment={year:s.year,from:before,to:value(p)}
     if(p.age>peak+2)p.potential=Math.max(value(p),p.potential-2)
-    else if(p.age<=25&&experience>35&&p.potential-value(p)<6)p.potential=cap(p.potential+1)
-    if(p.level){p.years=Math.max(1,p.years);continue}
+    else if(p.age<=25&&experience>35&&p.potential-value(p)<6&&rand(s)<.22)p.potential=cap(p.potential+1)
+    if(p.level){
+      p.years=Math.max(1,p.years)
+      // Farm veterans must age out too. Refill just their own affiliate
+      // slot, preserving IDs for career totals, awards and saved profiles.
+      if(p.age>=39){
+        const level=p.level,slot=p.slot
+        const fresh=makeRoster('affiliate-'+p.uid+'-'+s.year,20)[slot]
+        s.clubs[p.club][level][slot]=person(s,fresh,p.club,slot,level)
+        p.level=-2;p.retired=s.year
+        if(s.career[p.uid]?.g)report.retired.push(p.uid)
+      }
+      continue
+    }
     if(p.age>=39||p.age>=36&&rand(s)<.2){
       const org=s.clubs[p.club],k=p.slot
       p.level=-2;p.retired=s.year

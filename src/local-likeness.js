@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Kept separate from roster objects so copying a player, exporting a save or
 // sending a lineup cannot serialize a model. Only the dev server can load it.
-const models=new Map()
+let models=new Map(),origins=new Map()
 // Each row describes a garment span seen from the front, side and 45 degrees,
 // normalized by crown-to-cleat height. Keep inconsistent projections conservative.
 export function garmentFit(rows){
@@ -46,23 +46,26 @@ export function decodeLikeness(data){
     skin:hex(data.skin),hair:hex(data.hair),hoops:data.hoops===true}
 }
 
-export async function loadLikenesses(clubs,slots){
-  if(!import.meta.env?.DEV||!Object.keys(clubs).length)return
-  models.clear()
+export async function loadLikenesses(clubs,slots,rosterOrigins=new Map()){
+  if(!import.meta.env?.DEV)return
+  origins=rosterOrigins
+  const next=new Map()
+  if(!Object.keys(clubs).length){models=next;return}
   // Keep personal models out of roster exports and production bundles. The
   // local endpoint verifies the current private roster entry before serving.
-  await loadScans(clubs,slots)
-  if(new URLSearchParams(location.search).get('fit')==='original')return
+  await loadScans(clubs,slots,next)
+  if(new URLSearchParams(location.search).get('fit')==='original'){models=next;return}
   for(const [team,club] of Object.entries(clubs)){
     for(const [position,player] of Object.entries(club?.players??{})){
       const slot=slots.indexOf(position)
       if(slot<0||slot>=10||!player?.localUniform||!player.name)continue
-      await loadLocalUniform(team,position,slot,player)
+      await loadLocalUniform(team,position,slot,player,next)
     }
   }
+  models=next
 }
 
-async function loadLocalUniform(team,position,slot,player){
+async function loadLocalUniform(team,position,slot,player,models){
   try{
     const res=await fetch(import.meta.env.BASE_URL+'local-uniform-'+team+'-'+position+'.glb',{
       headers:{'X-Local-Roster':'1'},mode:'same-origin',cache:'no-store'
@@ -75,7 +78,7 @@ async function loadLocalUniform(team,position,slot,player){
   }catch{console.warn('Could not fit the local uniform. Keeping the original player.')}
 }
 
-async function loadScans(clubs,slots){
+async function loadScans(clubs,slots,models){
   try{
     const response=await fetch(import.meta.env.BASE_URL+'local-models.json',{
       headers:{'X-Local-Roster':'1'},mode:'same-origin',cache:'no-store'
@@ -119,15 +122,21 @@ async function loadScans(clubs,slots){
   }catch{console.warn('Local models unavailable. Using the standard players.')}
 }
 export function likenessFor(team,person){
-  if(!models.size||!person.id||!person.name||person.staff)return
-  const stableId=person.localId||person.id
-  const entry=models.get(team.id+':'+String(stableId).split('-').at(-1))
+  if(!models.size||!person.name||person.staff)return
+  // Trades and fantasy picks change club and slot but preserve the roster seed.
+  const id=String(person.localId??person.id??'')
+  const split=id.lastIndexOf('-')
+  const origin=origins.get(id.slice(0,split))
+  const entry=models.get((origin??team.id)+':'+id.slice(split+1))
   if(entry?.name===person.name)return entry.model
-  // League saves can move a custom athlete to another club or retain a
-  // different numeric roster slot. A unique private name keeps the scan
-  // attached to the athlete instead of silently falling back to a generic rig.
-  const matches=[...models.values()].filter(model=>model.name===person.name)
-  return matches.length===1?matches[0].model:undefined
+  if(origin||!person.custom)return
+  // Old custom saves sometimes used a numeric ID. Never guess between namesakes.
+  let match
+  for(const row of models.values())if(row.name===person.name){
+    if(match)return
+    match=row.model
+  }
+  return match
 }
 
 export function sculptedFace(head,data){
@@ -171,7 +180,6 @@ export function sculptedFace(head,data){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.77})
   const mesh=new T.Mesh(geo,material)
   mesh.name='Sculpted head'
-  mesh.scale.setScalar(data.scale??1)
   mesh.castShadow=true
   head.add(mesh)
   if(data.hoops){

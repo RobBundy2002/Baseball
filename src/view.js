@@ -1,4 +1,4 @@
-import {defenseFrame} from './defense-camera.js'
+import {defenseFrame,fieldGuide} from './defense-camera.js'
 import {intersectBatter,deflection} from './ball-contact.js'
 import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
@@ -6,14 +6,15 @@ import {playReaction} from './crowd.js'
 import {wallReach,bobble} from './defense.js'
 import {checkedPhase,loadPhase} from './batting.js'
 import {leadDistance,jump} from './strategy.js'
-import {cutAt,firstBaseArc,runThroughFirst,retiredBatter,hasFinish,visibleRuns} from './finish.js'
+import {lanePoint,livePoint,plateExit,bendAt,outMomentum,slideTiming} from './basepaths.js'
+import {cutAt,runThroughFirst,retiredBatter,hasFinish,visibleRuns} from './finish.js'
 import {battingCage,bullpenScene,ceremony,onField} from './cutscenes.js'
 import {downtown} from './downtown.js'
 import {warmup} from './pregame.js'
 import {insert} from './broadcast-scenes.js'
 import {finishScene} from './celebration.js'
 import {throwPhase} from './player-motion.js'
-import {batteryExit,fieldScale,ballRadius,diveExtension,smooth} from './fielding.js'
+import {socketBlend,batteryExit,fieldScale,ballRadius,diveExtension,smooth} from './fielding.js'
 import {impactTime,batPhase,boxOffset,boxDepth} from './batting.js'
 import * as T from 'three'
 import {fieldEffects,looseBat} from './field-effects.js'
@@ -146,7 +147,7 @@ export class View {
     if(this.actorGame!==g.cameraId){for(const old of previous.values())dispose(old.root);previous.clear()}
     this.models=new Map()
     const add=(kind,person,team=g.defense,detail=true,fieldSlot=-1)=>{
-      const key=[kind,fieldSlot,detail,team.id,team.id===g.opts.home.id,person.localId??person.id,appearanceKey(person)].join('|')
+      const key=[kind,fieldSlot,detail,team.id,team.id===g.opts.home.id,person.localId??person.id,person.name,appearanceKey(person)].join('|')
       const actor=previous.get(key)||player(team,team.id===g.opts.home.id,kind,person,detail,fieldSlot)
       previous.delete(key);this.models.set(key,actor)
       this.crew.add(actor.root)
@@ -179,6 +180,10 @@ export class View {
     // Bind one player's clips per quiet frame, so contact doesn't build
     // nine animation mixers and their track bindings at once.
     this.pendingMotion=g.cage||g.replay?[]:[...this.fielders,...this.runners.filter(Boolean)]
+    if(!g.replay){
+      this.batter.prepareMotion(['Idle_Stance','Swing','Bunt'])
+      this.fielders[0].prepareMotion(['Pitch_Windup'])
+    }
     this.rosterKey=this.lineupKey(g)
     this.lastHalf=g.half
     this.actorGame=g.cameraId
@@ -276,7 +281,7 @@ export class View {
     this.effects(g)
     this.routeGuide()
     this.flightLine.visible=this.landingRing.visible=false
-    if(g&&!g.replay)g.wet=this.park.userData.wet||0
+    if(g&&!g.replay){g.wet=this.park.userData.wet||0;g.roofClosed=this.park.userData.roof||0}
     const breeze=this.park.userData.gust||0
     this.fieldArrow.visible=this.cursor.visible=this.drop.visible=this.baseball.visible=this.shade.visible=false
     this.ghosts.forEach(o=>o.visible=false)
@@ -322,8 +327,9 @@ export class View {
         this.park.userData.floodShadows?.(this.crew)
         this.park.userData.visitCrew?.(this.camera)
         this.park.userData.visitPlaza?.(this.camera,t)
+        if(intro)this.park.userData.visitSeats?.(this.camera,t,this.economy)
         this.park.userData.visitMonuments?.(this.camera,dispose)
-        this.renderer.render(this.scene,this.camera)
+        this.renderPark()
         return
       }
       for(const [key,actor] of this.models)if(key==='cooler'||key.startsWith('finish|'))actor.root.visible=false
@@ -340,7 +346,17 @@ export class View {
         p.runners.includes(lastRunner)&&!p.homer&&!p.caught&&
         (after||lastRunner.throughFirst)
       const following=live&&(!p.foul||p.caught)&&(runnerToWatch(g)||(runout?lastRunner:null))
-      const traffic=live&&!p.tag&&!p.dash?p.runners.filter(r=>!r.out&&r.pos>=0).map(r=>runnerPosition(r.pos)):[]
+      const playTime=p?(after?p.elapsed+g.age:g.age):0
+      const traffic=[]
+      if(live&&!p.dash)for(const r of p.runners){
+        if(!r.out&&!r.scored&&r.pos>=0)traffic.push(livePoint(r,playTime))
+        else{
+          const exit=r.scored?plateExit(r,playTime):runThroughFirst(r,playTime)
+          const coast=r.out&&outMomentum(r,playTime)
+          if(exit)traffic.push(exit.position)
+          else if(coast?.visible)traffic.push(lanePoint(r,coast.pos))
+        }
+      }
       if(!following)this.runnerHandoff=null
       const pitchTime=g.pitch?(delivery?g.age+(!g.replay&&!g.opts.multiplayer?clamp(t-g.time,0,1/120):0):g.pitch.wind+g.pitch.travel+g.age):0
       let tracked=g.ball
@@ -365,7 +381,6 @@ export class View {
       if(!following)this.shoulder=null
       const batSide=g.hitter.bats==='L'?-1:1
       const armSide=g.pitcher.throws==='L'?-1:1
-      const playTime=p?(after?p.elapsed+g.age:g.age):0
       const transition=p&&!p.dash&&!g.cage&&g.pitch?batteryExit(playTime):null
       const aspect=this.camera.aspect
       // Keep the plate framing stable as the hitter steps in.
@@ -464,7 +479,7 @@ export class View {
             if(g.arc.landing){
               this.landingRing.visible=true
               this.landingRing.position.set(...g.arc.landing)
-              this.landingRing.scale.setScalar(1.55+.34*Math.cos(t*6))
+              this.landingRing.scale.setScalar(1.55)
               this.landingRing.quaternion.copy(this.camera.quaternion)
             }
             if(this.previousArc!==g.arc){
@@ -515,8 +530,8 @@ export class View {
               nextCam.lerp(vec(bp[0]*.8+side*14,Math.max(8,bp[1]+7),bp[2]*.77+18),follow)
               nextLook.lerp(vec(...bp),follow)
             }
-          }else if(g.replayAngle==='Director'&&!p.throw&&(p.dive||p.jump||p.catchIndex!=null)&&(!p.pickup||p.caught)){
-            const i=p.catchIndex??p.dive?.index??p.jump.index
+          }else if(g.replayAngle==='Director'&&!p.throw&&(g.catchFocus!=null||p.dive||p.jump||p.catchIndex!=null)&&(!p.pickup||p.caught)){
+            const i=g.catchFocus??p.catchIndex??p.dive?.index??p.jump.index
             const [fx,fz]=g.fielders[i]
             cut='glove'+i
             const gloveHeight=p.jump?2.9:p.dive?.68:1.43
@@ -597,12 +612,15 @@ export class View {
         if(g.active&&!g.cage&&!g.replay&&!p.dash&&!p.deadFoul){
           this.cursor.visible=!g.hitting&&!g.managing
           this.cursor.position.copy(flat(g.fielders[g.path?.lock??p.selected],.075))
-          this.drop.visible=(!!defense||g.opts.level===0)&&p.holder<0&&!p.throw
+          const guide=fieldGuide(p,playTime)
+          const tracking=(!!defense||g.opts.level===0)&&p.holder<0&&!p.throw
+          this.drop.visible=tracking&&guide.opacity>0
+          this.drop.material.opacity=guide.opacity
           const [cx,cz]=g.fielders[p.selected]
-          const [tx,tz]=p.target
+          const [tx,tz]=guide.point
           const lead=defense?Math.min(1,16/Math.max(.01,Math.hypot(tx-cx,tz-cz))):1
-          this.drop.position.copy(flat(p.target,.063))
-          this.fieldArrow.visible=!!defense&&this.drop.visible&&Math.hypot(tx-cx,tz-cz)>3.2
+          this.drop.position.set(tx,.063,tz)
+          this.fieldArrow.visible=!!defense&&tracking&&Math.hypot(tx-cx,tz-cz)>3.2
           if(this.fieldArrow.visible){
             const a=Math.atan2(tx-cx,tz-cz)
             this.fieldArrow.position.set(cx+2.15*Math.sin(a),.1,cz+2.15*Math.cos(a))
@@ -610,7 +628,7 @@ export class View {
             if(lead<1)this.fieldArrow.scale.setScalar(1.28)
             else this.fieldArrow.scale.setScalar(1)
           }
-          this.drop.scale.setScalar(1.8+.24*Math.sin(t*7))
+          this.drop.scale.setScalar(1.8)
         }
       }else{
         if(g.replay)this.shot(vec(-1,2.4,-25),vec(0,1,0),14)
@@ -629,7 +647,8 @@ export class View {
         // A defender who has planted on a base must stay planted on every view.
         const prior=o.lastPlay===(p?.token||p)&&o.location?o.location:loc
         const moved=Math.hypot(prior[0]-loc[0],prior[1]-loc[1])
-        const step=live&&g.active&&!replaySnap&&moved>.002?Math.min(.67,moved):0
+        const coveringSteal=delivery&&g.steal&&i>=2&&i<=5&&moved>.002
+        const step=(live&&g.active||coveringSteal)&&!replaySnap&&moved>.002?Math.min(.67,moved):0
         // A held network sample must not stop a stride between server frames.
         if(step){o.lastStep=performance.now();o.strideSpeed=step/Math.max(.008,dt)}
         const coasting=g.opts.multiplayer&&!g.replay&&g.active&&p?.holder!==i&&performance.now()-o.lastStep<48
@@ -645,15 +664,24 @@ export class View {
         obj.position.copy(flat(loc,i===0?(onRubber?mix(moundHeight,.01,transition.mound):!live?moundHeight:.01):.01))
         // Make room on the bag in every camera, including defensive replays.
         // Keep the actual tag and throw coordinates fixed.
-        if(traffic.length){
-          let nearest=1.32
+        // A first baseman stretches from a fixed corner of the bag.
+        // Shifting the entire model away from a passing runner used to
+        // take the rear foot off first just before the ball arrived.
+        const atFirst=live&&((p.throw?.receiver===i&&p.throw.base===1&&!p.throw.bag&&!p.throw.relay)||
+          (p.holder===i&&p.pickup?.base===1))
+        if(atFirst&&!p.tag){
+          const plant=1-smooth(Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])/.85)
+          obj.position.x-=.108*plant
+          obj.position.z-=.108*plant
+        }else if(traffic.length&&(!p.tag||p.tag.owner!==i)){
+          let nearest=1.62
           for(const [x,z] of traffic)nearest=Math.min(nearest,Math.hypot(loc[0]-x,loc[1]-z))
-          const overlap=smooth(1-nearest/1.32)
+          const overlap=smooth(1-nearest/1.62)
           const bag=bases.findIndex(([bx,bz])=>Math.hypot(loc[0]-bx,loc[1]-bz)<.73)
           if(bag>=0&&overlap){
             const [bx,bz]=bases[bag]
             const dx=Math.sign(-bx),dz=bag===2?1:bag===0?-1:0
-            const room=Math.max(0,.65-(loc[0]-bx)*dx-(loc[1]-bz)*dz)
+            const room=Math.max(0,(p.holder===i||p.throw?.receiver===i?.16:.73)-(loc[0]-bx)*dx-(loc[1]-bz)*dz)*(1-smooth((Math.hypot(loc[0]-bx,loc[1]-bz)-.39)/.34))
             obj.position.x+=dx*room*overlap
             obj.position.z+=dz*room*overlap
           }
@@ -679,14 +707,20 @@ export class View {
           // Turn back to the play when planted instead of staring into
           // the stands after running to cover a base.
           if(!holding&&!step&&distance>1.3&&i!==th?.from)look=face(loc,[g.ball[0],g.ball[2]])
-          if(!th&&!p.pickup&&p.selected===i){
+          if(!th&&!p.pickup&&(p.selected===i||p.ground&&distance<1.9&&Math.hypot(g.fielders[p.selected][0]-g.ball[0],g.fielders[p.selected][1]-g.ball[2])>distance+.22)){
             reach=smooth(((g.ball[1]<.6?5.2:4.7)-distance)/(g.ball[1]<.6?3.8:3.3))*(1-smooth((g.ball[1]-2.55)/1.45))
             if(reach>.15&&distance>.08)look=face(loc,[g.ball[0],g.ball[2]])
             receive=vec(...g.ball)
           }
           if(th?.receiver===i&&!th.carry){
-            reach=smooth(1-(th.duration-th.elapsed)/.33)
+            const remaining=th.duration-th.elapsed
+            reach=smooth(1-remaining/(th.scoop?.43:.33))
             receive=vec(...th.pocket)
+            if(th.scoop){
+              // Read the short hop low, then lift through its bounce.
+              const afterBounce=smooth(1-remaining/Math.max(.035,(th.duration-th.setup)*.11))
+              receive.y=mix(.115,th.pocket[1],afterBounce)
+            }
             if(vel<.001||reach>.16)look=face(loc,th.start)
           }
           if(holding){
@@ -731,7 +765,7 @@ export class View {
             receive.z=clamp(receive.z,.135,dive?1.49:.94)
           }
         }else{
-          obj.rotation.y=i===1?PI:face(loc,[0,0])
+          obj.rotation.y=coveringSteal?stepFacing:i===1?PI:face(loc,[0,0])
           if(i===1&&g.pitch){
             const progress=(pitchTime-g.pitch.wind)/g.pitch.travel
             reach=smooth((progress-.49)/.49)*(1-smooth((progress-1.28)/.74))
@@ -743,9 +777,9 @@ export class View {
         const distance=p?.delivery?.index===i?Math.hypot(p.delivery.destination[0]-loc[0],p.delivery.destination[1]-loc[1]):0
         const catchAge=live&&p.holder===i?playTime-p.pickup.at:
           returning&&i===1?g.age:returning&&i===0?g.age-1.487:-1
-        const firstStretch=live&&Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])<.45?
-          p.throw?.receiver===i&&p.throw.base===1?reach:
-          p.holder===i&&p.pickup?.base===1?1-smooth(catchAge/.26):0:0
+        const firstStretch=atFirst&&!p.tag&&Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])<.45?
+          p.throw?.receiver===i&&!p.throw.carry?reach*(1-smooth(Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])/.45)):
+          p.holder===i&&p.pickup?.base===1&&!p.pickup.carry?1-smooth((catchAge-.09)/.32):0:0
         const jump=live&&p.jump?.index===i?leap(playTime,p.jump):0
         const shield=live&&p.glare?.index===i?Math.sin(PI*clamp((playTime-p.glare.at)/.55)):0
         const stumble=live&&p.wallContact?.index===i?(.48+.61*(p.wallContact.impact??.86))*Math.sin(PI*clamp((playTime-p.wallContact.at)/.58)):live&&p.collision?.pair.includes(i)?Math.sin(Math.PI*clamp((playTime-p.collision.at)/.62)):0
@@ -761,7 +795,7 @@ export class View {
         const anticipation=i>=2&&g.pitch?.wind>0&&!live
           ?smooth((pitchTime/g.pitch.wind-.42)/.56)*(1-smooth((pitchTime-g.pitch.wind-g.pitch.travel)/.59)):0
         const sight=live&&g.ball?Math.atan2(g.ball[0]-loc[0],g.ball[2]-loc[1])-obj.rotation.y:0
-        const focus=live&&p.holder!==i&&g.ball?1-smooth(throwing):0
+        const focus=live&&p.holder!==i&&g.ball?(1-smooth(throwing))*smooth((Math.hypot(g.ball[0]-loc[0],g.ball[2]-loc[1])-.12)/.78):0
         const trackX=focus*clamp(Math.atan2(Math.sin(sight),Math.cos(sight)),-1,1)*Math.sign(o.body.scale.x)
         const trackY=focus?clamp((g.ball[1]-1.55)/Math.max(2,Math.hypot(g.ball[0]-loc[0],g.ball[2]-loc[1])),-1,1)*focus:0
         const emotion=after?(p?.homer?-.7:p?.caught||g.msg==='Strikeout'?.36:0):0
@@ -772,7 +806,10 @@ export class View {
         // transition into live play or a replay seek.
         const cadence=anticipation?this.economy?20:30:this.economy?12:18
         const idleBucket=Math.floor(t*cadence+(i-2)/7)
-        const idle=i>1&&!live&&!g.replay&&!chat&&!followThrough
+        const awayFromPlay=live&&g.active&&!step&&!coasting&&!throwing&&!reach&&!dive&&!stumble&&!jump&&!calling&&
+          i!==p.selected&&i!==p.holder&&i!==p.throw?.receiver&&i!==p.delivery?.index&&
+          obj.position.distanceToSquared(this.camera.position)>55*55
+        const idle=i>1&&!coveringSteal&&(!live||awayFromPlay)&&!g.replay&&!chat&&!followThrough
         if(idle&&o.idleAt===idleBucket)continue
         o.idleAt=idle?idleBucket:null
         o.pose(t,{pitchType:i===0?g.pitch?.name:null,confidence:g.confidence,sidearm:slot,fatigue:i===0?g.pitch?.fatigue:0,trackX,trackY,emotion,plateRise:rising,postPitch:finishingPitch?smooth((playTime-.12)/.63):1,anticipation,replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live:live&&!finishingPitch,slide:sliding?dive:0,dive:sliding?0:dive,getUp:sliding?0:getUp,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
@@ -823,8 +860,9 @@ export class View {
         const run=p?.runners.find(r=>r.player.id===runner.runnerId)
         const stealing=i>0&&(i===g.steal||g.doubleSteal&&i===1)&&delivery
         const lead=i>0?leadDistance(g,i,delivery?pitchTime:0):0
-        const turn=live&&p.pivot?.start===i?clamp((playTime-p.pivot.at)/.52):-1
-        const pos=turn>=0?mix(p.pivot.pos,2,turn*(2-turn)):run?run.pos:i+lead+(stealing?jump(g,i,pitchTime):0)
+        const coast=live?outMomentum(run,playTime):null
+        const pos=coast?.pos??(run?run.pos:i+lead+(stealing?jump(g,i,pitchTime):0))
+        const exit=live&&plateExit(run,playTime)
         const through=live&&runThroughFirst(run,playTime)
         // The simulation clock stops at the ruling but the televised run-out
         // continues. Keep the cleats moving with the body in those frames.
@@ -833,14 +871,14 @@ export class View {
           if(atCall)through.meters+=through.travel-atCall.travel
         }
         const peel=i===0&&run?.out&&p.caught&&g.canWalkOff
-        runner.root.visible=live?!!run&&(!run.out||through||peel||playTime-run.outAt<.56)&&!run.scored:i>0
+        runner.root.visible=live?!!run&&(!run.out||through||peel||coast?.visible||playTime-run.outAt<.56)&&(!run.scored||!!exit):i>0
         if(p?.deadFoul)runner.root.visible=i>0
         if(!runner.root.visible)continue
         const leavingBox=i===0&&run&&!run.out&&!through&&!p.dash
         const exitAge=leavingBox?playTime-dropAt:1
         const boxExit=smooth(exitAge/.47)
         runner.root.scale.setScalar(live&&!following?1+.44*boxExit:1)
-        runner.root.position.copy(flat(through?through.position:peel?retiredBatter(run,playTime):runnerPosition(pos)))
+        runner.root.position.copy(flat(exit?exit.position:through?through.position:peel?retiredBatter(run,playTime):run?lanePoint(run,pos):runnerPosition(pos)))
         if(boxExit<1){
           // Carry the swing's momentum into the first two steps. A cubic
           // catch-up from rest made the runner briefly skate out of the box.
@@ -848,21 +886,14 @@ export class View {
           runner.root.position.x=mix(end.x,runner.root.position.x,carry)
           runner.root.position.z=mix(end.z,runner.root.position.z,carry)
         }
-        const slideTime=run?.slide?playTime-run.slide.start:-1
-        const slide=turn>=0?smooth((turn+.25)/.6):slideTime>0?smooth(slideTime/(run.slide.duration*.64))*(1-smooth((slideTime-run.slide.duration-.13)/.38)):0
-        const pace=through?through.pace:peel&&playTime-run.outAt<3.8?1.62:stealing&&g.age>(g.stealAt??.55)?8.3:g.active&&!run?.out?Math.max(Math.abs(run?.velocity||0)*27.432,5.8*(1-boxExit)):0
+        const recovery=slideTiming(run?.slide,playTime)
+        const slide=recovery?.amount||0
+        const pace=coast?coast.pace:exit?exit.pace:through?through.pace:peel&&playTime-run.outAt<3.8?1.62:stealing&&g.age>(g.stealAt??.55)?8.3:g.active&&!run?.out?Math.max(Math.abs(run?.velocity||0)*27.432,5.8*(1-boxExit)):0
         const bag=Math.round(pos)
-        const round=bag>0&&bag<4&&run?.velocity>0&&run.goal>bag&&i<bag
+        const round=run&&bendAt(run,pos)
         const bank=round?smooth(1-Math.abs(pos-bag)/(bag===1?.19:.16)):0
-        if(bank&&!through){
-          // Approach on the outside edge and plant at the corner of the bag.
-          const u=Math.abs(pos-bag)/.16
-          const arc=(.087+(2.7+.54*clamp((run.velocity||0)*3,0,1))*u*(1-u))*(1-smooth((u-.63)/.37))
-          runner.root.position.x+=bag===1?firstBaseArc(pos):arc*(2-bag)
-          runner.root.position.z-=arc*Number(bag===2)
-        }
-        const dir=through?face(bases[0],bases[1])+(run.firstStride&&!run.out?through.turn:-.3*through.turn):turn>=0?face(bases[1],bases[2]):peel?mix(.52,-.91,smooth((playTime-run.outAt-2.4)/1.2)):slide?(p.dash?.pickoff?face(bases[run.slide.base],bases[run.slide.base-1]):face(bases[run.slide.base-1],bases[run.slide.base])):
-          bank?face(runnerPosition(pos-.08),runnerPosition(pos+.08)):
+        const dir=exit?exit.heading:through?face(bases[0],bases[1])+(run.firstStride&&!run.out?through.turn:-.3*through.turn):peel?mix(.52,-.91,smooth((playTime-run.outAt-2.4)/1.2)):slide?(p.dash?.pickoff?face(bases[run.slide.base],bases[run.slide.base-1]):face(bases[run.slide.base-1],bases[run.slide.base])):
+          bank?face(lanePoint(run,pos-.018),lanePoint(run,pos+.018)):
           pace>.01?face(runnerPosition(pos),runnerPosition(clamp(pos+(run?.velocity<0?-.045:.045),0,4))):live?runner.root.rotation.y:face(bases[i],bases[i+1])
         if(boxExit<1)runner.root.rotation.y=face(bases[0],bases[1])-.52*batSide*(1-boxExit)
         const diff=dir-runner.root.rotation.y
@@ -872,7 +903,7 @@ export class View {
           const dx=g.ball[0]-runner.root.position.x,dz=g.ball[2]-runner.root.position.z
           const yaw=Math.atan2(dx,dz)
           const dist=Math.hypot(dx,dz)
-          if(pace<.03&&!through){
+          if(pace<.03&&!through&&!slide){
             const delta=yaw-runner.root.rotation.y
             runner.root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*5))*smooth((dist-1)/3)
           }
@@ -885,12 +916,12 @@ export class View {
         const ease=1-Math.exp(-dt*8)
         runner.gaze=(runner.gaze||0)+(watch-(runner.gaze||0))*ease
         const meters=run?.meters
-        const sprint=through?{meters:through.meters,pace,top:run.rate*27.432,scale:runner.root.scale.y,bank:run.firstStride&&!through.straight?smooth(through.pace/8)*.6:0,brake:through.brake}:g.active&&meters!=null&&!peel&&!run.out&&!p.dash
+        const sprint=coast?{...coast,top:run.rate*27.432,scale:runner.root.scale.y}:exit?{meters:exit.meters,pace,top:run.rate*27.432,scale:runner.root.scale.y,brake:exit.brake,bank:0}:through?{meters:through.meters,pace,top:run.rate*27.432,scale:runner.root.scale.y,bank:run.firstStride&&!through.straight?smooth(through.pace/8)*.6:0,brake:through.brake}:g.active&&meters!=null&&!peel&&!run.out&&!p.dash
           ?{meters,pace,top:run.rate*27.432,bank,scale:runner.root.scale.y,brake:run.goal===4||run.start===0&&run.goal===1?0:smooth(1-Math.abs(run.goal-pos)/.12)}:null
         if(!live&&readyTime>=0&&i>0&&g.balls+g.strikes>0)runner.root.rotation.y=face(bases[i],g.fielders[i+1])
-        runner.pose(t,{replay:g.replay,talk:readyTime>=0&&i>0&&g.balls+g.strikes>0?.65:0,breeze,sprint,slideStyle:run?.slide?.style,slide,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
+        runner.pose(t,{replay:g.replay,talk:readyTime>=0&&i>0&&g.balls+g.strikes>0?.65:0,breeze,sprint,slideStyle:run?.slide?.style,slide,slidePush:recovery?.push,speed:dt*pace/runner.root.scale.y,watch:runner.gaze,lookUp})
         if(!following&&!g.replay&&g.hitting&&live&&g.active&&p.focus>=0&&p.runners[p.focus]===run){
-          this.cursor.visible=true;this.cursor.position.copy(flat(runnerPosition(pos),.07))
+          this.cursor.visible=true;this.cursor.position.copy(flat(livePoint(run,playTime),.07))
         }
       }
       if(tracked&&(struck||live||followThrough||delivery||after&&g.age<(g.hitting&&!g.replay?.048:.105)||showReturn&&returnFlight<1&&this.fielders[1].root.visible)){
@@ -898,6 +929,19 @@ export class View {
         o.visible=true;o.position.set(...(struck?deflection(g.impact||g.ball,g.age):tracked))
         const carrier=live?(p.holder>=0?p.holder:p.throw&&(p.throw.carry||p.throw.elapsed<p.throw.setup)?p.throw.from:-1):-1
         if(carrier>=0)o.position.copy(this.fielders[carrier].ballPosition())
+        else if(live&&p.throw&&!p.throw.carry){
+          const th=p.throw,[release,catching]=socketBlend(th)
+          // Offset the release by the pose error at the seam, never by
+          // the whole hand path. The ball must continue moving forward.
+          if(release&&th.release&&this.fielders[th.from]){
+            const delta=this.fielders[th.from].ballPosition().sub(vec(...th.release))
+            o.position.addScaledVector(delta.clampLength(0,.29),release)
+          }
+          if(catching&&th.pocket&&this.fielders[th.receiver]&&!th.error){
+            const delta=this.fielders[th.receiver].ballPosition().sub(vec(...th.pocket))
+            o.position.addScaledVector(delta.clampLength(0,.48),catching)
+          }
+        }
         else if(after&&!struck&&!p&&g.msg!=='Foul ball'){
           o.position.lerp(this.fielders[1].ballPosition(),smooth(g.age/.049))
           if(g.pitch?.tipped&&g.age<.049){
@@ -975,6 +1019,16 @@ export class View {
     this.park.userData.visitMonuments?.(this.camera,dispose,!g)
     this.park.userData.visitCrew?.(this.camera)
     this.park.userData.visitSeats?.(this.camera,t,this.economy)
-    this.renderer.render(this.scene,this.camera)
+    this.renderPark()
+  }
+  renderPark(){
+    // At altitude the air between the camera and the field should stay clear.
+    // Keep weather haze intact for the next ground-level shot.
+    if(this.scene.fog?.isFogExp2&&this.camera.position.y>100){
+      const fog=this.scene.fog,density=fog.density
+      fog.density*=Math.max(.27,80/this.camera.position.y)
+      try{this.renderer.render(this.scene,this.camera)}
+      finally{fog.density=density}
+    }else this.renderer.render(this.scene,this.camera)
   }
 }

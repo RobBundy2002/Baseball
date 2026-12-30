@@ -6,6 +6,12 @@ import {kitColors,kitStyle,kitStyles} from '../src/kits.js'
 import {flagPatch,capMark,stateMark} from '../src/club-type.js'
 import {newSeason,teamFor} from '../src/franchise-engine.js'
 
+test('club founding years follow statehood, including shared admission years',()=>{
+  assert.deepEqual(Object.fromEntries(Object.entries(heritage).filter(([id])=>
+    ['DE','VA','RI','WV','AK','HI'].includes(id)).map(([id,h])=>[id,h.year])),
+    {DE:1787,VA:1788,RI:1790,WV:1863,AK:1959,HI:1959})
+})
+
 test('every state has a club archive, a reciprocal trophy and a single division',()=>{
   const ids=teams.map(t=>t.id).sort()
   assert.deepEqual(Object.keys(heritage).sort(),ids)
@@ -21,10 +27,11 @@ test('every state has a club archive, a reciprocal trophy and a single division'
   }
 })
 
-test('all six uniforms travel to either dugout, with texture-safe SVG patches',()=>{
+test('all nine uniforms travel to either dugout, with texture-safe SVG patches',()=>{
   assert.equal(kitStyle('standard',true),'home')
   assert.equal(kitStyle('standard',false),'away')
-  assert.equal(kitStyles.length,6)
+  assert.equal(kitStyles.length,9)
+  for(const era of ['wool','pullover','roadBlue'])assert.ok(kitStyles.includes(era))
   for(const t of teams){
     const palettes=kitStyles.map(kit=>{
       const team={...t,kit}
@@ -33,7 +40,7 @@ test('all six uniforms travel to either dugout, with texture-safe SVG patches',(
       for(const c of Object.values(result))assert.match(c,/^#[a-f0-9]{6}$/i)
       return result.cloth
     })
-    assert.equal(new Set(palettes).size,6,t.id)
+    assert.equal(new Set(palettes).size,9,t.id)
   }
   for(const mark of [flagPatch,capMark,stateMark]){
     const seen=new Set()

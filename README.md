@@ -49,7 +49,7 @@ Try one inning on Rookie as the away team. Space skips the lineup and flyover. T
 | Pitch | 1–4 select the four pitches shown for this pitcher. Aim with mouse or WASD. An inside pitch that hits a batter who takes it awards first base. Space starts the meter. Press Space again in the green band. |
 | Set the defense | F cycles through standard, infield in, guard lines and deep positioning before starting the meter. |
 | Field | WASD moves the marked fielder. Space chases the intercept point. Rookie shows the landing circle and chases automatically until you steer. Q switches fielders. Shift dives and J jumps for a catch at the wall. |
-| Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. Fielders run to the bag when that is faster. Outfielders have to get the ball back in. If you leave it in their hands, they make a backup throw after a short delay. |
+| Throw | Press 1, 2, 3 or 4 before or after the catch to throw to first, second, third or home. Redirect a cutoff by queuing a new base. With a force at second and fewer than two outs, E queues second then first. Z cancels pending throws and leaves a throw already in flight alone. Fielders run to the bag when that is faster. Outfielders have to get the ball back in. If you leave it in their hands, they make a backup throw after a short delay. |
 | Run | Runners start automatically. Tap W at a bag to advance one base. Hold W to keep rounding and release it to stop at the next bag. S holds at the next bag, A returns when allowed and Q cycles through runners. F switches between the runner camera and overhead view. Click a runner card to select one player. Click it again for everyone. Runners touch up before advancing on a caught fly. X selects a headfirst slide, B a hook slide and D a feet-first slide. |
 | Substitute | Press T between pitches to bring in a pinch hitter or relief pitcher. Start a reliever warming up about 26 seconds of game time before bringing them in. A cold arm loses speed and command for six pitches. |
 | Replay | R replays the last pitch and ensuing play. Choose Contact to slow down the swing on a ball put in play, adjust speed, drag the timeline or step through the play. Press R or Space to return. Grip & break shows the release coordinates, illustrated grip and pitch path in slow motion. Line cam follows a play at the bag at quarter speed. Freeze tag switches to the close play and Opposite angle reverses the view. Flight arc follows a home run to its landing marker. The postgame screen also has a highlight reel. |
@@ -97,7 +97,27 @@ The broadcast uses recorded introductions for the league roster. To add a pronun
 
 League Universe saves use IndexedDB. Profiles and legacy seasons use localStorage. Name clips use localStorage. Uploaded walk-up tracks use IndexedDB. They are scoped to this browser profile and website origin. Other people using the same profile can see your edits. Clearing site storage removes them. The public site and localhost have separate saves. A CSV transfers player details and built-in selections, but excludes audio files and franchise history.
 
+## Pregame, defense and replay
+
+In **Play Now → Weather & warmups**, choose the local forecast, clear skies, passing showers or gusts. Warm up with six batting or pitching reps. Choose **Play ball** from the pause menu or after warmups to begin a fresh exhibition.
+
+Before pitching, pause and choose **Position defense**. Select an alignment and adjust fielders by up to four meters in the infield or nine in the outfield. Positive numbers move toward first base or deeper into the field. F cycles presets and clears offsets.
+
+In a single replay, scrub to the start of a sequence and choose **Set in**, then **Set out** at its end. **Clear loop** restores normal playback.
+
+In **Road to Glory**, choose an optional goal before each game. Meeting the goal earns four bonus XP. The career journal records the outcome.
+
+## Club history and park tours
+
+In the uniform room, select the home and visiting outfits independently. Each club has nine options, including 1940s road flannel, a 1970s pullover and 1980s powder blue.
+
+Each club uses its state's admission year as its founding year. The original thirteen use their Constitution ratification years. See the [State Department table, Appendix B](https://2017-2021.state.gov/wp-content/uploads/2020/11/2020-Order-of-Precedence-October-2020.pdf#page=19). Club legends and origin stories are fictional.
+
+Choose **Tour park** for the featured team or open **Stadium Explorer → Guided tour**. Selecting a camera ends the tour. Open **Club guide** from League Universe to see the selected league's records and roster. Posters default to fictional players.
+
 ## Park designer
+
+**Download park** saves a JSON file with the venue, wall profile, turf, seating and placed features. Use **Open park file** to preview it in another browser. Saving, touring or hosting replaces the previous local design. Files exclude rosters and account data.
 
 Open **More modes → Park designer**. Search for a feature, pick a result and click a blue seating section. The dark sections protect scoreboard, signage and center-field sightlines. Place grass lettering directly on the turf. Select a numbered marker to move, resize or remove it. Grandstands and bleachers use fixed sizes.
 
@@ -105,11 +125,23 @@ Expand **Field, seating and host city** to adjust five fence distances, wall hei
 
 ## League Universe
 
+- **Farm system** lets you play or watch scheduled seven-inning AAA and AA games. Every other game on the date is simulated. On an off day, advance the whole league one day. Academy players train without scheduled games.
+- **Watch broadcast** runs both teams automatically. Pause to set 1×, 2× or 4× speed. Between pitches you can take over either side for the rest of the game. Graphics cover championship history, current form and milestones.
+- **Front office → Development** gives each club three facility upgrades per season. Assign players to ten-game training reviews. Choose standard or accelerated rehab for injuries. Faster returns carry a setback risk.
+- **Front office → Free agents** accepts custom annual offers after the championship. Players can counter low bids and other clubs can outbid you.
+- **History → All-time leaders** combines archived seasons and the current year. Career averages require 1,000 at-bats and ERA requires 300 innings.
+
+Open a player profile and use **Player comparison** to select a second player from any organization. Switch between seasons and career totals to compare production. The seven ratings describe each player's current skills.
+
+League games display the home club's title history. The defending champion gets a special presentation at its first home game.
+
 From an empty slot, select your club and choose **50-team fantasy draft** to redistribute all 900 active players. Pick first in an 18-round snake draft or finish automatically. A manual pick saves the draft after the CPU teams finish their turns. **Create league** keeps the current rosters. The four-club draft in More modes is a separate competition.
 
 Manage a staff, review chemistry and morale, negotiate extensions, and compare the three-year payroll impact of a trade. During the offseason, scout up to five prospects per club and make one international academy signing per club. Championship years appear on the infield fascia, and each park progresses through construction, suites and a ring of honor over its first four seasons.
 
-Each browser can hold ten independent leagues. Select an empty slot and choose **Create league**, or use **New league** to find a free slot. **Delete league** asks for confirmation and removes that slot's seasons from this browser.
+Each browser can hold ten independent leagues. Select an empty slot and choose **Create league**, or use **New league** to find a free slot. Choose **Manage league** to rename, back up or delete the selected league. Deletion requires confirmation.
+
+After Opening Day, choose **Standings → Wild card race** to see the three wild-card places in each conference and the clubs chasing them.
 
 At midseason, play or watch the All-Star Game and Futures Game, enter the Derby, or try Hit to the gaps. These exhibitions leave the simulated results and standings intact. Newly completed seasons retain box scores, milestones, daily highlights and a record book for later review. Older saves may lack those details.
 
@@ -162,7 +194,8 @@ The server loads standings before accepting players. It saves public profile IDs
 
 Run `npm test` for unit and integration checks and `npm run test:games` to play a scripted game in each of the 50 parks.
 
-- **Find opponent** and **Ranked** pair players for three innings. Ranked games use Elo with a starting rating of 1200. Pick your club in Play Now before joining either queue.
+- **Find opponent** and **Ranked** pair players for three innings. Ranked games use Elo with a starting rating of 1200. Pick your club in Play Now before joining either queue. The ranked search starts within 100 Elo and expands by 100 every five seconds.
+- **Host season** accepts two to eight distinct clubs. Each player selects a different club in Online Play before hosting or joining with the five-character season code. Close registration, then both players choose Ready for each fixture. Each matchup gets three innings at each park. The top two by wins, run differential and then sign-up order advance to a championship game. Rejoin with the same browser profile and code.
 - **Host a 4-player cup** uses one code for two one-inning semifinals. Winners stay connected for the final.
 - **Host a derby** gives each side ten outs with its highest-power starter. A take costs an out. Ties go to one-out rounds.
 - **Host lobby** supports a pitch clock, mercy rule, full ceremony and team changes. Spectators can watch by code. The host and guest can request a rematch on the final screen. Quick chat offers preset messages. Rejoin after refreshing from Online Play in the original tab.

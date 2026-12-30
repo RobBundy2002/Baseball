@@ -8,7 +8,7 @@ function creditOut(stat,players,double=false){
   if(!last)return
   add(stat(last),'po')
   const involved=new Set(players)
-  if(double)for(const p of involved)add(stat(p),'dp')
+  if(double)for(const p of involved)if(!double.has(p)){add(stat(p),'dp');double.add(p)}
   involved.delete(last)
   for(const p of involved)add(stat(p),'assists')
 }
@@ -47,7 +47,7 @@ export function recordResult(game,msg,done){
   if(!play||play.dash)return
   const error=Number.isInteger(play.error)&&play.error>=0&&play.error<=8
   if(error)add(stat(defender(play.error)),'errors')
-  const extra=play.homer?4:Math.round(play.runners.at(-1)?.pos||1)
+  const extra=play.homer?4:play.hitBases??Math.round(play.runners.at(-1)?.pos||1)
   if(play.hit&&!error){
     add(hitter,'h');add(pitcher,'ha')
     if(extra===2)add(hitter,'doubles')
@@ -62,9 +62,11 @@ export function recordResult(game,msg,done){
   }
   add(pitcher,'outs',play.outs??0)
   const touches=(play.touches?.length?play.touches:[play.holder]).filter(i=>i>=0).map(defender)
+  const double=play.outs>1?new Set():null
   for(let i=0;i<play.outs;i++){
-    const end=Math.max(0,touches.length-play.outs+i)
-    creditOut(stat,touches.slice(i?Math.max(0,end-1):0,end+1),play.outs>1)
+    const end=play.outTouches?.[i]??Math.max(1,touches.length-play.outs+i+1)
+    const start=i?Math.max(0,(play.outTouches?.[i-1]??end-1)-1):0
+    creditOut(stat,touches.slice(start,end),double)
   }
 }
 
@@ -128,11 +130,14 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         const batter=offense[order[side]++%9],b=stat(batter)
         tracking?.plate?.(batter,pitcher)
         const walk=.089,draw=++batters>24?walk:rng()
-        const k=.235+(pitcher.arm-batter.contact)*.002
+        const contact=batter.contact-(tracking?.baseline?.contact??0)
+        const pop=batter.power-(tracking?.baseline?.power??0)
+        const arm=pitcher.arm-(tracking?.baseline?.arm??0)
+        const k=.235+(arm-contact)*.002
         // Hits occupy their own slice of the plate-appearance draw. Keep
         // power primarily in extra bases, with diminishing returns at the top.
         const park=tracking?.park??0
-        const skill=(batter.contact-70)*.0019+(batter.power-70)*.00065-(pitcher.arm-70)*.00135
+        const skill=(contact-70)*.0019+(pop-70)*.00065-(arm-70)*.00135
         const hit=.229+park+.086*Math.tanh(skill/.086)
         const reach=walk+hit
         p.pitches+=3+pick(3)
@@ -163,7 +168,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
           }else{
             b.h++;p.ha++;earned.add(batter)
             const power=rng()
-            const homer=.14+park+(batter.power-70)*.0027
+            const homer=.14+park+(pop-70)*.0027
             if(power<homer){distance=4;b.hr++;p.hra++}
             else if(power<homer+.018){distance=3;b.triples++}
             else if(power<homer+.224){distance=2;b.doubles++}

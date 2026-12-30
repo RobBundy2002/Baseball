@@ -17,6 +17,7 @@ import {panorama} from './park-horizon.js'
 import {turfCut} from './turf.js'
 import {times} from './park.js'
 import {foulTerritory} from './ground.js'
+import {aerialFrame,landmarkFrame} from './park-framing.js'
 import './park-tour.css'
 
 const angles=['Grandstand','Skyline','Dugout','Bullpen','Outfield','Aerial','Rotunda','Entrance','Mascot','Chapel','Flag','Landmark','Scoreboard','Downtown','Flyover','Shops','Tailgate','Monuments','Suites','Cove','Free roam','Rooftop','Cookout','Upper deck','Fans','Concourse','Expansion','The Lawn','Garden walk','Retired numbers']
@@ -73,11 +74,9 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
     return frame(P(x+1.7+slide*.48,1.42,.41),P(x-.02,1.02,layout.left.depth),39,63)
   }
   if(angle===11&&site?.style==='grounds')return frame([slide*3,22,-18],[0,21,-150],34,56)
-  if(angle===11&&site){
-    const y=(site.top*(site.fit??1)+12)*.5
-    const range=52+site.width*.21
-    const fov=2*Math.atan(Math.max((site.top*(site.fit??1)-5)*.6,site.width*.61/aspect)/range)*180/Math.PI
-    return frame([site.x*1.06+slide*8,y+11,site.z+range],[site.x,y,site.z],fov,fov)
+  if(angle===5||angle===11&&site){
+    const [eye,target,fov]=angle===5?aerialFrame(cf,slide,aspect):landmarkFrame(site,slide,aspect)
+    return [vector(eye),vector(target),fov]
   }
   if(angle===10)return flagShot(screen,t,aspect)
   if(angle===9)return frame([34+slide*3,27,-cf+34],[48,26,-cf-14],38,46)
@@ -86,7 +85,6 @@ export function parkCamera({team,site,dugouts,pens,cf,arrival,stretch,screen},an
     const [pos,focus,fov]=angle===7?arrival(.5-.5*Math.cos(t*.33)):stretch(t)
     return [pos,focus,Math.min(82,Math.max(fov,(angle===7?61:34)/aspect))]
   }
-  if(angle===5)return frame([slide*6,128,-28],[0,0,-61],62,82)
   if(angle===4)return frame([8*slide,6,-cf+4],[0,5,-15],27,32)
   return frame([slide*4,12.2,6.8],[0,3,-43],53,71)
 }
@@ -103,6 +101,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     ${host?'<button type="button" data-tour="host"></button>':''}
     <button type="button" data-tour="classic" hidden>Historic</button>
     <select name="light" aria-label="Lighting">${times.map((v,i)=>`<option value="${i}">${v}</option>`).join('')}</select>
+    <button type="button" data-tour="guide" aria-pressed="false">Guided tour</button>
     <details class="tour-options">
       <summary>Atmosphere</summary>
       <div>
@@ -122,6 +121,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     </details>
   </div>
   <div class="tour-bottom">
+    <div class="tour-story" hidden aria-live="polite"><small></small><strong></strong></div>
     <div class="walk-nav" hidden>
       <label>Concourse <select name="station">${promenades.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')}</select></label>
       <button data-tour="stroll">Auto walk</button>
@@ -261,14 +261,64 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
       moment==='rain'?'RAIN DELAY':moment==='playoffs'?'POSTSEASON':moment==='exit'?'FINAL INNING':late?'TWO OUTS   •   FULL COUNT':homer?'HOME RUN':moment==='quiet'?'':'SEVENTH INNING STRETCH')
   }
   options.onchange=e=>{
+    stopGuide()
     if(e.target.name==='moment'&&e.target.value==='rain')cut(0)
     if(e.target.name==='weather'&&e.target.value==='storm'&&canopyTravel(club))cut(5)
     atmosphere()
   }
   const angleMenu=root.querySelector('[name=angle]')
   let classStops=opening?.stops,stop=0
-  angleMenu.onchange=()=>{classStops=null;cut(+angleMenu.value);angleMenu.blur()}
+  // Each stop is a real camera in this park. Exclude inaccessible
+  // landmark, cove and affiliate angles using the populated camera menu.
+  const guide=root.querySelector('[data-tour=guide]')
+  const story=root.querySelector('.tour-story')
+  let route=[],cursor=0,timer
+  function stopGuide(){
+    clearTimeout(timer)
+    story.hidden=true
+    route=[]
+    guide.textContent='Guided tour'
+    guide.setAttribute('aria-pressed','false')
+  }
+  function guideStop(){
+    if(!root.isConnected||cursor>=route.length)return stopGuide()
+    const [index,caption]=route[cursor]
+    cut(index)
+    story.hidden=false
+    story.querySelector('small').textContent=(cursor+1)+' / '+route.length+'   ·   '+angles[index]
+    story.querySelector('strong').textContent=caption
+    timer=setTimeout(()=>{cursor++;guideStop()},index===13?9000:6500)
+  }
+  function startGuide(){
+    options.open=false
+    classStops=null
+    const h=heritage[club.id],city=club.universeCity
+    const stakes=club.customPark?.stakes??design(club.id,club.historic).stakes
+    const [left,center,right]=[stakes[0],stakes[4],stakes[8]]
+    const stops=[
+      [13,club.city+', '+club.id+'   ·   '+district(club).name],
+      [7,club.stadium+'   ·   Home of the '+club.nickname],
+      [5,left+'′ to left, '+center+'′ to center, '+right+'′ to right.'],
+      [11,view.park.userData.tour.site.name],
+      [27,'The Lawn and the Rotunda'],
+      [9,'University Chapel'],
+      [19,'The cove beyond the outfield fence'],
+      [2,club.affiliateLevel?club.city+'   ·   '+club.nickname:h.story],
+      [24,club.affiliateLevel?club.nickname+' supporters':h.tradition],
+      [29,'Founding captain   ·   #'+h.number+' '+h.legend],
+      [12,city?city.year+'   ·   '+city.record+'   ·   '+city.feature:club.nickname+'   ·   '+h.slogan],
+      [0,club.stadium+'   ·   '+turfCut(club)+' mowing pattern']
+    ]
+    const available=new Set(Array.from(angleMenu.options,o=>+o.value))
+    route=stops.filter(([i])=>available.has(i))
+    cursor=0
+    guide.textContent='Stop tour'
+    guide.setAttribute('aria-pressed','true')
+    guideStop()
+  }
+  angleMenu.onchange=()=>{stopGuide();classStops=null;cut(+angleMenu.value);angleMenu.blur()}
   function cycleView(step){
+    stopGuide()
     if(classStops?.length){
       stop=(stop+step+classStops.length)%classStops.length
       const next=classStops[stop]
@@ -280,6 +330,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     cut(views[(views.indexOf(angle)+step+views.length)%views.length])
   }
   function change(i){
+    stopGuide()
     club=initial.customPark&&i===initial.index&&!old?initial:affiliate((i+teams.length)%teams.length,farm)
     const archive=root.querySelector('[data-tour="classic"]')
     archive.hidden=!!farm||!classic(club)
@@ -308,13 +359,14 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     if(angle>=monumentAngle+members.length)angle=members.length?monumentAngle:17
     view.setPark(club,time)
     induction=club.universeCity?.honoree?stageInduction(club.universeCity.honoree):null
+    guide.hidden=!!induction||!!classStops
     view.park.userData.tourSeats=true
     root.querySelector('[name=year]').disabled=!!club.historic
     atmosphere()
     root.querySelector('.tour-caption').innerHTML=`${crest(club)}
       <div><small>${club.city}, ${club.id} &nbsp; / &nbsp; ${angle===11?view.park.userData.tour.site.name:panorama(club).name}</small>
       <h1>${club.universeCity?.honoree?'Hall of Fame induction':club.stadium}</h1>
-      <p>${design(club.id,club.historic).stakes.filter((_,i)=>i%2===0).map((d,j)=>['LF','LC','CF','RC','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
+      <p>${(club.customPark?.stakes??design(club.id,club.historic).stakes).filter((_,i)=>i%2===0).map((d,j)=>['LF','LC','CF','RC','RF'][j]+' '+d+'′').join(' &nbsp; · &nbsp; ')} &nbsp; / &nbsp; ${turfCut(club)}</p></div>
       <div class="tour-wordmark">${wordmark(club)}</div>`
     cut(angle)
   }
@@ -348,13 +400,24 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
     const label=root.querySelector('.tour-caption small')
     if(label)label.textContent=club.city+', '+club.id+'   /   '+(index===20?'WASD move · Drag or arrows to look · Q/E altitude · Shift sprint':index===13?'Downtown':index===11?view.park.userData.tour.site.name:panorama(club).name)
     if(angle===17)label.textContent=club.nickname+' · Founding captain · '+legend.year
+    if(angle>=monumentAngle){
+      const member=club.universeCity.retired.at(-1-(angle-monumentAngle))
+      root.classList.add('tour-legend')
+      root.querySelector('.tour-caption h1').textContent='#'+member.number+' · '+member.name
+      root.querySelector('.tour-caption p').hidden=true
+      label.textContent=club.nickname+' · Hall of Fame · Class of '+(member.inducted??member.retired)
+    }
     for(const id of ['rally','chant'])root.querySelector('[data-tour="'+id+'"]').hidden=![0,8,23,24,25].includes(angle)||reduced
     root.classList.toggle('tour-landmark',angle>=6)
     root.classList.toggle('tour-site',angle===11)
+    root.classList.toggle('tour-aerial',angle===5)
   }
   function act(action){
+    if(!action)return
+    if(action==='guide')return route.length?stopGuide():startGuide()
+    stopGuide()
     if(action==='prev'||action==='next')classStops=null
-    if(action==='classic'){old=!old;return change(club.index)}
+    if(action==='classic'){classStops=null;old=!old;return change(club.index)}
     if(action==='stroll')return setWalk(!strolling)
     if(action==='inward'||action==='outward'){
       setWalk(false)
@@ -385,6 +448,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
       pressed.add(e.key.toLowerCase());e.preventDefault();return
     }
     if(e.key==='Escape'&&options.open){options.open=false;return}
+    if(e.key==='Escape'&&route.length){stopGuide();return}
     if(e.key==='Escape')act('exit')
     else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       cycleView(e.key==='ArrowRight'?1:-1)

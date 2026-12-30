@@ -35,7 +35,16 @@ button.groundname:hover{background:#152941}
   .tour-caption{gap:10px}
 }
 
-.tour-landmark .tour-caption{display:none}
+.tour-landmark .tour-caption,.tour-bottom:has(.tour-story:not([hidden])) .tour-caption{display:none}
+.tour-story:not([hidden]){width:fit-content;max-width:min(100%,680px);padding:13px 19px;background:linear-gradient(105deg,#041020f5,#0c2338e8);border-left:4px solid var(--lime);border-radius:0 8px 8px 0;margin-bottom:2vh}
+.tour-story small{display:block;font:700 12px Barlow;letter-spacing:.13em;text-transform:uppercase;color:var(--lime);margin-bottom:5px}
+.tour-story strong{font:700 clamp(17px,2.1vw,28px)/1.12 'Barlow Condensed';color:white}
+@media(max-width:620px){
+ .park-tour .tour-top{justify-content:flex-start}
+ .park-tour .tour-top [name=park]{order:3;max-width:100%;width:100%}
+ .park-tour .tour-top [name=light]{max-width:31vw}
+ .tour-story:not([hidden]){padding:9px 12px}
+}
 .tour-landmark{background:linear-gradient(#020b19b5,transparent 17%,transparent 82%,#030d1aba)}
 .tour-nav>div{justify-content:center;flex-wrap:wrap}
 @media(max-width:1280px){
@@ -47,6 +56,11 @@ button.groundname:hover{background:#152941}
 }
 
 .park-tour.tour-site .tour-caption{display:flex}
+.park-tour:is(.tour-site,.tour-aerial) .tour-caption{margin-bottom:1.6vh;gap:12px}
+.park-tour:is(.tour-site,.tour-aerial) .tour-caption>svg{width:clamp(42px,5vw,74px)}
+.park-tour:is(.tour-site,.tour-aerial) .tour-caption h1{font-size:clamp(22px,3vw,44px)}
+.park-tour.tour-site .tour-caption p{display:none}
+.park-tour .tour-bottom:has(.tour-story:not([hidden])) .tour-caption{display:none}
 .park-tour button[data-tour="rally"]{background:var(--lime);color:var(--bg)}
 @media(max-width:740px){
   .tour-top{flex-wrap:wrap}

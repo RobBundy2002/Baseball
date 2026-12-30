@@ -1,6 +1,7 @@
 import {Vector3} from 'three'
 import {brand,icon,logo} from './art.js'
 import {teams} from './data/teams.js'
+import {heritage} from './data/heritage.js'
 import {player} from './player.js'
 import {dispose} from './park.js'
 import {parkCamera} from './park-tour.js'
@@ -81,6 +82,11 @@ export function launchMenu(ui,view,opts,saves,first,tools){
       view.scene.add(actor.root)
     }
     actor.root.visible=key!=='tour-1'
+    const label=ui.querySelector('.host-player')
+    if(label){
+      const featured=role==='pitch'?roster[9]:slugger
+      label.textContent=actor.root.visible?'#'+featured.number+'  '+featured.name+'  ·  '+(role==='pitch'?'Pitcher':role==='bat'?'Batter':'Club spotlight'):club.stadium
+    }
   }
   function navigate(group=''){
     section=group
@@ -93,7 +99,7 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     title=false
     ui.innerHTML=`<div class="league-home">
       <header>${brand}<div class="toolbar"><button data-action="find" aria-label="Quick find" title="Find a mode, club or stadium (/)" class="home-find">${icon('search')}<span>Find</span><kbd>/</kbd></button><button popovertarget="home-tools" class="more-tools">More ${icon('next')}</button></div>
-      <div id="home-tools" popover aria-label="Menu shortcuts"><button class="home-profile" data-action="club-guide" data-guide-club="${clubProfile.id}" aria-label="Club guide · ${profile}">${logo(clubProfile)}<span>${profile}</span></button><button class="weekly-button" data-action="weekly">SLB Weekly</button>${tools()}</div></header>
+      <div id="home-tools" popover aria-label="Menu shortcuts"><button class="home-profile" data-action="club-guide" data-guide-club="${clubProfile.id}" aria-label="Club guide · ${profile}">${logo(clubProfile)}<span>${profile}</span></button><button class="weekly-button" data-action="weekly">SLB Weekly</button><button class="host-compact" data-action="host-tour" data-guide-club="${club.id}">Tour ${club.stadium}</button>${tools()}</div></header>
       <div class="home-body">
         <div class="home-nav"><div class="home-eyebrow">${root.find(([key])=>key===section)?.[1]||'Main menu'}</div>
         <nav class="game-list" aria-label="Game modes">${list.map(([a,name,glyph])=>`<button data-action="${a}">${icon(glyph)}<span>${name}</span>${icon('next')}</button>`).join('')}</nav>
@@ -111,11 +117,14 @@ export function launchMenu(ui,view,opts,saves,first,tools){
         navigate(groups[key]?key:'')
       }
     }
-    pick(selected)
     const h=club
     const location=ui.querySelector('.home-host')
     location.style.setProperty('--club',h.primary)
-    location.innerHTML=`<div><small>${h.city} · ${h.id}</small><b>${h.stadium}</b></div>`
+    location.innerHTML=`<div class="host-identity">${logo(h)}<div><small>${h.city}, ${h.id} · Est. ${heritage[h.id].year}</small>
+      <b>${h.nickname}</b><span class="host-player"></span></div></div>
+      <div class="host-links"><button data-action="club-guide" data-guide-club="${h.id}">Club guide</button>
+      <button data-action="host-tour" data-guide-club="${h.id}">Tour park ${icon('next')}</button></div>`
+    pick(selected)
     if(!first)ui.querySelector('.game-list .current')?.focus({preventScroll:true})
   }
   if(title){
@@ -155,7 +164,18 @@ export function launchMenu(ui,view,opts,saves,first,tools){
     },
     get title(){return title},
     enter:hub,
-    move(delta){pick(selected+delta,true)},
+    move(delta,horizontal=false){
+      const grid=ui.querySelector('.game-list')
+      if(!grid)return
+      const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
+      if(horizontal){
+        if(columns>1)pick(selected+delta,true)
+        return
+      }
+      const col=selected%columns
+      const next=selected+delta*columns
+      pick(next<0?col+columns*Math.floor((list.length-1-col)/columns):next>=list.length?col:next,true)
+    },
     select(){if(title)hub();else ui.querySelector('.game-list .current').click()},
     close(){view.tourShot=null;if(actor)dispose(actor.root)}
   }

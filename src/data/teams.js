@@ -158,6 +158,8 @@ export function makeRoster(seed,count=10){
 // DH bats ninth and the starting pitcher occupies the next slot.
 export const positionCodes = ['C','1B','2B','3B','SS','LF','CF','RF','DH','SP','BN','BN','BN','RP','RP','RP']
 const validLabel = value => typeof value==='string' && /^[\p{L}\p{M} .’'\-]{1,49}$/u.test(value)
+const states = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
+const rosterOrigins=new Map(rows.map(([state,,nickname],i)=>[state+'-'+nickname,states[i]]))
 let localClubs = {}
 export async function refreshLocalRoster(){
   if(typeof window==='undefined'||!import.meta.env.DEV||!['localhost','127.0.0.1'].includes(location.hostname))return false
@@ -165,11 +167,13 @@ export async function refreshLocalRoster(){
     const response = await fetch(import.meta.env.BASE_URL+'local-roster.json', {
       headers: {'X-Local-Roster':'1'}, mode:'same-origin', cache:'no-store'
     })
-    localClubs=response.ok?await response.json()??{}:{}
-    if(Object.keys(localClubs).length){
+    if(!response.ok)return false
+    const next=await response.json()??{}
+    if(Object.keys(next).length||Object.keys(localClubs).length){
       const {loadLikenesses}=await import('../local-likeness.js')
-      await loadLikenesses(localClubs,positionCodes)
+      await loadLikenesses(next,positionCodes,rosterOrigins)
     }
+    localClubs=next
     return true
   } catch {
     console.warn('Local roster unavailable. Using the league roster.')
@@ -209,7 +213,6 @@ export function clubRoster(team,count=10) {
   return roster
 }
 
-const states = 'AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 const colors = [
   'ed4235','ff6627','f59122','23cc96','03a6ff','a78aff','eb6642','ffbd2b','21dacc','ef414a',
   'ea5492','ef9e34','ff534c','48bc8c','fbcb32','d08cff','299fee','18c9a8','f14143','32a4d7',

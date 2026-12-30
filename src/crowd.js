@@ -111,8 +111,15 @@ export function populate(root,fans,tint,hue,id='SLB'){
     // From the plate each far spectator is only a few pixels tall. Keep
     // the same rows and reactions without running full rigs across the bowl.
     const fixed=g&&!g.replay&&!g.warming&&!g.interview&&['ready','meter','delivery'].includes(g.phase)
-    for(const {mesh,detail,simple,close} of crowd)
-      mesh.geometry=economy||fixed&&!close?simple:detail
+    // Keep distant rows cheap through contact and stagger their return as
+    // the field camera opens up. Never downgrade the nearest section.
+    const live=g?.phase==='live'&&!g.replay
+    for(let i=0;i<crowd.length;i++){
+      const {mesh,detail,simple,close}=crowd[i]
+      const distant=!close&&(fixed||live&&g.age<.32+i*.078)
+      const geometry=economy||distant?simple:detail
+      if(mesh.geometry!==geometry)mesh.geometry=geometry
+    }
     const dt=Math.max(0,Math.min(.1,t-clock.value))
     const preview=!g&&root.userData.preview
     const rain=g&&!g.opts?.championship?Math.max(root.userData.wet||0,g.rainDelay?1:0):0
@@ -324,11 +331,27 @@ export function populate(root,fans,tint,hue,id='SLB'){
           stand=max(stand,response*smoothstep(.12,.68,enthusiasm)*smoothstep(.0,.32,chant)*(1.-smoothstep(5.7,6.3,chant)));
           energy=max(energy,stand*(.26+.74*call));
         }
-        if(part.y>1.5&&part.y<2.5&&headwear.a<.5)transformed=vec3(0.,.951,.036);
+        // Lift the crown and bill together, then tip the opening toward the chest.
+        float respect=smoothstep(.02+.12*style,.97,solemn);
+        float doff=smoothstep(.15,.92,respect);
+        vec3 heart=vec3(.074,.639,.185);
+        vec3 brim=vec3(-.055,.977,.167);
+        float grip=step(.5,headwear.a);
+        if(part.y==2.&&grip<.5)transformed=vec3(0.,.951,.036);
+        if(part.y==23.)vColor.rgb=mix(vec3(.038,.018,.009),vec3(.27,.135,.06),style*style);
+        if(grip>.5&&(part.y==1.||part.y==2.)){
+          vec3 capOffset=transformed-vec3(0.,.952,.015);
+          float tip=doff*1.44;
+          capOffset.yz=mat2(cos(tip),sin(tip),-sin(tip),cos(tip))*capOffset.yz;
+          transformed=mix(vec3(0.,.952,.015),heart,doff)+capOffset+
+            vec3(0.,.19,.22)*sin(doff*3.141593);
+        }
+        energy*=1.-respect;
+        wave*=1.-.92*respect;
         // Knees extend as the supporter stands. Keep the upper body rigid
         // instead of stretching the jersey with the rising shoulders.
         stand=max(stand,max(surge,reach)*smoothstep(.07,.52,fract(phase*.28)));
-        stand=max(stand,ordinary*.83);
+        stand=max(respect,max(stand,ordinary*.83));
         bool glovePart=part.y>2.5&&part.y<3.5;
         bool handPart=part.y==24.;
         if(handPart)vColor.rgb=skinTone;
@@ -355,9 +378,13 @@ export function populate(root,fans,tint,hue,id='SLB'){
             wrist=mix(wrist,destination-vec3(0.,.454,.064),catchWeight);
             elbow=mix(elbow,(wrist+shoulder)*.5+vec3(.078,-.05,.046),catchWeight);
           }
-          if(side>0.&&solemn>0.){
-            elbow=mix(elbow,vec3(.17,.647,.105),solemn);
-            wrist=mix(wrist,vec3(.065,.604,.235),solemn);
+          if(side<0.&&respect>0.){
+            float take=smoothstep(0.,.22,respect);
+            vec3 hand=mix(heart,brim,grip);
+            hand=mix(hand,heart+vec3(-.065,-.096,.043),doff*grip);
+            hand+=grip*vec3(0.,.19,.22)*sin(doff*3.141593);
+            elbow=mix(elbow,vec3(-.215,.51,.147)+grip*(1.-doff)*vec3(-.049,.248,.076),take);
+            wrist=mix(wrist,hand,take);
           }
           if(part.y==28.){
             // The short edge stays in the raised hand. Let the loose
@@ -371,7 +398,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
           }else if(glovePart){
             vec3 anchor=position.z<.2?vec3(.164,.427,.159):vec3(.125,.468,.297);
             transformed=wrist+vec3(0.,.055,.064)+position-anchor;
-            if(fract(phase*.66)<.76&&catchWeight<=0.)transformed=wrist;
+            if(respect>.01||fract(phase*.66)<.76&&catchWeight<=0.)transformed=wrist;
           }else if(handPart)transformed=wrist+position-vec3(side*.126,.399,.235);
           else if(part.y>=25.){
             bool sleeve=part.y>25.;
@@ -511,7 +538,8 @@ function spectator(close){
     if(!standPortraits())form([0,.24,.16],[[.839,.022,.006,.128],[.847,.028,.006,.127]],6)
     form(navy,[[.953,.109,.12,.015],[1.007,.108,.119,.014],[1.054,.096,.102,.011],[1.078,.064,.071,.009],[1.089,.008,.008,.008],[1.092,0,0,.008]],14,0,0,1)
     visor(10,1.15,.96,.015)
-    form(navy,[[.839,.079,.046,-.028],[.98,.111,.09,-.019]],9,0,0,1)
+    form(navy,[[.839,.079,.046,-.028],[.98,.102,.09,-.019]],9,0,0,23)
+    form(navy,[[.95,.101,.109,.013],[1.004,.099,.11,.011],[1.048,.076,.08,.008],[1.071,0,0,.008]],10,0,0,23)
     form([1,.92,.76],[[.4,.019,.009],[.53,.056,.008],[.68,.064,.008],[.8,.063,.008]],4,0,-1,28)
     form([.245,.074,.02],[[.369,.037,.021,.246],[.425,.08,.063,.254],[.513,.073,.046,.265]],6,.126,1,3)
     for(let i=0;i<4;i++)form([.36,.119,.035],[[.464,.023,.026,.269],[.534,.023,.029,.266],[.56,.012,.018,.262]],5,.071+i*.038,1,3)
@@ -535,6 +563,7 @@ function spectator(close){
     form(face,[[.75,.073,.078,.036],[.964,.129,.127,.035]],5)
     form([.28,.094,.023],[[.36,.038,.032,.116],[.438,.071,.046,.124],[.48,.066,.051,.127]],4,.164,1,3)
     form(navy,[[.944,.133,.136,.031],[1.031,.128,.125,.031],[1.089,.022,.024,.025]],6,0,0,1)
+    form(navy,[[.942,.121,.124,.031],[1.011,.11,.112,.031],[1.068,0,0,.025]],6,0,0,23)
     visor(4,1.33,.952,.031)
     for(const s of [-1,1]){
       form(face,[[.37,.044,.052,.122,-s*.036],[.566,.067,.072,.044]],4,s*.205,s)
@@ -575,6 +604,7 @@ function terrace(){
   panel(0,.06,0,.17,.255,[0,0,1])
   silhouette([[.267,.165],[.68,.215],[.747,.154],[.77,.072]],[1,0,0],.046)
   silhouette([[.755,.048],[.87,.098],[.974,.096]],[0,1,0],.077)
+  panel(0,.95,.046,.091,.087,[0,0,1],0,23)
   panel(0,.95,.06,.108,.073,[0,0,1],0,1)
   panel(0,1.021,.063,.081,.034,[0,0,1],0,1)
   panel(0,.948,.09,.116,.02,[0,0,1],0,2)

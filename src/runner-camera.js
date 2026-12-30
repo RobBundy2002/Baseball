@@ -1,4 +1,5 @@
 import {Vector3} from 'three'
+import {livePoint,lanePoint,slideTiming} from './basepaths.js'
 import {runThroughFirst} from './finish.js'
 import {runnerPosition,clamp} from './game.js'
 import {smooth} from './fielding.js'
@@ -17,7 +18,7 @@ const shortest=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export function runnerShot(g,r,previous,dt,aspect){
   const clock=g.phase==='result'?g.play.elapsed+g.age:g.age
   const through=runThroughFirst(r,clock)
-  const [x,z]=through?.position??runnerPosition(r.pos)
+  const [x,z]=through?.position??lanePoint(r)
   const [bx,by,bz]=g.ball
   const distance=Math.hypot(bx-x,bz-z)
   const ballYaw=Math.atan2(bx-x,z-bz)
@@ -35,7 +36,7 @@ export function runnerShot(g,r,previous,dt,aspect){
   const pitch=fresh?climb:previous.pitch+(climb-previous.pitch)*(1-Math.exp(-dt*7.8))
   const forward=new Vector3(Math.sin(yaw),0,-Math.cos(yaw))
   const right=new Vector3(-forward.z,0,forward.x)
-  const close=smooth((10-distance)/8),slide=r.slide?smooth((g.age-r.slide.start)/.27):0
+  const close=smooth((10-distance)/8),slide=slideTiming(r.slide,clock)?.amount||0
   const camera=new Vector3(x,2.58-.31*pitch+.61*close-.22*slide,z)
     .addScaledVector(forward,-5.58-1.08*close).addScaledVector(right,1.83+.53*close)
   const aim=new Vector3(x,1.13+3.5*pitch,z).addScaledVector(forward,6.45-3.65*close)
@@ -78,7 +79,7 @@ export function basepathGuide(labels){
       node.style.display=inPlay(r)?'':'none'
       if(!inPlay(r))return
       node.setAttribute('fill',r===runner?'#d1fa3f':'#46dcff')
-      plot(node,...runnerPosition(r.pos))
+      plot(node,...livePoint(r,g.age))
     })
     plot(ball,g.ball[0],g.ball[2])
   }

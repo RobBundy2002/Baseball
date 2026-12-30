@@ -136,7 +136,24 @@
 .u-medal{padding:16px;border-left:4px solid #f8c262;background:linear-gradient(110deg,#254767,#122a43);border-radius:4px}
 .universe .u-medal h3{font-size:22px;margin-block:4px}
 
-.universe .u-mast{row-gap:.55rem}
+.universe .u-mast{row-gap:.55rem;flex-wrap:wrap}
+.u-race tbody tr:nth-child(-n+3){background:#123749}
+.u-race tbody tr:nth-child(3) td{border-bottom:2px solid var(--gold)}
+.u-race .u-bid{color:var(--gold)}
+.universe .u-manage{position:relative;z-index:6}
+.universe .u-manage summary{cursor:pointer;border:1px solid #39516a;border-radius:6px;padding:9px 13px;font:600 15px/1.2 Barlow,sans-serif}
+.universe .u-manage summary:hover,.universe .u-manage[open] summary{color:var(--gold)}
+.universe .u-manage>div{position:absolute;top:calc(100% + 5px);right:0;padding:7px;display:grid;gap:4px;min-width:160px;border:1px solid #39516a;background:#07172b;border-radius:8px;box-shadow:0 12px 32px #0009}
+@media(max-width:640px){.universe .u-manage summary{font-size:13px}.universe .u-manage{margin-left:auto}}
+.universe .u-mast [data-filter="Save slot"]{min-width:0;max-width:min(100%,320px);text-overflow:ellipsis}
+.universe .u-report form label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:100%}
+.universe .u-report form input{width:min(58vw,280px)}
+.universe nav .active{box-shadow:inset 0 -3px 0 #e09928}
+@media(max-width:640px){
+ .universe .u-mast [data-filter="Save slot"]{flex-basis:100%;max-width:100%}
+ .universe .u-mast [data-u]:not([data-u=exit]){flex:auto}
+ .universe .u-mast .u-save{letter-spacing:.03em;font-size:10px}
+}
 .universe .u-report:not(:empty){display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;line-height:1.45}
 .universe :is(button,select){scroll-margin:1.5rem}
 .universe .u-panel td button+button{margin-top:.15rem}
@@ -153,6 +170,14 @@ html[data-quiet] .universe *{transition:none!important;animation:none!important}
  .universe .u-scroll td:first-child{z-index:1}
  .universe .u-scroll th:first-child{z-index:3}
  .universe .u-scroll td:first-child button{white-space:normal;max-width:34vw;min-width:0}
+ .universe .u-lineup :is(td,th):first-child{position:static;min-width:0;max-width:none;padding-inline:5px}
+ .universe .u-lineup [data-filter^="Order "]{min-width:52px;width:100%}
+ .universe .u-order-controls{display:flex;margin:0 0 4px}
+ .universe .u-order-controls button{min-width:34px;min-height:34px}
+ .universe .u-lineup :is(td,th):last-child{padding-inline:6px}
+ .universe .u-lineup td:nth-child(2){white-space:normal;width:30vw}
+ .universe .u-tools label{min-width:0;max-width:100%;display:grid;gap:4px}
+ .universe .u-tools label select{min-width:0;width:100%}
 }
 
 .universe .u-standings{min-width:0;max-width:100%}
@@ -165,3 +190,30 @@ html[data-quiet] .universe *{transition:none!important;animation:none!important}
 .universe .u-report progress{flex:1 1 140px;max-width:320px;accent-color:var(--gold)}
 .universe .u-report button:disabled{opacity:.72;cursor:wait}
 @media(max-width:540px){.universe .u-years{width:100%}.universe .u-years button{flex:1;padding-inline:3px}}
+.u-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.5vw,18px);margin:14px 0}
+.u-pair article{background:#0b1b2c;border-top:3px solid var(--gold);border-radius:6px;padding:clamp(9px,1vw,15px)}
+.u-pair article+article{border-color:#7bd3da;text-align:right}
+.u-pair h4{margin:6px 0}
+.u-pair .u-name{text-align:inherit;max-width:100%;padding:3px 0}
+.u-pair p{font-variant-numeric:tabular-nums;font-size:clamp(.85rem,1vw,1rem);line-height:1.45}
+.u-duel{display:grid;grid-template-columns:25px 1fr 78px 1fr 25px;align-items:center;text-align:center;gap:5px;margin:8px 0;font-variant-numeric:tabular-nums;font-size:.93rem}
+.u-duel .ahead{color:var(--gold)}
+.universe .u-shell:has(.u-headshot) .u-desk{display:none}
+@media(max-width:620px){
+ .universe .u-card:has(.u-headshot){display:grid;grid-template-columns:32% 1fr;padding:12px;gap:12px}
+ .universe .u-card:has(.u-headshot) .u-headshot{width:100%;align-self:start}
+ .universe .u-card:has(.u-headshot) .u-tools{grid-column:1/-1;margin-left:0}
+ .universe .u-card:has(.u-headshot) h2{font-size:clamp(21px,6vw,30px);margin:4px 0}
+ .universe .u-card:has(.u-headshot) :is(small,.u-byline,strong){font-size:12px;line-height:1.4}
+ .universe .u-headshot>.mascot{width:20%}
+}
+.u-duel meter{width:100%;height:14px;border:0;background:none;appearance:none}
+.u-duel meter:first-of-type{transform:scaleX(-1)}
+.u-duel meter::-webkit-meter-bar{background:#33475d;border:0;border-radius:3px}
+.u-duel meter::-webkit-meter-optimum-value{background:var(--gold);border-radius:3px}
+.u-duel meter:last-of-type::-webkit-meter-optimum-value{background:#7bd3da}
+.u-duel+.u-tools{margin-top:16px}
+.universe .u-tools{row-gap:10px;column-gap:10px}
+.universe .u-page :is(button,summary,select):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.universe .u-page{animation:league-enter .14s ease-out}@keyframes league-enter{from{transform:translateY(2px)}}}
+@media(max-width:540px){.u-pair small{font-size:11px}.universe .u-tools select[data-filter^="Compar"]{width:100%}.u-duel{grid-template-columns:20px 1fr 63px 1fr 20px;font-size:.8rem}}

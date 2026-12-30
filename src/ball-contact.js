@@ -1,4 +1,4 @@
-import {Raycaster,Vector3} from 'three'
+import {Matrix4,Raycaster,Vector3} from 'three'
 import {ballRadius} from './fielding.js'
 import {boxOffset} from './batting.js'
 
@@ -8,6 +8,40 @@ import {boxOffset} from './batting.js'
 // projected triangles outside the ball before doing ray intersections.
 const samples=[[0,0],[1,0],[-1,0],[0,1],[0,-1]]
 const buffers=new WeakMap()
+// Compose each posed bone once per trace. The player rig uses four raw
+// influences per vertex. Keep Three's path for morphs and packed attributes.
+const palettes=new WeakMap()
+function poseVertices(mesh,world,point){
+  const {position,skinIndex,skinWeight}=mesh.geometry.attributes
+  if(!mesh.userData.sharedAthlete||mesh.morphTargetInfluences?.length||
+     ![position,skinIndex,skinWeight].every(a=>a?.isBufferAttribute&&!a.normalized&&!a.isFloat16BufferAttribute)){
+    for(let i=0;i<position.count;i++)mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld).toArray(world,i*3)
+    return
+  }
+  const {bones,boneInverses}=mesh.skeleton
+  let palette=palettes.get(mesh.skeleton)
+  if(!palette){
+    palette=bones.map(()=>new Matrix4())
+    palettes.set(mesh.skeleton,palette)
+  }
+  for(let i=0;i<bones.length;i++)
+    palette[i].multiplyMatrices(bones[i].matrixWorld,boneInverses[i]).multiply(mesh.bindMatrix)
+  const transform=new Matrix4().multiplyMatrices(mesh.matrixWorld,mesh.bindMatrixInverse)
+  const vertices=position.array,weights=skinWeight.array,ids=skinIndex.array
+  for(let i=0,k=0;i<position.count*3;i+=3,k+=4){
+    const x=vertices[i],y=vertices[i+1],z=vertices[i+2]
+    let px=0,py=0,pz=0
+    for(let j=k;j<k+4;j++){
+      const w=weights[j]
+      if(!w)continue
+      const m=palette[ids[j]].elements
+      px+=w*(m[0]*x+m[4]*y+m[8]*z+m[12])
+      py+=w*(m[1]*x+m[5]*y+m[9]*z+m[13])
+      pz+=w*(m[2]*x+m[6]*y+m[10]*z+m[14])
+    }
+    point.set(px,py,pz).applyMatrix4(transform).toArray(world,i)
+  }
+}
 function traceSkin(mesh,x,y,z,ray){
   const {index,attributes}=mesh.geometry
   const count=attributes.position.count
@@ -17,7 +51,7 @@ function traceSkin(mesh,x,y,z,ray){
     buffers.set(mesh.geometry,world)
   }
   const a=new Vector3(),b=new Vector3(),c=new Vector3(),hit=new Vector3()
-  for(let i=0;i<count;i++)mesh.getVertexPosition(i,a).applyMatrix4(mesh.matrixWorld).toArray(world,i*3)
+  poseVertices(mesh,world,a)
   const indices=index?.array
   for(let i=0;i<(indices?.length??count);i+=3){
     a.fromArray(world,3*(indices?indices[i]:i))

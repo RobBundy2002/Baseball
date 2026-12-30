@@ -15,6 +15,29 @@ export function parkApproach(team,{box,cylinder,put,sign,lettering,fronts}){
     box('#baad98',s*176,.003,60,7,.09,190)
     box('#6b635a',s*179.8,-.41,60,.52,1.62,190)
   }
+  // Connect the ends of the side streets with two landscaped walks.
+  // Keep plantings outside the wall, lighting towers and bullpen coves.
+  for(const side of [-1,1]){
+    const x=side*151
+    box('#56614a',x,-.53,-83,50,1,94)
+    box('#c4b498',x,.025,-83,5,.1,95)
+    box('#b7aa94',x,.025,-128,47,.1,4)
+    for(let j=0;j<10;j++){
+      const z=-42-j*9
+      for(const k of [-1,1]){
+        const u=x+k*(6.6+1.3*Math.cos(j+team.index))
+        box('#70664f',u,.16,z,4.7,.45,4.7)
+        box('#63764b',u,.42,z,4.46,.17,4.46)
+        cylinder('#634c39',u,2.31,z,.35,3.9)
+        const h=3.6+.72*Math.cos(j*5+team.index)
+        put('leaf',j%3?'#365b39':'#517348',u,4.56,z,h*1.41,h*1.34,h*1.35)
+        if(j%2===0){
+          cylinder(steel,x+k*2.78,1.84,z,.12,3.8)
+          put('lit','#ffdeb2',x+k*2.78,3.79,z,.42,.48,.42)
+        }
+      }
+    }
+  }
   // Continuous walk from the car park to the marquee and the crosswalk.
   box('#b3a596',0,.012,85.3,6,.055,20.1)
   for(const side of [-1,1]){

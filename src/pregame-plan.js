@@ -12,7 +12,12 @@ const insertion=27.95
 export function planFor(g,mode,variation,calls){
   if(mode==='Instant')return {duration:0,calls:[],segments:[]}
   const short=mode==='Abbreviated'
-  const angles=[[0,5,1],[0,1,4],[0,7,1],[0,11,5]][variation%4].slice()
+  const home=g.opts.home
+  const flavor=(home.index??0)%4
+  const angles=[[0,5,1],[0,1,4],[0,7,1],[0,11,5]][(variation+flavor)%4].slice()
+  // Once the broadcast reaches the park, feature the local crowd,
+  // visiting gate or team pennants before the autograph sequence.
+  angles[3]=[24,7,29,23][flavor]
   if(g.opts.home.id==='VA')angles[2]=variation%2?6:9
   else if(!angles.includes(11))angles[2]=11
   const segments=[{at:0,part:'tour',offset:0}]

@@ -118,13 +118,17 @@ export function battingTake(rig,t,s,load,recover){
   if(mx)m.barrel=V(-1,0,0).applyQuaternion(m.palms[1])
   return m
 }
-export function deliveryTake(rig,clock,field){
+export function deliveryTake(rig,clock,field,distance=50){
+  // Trim the long wind-back on a quick feed, preserve the exact release
+  // frame and ease back onto the recorded follow-through.
+  const compact=field?1-smooth(distance,7,34):0
+  const gather=clock+.19*compact*(1-smooth(clock,0,.85))
   const name=field?'Throw':'Pitch_Windup',mx=mixamo.has(name)
   if(field&&mx){
     // The trimmed fielding clip reaches the release target at frame 31.
-    const frame=clock<1?31*clock:31+Math.min(50,(clock-1)*32)
+    const frame=clock<1?31*gather:31+Math.min(50,(clock-1)*32)
     const m=rig.sample(['Throw',frame/81])
-    m.weight=smooth(clock,0,.29)*(1-smooth(clock,1.83,2.54))
+    m.weight=smooth(clock,0,.29+.09*compact)*(1-smooth(clock,1.83-.37*compact,2.54-.34*compact))
     m.adobe=true
     m.field=true
     return m
@@ -134,7 +138,7 @@ export function deliveryTake(rig,clock,field){
   // The fielder has already gathered. Start at separation and release
   // on the forward sweep, before the recorded pitcher's long deceleration.
   const strike=mx?at-1.6:at
-  const frame=clock<1?strike*(field?clock:clamp((clock-.12)/.88,0,1)):
+  const frame=clock<1?strike*(field?gather:clamp((clock-.12)/.88,0,1)):
     strike+(clock-1)*(field?36:63)
   const m=rig.sample([name,frame/duration])
   m.weight=field?smooth(clock,0,.32)*(1-smooth(clock,1.28,1.86)):

@@ -1,6 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {defenseFrame} from '../src/defense-camera.js'
+import {defenseFrame,fieldGuide} from '../src/defense-camera.js'
+
+test('a fly target stays put through route changes and fielder switches',()=>{
+  const p={air:4.2,dest:[26,-87],holder:-1,selected:0}
+  const g={active:true,play:p,fielders:[[21,-90],[21,-90]]}
+  for(let frame=0;frame<=250;frame++){
+    g.age=frame/60
+    p.selected=frame%2
+    p.target=[15+frame%20,-85-frame%12]
+    const first=defenseFrame(g,[20,7,-80],1.78)
+    assert.deepEqual(fieldGuide(p,g.age),{point:p.dest,opacity:.88})
+    p.target=[50,-118]
+    assert.deepEqual(defenseFrame(g,[20,7,-80],1.78),first)
+  }
+})
+
+test('fade at the first bounce or wall hit, then guide the chase without moving a visible circle',()=>{
+  for(const impact of [undefined,{time:2}]){
+    const p={ground:true,air:3.8,impact,dest:[20,-91],target:[10,-78]}
+    const t=impact?.time??p.air
+    const fading=fieldGuide(p,t+.09)
+    assert.equal(fading.point,p.dest)
+    assert.ok(fading.opacity>0&&fading.opacity<.88)
+    assert.equal(fieldGuide(p,t+.21).opacity,0)
+    assert.deepEqual(fieldGuide(p,t+.45),{point:p.target,opacity:0})
+    assert.equal(fieldGuide({...p,air:.2},t).point,p.target)
+  }
+})
 
 test('fielding, relay and tag share one zoom, including the result',()=>{
   const game={active:true,fielders:[[0,-64],[19,-19]],play:{holder:-1,selected:0}}

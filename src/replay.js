@@ -118,6 +118,7 @@ export class Replay {
     }
   }
   start(clip=this.saved){
+    this.loopStart=this.loopEnd=null
     this.saved=clip
     if(this.baseline)this.speed=this.priorSpeed
     this.baseline=false;this.reviewSide=0;this.pitchLab=false;this.showArc=!!clip?.arc
@@ -128,9 +129,17 @@ export class Replay {
     this.time=clamp(value,0,this.saved.duration)
     this.index=0;this.discontinuity=true
   }
+  markLoop(){
+    if(this.loopEnd!=null){this.loopStart=this.loopEnd=null;return 'Set in'}
+    if(this.loopStart==null){this.loopStart=Math.min(this.time,Math.max(0,this.saved.duration-.1));return 'Set out'}
+    this.loopEnd=Math.min(this.saved.duration,Math.max(this.loopStart+.1,this.time))
+    this.seek(this.loopStart);this.paused=false
+    return 'Clear loop'
+  }
   advance(dt){
     const {frames,duration}=this.saved
     if(!this.paused)this.time+=dt*this.speed
+    if(!this.paused&&this.loopEnd!=null&&this.time>=this.loopEnd)this.seek(this.loopStart)
     if(this.time>duration+.65){this.playing=false;return}
     const t=frames[0].time+this.time
     while(this.index+1<frames.length&&frames[this.index+1].time<=t)this.index++

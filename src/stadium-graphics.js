@@ -247,7 +247,14 @@ export function scoreboard(team,scale=2) {
       text(title,590,546,45,278,white,true)
       text(sub,902,546,32,294,color)
     }else if(message)text(message,720,546,45,816,gold,true)
-    else if(town?.games?.length&&pitches%5===4){
+    else if(club?.defendingChampion&&pitches%5===1){
+      text(club.titleSeason+'   •   DEFENDING STATES CUP CHAMPIONS',720,546,38,790,gold,true)
+    }
+    else if(pitcher?.season?.outs&&pitches%5===2){
+      const p=pitcher.season
+      const era=p.era??27*(p.er||0)/p.outs
+      text(pitcher.name.toUpperCase()+'    '+(p.w||0)+'–'+(p.l||0)+'    '+era.toFixed(2)+' ERA    '+(p.so||0)+' K',720,546,41,816)
+    }else if(town?.games?.length&&pitches%5===4){
       const m=town.games[state.start%town.games.length]
       text('OUT OF TOWN     '+m.away+' '+(m.awayRuns==null?' @ ':m.awayRuns+' – '+m.homeRuns)+' '+m.home,720,546,41,816)
     }else{
@@ -365,7 +372,10 @@ export function scoreboard(team,scale=2) {
       text(team.nickname.toUpperCase(),916,330,203,935,white,true)
       c.shadowOffsetY=0
       rect(0,487,1440,80,'#051425e0')
-      text('STATE   LEAGUE   BASEBALL',720,528,50,718,white,true)
+      const city=team.universeCity
+      const legend=heritage[team.id]
+      text(city?city.year+'   /   '+city.record+'   /   #'+city.place+' IN DIVISION':
+        team.affiliateLevel?team.city.toUpperCase():legend.slogan.toUpperCase(),720,528,50,670,white,true)
       for(const x of [42,1068]){
         rect(x,520,330,8,team.primary);rect(x,535,330,3,gold)
       }
@@ -401,6 +411,11 @@ export function scoreboard(team,scale=2) {
 // message changes, and scroll with UV offsets between updates.
 export function ribbonFeed(team,plan){
   const colors=['#071931',team.primary,'#201945','#113e40']
+  const h=heritage[team.id],city=team.universeCity
+  const messages=[team.city+'  •  '+team.nickname,city?.feature||h.slogan,
+    team.stadium,city?.title||team.id+'   /   EST. '+h.year]
+  if(team.titleCount)messages.push(team.titleCount+' STATES CUP '+(team.titleCount===1?'TITLE':'TITLES')+'   •   LAST WON '+team.titleSeason)
+  messages.push(h.tradition)
   const maps=[0,1].map(()=>canvasTex(1024,96,()=>{}))
   for(const map of maps)map.wrapS=RepeatWrapping
   let last='',previous=0,offset=0
@@ -422,7 +437,7 @@ export function ribbonFeed(team,plan){
       const title=g?.phase==='change'&&g.half&&g.inning===7?tradition(team).name+'  •  '+team.nickname:homer?(i?team.nickname+'  •  HOME RUN':plan.show+'  /  '+team.id+'  •  HOME RUN'):
         rally?'MAKE SOME NOISE   •   '+team.id:g?.phase==='change'?team.city+'  •  '+team.nickname:
         rivalry?g.teams[0].id+'  •  '+(rivalryFor(team.id)?.trophy||'Rivalry night')+'  •  '+team.id:
-        i?team.city+'  •  '+team.nickname:team.stadium
+        messages[(step+2*i)%messages.length]
       const c=map.image.getContext('2d')
       c.fillStyle=homer||rally?team.primary:colors[stripe];c.fillRect(0,0,1024,96)
       c.fillStyle='#ffd77b'

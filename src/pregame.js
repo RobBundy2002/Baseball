@@ -29,6 +29,7 @@ export function introCard(g,index){
   if(index===4)return [home,'Before the game',g.teams[1].roster[2].name,'Signing autographs']
   if(index===5)return [home,'Meet the mascot',home.mascot,archive?.slogan||home.nickname]
   if(index===3&&home.titleOpener)return [home,'Defending champions',home.nickname,'Season '+home.titleSeason+' · States Cup']
+  if(index===3&&archive&&!g.rivalry)return [home,home.city+' · '+archive.slogan,home.nickname,archive.tradition]
   if(index===3&&archive&&g.rivalry)return [home,'Retired #'+archive.number,archive.legend,home.nickname+' · Founding captain']
   if(index===6)return [away,'Visiting bullpen',away.nickname,'Relief staff · '+g.teams[0].pen.length+' available']
   if(index===2&&g.opts.records)return [home,'State League standings',away.id+' at '+home.id,
