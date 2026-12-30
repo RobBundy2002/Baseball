@@ -52,6 +52,12 @@
 .universe button:is(.u-name,.u-link):hover{color:var(--gold);text-decoration:underline}
 .universe td button:is(.u-name,.u-link){white-space:nowrap}
 .u-news,.u-series{padding:13px 0;border-top:1px solid var(--edge)}
+.universe .u-series{display:grid;gap:8px;min-width:0}
+.universe .u-matchup{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.universe .u-matchup strong{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.universe .u-series summary{cursor:pointer;font-size:13px}
+.universe .u-series .u-tools{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.universe .u-series .u-tools button{padding:6px 9px;font-size:12px}
 .u-news h4{margin:5px 0;font-size:21px}
 .u-news p{margin:3px 0 0}
 .u-mapfield{position:relative;aspect-ratio:1.8;background:radial-gradient(ellipse,#254865,#091a2d);margin:0 10px}

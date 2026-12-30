@@ -15,7 +15,7 @@ export function opening(opts,cloud,rivalry,variation=0,game,station){
   const openers=[intro(weather),'leagueOpen-0','leagueOpen-1','leagueOpen-2']
   if(rivalry)openers.push('leagueOpen-3')
   if(opts.innings===1)openers.push('leagueOpen-6')
-  if(opts.franchise)openers.push(opts.championship?'leagueOpen-5':'leagueOpen-4')
+  if(opts.franchise||opts.universe)openers.push(opts.championship?'leagueOpen-5':'leagueOpen-4')
   const topics=[intro(park),'leagueRead-5']
   if(opts.innings===3||opts.innings===9)topics.push(opts.innings===3?'leagueRead-3':'leagueRead-4')
   const [a,h]=opts.records||[]
@@ -31,7 +31,8 @@ export function opening(opts,cloud,rivalry,variation=0,game,station){
 
 export function createBooth(mix=1){
   let context,master,last,level=1,generation=0,until=0,echo=.102,gain=.115
-  const playing=new Set(),cache=new Map()
+  const playing=new Set(),cache=new Map(),levels=new WeakMap()
+  let pending=false
   function unlock(){
     if(!window.AudioContext)return
     if(!context){
@@ -43,7 +44,7 @@ export function createBooth(mix=1){
     if(context.state!=='running')context.resume().catch(()=>{})
   }
   function stop(){
-    generation++;until=0;last=null
+    generation++;until=0;last=null;pending=false
     for(const source of playing)source.stop()
     playing.clear()
   }
@@ -62,6 +63,17 @@ export function createBooth(mix=1){
         return r.arrayBuffer()
       }
       cache.set(file,bytes().then(data=>context.decodeAudioData(data)).then(buffer=>{
+        // Match dialogue levels once on decode, excluding silent lead-ins.
+        if(file!=='booth'&&typeof file==='string'&&buffer.getChannelData){
+          const data=buffer.getChannelData(0)
+          let peak=0,total=0,n=0
+          for(let i=0;i<data.length;i++){
+            const a=Math.abs(data[i])
+            if(a>peak)peak=a
+            if(a>.012){total+=a*a;n++}
+          }
+          if(n)levels.set(buffer,Math.max(.72,Math.min(1.55,.165/Math.sqrt(total/n),1.06/peak)))
+        }
         const bytes=buffer.length*buffer.numberOfChannels*4
         used+=bytes
         sizes.set(file,bytes)
@@ -87,14 +99,17 @@ export function createBooth(mix=1){
   async function call(index,force=false){
     if(index==null)return
     unlock()
-    if(!context||!force&&(context.currentTime<until||last===index))return
+    if(!context||!force&&(pending||context.currentTime<until||last===index))return
     if(force)stop()
-    const token=++generation
+    const token=++generation,requested=context.currentTime
+    pending=true
     const keys=Array.isArray(index)?index:[index]
     const pa=typeof keys[0]==='string'&&keys[0].startsWith('lineupPASolo-')
     const home=pa&&keys[0]!=='lineupPASolo-0'||keys[0]==='visitor-11'
     const data=await Promise.all(keys.map(fetchClip))
-    if(token!==generation||data.some(clip=>!clip))return
+    if(token!==generation)return
+    pending=false
+    if(data.some(clip=>!clip)||!force&&context.currentTime-requested>.72)return
     last=index
     let start=context.currentTime+.01
     for(let i=0;i<keys.length;i++){
@@ -110,7 +125,7 @@ export function createBooth(mix=1){
       const source=context.createBufferSource(),volume=context.createGain()
       source.buffer=buffer;playing.add(source)
       source.playbackRate.value=rate
-      volume.gain.value=(accent?.94:old?.86:.76)*mix
+      volume.gain.value=(accent?.94:old?.86:.76)*mix*(levels.get(buffer)??1)
       if(name){
         // Let the PA lean into the last syllable. For a single local recording,
         // keep the first half of the name at its original pace.
@@ -139,7 +154,7 @@ export function createBooth(mix=1){
   },venue(team){
     echo=.066+team.dims[1]*.0001+.024*Math.sin(team.seed)
     gain=.085+.058*(team.index%7)/6
-  },get active(){return !!playing.size}}
+  },get active(){return pending||!!playing.size}}
 }
 
 // Evaluate the play once at contact, again at release and then at the ruling.
@@ -204,10 +219,11 @@ export function situation(g){
     if(g.walkoff)return number%2?play(27):line(28)
     if(p?.robbed)return play(26)
     if(p?.outs===2)return live(16)
+    if(g.msg==='Sacrifice fly')return number%2?play(29):line(25)
     if(p?.hit&&g.stat(g.hitter).h>=2&&!p.runs)
       return g.stat(g.hitter).h===2&&g.hitter.model!=='woman'?'host-10':'host-11'
     if(g.msg==='Strikeout'&&g.swing&&number%4===0)return 'host-13'
-    if(g.msg==='Strikeout'&&!g.swing&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.86)return 'host-14'
+    if(g.msg==='Strikeout'&&!g.swing&&Math.max(Math.abs(g.pitch.x),Math.abs(g.pitch.y))>.86)return number%2?'host-14':live(15)
     if(g.msg==='Strikeout'&&g.station==='Coastline')return 'host-12'
     if(g.msg==='Walk'&&number%2===0)return 'host-15'
     if(p?.runs&&g.runs[g.half]-g.runs[1-g.half]>p.runs)return 'host-16'
@@ -217,7 +233,6 @@ export function situation(g){
     if(p?.hit&&p.runs===1&&!p.caught)return live(17)
     if(g.energy<32&&p?.hit&&!g.outs)return live(12)
     if(g.msg==='Hit by pitch')return play(23)
-    if(g.msg==='Sacrifice fly')return number%2?play(29):line(25)
     if(g.appeal)return play(30)
     if(g.msg==='Walk'&&number%2)return line(26)
     if(g.msg==='Foul ball'&&number%3===0)return line(27)
@@ -252,6 +267,14 @@ export function situation(g){
     if(g.outs===2&&(g.on[1]||g.on[2]))return play(20)
   }
   if(g.phase==='delivery'&&g.steal)return !g.doubleSteal&&number%2?'host-21':play(g.doubleSteal?33:32)
+}
+// Favor one specific read over back-to-back descriptions of the same play.
+export function nextRead(g,analysis,analyst,recent=[]){
+  if(g.reviewResult)return analysis
+  const primary=situation(g),short=cue(g)
+  if(g.walkoff||g.play?.homer||g.phase==='result'&&g.outs===3)return primary??short
+  const choices=g.done?[primary,analysis,short]:[primary,analyst,analysis,short]
+  return choices.find(k=>k!=null&&!recent.includes(k))
 }
 export function cue(g){
   if(g.phase==='final')return 18

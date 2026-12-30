@@ -31,11 +31,19 @@ export function switchPanels(root,labels,selected,onChange){
 
 const groups=[
   ['Batting',['AB','H','R','HR','RBI','BB','HBP','K','SB','AVG','OBP','SLG'],s=>[s.ab,s.h,s.r,s.hr,s.rbi,s.bb,s.hbp||0,s.k,s.sb,...plateRates(s)]],
-  ['Pitching',['IP','SO','ER','P'],s=>[Math.floor(s.outs/3)+'.'+s.outs%3,s.so,s.er,s.pitches]],
+  ['Pitching',['IP','H','ER','BB','SO','P','ERA','WHIP'],s=>[Math.floor(s.outs/3)+'.'+s.outs%3,s.ha,s.er,s.bba,s.so,s.pitches,
+    s.outs?(27*s.er/s.outs).toFixed(2):'—',s.outs?(3*(s.ha+s.bba)/s.outs).toFixed(2):'—']],
   ['Fielding',['PO','A','E'],s=>[s.po,s.assists,s.errors]]
 ]
 export function boxRows(g,team,group,index=-1,direction=-1){
-  const rows=g.players[team].map(p=>({name:p.name,values:groups[group][2](g.stat(p))}))
+  const rows=[]
+  for(const p of g.players[team]){
+    const st=g.stat(p)
+    const arm=st.outs||st.pitches||st.ha||st.bba||st.so||st.er
+    if(group===1&&!arm)continue
+    if(group===0&&!(st.ab||st.h||st.bb||st.r||st.hbp||st.sf||st.sh||st.sb||st.cs))continue
+    rows.push({name:p.name,values:groups[group][2](st)})
+  }
   if(index<0)return rows
   return rows.sort((a,b)=>{
     const x=a.values[index],y=b.values[index]

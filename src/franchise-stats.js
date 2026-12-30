@@ -129,10 +129,11 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         if(side===1&&inning>=innings&&score[1]>score[0])break
         const batter=offense[order[side]++%9],b=stat(batter)
         tracking?.plate?.(batter,pitcher)
-        const walk=.089,draw=++batters>24?walk:rng()
+        const draw=++batters>24?.15:rng()
         const contact=batter.contact-(tracking?.baseline?.contact??0)
         const pop=batter.power-(tracking?.baseline?.power??0)
         const arm=pitcher.arm-(tracking?.baseline?.arm??0)
+        const walk=tracking?.baseline ? .089+Math.max(-.019,Math.min(.019,(contact-71)*.00045-(arm-70)*.0002)) : .089
         const k=.235+(arm-contact)*.002
         // Hits occupy their own slice of the plate-appearance draw. Keep
         // power primarily in extra bases, with diminishing returns at the top.

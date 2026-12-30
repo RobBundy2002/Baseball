@@ -1,4 +1,5 @@
-import {capMark,stateMark,flagPatch} from './club-type.js'
+import {flagCanvas} from './state-flags.js'
+import {capMark,stateMark} from './club-type.js'
 import {logo,crest,wordmark} from './art.js'
 
 // Bake the same paths used on the team cards into the uniform textures.
@@ -42,7 +43,7 @@ export function uniformArt(team){
       shield:stamp(crest(team),192,192),
       cap:stamp(capMark(team),384,384),
       state:stamp(stateMark(team),192,192),
-      flag:stamp(flagPatch(team),192,192),
+      flag:flagCanvas(team),
       lettering:stamp(wordmark(team),1024,256)
     })
   }

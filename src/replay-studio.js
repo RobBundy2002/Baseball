@@ -80,6 +80,16 @@ export function newRecording(clip,source,status){
 
 // The automatic cut visits the bat, the flight and the scoring play in order.
 // Manual camera selection and studio cuts always override it.
+// Keep the deciding play in view regardless of the broadcast network.
+export function playCamera(clip,sample,time,catchWindow){
+  const p=sample.play
+  if(!p||clip.arc||catchWindow||sample.lineCam||p.wallContact||p.dive||p.jump)return 'Director'
+  const finish=clip.review??clip.baseline
+  if(finish&&time>=finish.at-1.25)return finish.base===4?'Plate':'Baseline'
+  if(p.caught||p.throw||p.pickup)return 'Director'
+  if(p.ground&&Math.abs(p.angle)>.35)return 'Baseline'
+  return p.air>2.8&&p.rangeFeet>250?'Outfield':'Director'
+}
 export function walkoffShot(clip,t){
   if(clip.contact==null)return 'Baseline'
   const delta=t-clip.contact

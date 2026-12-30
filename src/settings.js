@@ -1,6 +1,6 @@
 import {stances} from './batting.js'
 import './settings.css'
-import {pitches,repertoire} from './strategy.js'
+import {pitches,repertoire,pitchDirection} from './strategy.js'
 import {availableSwing} from './swing-styles.js'
 import {playedTotals} from './game-history.js'
 import {likenessFor} from './local-likeness.js'
@@ -28,8 +28,8 @@ const choose=(key,label,person)=>'<label>'+label+'<select name="'+key+'">'+athle
   .map(v=>trackOption(v,v,person[key]===v)).join('')+'</select></label>'
 const pitchFields=person=>repertoire(person).map(({name},i)=>
   '<label>Pitch '+(i+1)+'<select name="pitch'+i+'">'+pitches.map(p=>
-    trackOption(p.name,p.name+' · '+p.speed+' mph',p.name===name)).join('')+'</select></label>'
-).join('')+button('reset-pitches','Default pitches')+'<small>Base speeds. Selecting a pitch already in use swaps slots.</small>'
+    trackOption(p.name,p.name+' · '+p.speed+' mph · '+pitchDirection(p,person.throws),p.name===name)).join('')+'</select></label>'
+).join('')+button('reset-pitches','Default pitches')+'<small>Break is shown from the mound. Selecting a pitch already in use swaps slots.</small>'
 const sections=[
   ['Face & build',[['faceShape','Face shape'],['eyeColor','Eyes'],['hairStyle','Hair style'],['facialHair','Facial hair']]],
   ['Equipment',[['eyeWear','Eyewear'],['chain','Chain'],['gloveColor','Glove preset'],['batColor','Bat finish'],['guards','Batting guards'],['sleeves','Sleeves'],['cleats','Cleats']]],

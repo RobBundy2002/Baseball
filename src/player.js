@@ -1019,8 +1019,10 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
           roll[i]=mix(roll[i],foot.roll,weight)
           footYaw[i]=mix(footYaw[i],side*.073,weight)
         }
-        grip.lerp(point(-.295,1.16,.285-.143*wave),weight)
-        dir.lerp(point(-.105,.77,-.628),weight).normalize()
+        // Keep the carrying wrist below the shoulder, with space for the
+        // elbow to trail the torso throughout the stride.
+        grip.lerp(point(-.342,.963+.017*Math.cos(stride),.235-.067*wave),weight)
+        dir.lerp(point(-.24,.76,-.603),weight).normalize()
       }
       if(!bunt&&!walk){
         // Short, compact hitters need extra room on the return path.
@@ -1045,7 +1047,11 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       if(walk){
         const shoulder=point(shoulderWidth,.401*torsoScale,0)
           .applyEuler(new T.Euler(lean,turn,tilt,'YXZ')).add(hip)
-        fists[1].lerp(gait.reach(1,shoulder,point(),torsoScale),clamp(walk))
+        const free=point()
+        const palm=gait.reach(1,shoulder,free,torsoScale)
+        palm.x=Math.max(palm.x,shoulder.x+.055)
+        palm.y=Math.min(palm.y,shoulder.y-.26)
+        fists[1].lerp(palm,ease(walk,0,.85))
       }
       // Keep the lead elbow forward of the jersey and the rear elbow out
       // from the ribs. Both hints rotate with the captured chest.
@@ -1983,6 +1989,15 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       const impact=ease(swing,.24,.445)*(1-ease(swing,.52,.7))*(1-recover)
       sockets[1].z-=.022*impact
       sockets[0].z+=.022*impact
+      if(walk){
+        const carry=ease(walk,0,.75)
+        poles[0].lerp(point(-.64,-.51,-.8).applyQuaternion(trunk.quaternion),carry)
+        for(const i of [0,1]){
+          const v=fists[i].clone().sub(sockets[i])
+          const safe=v.clone().clampLength(.305*torsoScale,upper+lower-.014)
+          fists[i].lerp(safe.add(sockets[i]),carry)
+        }
+      }
       const guides=[0,1].map(i=>{
         const tangent=point(handle.z,0,-handle.x).normalize()
         const down=handle.clone().cross(tangent).normalize()
@@ -2000,7 +2015,14 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         grip.premultiply(new T.Quaternion().setFromUnitVectors(point(-1,0,0).applyQuaternion(grip),handle))
         grips[0]?.(1-.73*ease(release,.03,.81))
       }else arms=batArms(sockets,fists,poles,handle,upper,lower,guides,1-ease(swing,.02,.21),ease(swing,.47,.68)*(1-recover))
-      if(walk)arms[1]=null
+      if(walk){
+        // During entry only the carrying arm belongs to the bat.
+        // Let the other wrist follow the gait and keep its elbow behind it.
+        const carry=ease(walk,0,.75)
+        const elbow=point(.56,-.22,-.84).applyQuaternion(trunk.quaternion)
+        const pole=poles[1].clone().lerp(elbow,carry)
+        arms[1]=freeArm(sockets[1],fists[1],pole,upper,lower,null,0,0,1,1)
+      }
     }else if(take){
       const w=moving?gaitWeight:take.weight
       const release=moving?0:ease(clock,throwing?.875:.745,1)*(1-ease(clock,1,throwing?1.154:1.19))

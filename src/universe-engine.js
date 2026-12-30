@@ -330,24 +330,38 @@ export function recruit(s,club,id){
   log(s,p.name+' signs with '+teams[club].nickname,'International academy signing · '+p.hometown,club,id,'Contract')
   return true
 }
+// Reduce the weight of very small samples when negotiating and trading.
+function performance(s,p){
+  const l=(p.level?s.farm:s.lines)?.[p.uid]
+  if(!l)return 0
+  const r=rates({...newStatLine(),...l})
+  const grade=p.pos===9?((4.05-(r.era??4.05))*.53+(1.32-(r.whip??1.32))*1.4)*r.outs/(r.outs+140):
+    ((r.ops??.73)-.73)*6*r.pa/(r.pa+125)
+  return Math.max(-1,Math.min(1,grade))
+}
+export function extensionTerms(s,p,years){
+  const mood=morale(s,p,clubhouse(s,p.club).chemistry)
+  const base=salary(p)*(1.13-.035*(years-2))
+  const ask=Math.max(.7,Math.round(base*(1+(65-mood)*.002+(p.age<27?.04:0)+performance(s,p)*.12)*10)/10)
+  const reason=years>2&&p.age+years>38?'Prefers a shorter contract':
+    years>2&&p.age<27&&p.potential>value(p)+5?'Wants to reach free agency sooner':''
+  return {ask,reason,total:Math.round(ask*years*10)/10}
+}
 export function extend(s,id,years,offer){
   const p=s.people[id]
   if(!p||p.level||p.years!==1||![2,3,4].includes(years))return 'Unavailable'
-  let annual=Math.round(salary(p)*(1.13-.035*(years-2))*10)/10
-  if(offer!=null){
-    if(!Number.isFinite(offer)||offer<.7||offer>55)return 'Offer must be between $0.7M and $55M.'
-    const mood=morale(s,p,clubhouse(s,p.club).chemistry)
-    const ask=Math.round(annual*(1+(65-mood)*.002+(p.age<27?.04:0))*10)/10
-    if(offer<ask)return 'Counteroffer · $'+ask+'M per year for '+years+' years.'
-    const total=s.clubs[p.club][0].reduce((n,uid)=>n+(uid===id?offer:s.people[uid].salary),0)
-    if(total>payrollLimit(s))return 'Offer exceeds the club payroll limit.'
-    annual=Math.round(offer*10)/10
-  }
-  if(years>2&&p.age+years>38)return 'Prefers a shorter contract'
-  if(years>2&&p.age<27&&p.potential>value(p)+5)return 'Wants to reach free agency sooner'
+  const {ask,reason}=extensionTerms(s,p,years)
+  if(reason)return reason
+  if(offer!=null&&(!Number.isFinite(offer)||offer<.7||offer>55))return 'Offer must be between $0.7M and $55M.'
+  const annual=Math.round((offer??ask)*10)/10
+  if(annual<ask)return 'Counteroffer · $'+ask+'M per year for '+years+' years ($'+(ask*years).toFixed(1)+'M total).'
+  const total=s.clubs[p.club][0].reduce((n,uid,k)=>n+(uid===id?annual:s.offers?.[p.club+'-'+k]?.amount??s.people[uid].salary),0)
+  const limit=payrollLimit(s)
+  if(total>limit)return 'Offer exceeds the club payroll limit by $'+(total-limit).toFixed(1)+'M.'
   p.years+=years
   p.salary=annual
   p.extended=s.year
+  if(s.offers)delete s.offers[p.club+'-'+p.slot]
   s.block=s.block.filter(pair=>!pair.includes(id))
   if(s.filings?.[p.club]===id)delete s.filings[p.club]
   log(s,p.name+' signs an extension',years+' more years at $'+annual+'M per season.',p.club,id,'Contract')
@@ -413,13 +427,18 @@ function election(s,report){
     const record=honors.get(p.uid)||{}
     const recognition=Math.min(.26,(record.glove||0)*.03+(record.slugger||0)*.02+
       (record.mvp||0)*.035+(record.cy||0)*.035+(record.rookie||0)*.015+(record.leader||0)*.006)+(attempt-1)*.012
+    const line=stats(s,p.uid,'career')
+    const quality=p.pos===9?Math.max(.48,Math.min(1,1-((line.era??4.1)-3.55)*.86)):
+      Math.max(.54,Math.min(1,1-(.825-(line.ops??.7))*3))
     let committee=0
     for(let i=0;i<99;i++){
       const weight=.58+rand(rng)*.36
-      const support=career*weight+peak*(1-weight)+recognition
+      // A few award seasons cannot erase a long run of below-average
+      // results. Points qualify a candidate, the committee still votes.
+      const support=(career*weight+peak*(1-weight)+recognition)*quality
       if(rand(rng)<Math.min(.97,support))committee++
     }
-    return [p.uid,committee+Number(vote),vote,committee]
+    return [p.uid,committee+Number(vote),vote,committee,points,topSeasons.get(p.uid)||0]
   })
   for(const [id,share] of report.ballot)if(share>=hallRequired&&!s.hall.includes(id)){s.hall.push(id);s.people[id].inducted=s.year}
   s.hallVotes={}
@@ -509,6 +528,15 @@ export function leagueBaseline(s){
 
 export function runMatch(s,a,b,level=0,stopAfter){
   const teamsInGame=[lineup(s,a,level,nextArm(s,b).throws),lineup(s,b,level,nextArm(s,a).throws)]
+  // Reproducible hot and cold seasons on detached lineups. Do not
+  // change roster ratings or advance the league's random stream.
+  if(!level)for(const team of teamsInGame)for(const p of [...team.roster,...team.reserves]){
+    const seed=Math.imul(p.uid+37,0x45d9f3b)^Math.imul(s.year,0x9e3779b1)
+    const hash=Math.imul(seed^(seed>>>16),0x45d9f3b)>>>0
+    const form=((hash&255)+(hash>>>8&255)-255)/255
+    if(p.pos===9)p.arm=cap(p.arm+form*3)
+    else {p.contact=cap(p.contact+form*8);p.power=cap(p.power+form*4)}
+  }
   const hits=[],innings=[[],[]],duels=[]
   const home=teamsInGame[1]
   const tracking={stopAfter,baseline:level?null:leagueBaseline(s),park:level?.003:(390-home.dims[1])*.00027,
@@ -564,7 +592,7 @@ function finish(s,a,b,res,level=0){
         const carried=Math.max(0,workload(s,id)-12)
         ;(s.workload??={})[id]={day:s.day,load:Math.min(110,carried+(st.pitches||st.outs*5))}
       }
-      game.players.push([id,side,st.ab,st.h,st.hr,st.rbi,st.outs,st.er,st.so,st.bb,st.k,st.r,st.ha])
+      game.players.push([id,side,st.ab,st.h,st.hr,st.rbi,st.outs,st.er,st.so,st.bb,st.k,st.r,st.ha,st.bba,p.pos===9])
       if(post)continue
       const person=s.people[id]
       if(!person.debut){person.debut=s.year;person.debutClub=person.club}
@@ -594,6 +622,7 @@ function finish(s,a,b,res,level=0){
   if(post){
     const m=s.rounds.at(-1).find(m=>m.high===a||m.low===a)
     m[m.high===winner?'a':'b']++
+    ;(m.results??=[]).push([a,b,runs[0],runs[1],s.day])
     if(Math.max(m.a,m.b)===needed[s.rounds.length-1]){
       m.winner=winner
       log(s,teams[winner].nickname+' win the '+stages[s.rounds.length-1],Math.max(m.a,m.b)+'–'+Math.min(m.a,m.b)+' against '+teams[winner===a?b:a].state,winner)
@@ -610,8 +639,7 @@ const required=k=>k===9||rotation.includes(k)
 const worth=(s,p,contending)=>{
   const overall=value(p),control=Math.max(0,Math.min(4,p.years)-1)
   const upside=Math.max(0,p.potential-overall)
-  const season=s[p.level?'farm':'lines'][p.uid]||{}
-  const form=Math.min(6,Math.max(-4,(rating(season)-(season.g||0)*.9)/8))
+  const form=performance(s,p)*(contending?6:3)
   const age=Math.max(-9,Math.min(6,(28-p.age)*.95))
   return Math.max(2,Math.pow(Math.max(1,overall-43),1.45)/5+
     upside*(contending?.36:.72)+age*(contending?.6:1.2)+form+
@@ -776,29 +804,36 @@ function develop(s){
         if(!q||p.custom||q.custom||p.injury||q.injury||p.manualYear===s.year||q.manualYear===s.year||
            pitcher(p)!==pitcher(q)||p.age>33&&level>1)continue
         const edge=value(p)-value(q)
+        const readiness=performance(s,p)-performance(s,q)
         const upside=Math.min(2,Math.max(0,p.potential-value(p))*.08)
-        const priority=edge+upside+Math.min(1,(s.farm[id]?.g||0)/45)
-        if(edge>2&&(!best||priority>best.priority))best={id,other:q.uid,priority}
+        const priority=edge+upside+Math.min(1,(s.farm[id]?.g||0)/45)+readiness*2
+        if(edge>=1&&priority>=3&&(!best||priority>best.priority))best={id,other:q.uid,priority}
       }
       if(best)swap(s,best.id,best.other)
     }
   }
 }
 function frontOffice(s){
-  const rankList=rank(s)
-  const buyer=rankList[pick(s,14)],seller=rankList[36+pick(s,14)]
-  const pool=s.clubs[seller][0].slice(0,10).map(id=>s.people[id]).filter(p=>!p.custom&&!p.injury&&p.extended!==s.year)
-  const targets=pool.filter(p=>{
-    const q=s.people[s.clubs[buyer][0][p.slot]]
-    return !q.custom&&q.extended!==s.year&&value(p)>value(q)&&value(p)-value(q)<11&&(q.age<p.age||p.years===1)
-  })
-  const upgrade=p=>value(p)-value(s.people[s.clubs[buyer][0][p.slot]])
-  const target=targets.sort((a,b)=>upgrade(b)-upgrade(a)).find(p=>
-    assessTrade(s,[s.clubs[buyer][0][p.slot]],[p.uid]).accepted)
-  if(!target)return
-  const id=s.clubs[buyer][0][target.slot]
-  log(s,teams[buyer].nickname+' pursue '+target.name,teams[seller].city+' are exploring a deal for '+s.people[id].name+'.',buyer,target.uid,'Trade watch')
-  s.block.push([id,target.uid])
+  const order=rank(s),buyer=order[pick(s,14)],seller=order[36+pick(s,14)]
+  // Protect manual moves and evaluate both rosters before proposing a swap.
+  const open=p=>p&&!p.custom&&!p.injury&&p.extended!==s.year&&p.manualYear!==s.year
+  const buyers=s.clubs[buyer][0].map(id=>s.people[id])
+  let best
+  for(const id of s.clubs[seller][0]){
+    const p=s.people[id],q=buyers[p.slot]
+    if(!open(p)||!open(q)||isReserve(p.slot)||pitcher(p)!==pitcher(q))continue
+    if(q.age>=p.age&&p.years>1&&q.potential<=p.potential)continue
+    const gain=value(p)-value(q)
+    if(gain<1||gain>13)continue
+    const deal=assessTrade(s,[q.uid],[id])
+    if(!deal.accepted)continue
+    const fit=gain+Math.max(0,73-value(q))*.4-(p.salary-q.salary)*.18-deal.margin*.23
+    if(fit>0&&(!best||fit>best.fit))best={p,q,fit}
+  }
+  if(!best)return
+  const {p,q}=best
+  log(s,teams[buyer].nickname+' pursue '+p.name,teams[seller].city+' are exploring a deal for '+q.name+'.',buyer,p.uid,'Trade watch')
+  s.block.push([q.uid,p.uid])
 }
 function festival(s){
   function classic(farm){
@@ -974,6 +1009,9 @@ export function nextYear(s){
   const order=rank(s).reverse()
   const report={year:s.year,winner:s.winner,standings:s.table[0],awards:s.awards,rounds:s.rounds,
     lines:Object.entries(s.lines).map(([id,l])=>[+id,s.people[id].club,l]),picks:[],retired:[],signings:[],hearings:[]}
+  const totals={ab:0,h:0,hr:0,outs:0,er:0,ha:0,bba:0}
+  for(const line of Object.values(s.lines))for(const k in totals)totals[k]+=line[k]||0
+  report.leagueTotals=totals
   Object.assign(report,snapshotSeasonArchive(s))
   report.champions=s.clubs[s.winner][0].slice();report.deals=s.deals
   report.market=[]
@@ -1007,7 +1045,8 @@ export function nextYear(s){
     if(p.level<0)continue
     p.age++;p.years--;p.injury=0;p.rehab=false;delete p.recovered
     const experience=(s.lines[p.uid]?.g||0)+(s.farm[p.uid]?.g||0)
-    const before=value(p)
+    const before=value(p),prior=Object.fromEntries(skills.map(k=>[k,p[k]]))
+    const form=performance(s,p)
     const primary=skillTier(p)
     const room=p.potential-before
     const growth=p.age>32?-1-pick(s,p.age>35?3:2):
@@ -1017,6 +1056,10 @@ export function nextYear(s){
     const peak=27+((p.uid*7+3)%5)
     for(const skill of skills){
       let change=growth
+      if(skill===primary&&experience>=20){
+        if(form>.38&&p.age<peak+2&&room>0)change++
+        if(form<-.38&&p.age>peak+2)change--
+      }
       if(skill==='speed'&&p.age>=peak+1)change-=p.age>34?2:1
       if((skill==='contact'||skill==='arm'&&pitcher(p))&&p.age<peak+6&&change<0)change++
       if(experience>(pitcher(p)?15:40)&&p.age<peak&&value(p)<p.potential)change+=pick(s,2)
@@ -1026,7 +1069,8 @@ export function nextYear(s){
       if(p.age>peak+4&&skill==='field'&&p.age%2===0)change--
       p[skill]=cap(p[skill]+change)
     }
-    p.lastDevelopment={year:s.year,from:before,to:value(p)}
+    const changes=skills.filter(k=>p[k]!==prior[k]).map(k=>[k,p[k]-prior[k]])
+    p.lastDevelopment={year:s.year,from:before,to:value(p),changes}
     if(p.age>peak+2)p.potential=Math.max(value(p),p.potential-2)
     else if(p.age<=25&&experience>35&&p.potential-value(p)<6&&rand(s)<.22)p.potential=cap(p.potential+1)
     if(p.level){

@@ -4,7 +4,7 @@ import {appearanceSeed} from './appearance.js'
 export const pitches=[
   {name:'Fastball',speed:96,dx:0,dy:.04},
   {name:'Slider',speed:86,dx:.35,dy:.13},
-  {name:'Curveball',speed:78,dx:-.18,dy:.43},
+  {name:'Curveball',speed:78,dx:.18,dy:.43},
   {name:'Changeup',speed:82,dx:-.09,dy:.25},
   {name:'Sinker',speed:93,dx:-.28,dy:.2},
   {name:'Cutter',speed:91,dx:.22,dy:.09},
@@ -21,6 +21,12 @@ export const pitches=[
   {name:'Palmball',speed:79,dx:-.14,dy:.31},
   {name:'Knuckleball',speed:71,dx:.03,dy:.2}
 ]
+// Positive dx describes glove-side finish for a right-handed pitcher.
+export function pitchDirection(p,hand){
+  if(p.name==='Knuckleball')return 'Flutter'
+  if(!p.dx)return p.dy>.3?'Down':'Straight'
+  return p.dx*(hand==='L'?-1:1)>0?'Left':'Right'
+}
 const combinations=[
   [0,1,2,3],[4,5,2,6],[0,7,5,3],[4,1,6,3],[0,5,2,6],[0,7,2,4],[4,1,8,5],[0,9,6,8],
   [10,1,11,8],[0,13,12,6],[4,5,14,9],[10,7,15,5],[0,1,11,16],[4,13,8,12],[10,5,7,14],[0,5,17,2]
@@ -191,10 +197,13 @@ export function battingPlan(g,edge,seen){
   const zone=edge<=1, middle=edge<.64
   const base=edge>1.34?(protect?.145:.083)-discipline:!zone?(take?.075:protect?.47:.29)-discipline:protect?.95:take?.21:.76
   const select=!protect&&(ahead||rally)&&!middle
-  const chance=base+(middle?Math.min(.1,seen*.03)+(drive?.09:0):select?-.105:0)
+  const level=g.opts.level??1
+  const chase=zone?1:[1.42,1,.68][level]??1
+  const reach=zone?1:Math.max(.14,1-Math.max(0,edge-1.36)*1.4)
+  const chance=(base+(middle?Math.min(.1,seen*.03)+(drive?.09:0):select?-.105:0))*chase*reach
   const power=.29+(g.hitter.power-75)*.005+(ahead&&middle?.18:0)-(rally?.11:0)
   const approach=protect?'protect':drive?'sacrifice':rally?'rally':ahead?'attack':'normal'
-  return {approach,chance:Math.max(.018,Math.min(.985,chance)),
+  return {approach,chance:Math.max(.018*chase*reach,Math.min(.985,chance)),
     power:protect?.09:Math.max(.05,Math.min(.62,power-(zone?0:.17))),
     spread:protect?.9:rally?.95:1, lift:drive&&!protect?.059:0}
 }

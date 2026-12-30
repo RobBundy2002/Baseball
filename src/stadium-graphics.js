@@ -15,40 +15,71 @@ export function drawHitter(c,club,player,home){
   else c.drawImage(uniformArt(club).mascot,15,145,260,260)
 }
 
-// Original marks use a 100-unit grid so signs stay sharp on the backstop
-// and can also be used as wider fascia panels over the suites.
-export function sponsorPanels(team) {
-  const signs=[
-    ['STATE LEAGUE','#102644','#f8f4db','#f7513a','M6 12H94V63L50 96L6 63Z M18 24H82L68 37H32V47H75V59L50 79L29 62H55L61 57H18Z'],
-    ['NORTHLINE','#04443b','#fbf9e3','#b1fc76','M2 80L42 11L59 40L70 22L99 80H80L69 55L59 73L42 44L22 80Z'],
-    [team.nickname.toUpperCase(),team.primary,'#071628','#fff7e9','M50 2L62 34L97 36L70 58L79 92L50 72L21 92L30 58L3 36L38 34Z'],
-    ['FIELDHOUSE','#c6233e','#fffdf2','#fffdf2','M7 75L7 37L50 6L93 37V75L76 87V47L50 27L24 47V87Z M34 92V52H66V65H48V71H61V82H48V92Z'],
-    ['DIAMOND 50','#ffba30','#18213a','#18213a','M1 35L20 11H80L99 35L50 95Z M22 40L50 73L78 40Z M27 28H73L68 22H32Z'],
-    [team.city.toUpperCase(),'#092039','#fffdf2',team.primary,'M6 86V47H22V25H38V57H47V11H63V43H74V31H87V70H97V86Z'],
-    ['JETSTREAM','#163dad','#fffdf2','#61edff','M1 25H98L45 93L55 55L8 77L63 37L19 42Z'],
-    ['NIGHT OWL','#26143f','#fff6dc','#ff9762','M5 10L50 32L95 10L86 67L50 94L14 67Z M19 38L46 50L33 62L21 56Z M81 38L54 50L67 62L79 56Z']
-  ]
-  return signs.map(([label,bg,ink,accent,path],i)=>canvasTex(960,160,c=>{
-    c.scale(1.25,1.25)
-    const wash=c.createLinearGradient(0,0,768,128)
-    wash.addColorStop(0,'#09182c');wash.addColorStop(.25,bg);wash.addColorStop(1,i===4?'#ffcd56':'#0a1828')
-    c.fillStyle=wash;c.fillRect(0,0,768,128)
-    c.save()
-    c.translate(136,0);c.transform(1,0,-.32,1,0,0)
-    for(const [x,w,tone] of [[0,7,accent],[12,3,'#fffbe7'],[30,694,'#ffffff0a'],[601,17,accent]]){
-      c.fillStyle=tone;c.fillRect(x,0,w,128)
-    }
-    c.restore()
-    if(i===2||i===5)c.drawImage(i===2?uniformArt(team).mascot:uniformArt(team).shield,10,5,117,117)
-    else{
-      c.fillStyle=accent;c.save();c.translate(19,14);c.fill(new Path2D(path),'evenodd');c.restore()
-    }
-    c.fillStyle=i===2?'#fff8e8':ink;c.textAlign='center';c.textBaseline='middle'
-    c.font=(i%2?'700 94px':'italic 900 96px')+' "Barlow Condensed",sans-serif'
-    c.fillText(label,423,65,533)
-    c.fillStyle='#ffffff80';c.fillRect(0,0,768,3)
-    c.fillStyle='#03081280';c.fillRect(0,124,768,4)
-  }))
+// One pre-rendered LED atlas for the whole park. Only UVs change at
+// half-inning breaks. No per-frame canvas uploads or motion behind the ball.
+export function sponsorPanels(team){
+  const keys=[regionalSponsor(team),'club',...Object.keys(partners).filter(k=>k!==regionalSponsor(team))]
+  const w=960,h=176,slots=[]
+  const atlas=canvasTex(w*2,h*4,c=>{
+    keys.forEach((key,i)=>{
+      const club=key==='club'
+      const [title,sub,bg,accent,d]=club?[team.nickname.toUpperCase(),team.city.toUpperCase(),team.primary,'#ffc862']:partners[key]
+      c.save()
+      c.translate(i%2*w,Math.floor(i/2)*h)
+      c.beginPath();c.rect(0,0,w,h);c.clip()
+      const gradient=c.createLinearGradient(0,0,w,h)
+      gradient.addColorStop(0,bg);gradient.addColorStop(.52,'#081323');gradient.addColorStop(1,bg)
+      c.fillStyle=gradient;c.fillRect(0,0,w,h)
+      const badge=(x,y,size)=>{
+        c.save();c.translate(x,y);c.scale(size/100,size/100)
+        if(club)c.drawImage(uniformArt(team).mascot,0,0,100,100)
+        else {c.fillStyle=accent;c.fill(new Path2D(d),'evenodd')}
+        c.restore()
+      }
+      c.save();c.globalAlpha=.16;badge(715,-58,301);c.restore()
+      c.save();c.transform(1,0,-.31,1,0,0)
+      c.fillStyle='#040d1f69';c.fillRect(0,0,258,h)
+      c.fillStyle=accent;c.fillRect(250,0,5,h);c.fillRect(263,0,2,h)
+      for(let j=0;j<5;j++)c.fillRect(934+j*14,0,6,h)
+      c.restore()
+      c.shadowColor=accent+'66';c.shadowBlur=11
+      badge(45,19,138)
+      c.textAlign='center'
+      c.font='italic 900 115px "Barlow Condensed",sans-serif'
+      c.fillStyle='#fffaf0';c.fillText(title,552,110,548)
+      c.shadowBlur=0
+      c.fillStyle=accent;c.font='700 30px Barlow,sans-serif'
+      c.fillText(sub.split('').join(' '),552,150,516)
+      // Fine emitter grid and recessed rails, mip-filtered at a distance.
+      c.fillStyle='#04091430'
+      for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1)
+      for(let x=0;x<w;x+=4)c.fillRect(x,0,1,h)
+      c.strokeStyle='#040b12';c.lineWidth=14;c.strokeRect(0,0,w,h)
+      c.lineWidth=2;c.strokeStyle=accent;c.strokeRect(8,8,w-16,h-16)
+      c.restore()
+    })
+  })
+  atlas.addEventListener('dispose',()=>{atlas.image.width=atlas.image.height=1})
+  function paint({uv,slot,part},turn){
+    const i=(slot+turn)%keys.length,half=part!=null
+    const x=(i%2+(half?part*.5:0))*.5,y=.75-Math.floor(i/2)*.25
+    const left=x+(!half||part===0?.002:0),right=x+(half?.25:.5)-(!half||part===1?.002:0)
+    uv.setXY(0,left,y+.245);uv.setXY(1,right,y+.245)
+    uv.setXY(2,left,y+.005);uv.setXY(3,right,y+.005)
+    uv.needsUpdate=true
+  }
+  let turn=0
+  return {atlas,attach(mesh,slot,part){
+    mesh.name=part==null?'Outfield LED':'Backstop LED'
+    const entry={uv:mesh.geometry.attributes.uv,slot,part}
+    slots.push(entry);paint(entry,turn)
+  },update(game){
+    if(game&&(game.replay||game.active||game.phase==='delivery'))return
+    const next=game?.inning?((game.inning-1)*2+game.half)%keys.length:0
+    if(next===turn)return
+    turn=next
+    for(const entry of slots)paint(entry,turn)
+  }}
 }
 
 // Fictional regional sponsors. Each board has its own emblem, lettering and

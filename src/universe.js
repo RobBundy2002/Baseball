@@ -1,7 +1,7 @@
 import {facilities,facilityLevel,credits,upgrade,assign,careerLeaders,broadcastNotes,clubStories} from './development.js'
 import {clubhouse,hireManager,candidates,styles,morale,bestGames,seasonBest} from './universe-staff.js'
 import {openClubGuide} from './club-guide.js'
-import {scoutVisit,recruit,hallPoints,ballotMinimum} from './universe-engine.js'
+import {scoutVisit,recruit,hallPoints,ballotMinimum,extensionTerms} from './universe-engine.js'
 import {beginFantasy,draftScreen,fantasyPick} from './universe-draft.js'
 import {weekendPanel,weekendGame} from './all-star-weekend.js'
 import {headshot,clearPortraitCache} from './portrait.js'
@@ -12,7 +12,7 @@ import {heritage} from './data/heritage.js'
 import {innings} from './franchise-stats.js'
 import {careerHitLocations} from './universe-archive.js'
 import {counterOffer,rivalBids,hireTrainer,rehab,marketEligible,marketQuote,payrollLimit,offerContract,programs,assignStaff,hearings,fileHearing,awardSalary,rivalryRecord,workload,scout,draftBoard,extend,salary,ballot,milestones,leagueTicker,nextArm,depth,uniqueNames,assessTrade,trade,editCard,isReserve,cardFor,hallThreshold,hallYears,hallRequired,createWorld,updateRotation,restoreHallVotes,syncLocalStarters,advanceDay,range,fixtures,rank,stats,role,value,nextYear,swap,lineup,broadcastLineup,runMatch,rating,seeds} from './universe-engine.js'
-import {affiliate,levels,locations,stages,groups,division,divisions,conferences,dateLabel,occasions,calendar} from './universe-data.js'
+import {affiliate,levels,locations,stages,needed,groups,division,divisions,conferences,dateLabel,occasions,calendar} from './universe-data.js'
 import {civicData} from './universe-city.js'
 import {checkpoint,loadSlot,saveSlot,deleteSlot,usedSlots,slotSummary,slotDirectory} from './universe-save.js'
 
@@ -32,8 +32,25 @@ const clubs=teams.map(t=>[t.index,t.state])
 const posOptions=[['h','Hitters'],['p','Pitchers']]
 const years=[['lines','Regular season'],['post','Playoffs'],['career','Career']]
 const lineText=st=>st.outs?innings(st.outs)+' IP · '+st.so+' K · '+(st.era?.toFixed(2)??'–')+' ERA':st.h+' H · '+st.hr+' HR · '+st.rbi+' RBI · '+num(st.avg)+' AVG'
+const batColumns='AB|R|H|HR|RBI|BB|K'
+const armColumns='IP|H|ER|BB|SO|ERA|WHIP'
+function boxValues(row,arm){
+  const [,,ab,h,hr,rbi,outs,er,so,bb,k,r,ha,bba]=row
+  // Earlier saves kept hits allowed but omitted walks allowed.
+  if(!arm)return [ab,r,h,hr,rbi,bb,k]
+  return [innings(outs),ha??'—',er,bba??'—',so,outs?(er*27/outs).toFixed(2):'—',
+    outs&&ha!=null&&bba!=null?((ha+bba)*3/outs).toFixed(2):'—']
+}
 function boxTable(s,players,player){
-  return table('Player|AB|H|HR|RBI|R|BB|K|IP|ER|SO',players.map(([id,,ab,h,hr,rbi,out,er,k,bb,so,r])=>[player(id),ab,h,hr,rbi,r,bb,so,innings(out),er,k]))
+  const batting=[],pitching=[]
+  for(const row of players){
+    const arm=row[14]??(s.people[row[0]]?.pos===9||row[6]>0)
+    const line=[player(row[0]),...boxValues(row,arm)]
+    if(arm)pitching.push(line)
+    else batting.push(line)
+  }
+  return (batting.length?table('Hitter|'+batColumns,batting):'')+
+    (pitching.length?table('Pitcher|'+armColumns,pitching):'')
 }
 let current,slot=1,cityLevel=0,busy=false,saving=Promise.resolve(),error='',tab='Today',clubId=45,playerId,previous='Today',gameday=null,gameId=0
 let directory=new Map()
@@ -95,9 +112,9 @@ export async function universe(ui,{exit,tour,play}){
     return `<div class="u-byline">${p.retired?'Retired':p.level<0?'Alumni':levels[p.level]} · ${role(p)} · Age ${p.age} · ${p.trait} · ${value(p)} OVR · ${p.potential} POT${p.injury?' · Injured for '+p.injury+' games':''}</div>`
   }
   function playerTable(ids,log='lines',pitch=false){
-    return table(pitch?'Pitcher|Club|G|GS|W|L|IP|ERA|WHIP|SO|BB':'Hitter|Club|G|H|AB|AVG|HR|RBI|R|OBP|SLG|OPS|SB|BB|K',ids.map(id=>{
+    return table(pitch?'Pitcher|Club|G|GS|W|L|IP|ERA|WHIP|SO|BB|H':'Hitter|Club|G|H|AB|AVG|HR|RBI|R|OBP|SLG|OPS|SB|BB|K',ids.map(id=>{
       const p=person(id),l=stats(current,id,log)
-      return [player(id),teams[p.club].id,l.g,...pitch?[l.gs||0,l.w,l.l,innings(l.outs),l.era?.toFixed(2)??'–',l.whip?.toFixed(2)??'–',l.so,l.bba]:
+      return [player(id),teams[p.club].id,l.g,...pitch?[l.gs||0,l.w,l.l,innings(l.outs),l.era?.toFixed(2)??'–',l.whip?.toFixed(2)??'–',l.so,l.bba,l.ha]:
         [l.h,l.ab,num(l.avg),l.hr,l.rbi,l.r,num(l.obp),num(l.slg),num(l.ops),l.sb,l.bb,l.k]]
     }))
   }
@@ -176,7 +193,7 @@ export async function universe(ui,{exit,tour,play}){
     const p=person(playerId),id=p.uid,l=stats(s,id),career=stats(s,id,'career')
     const history=s.history.flatMap(h=>h.lines.filter(([n])=>n===id).map(([,i,row])=>[h.year,teams[i].id,lineText(stats({old:{[id]:row}},id,'old'))]))
     const best=bestGames(s,id)
-    const logbook=s.boxes.flatMap((day,j)=>day.flatMap(g=>g.players.filter(([n])=>n===id).map(row=>[dateLabel(s.year,j),teams[g.a].id+' at '+teams[g.b].id,row[3],row[2],row[4],row[5],innings(row[6]),row[8],button('box '+j+' '+day.indexOf(g),'Box score')]))).reverse()
+    const logbook=s.boxes.flatMap((day,j)=>day.flatMap(g=>g.players.filter(([n])=>n===id).map(row=>[dateLabel(s.year,j),teams[g.a].id+' at '+teams[g.b].id,...boxValues(row,row[14]??(p.pos===9)),button('box '+j+' '+day.indexOf(g),'Box score')]))).reverse()
     const attacks=p.pos===9?[]:careerHitLocations(s,id)
     const longest=attacks.reduce((best,[bases,,feet])=>bases===4?Math.max(best,feet):best,0)
     const war=p.pos===9?(l.outs*5.4/27-l.er)/10:((l.h*.77+l.doubles*.31+l.triples*.66+l.hr*1.24+l.bb*.56)-l.pa*.27)/10
@@ -185,14 +202,14 @@ export async function universe(ui,{exit,tour,play}){
       <div class="u-tools">${watch(id)}${club(p.club)}${p.level===0&&s.day<50?button('vote '+id,s.votes[id]?'✓ Voted':'All-Star vote'):''}</div></article>`+
       comparison(s,id)+
       (p.level>=0?panel('Development',`<div class="u-tools"><strong>${value(p)} OVR</strong><span>${p.potential} potential</span><span>${value(p)-(s.openingGrades?.[id]??value(p))>=0?'+':''}${value(p)-(s.openingGrades?.[id]??value(p))} since Opening Day</span>
-        ${p.lastDevelopment?'<span>Last offseason · '+p.lastDevelopment.from+' → '+p.lastDevelopment.to+'</span>':''}</div>`):'')+
+        ${p.lastDevelopment?'<span>Last offseason · '+p.lastDevelopment.from+' → '+p.lastDevelopment.to+'</span>'+(p.lastDevelopment.changes||[]).map(([key,n])=>'<span>'+escape(key)+' '+(n>0?'+':'')+n+'</span>').join(''):''}</div>`):'')+
       collection(s,id)+panel('Season splits',playerTable([id],p.level>0?'farm':period,p.pos===9),select('Period',years,period))+
       `<div class="u-columns">${panel('Career',`<p>${lineText(career)}</p><p>${s.streak[id]||0} game hit streak · ${s.hall.includes(id)?'Hall of Fame':p.retired?'Retired '+p.retired:'$'+p.salary+'M · '+p.years+' years'}</p><p>Estimated wins above replacement · ${war.toFixed(1)} (simplified run model)</p>`+table('Year|Club|Totals',history))}
       ${p.pos===9?panel('Opposing hitters',table('Player|PA|H|HR',Object.entries(s.meet).filter(([,m])=>m[id]).map(([k,m])=>[player(+k),...m[id]]).sort((a,b)=>b[1]-a[1]).slice(0,15))):
         panel('Career batted balls',`<svg viewBox="0 0 320 175" class="u-spray"><path fill="#22563e" stroke="#7dbe81" d="M160 164L50 54Q160 -31 270 54Z"/><path stroke="#dfc898" fill="none" d="M160 164l-30 -30 30 -30 30 30Z"/>${attacks.map(([d,a,r])=>`<circle cx="${160+Math.sin(a*Math.PI/180)*r*.30}" cy="${164-Math.cos(a*Math.PI/180)*r*.30}" r="${d===4?2.2:1.35}" opacity="${d===4?0.95:0.55}" fill="${d===4?'#ffc15f':'#fff'}"><title>${r} ft</title></circle>`).join('')}</svg><p>${attacks.length} of ${career.h} career hits mapped · Regular season${longest?` · Home runs in gold · Longest ${longest} ft`:""}</p>`)}</div>`+
       (p.pos!==9?panel('Pitcher matchups',table('Pitcher|PA|H|HR',Object.entries(s.meet[id]||{}).map(([k,v])=>[player(+k),...v]))):'')+
       panel('Career highlights',best.length?table('Season|Game|Opponent|Score|Line',best.map(g=>[g.year,g.day,g.vs,g.runs,g.text])):'<p>Standout games will appear as box scores accumulate.</p>')+
-      panel('Game log',table('Date|Matchup|H|AB|HR|RBI|IP|SO|',logbook))
+      panel('Game log',table('Date|Matchup|'+(p.pos===9?armColumns:batColumns)+'|',logbook))
   }
   function slate(s){
     const i=gameday??s.day,done=s.boxes[i]
@@ -316,8 +333,24 @@ export async function universe(ui,{exit,tour,play}){
       `<div class="u-tools"><strong>${summary}</strong>${pages>1?select('Rankings',range(pages).map(i=>[i,'Ranks '+(1+i*size)+'–'+Math.min(ids.length,(i+1)*size)+' of '+ids.length]),rankPage):''}</div>`+
       (!ids.length?'<p>No qualifying performances yet.</p>':metric==='streak'?table('Player|Hit streak',rows.map(id=>[player(id),s.streak[id]||0])):playerTable(rows,period,pitching)))
   }
-  function series(rounds){
-    return '<div class="u-grid">'+rounds.map((r,i)=>panel(stages[i],r.map(m=>`<div class="u-series">${club(m.high,teams[m.high].id)} <strong>${m.a} – ${m.b}</strong> ${club(m.low,teams[m.low].id)}</div>`).join(''))).join('')+'</div>'
+  function seriesStatus(m,i){
+    const goal=needed[i],game=m.a+m.b+1
+    if(m.winner!=null)return teams[m.winner].nickname+' win'+(Math.min(m.a,m.b)===0?' in a sweep':'')
+    const tie=m.a===m.b
+    const lead=teams[m.a>m.b?m.high:m.low].id
+    return 'Game '+game+' · '+(tie?(m.a===goal-1?'Winner advances':m.a?'Series tied':'Best of '+(goal*2-1)):
+      lead+(Math.max(m.a,m.b)===goal-1?' can clinch':' leads'))
+  }
+  function series(rounds,live=false){
+    return '<div class="u-grid">'+rounds.map((r,i)=>panel(stages[i],r.map(m=>{
+      const games=(m.results||[]).map(([a,b,x,y,day],j)=>{
+        const index=live?current.boxes[day]?.findIndex(g=>g.a===a&&g.b===b):-1
+        const label='G'+(j+1)+' · '+teams[a].id+' '+x+'–'+y+' '+teams[b].id
+        return index>=0?button('box '+day+' '+index,label):'<small>'+label+'</small>'
+      })
+      return '<div class="u-series"><div class="u-matchup">'+club(m.high,teams[m.high].id)+'<strong>'+m.a+' – '+m.b+'</strong>'+club(m.low,teams[m.low].id)+'</div>'+
+        '<small>'+seriesStatus(m,i)+'</small>'+(games.length?'<details><summary>Game results</summary><div class="u-tools">'+games.join('')+'</div></details>':'')+'</div>'
+    }).join(''))).join('')+'</div>'
   }
   function race(s){
     if(!s.day)return panel('Wild card race','<p>Play or simulate Opening Day to see the wild card standings.</p>')
@@ -340,7 +373,7 @@ export async function universe(ui,{exit,tour,play}){
   function october(s){
     return (s.winner!=null?panel(s.year+' States Cup champions',club(s.winner,teams[s.winner].nickname)+' '+button('parade','Watch the parade','u-primary')+
       table('Award|Winner',s.awards.map(([award,id])=>[award,player(id)]))):'')+
-      (s.rounds.length?series(s.rounds):'<p>Five division winners and three wild cards per conference qualify. Series are best of three, five, seven and seven.</p>')+
+      (s.rounds.length?series(s.rounds,true):'<p>Five division winners and three wild cards per conference qualify. Series are best of three, five, seven and seven.</p>')+
       '<div class="u-columns">'+conferences.map((name,i)=>panel(name+' seeds',table('Seed|Team|W|L',seeds(s,i).map((j,k)=>[k<5?k+1:'WC '+(k-4),club(j),s.table[0][j].w,s.table[0][j].l])))).join('')+'</div>'
   }
   function allstars(s){
@@ -545,9 +578,16 @@ export async function universe(ui,{exit,tour,play}){
     }
     const cases=hearings(s,clubId)
     const expiring=s.clubs[clubId][0].map(person).filter(p=>p.years===1)
-    return head+panel('Contract extensions',expiring.length?table('Player|Current|Offer per year · $M|Term',expiring.map(p=>[
-      player(p.uid),money(p.salary),'<input aria-label="Annual offer in millions" type="number" min="0.7" max="55" step=".1" style="width:6em" data-annual="'+p.uid+'" value="'+(salary(p)*1.13).toFixed(1)+'">',[2,3,4].map(years=>button('extend '+p.uid+' '+years,years+' yr')).join(' ')
-    ])):'<p>No expiring contracts.</p>')+
+    return head+panel('Contract extensions',expiring.length?
+      '<p>Choose an annual salary and a term. Each button shows the total guarantee the player wants.</p>'+
+      table('Player|Current|Offer per year · $M|Years · Asking total',expiring.map(p=>[
+        player(p.uid),money(p.salary),'<input aria-label="Annual offer in millions" type="number" min="0.7" max="55" step=".1" style="width:6em" data-annual="'+p.uid+'" value="'+extensionTerms(s,p,2).ask.toFixed(1)+'">',
+        '<div class="u-tools">'+[2,3,4].map(years=>{
+          const {reason,total}=extensionTerms(s,p,years)
+          if(reason)return ''
+          return button('extend '+p.uid+' '+years,years+' yr · '+money(total))
+        }).join('')+'</div>'
+      ])):'<p>No expiring contracts.</p>')+
       (cases.length?panel('Salary arbitration','<p>Keep one expiring player under 28 for one more year. The final salary depends on season performance. A trade or extension voids the filing.</p>'+table('Player|Projected salary|Filing',cases.map(id=>[player(id),money(awardSalary(s,id)),button('hearing '+id,s.filings?.[clubId]===id?'Withdraw':'File',s.filings?.[clubId]===id?'active':'')]))):'')+
       panel('League transactions',feed(s.news.filter(n=>['Contract','Trade','Trade watch','Medical','Farm report'].includes(n.kind)).slice(0,20)))+
       (s.draft.length?panel('Draft class','<p>Clubs pick in reverse standings order at year end. Your scouts estimate a range for each prospect. Set a priority for '+escape(teams[clubId].nickname)+'.</p>'+
@@ -588,9 +628,12 @@ export async function universe(ui,{exit,tour,play}){
       (s.hall.length?table('Inductee|Final club|Class|Points|Career|Monument|Ceremony',s.hall.slice().reverse().map(id=>
         [player(id),club(person(id).club),person(id).inducted??person(id).retired,points(id).toFixed(1),lineText(stats(s,id,'career')),button('monument '+id,'View monument'),button('induct '+id,'Watch induction')])):'<p>No inductees yet.</p>'),
       button('contenders','Hall of Fame watch','u-primary'))+
-      panel('Annual ballot · '+s.year,'<p>Retirees with '+hallThreshold+' career points get up to '+hallYears+' annual ballots, starting the season after retirement. Voting closes when you advance the season.</p>'+
-        (eligible.length?table('Candidate|Career points|Last club|Ballot|Your vote',eligible.map(({p,points,vote,attempt})=>[player(p.uid),points.toFixed(1),club(p.club),attempt+' of '+hallYears,button('ballot '+p.uid,vote?'✓ Voted':'Vote',vote?'active':'')])):'<p>No eligible retirees yet.</p>'))+
-      (h?.ballot?.length?panel(h.year+' voting results',table('Candidate|Committee|Your vote|Total|Result',h.ballot.map(([id,pct,voted,committee])=>[player(id),committee==null?'—':committee+' / 99',voted?'Yes':'—',pct+'%',pct>=hallRequired?'Elected':'Below threshold']))):'')+
+      panel('Annual ballot · '+s.year,'<p>Eligibility starts at '+hallThreshold+' points for hitters and '+ballotMinimum({pos:9})+' for pitchers. Candidates get up to '+hallYears+' ballots. Each needs '+hallRequired+' votes from the 99 committee members and you.</p>'+
+        (eligible.length?table('Candidate|Points|Last club|Ballot|Last vote|Your vote',eligible.map(({p,points,vote,attempt})=>{
+          const prior=s.history.at(-1)?.ballot?.find(row=>row[0]===p.uid)
+          return [player(p.uid),points,club(p.club),attempt+' of '+hallYears,prior?prior[1]+'%':'First ballot',button('ballot '+p.uid,vote?'✓ Voted':'Vote',vote?'active':'')]
+        })):'<p>No eligible retirees yet.</p>'))+
+      (h?.ballot?.length?panel(h.year+' voting results',table('Candidate|Points|Top 10% seasons|Committee|Your vote|Total|Result',h.ballot.map(([id,pct,voted,committee,score,peak])=>[player(id),score??'—',peak??'—',committee==null?'—':committee+' / 99',voted?'Yes':'—',pct+'%',pct>=hallRequired?'Elected':(hallRequired-pct)+' votes short']))):'')+
       (s.fantasyLog?panel('Inaugural draft · '+teams[clubId].nickname,table('Pick|Player',s.fantasyLog.flatMap(([owner,id],n)=>owner===clubId?[[n+1,player(id)]]:[])),teamPick()):'')+
       (s.history.length?panel('Championship archive',table('Season|Champions|Payroll|Winning bids',s.history.slice().reverse().map(r=>[r.year,club(r.winner),r.payroll?money(r.payroll[r.winner]):'–',r.market?.filter(o=>o.club===r.winner).length??'–']))):'')+
       (decorated.length?panel('Most decorated players',table('Player|Awards|Seasons honored|Latest honor|Inducted',decorated.map(([id,row])=>[player(id),row.count,row.seasons.size,row.latest,person(id).inducted||'–']))):'')+
@@ -599,6 +642,13 @@ export async function universe(ui,{exit,tour,play}){
         select('Career records',[['h','Hits'],['hr','Home runs'],['rbi','RBI'],['sb','Steals'],['so','Strikeouts'],['w','Wins'],['sv','Saves'],['avg','AVG · 1,000 AB'],['era','ERA · 300 IP']],careerCategory))+
       panel('Best seasons across eras',table('Rank|Year|Player|Club|Total',seasonBest(s,recordCategory).map(([year,id,i,n],j)=>[j+1,year,player(id),teams[i].id,n])),
         select('Compare records',[['hr','Home runs'],['h','Hits'],['rbi','RBI'],['sb','Steals'],['so','Strikeouts'],['w','Wins'],['sv','Saves']],recordCategory))+
+      (s.history.length?panel('League trends',table('Year|AVG|HR|ERA|WHIP',s.history.slice().reverse().map(season=>{
+        const t=season.leagueTotals||season.lines.reduce((sum,[,,row])=>{
+          for(const k in sum)sum[k]+=row[k]||0
+          return sum
+        },{ab:0,h:0,hr:0,outs:0,er:0,ha:0,bba:0})
+        return [season.year,t.ab?num(t.h/t.ab):'—',t.hr,t.outs?(27*t.er/t.outs).toFixed(2):'—',t.outs?(3*(t.ha+t.bba)/t.outs).toFixed(2):'—']
+      }))):'')+
       panel('League records',table('Record|Player|Total|Year',Object.entries(s.records).map(([title,v])=>[title,player(v.id),v.amount,v.year])))+
       (h?panel('Yearbook · '+h.year,club(h.winner,teams[h.winner].nickname+' · Champions')+table('Award|Winner',h.awards.map(([title,id])=>[title,player(id)]))+
         series(h.rounds)+table('Retirements|Last club',h.retired.map(id=>[player(id),club(person(id).club)])),
@@ -1133,7 +1183,9 @@ export async function universe(ui,{exit,tour,play}){
     if(cmd==='play'){
       const [away,home]=fixtures(s)[a],skip=+get('Start inning')
       const leadIn=skip?runMatch({...s},away,home,0,skip*2):null
-      return play({clubStories:[away,home].map(i=>clubStories(s,i)),universeNotes:previousGameNotes(s,away,home),records:[s.table[0][away],s.table[0][home]],
+      const round=s.rounds.at(-1)?.find(m=>m.high===home||m.low===home)
+      const playoffTitle=round?stages[s.rounds.length-1]+' · '+seriesStatus(round,s.rounds.length-1):''
+      return play({playoffTitle,clubStories:[away,home].map(i=>clubStories(s,i)),universeNotes:previousGameNotes(s,away,home),records:[s.table[0][away],s.table[0][home]],
         postseason:s.rounds.length>0,leagueScores:leagueTicker(s,away),away:broadcastLineup(s,away,home),home:{...broadcastLineup(s,home,away),universeCity:civicData(s,home)},
         user:b%2,watching:b===2,innings:9,level:s.difficulty??1,time:s.day%3,championship:s.rounds.length===4,
         universe:[slot,s.year,s.day].join('-'),leadIn})

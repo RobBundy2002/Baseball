@@ -213,7 +213,7 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
       if(!cameraClip.intersectsSphere(bounds)||dist>(economyMode?84:135))continue
       const key=[team.id,side,role,person.id,pose.signing?'autograph':''].join('/')
       const prior=cache.get(key)
-      const detailed=playing&&prior?prior.detail:dist<(economyMode?(prior?.detail?23:18):(prior?.detail?34:28))
+      const detailed=person.official||(playing&&prior?prior.detail:dist<(economyMode?(prior?.detail?23:18):(prior?.detail?34:28)))
       const id=appearanceKey(person)+'/'+team.kit+'/'+team.primary
       if(!prior||prior.id!==id||prior.detail!==detailed){
         if(playing&&!person.official&&builds>=1)continue

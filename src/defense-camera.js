@@ -5,12 +5,13 @@ import {smooth} from './fielding.js'
 export function fieldGuide(p,age){
   if(!p.dest||!(p.air>1.16)||p.dropped)return {point:p.target,opacity:.88}
   const elapsed=age-(p.impact?.time??p.air)
-  if(!p.ground||elapsed<=0)return {point:p.dest,opacity:.88}
+  const mark=p.flySpot??p.dest
+  if(!p.ground||elapsed<=0)return {point:mark,opacity:.88}
   // Fade where it landed. Hand off the arrow and camera to the chase after
   // the bounce, without dragging the landing ring across the outfield.
   const weight=smooth((elapsed-.14)/.24)
-  const point=weight===0?p.dest:weight===1?p.target:
-    p.dest.map((v,i)=>v+(p.target[i]-v)*weight)
+  const point=weight===0?mark:weight===1?p.target:
+    mark.map((v,i)=>v+(p.target[i]-v)*weight)
   return {point,opacity:.88*(1-smooth(elapsed/.14))}
 }
 
@@ -26,17 +27,22 @@ export function defenseFrame(g,ball,aspect){
   const [dx,dz]=flight?.destination??fieldGuide(p,g.age??0).point??[bx,bz]
   const loose=!flight&&!(p.holder>=0)
   const x=flight?bx:fx,z=flight?bz:fz
-  const tx=loose?dx*.78+bx*.22:flight?dx:x
-  const tz=loose?dz*.78+bz*.22:flight?dz:z
-  const lead=Math.min(flight?.32:.47,9/Math.max(.001,Math.hypot(tx-x,tz-z)))
+  // Ease the lead in only after release. An immediate nine-metre lead
+  // used to pull the camera toward the infield during the windup.
+  const close=loose&&p.flySpot&&!p.ground?smooth(1-Math.hypot(dx-fx,dz-fz)/6):0
+  const followBall=.22*(1-close)
+  const tx=loose?dx+(bx-dx)*followBall:flight?dx:x
+  const tz=loose?dz+(bz-dz)*followBall:flight?dz:z
+  const launch=flight?smooth(((flight.elapsed??0)-(flight.setup??0))/.42):0
+  const lead=Math.min(flight?.22:.47,7/Math.max(.001,Math.hypot(tx-x,tz-z)))*(flight?launch:1)
   // Ease from tracking the fielder to tracking the airborne throw.
   // Hold the receiving bag through the catch, including quick relays.
-  const pull=flight&&!flight.carry&&flight.duration>0?smooth(1-(flight.duration-flight.elapsed)/.19):0
+  const pull=flight&&!flight.carry&&flight.duration>0?launch*smooth(1-(flight.duration-flight.elapsed)/.31):0
   const weight=lead+(1-lead)*pull
   const ax=x+(tx-x)*weight,az=z+(tz-z)*weight
   const now=g.active?g.age??0:(p.elapsed??0)+(g.age??0)
-  const approach=smooth((Math.min(now,p.receivedAt??now)-.22)/1.22)
-  const reset=p.receivedAt==null?0:smooth((now-p.receivedAt-.15)/.92)
-  const distance=34-12*approach+8*reset
+  const approach=smooth((Math.min(now,p.receivedAt??now)-.22)/1.34)
+  const reset=p.receivedAt==null?0:smooth((now-p.receivedAt-.08)/1.2)
+  const distance=34-10*approach+5*reset
   return {eye:[ax,1+distance,az+distance*1.07],aim:[ax,1,az],fov:Math.min(92,Math.max(49,59/aspect))}
 }

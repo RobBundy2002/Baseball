@@ -1,4 +1,4 @@
-import {beforeCall,eligible,decide} from './review.js'
+import {beforeCall,eligible,decide,batterChallenges} from './review.js'
 import {wallReach,overWall,throwFault,coverage,closeOn,supportThrow,receiveStep} from './defense.js'
 import {wallPanel} from './data/parks.js'
 import {lanePoint,livePoint,runnerPosition,bendAt,readGrounder,releaseRead,runEstimate,slideTiming} from './basepaths.js'
@@ -56,6 +56,7 @@ export class Game {
     this.half=opts.practice==='pitch'?1-opts.user:opts.practice==='bat'?opts.user:0;this.inning=1;this.outs=0
     this.balls=0;this.strikes=0;this.on=[null,null,null]
     this.aim=[0,0];this.pitchId=0
+    this.reviews=2;this.cpuReviews=2
     this.plateChief=(opts.home.index*7+opts.away.index*11+(opts.time||0))%5
     this.wet=0;this.heat=[];this.bullpen={};this.time=0;this.events=[];this.atBats=[];this.revision=0
     enterShowcase(this)
@@ -484,7 +485,13 @@ export class Game {
     const bias=this.opts.practice?0:[0,.036,0,0,-.034][this.plateChief]||0
     const zone=Math.max(Math.abs(p.x)/(this.opts.practice?1:this.plateChief===2?1.042:this.plateChief===3?.97:1),Math.abs(p.y-bias))
     p.framed=!chased&&!this.swing&&zone>1&&zone<=1+frame&&Math.min(Math.abs(p.x),Math.abs(p.y))<.9
-    if(!this.swing&&!this.checkedSwing&&!this.steal&&Math.abs(edge-1)<.085&&this.hitting===(zone<=1||p.framed))beforeCall(this,'zone')
+    if(!this.swing&&!this.checkedSwing&&!this.steal&&Math.abs(edge-1)<.085){
+      const calledStrike=zone<=1||p.framed
+      if(calledStrike&&batterChallenges(this,edge)){
+        beforeCall(this,'zone',undefined,this.half)
+        this.decision.automatic=true
+      }else if(!this.opts.watching&&this.hitting===calledStrike)beforeCall(this,'zone')
+    }
     if(this.swing||chased||zone<=1||p.framed){
       this.strikes++
       verdict=this.swing||chased?'Swinging strike':'Called strike'
@@ -585,6 +592,7 @@ export class Game {
     this.set('ready')
   }
   advance(){
+    if(this.decision?.automatic)return decide(this,true)
     if(this.opts.onlineDerby){
       if(this.challenge.outs>=(this.inning===1?10:1)){
         if(this.half&&this.runs[0]!==this.runs[1])return this.set('final')
@@ -655,6 +663,7 @@ export class Game {
     }else if(this.phase==='delivery'){breakOnSteal(this,dt);this.pitchStep()}
     else if(this.active)this.liveStep(dt,keys,move)
     else if(this.phase==='result'){
+      if(this.decision?.automatic&&this.age>=1.14){decide(this,true);return}
       if(this.play?.homer&&this.age<=this.play.followTime)this.ball=homerPosition(this.play,this.age)
       if(this.play?.homer&&!this.opts.practice&&this.age>=plateTime(this)&&this.age-dt<plateTime(this))this.sound('cheer')
       if(this.age>(this.cage?(this.play?.homer?Math.max(2.12,this.play.followTime||0):.95):resultTime(this)))this.advance()
@@ -718,6 +727,19 @@ export class Game {
     if(this.cage){
       p.runners=[];p.selected=0;p.focus=-1
       return
+    }
+    // For a fly, pick one glove-height point on the descending arc.
+    // Recomputing that point from a moving defender makes them reverse
+    // direction at the last instant, especially under a high fly.
+    if(!foul&&air>1.16&&distance<wall-.6){
+      let lo=air*.5,hi=air
+      for(let n=0;n<13;n++){
+        const t=(lo+hi)*.5
+        if(elev(t)>1.52)lo=t
+        else hi=t
+      }
+      p.flySpot=direction(angle,range(hi))
+      p.flyTime=hi
     }
     p.target=this.rankFielders()
     p.selected=p.rank[0]
@@ -1039,7 +1061,12 @@ export class Game {
         }
       }
       const i=p.selected,prior=this.fielders[i]
-      if(p.clock>(p.ground&&i<6?.045:.081)){p.target=this.intercept(i);p.clock=0}
+      const fly=p.flySpot&&!p.ground&&!p.impact&&!p.dive&&!(p.looseUntil>t)
+      if(fly&&p.flyTime-t<1.35&&gap(prior,p.flySpot)<Math.max(1.42,(p.flyTime-t)*this.reachSpeed(i)+.78))p.planted=i
+      if(fly&&p.planted===i)p.target=p.flySpot
+      else if(p.clock>(p.ground&&i<6?.045:.081)||p.ground&&p.planted!=null){
+        p.target=this.intercept(i);p.clock=0;p.planted=null
+      }
       if(!p.ground&&i>=6&&p.air>3.1&&this.opts.time===0&&this.wet<.1&&this.time<305&&
          Math.abs(p.angle-Math.atan(-.32+.42*this.time/650))<.055&&this.defender(i).field<82&&t>p.air-1.46&&!p.glare){
         p.glare={index:i,at:t};p.looseUntil=Math.max(t+.48,p.looseUntil||0)
@@ -1069,7 +1096,8 @@ export class Game {
         // Take short adjustment steps under a routine fly. A sinking liner,
         // full extension dive or manual input still gets the entire stride.
         const plant=!manual&&!diving&&!p.ground&&spare>.24
-        const proposed=plant?closeOn(prior,target,speed,dt,2.1*smooth((spare-.23)/.4)):toward(prior,target,dt*speed)
+        const proposed=fly&&p.planted===i&&!manual?receiveStep(prior,target,speed,p.flyTime-t+dt,dt):
+          plant?closeOn(prior,target,speed,dt,2.1*smooth((spare-.23)/.4)):toward(prior,target,dt*speed)
         const angle=Math.atan2(proposed[0],-proposed[1])
         const limit=(p.foul?p.wall:fence(this.opts.home,clamp(angle,-.7854,.7854)))-.42
         const againstWall=Math.hypot(...proposed)>limit

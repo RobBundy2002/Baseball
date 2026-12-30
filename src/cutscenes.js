@@ -73,7 +73,7 @@ export function bullpenScene(view,g,age,dt){
 export function onField(view,g){
   for(const o of view.crew.children)o.visible=false
   const {age:t,player:star,side,lines}=g.interview
-  const host=actor(view,g,{id:'broadcast',staff:true,model:'man',number:0,skinTone:2,hairColor:1,
+  const host=actor(view,g,{id:'broadcast',staff:true,model:'man',number:0,skinTone:2,hairColor:1,hairStyle:'Shaved',
     facialHair:'Stubble',height:72,weight:175,eyeWear:'None',sleeves:'Short'},side,'reporter')
   const coach=g.interview.manager
   const guest=coach?manager(view,g,side):actor(view,g,star,side,'guest')

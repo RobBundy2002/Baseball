@@ -1,5 +1,4 @@
 import {parkGlass,bowlSeats,wallVinyl,diamondHardware} from './park-finish.js'
-import {heritage} from './data/heritage.js'
 import {grandstand,sectionSigns} from './grandstand.js'
 import {canopyTravel,slidingRoof} from './park-canopy.js'
 import {chugach} from './alaska.js'
@@ -108,7 +107,7 @@ export function ballpark(team,time,density=16){
   const batches=new Map(), temp=new T.Object3D()
   const shapes={shell:new T.SphereGeometry(.5,16,10),box:new T.BoxGeometry(),round:new T.CylinderGeometry(.5,.5,1,32),
     globe:new T.SphereGeometry(.5,24,14),spire:new T.ConeGeometry(.5,1,8),rock:new T.DodecahedronGeometry(.5),
-    leaf:broadleafCrown(),needle:coniferCrown(),
+    leaf:broadleafCrown(density),needle:coniferCrown(density),
     mesa:new T.CylinderGeometry(.31,.5,1,9),lit:new T.BoxGeometry()}
   {
     const front=new T.Shape()
@@ -246,28 +245,6 @@ export function ballpark(team,time,density=16){
   const signage=sectionSigns(root,team)
   const glazing=parkGlass(root,sky)
   const stands=grandstand(team,plan,{panel,beam,put,seat,night,sunset,pane:glazing.pane})
-  const backing=new T.Color('#091725').lerp(new T.Color(team.primary),.19)
-  const archive=heritage[id]
-  const plateBanner=canvasTex(960,264,(c,w,h)=>{
-    c.fillStyle='#'+backing.getHexString();c.fillRect(0,0,w,h)
-    c.save();c.globalAlpha=.19;c.fillStyle=team.secondary
-    const width=26+plan.bays*4
-    for(let j=-6;j<38;j+=2){
-      c.beginPath();c.moveTo(j*width,0);c.lineTo((j+1)*width,0)
-      c.lineTo((j+1)*width+plan.side*150,h);c.lineTo(j*width+plan.side*150,h);c.fill()
-    }
-    c.restore()
-    c.fillStyle='#091725';c.fillRect(172,0,616,h)
-    c.fillStyle='#edce88';c.fillRect(172,0,4,h);c.fillRect(784,0,4,h)
-    c.textAlign='center';c.font='bold 32px Barlow,sans-serif'
-    c.fillText(team.city.toUpperCase()+'   •   EST. '+archive.year,480,60,568)
-    c.font='italic 900 83px "Barlow Condensed",sans-serif';c.fillStyle='#fff7e3'
-    c.fillText(team.nickname.toUpperCase(),480,162,567)
-    c.fillStyle='#edce88';c.font='bold 29px Barlow,sans-serif'
-    c.fillText(archive.slogan.toUpperCase(),480,222,560)
-    c.font='italic 900 78px "Barlow Condensed",sans-serif'
-    for(const x of [84,876])c.fillText(id,x,166,137)
-  })
   for(let i=0;i<wall.length;i++){
     const a=wall[i],b=wall[(i+1)%wall.length]
     const out=i<sections,plate=a.zone==='plate'
@@ -311,8 +288,14 @@ export function ballpark(team,time,density=16){
       }
       for(const y of [2.28,2.79])beam('#384754',edge(a,y,1.43),edge(b,y,1.43),.058)
       beam('#485766',edge(a,2,1.43),edge(a,2.81,1.43),.068)
-      if(i===firstLeft-backstop+1||i===firstLeft-2){
-        sign(x+n[0]*.16,1,z+n[1]*.16,len*.91,len*.24,rot,plateBanner)
+      const bay=i-(firstLeft-backstop)
+      // Two adjacent curved bays per screen, leaving the center dark.
+      if([1,2,5,6].includes(bay)){
+        const left=bay<4,part=bay-(left?1:5)
+        const shift=(part?.5:-.5)*.018
+        pad('#08111d',.175,1,len-.01,1.15,.095)
+        const screen=sign(x+n[0]*.228+n[1]*shift,1,z+n[1]*.228-n[0]*shift,len-.036,1.035,rot,banners.atlas,true)
+        banners.attach(screen,left?0:1,part)
       }
     }
     if(!plate&&(!dugout||pen)&&!behindPlate&&i!==sections/2-1){
@@ -364,9 +347,13 @@ export function ballpark(team,time,density=16){
             c.fillStyle='#ffffff8c';c.fillRect(192+k*71,49,k*42,3)
             c.fillStyle='#f4bb4d';c.fillRect(192+k*71,43,k*21,3)
           }
-        }):banners[(i+seed)%8]
-        const boardFace=sign(x+n[0]*.04,h*.52,z+n[1]*.04,len*.97,Math.min(h*.84,marker?2.2:len*(plate?.214:.18)),rot,ad)
+        }):banners.atlas
+        const boardFace=sign(x+n[0]*.04,h*.52,z+n[1]*.04,len*.97,Math.min(h*.84,marker?2.2:len*.18),rot,ad,!marker)
         if(marker)boardFace.material.alphaTest=.36
+        else{
+          const corner=[2,4,19,21].indexOf(i)
+          banners.attach(boardFace,corner<0?i%8:corner+2)
+        }
       }
     }
     // Ground-level dugout with a bench, padded rail, open front and team roof.
@@ -764,6 +751,7 @@ export function ballpark(team,time,density=16){
       glow.visible=!!pulse
       if(pulse)glow.material.opacity=.39+.24*Math.cos(flashTime*5.4)
     }
+    banners.update(game)
     ribbon.update(game?.warming?game.time:t,game)
     flyColors({phase:gust.phase,strength:Math.min(1.28,gust.strength*1.18)})
     streamers({phase:gust.phase*.82,strength:gust.strength*.57})
@@ -920,10 +908,29 @@ export function ballpark(team,time,density=16){
   for(const [shape,batch] of batches){
     if(fit<1)for(let i=offsets.get(shape)??0;i<batch.length;i++)batch[i][0].premultiply(anchored)
     const leaves=shape==='leaf'||shape==='needle'
+    if(leaves){
+      // Cull whole groves outside the lens. Keep the same curved crown at
+      // every distance, so pans don't pop between different tree models.
+      const trees=new Map(),material=foliage(wind)
+      if(shape==='leaf')deciduous.push(material)
+      for(const row of batch){
+        const e=row[0].elements,sector=Math.floor((Math.atan2(e[12],e[14]+48)+PI)*5/PI)%10
+        if(!trees.has(sector))trees.set(sector,[])
+        trees.get(sector).push(row)
+      }
+      for(const rows of trees.values()){
+        const grove=new T.InstancedMesh(shapes[shape],material,rows.length)
+        rows.forEach(([matrix,color],i)=>{grove.setMatrixAt(i,matrix);grove.setColorAt(i,new T.Color(color))})
+        grove.computeBoundingSphere()
+        grove.boundingSphere.radius+=1
+        grove.name='Ballpark grove'
+        root.add(grove)
+      }
+      continue
+    }
     const lamps=shape==='festival'
-    const mesh=new T.InstancedMesh(lamps?shapes.lit:shapes[shape],leaves?foliage(wind):shape==='shell'?new T.MeshStandardMaterial({roughness:.28,metalness:.13}):shape==='lit'||lamps?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
+    const mesh=new T.InstancedMesh(lamps?shapes.lit:shapes[shape],shape==='shell'?new T.MeshStandardMaterial({roughness:.28,metalness:.13}):shape==='lit'||lamps?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),batch.length)
     if(lamps)signal=mesh.material
-    if(shape==='leaf')deciduous.push(mesh.material)
     for(let i=0;i<batch.length;i++){
       mesh.setMatrixAt(i,batch[i][0]);mesh.setColorAt(i,new T.Color(batch[i][1]))
     }
@@ -932,7 +939,7 @@ export function ballpark(team,time,density=16){
   return root
 }
 export function dispose(group){
-  const maps=new Set()
+  const maps=new Set(),buffers=new Set(),materials=new Set()
   group.traverse(o=>{
     if(o.isSkinnedMesh)o.skeleton.dispose()
     // GLB buffers and embedded maps belong to the shared athlete template.
@@ -941,13 +948,15 @@ export function dispose(group){
       return
     }
     if(o.isInstancedMesh||o.isLight)o.dispose?.()
-    if(o.geometry&&!o.isSprite)o.geometry.dispose()
+    if(o.geometry&&!o.isSprite)buffers.add(o.geometry)
     if(o.userData.noise)maps.add(o.userData.noise)
     if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material]){
       if(m.map)maps.add(m.map)
-      m.dispose()
+      materials.add(m)
     }
   })
+  buffers.forEach(g=>g.dispose())
+  materials.forEach(m=>m.dispose())
   maps.forEach(t=>t.dispose())
   group.removeFromParent()
 }

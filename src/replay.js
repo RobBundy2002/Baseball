@@ -51,7 +51,8 @@ export class Replay {
       }
     }
     const clip=this.current
-    if(!clip)return
+    // Wait for the actual call before committing a strikeout or final score.
+    if(!clip||g.decision?.automatic)return
     if(g.play){
       if(g.play.pickup)clip.featured.add(g.play.pickup.index)
       if(g.play.throw)clip.featured.add(g.play.throw.receiver)

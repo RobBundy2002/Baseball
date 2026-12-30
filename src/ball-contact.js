@@ -107,19 +107,31 @@ export function crowdLevel(g,clock,walkup=false){
   const pressure=g.on.filter(Boolean).length*.074+(g.inning>=g.opts.innings&&close?.18:0)
   const wave=.04*Math.sin(clock*.81)+.033*Math.sin(clock*1.44)
   const home=g.half===1
-  let level=.28+pressure+wave
+  const late=close&&g.inning>=g.opts.innings-1
+  const leverage=(late?.055:0)+(g.opts.postseason?.045:0)
+  const full=g.strikes===2&&g.balls===3
+  let level=.255+pressure+wave+leverage+(g.on.every(Boolean)?.045:0)+(full?.048:0)
+  if(g.phase==='ready'&&g.strikes===2&&!home)
+    level+=.036*(1+Math.sin(clock*7.2))
   if(g.phase==='delivery')level+=g.strikes===2?.11:-.088
   if(g.active){
     const throwHome=g.play.throw?.base===4
     const flight=Math.min(1,g.age/Math.max(.6,g.play.air||0))
     const deep=g.play.air>3&&g.play.rangeFeet>310
     level+=.15+(throwHome?.25:0)+(deep?.09+.21*flight:g.play.air>3?.12:0)
-    if(close&&g.inning>=g.opts.innings-1&&g.play.throw)level+=.085
+    if(late&&g.play.throw)level+=.085
+    if(g.play.dive||g.play.jump)level+=.095
+    if(g.play.wallHit||g.play.robbed)level+=.13
+    if(g.play.homer&&!home)level*=.66
   }
   if(g.phase==='result'){
     const big=g.walkoff||g.play?.homer||g.play?.insideHomer
     const good=home?(g.play?.hit||g.play?.runs||g.walkRun):g.play?.outs||g.msg==='Strikeout'
-    level+=((big&&home?.75:good?.42:-.14)*Math.exp(-g.age/(big?12:1.6)))
+    const dramatic=g.play?.robbed||g.play?.outs>=2||g.play?.ruling?.tag
+    const tail=big?12:dramatic||late?3.4:1.6
+    const cheer=big&&home?.75:good?dramatic?.65:.42:big?-.34:-.14
+    level+=cheer*Math.exp(-g.age/tail)
+    if(g.decision?.automatic)level*=.57
   }
   return Math.min(1,Math.max(.12,level))*(walkup?.58:1)
 }

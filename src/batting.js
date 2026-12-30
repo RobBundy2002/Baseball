@@ -83,7 +83,9 @@ export function pitchArc(pitch,t){
 // vanishes at both ends, so the simulated call and the visible pitch agree.
 export function pitchBreak(p,t){
   const arc=pitchArc(p,t)
-  let x=(p.dx||0)*arc,y=(p.dy||0)*arc
+  // The target is the end point. Bow away from the intended break
+  // early so the final approach runs in the advertised direction.
+  let x=-(p.dx||0)*arc,y=(p.dy||0)*arc
   if((p.name??p.type)==='Knuckleball'){
     const phase=p.x*9+p.y*13+(p.mph??71)
     const envelope=4*t*(1-t)

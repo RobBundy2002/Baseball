@@ -152,13 +152,43 @@ test('online derby has 16 valid players on each side, centered pitches, ten outs
   g.score[1].runs++;g.result('Taken','',false);g.advance()
   assert.equal(g.phase,'final')
 })
-test('review changes a borderline pitch once and a failed challenge consumes one',()=>{
+test('watched and played games charge the batter’s team and restore the count after a challenge',t=>{
+  t.mock.method(Math,'random',()=>0)
+  for(const watching of [false,true]){
+    const g=game(1)
+    g.opts.watching=watching
+    if(watching)g.opts.universe=true
+    g.plateChief=2
+    for(const remaining of [1,0]){
+      g.strikes=2
+      g.pitch={x:1.025,y:0,name:'Sweeper',mph:82}
+      g.contact()
+      assert.equal(g.decision?.automatic,true)
+      assert.equal(g.msg,'Strikeout')
+      const resumed=restore(snapshot(g),()=>{})
+      resumed.age=1.15
+      resumed.tick(1/120,new Set())
+      assert.equal(resumed.msg,'Ball')
+      assert.equal(resumed.outs,0)
+      assert.equal(resumed.strikes,2)
+      assert.equal(resumed.cpuReviews,remaining)
+      assert.equal(resumed.reviews,2)
+      g.advance()
+      assert.equal(g.cpuReviews,remaining)
+      g.prepare()
+    }
+    g.pitch={x:1.025,y:0,name:'Sweeper',mph:82}
+    g.contact()
+    assert.equal(g.decision,null)
+  }
+})
+test('each review consumes one of two challenges, including an overturn',()=>{
   const g=game(0)
   g.pitch={x:1.02,y:0};g.strikes=1;g.result('Called strike','',false)
   assert(g.reviewPitch());assert.equal(g.balls,1);assert.equal(g.strikes,0)
   assert.equal(g.reviewPitch(),undefined)
   g.prepare();g.pitch={x:.98,y:0};g.strikes=1;g.result('Called strike','',false)
-  assert.equal(g.reviewPitch(),false);assert.equal(g.reviews,1)
+  assert.equal(g.reviewPitch(),false);assert.equal(g.reviews,0)
 })
 test('manual visits save and resume, interference awards first without an AB',()=>{
   const g=game(1)

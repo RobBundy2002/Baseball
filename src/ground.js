@@ -92,26 +92,7 @@ export function field(team,pixelsPerMeter=16){
       ctx.fillText(item.label||team.id,0,0,21)
       ctx.restore()
     }
-    // Keep the club insignia on the grass outside the coach's box.
-    // Painting here subjects the ink to the same grain, rain and shadows.
-    if(!team.customPark){
-      const marks=uniformArt(team)
-      for(const side of [-1,1]){
-        ctx.save()
-        ctx.rotate(side*Math.PI/4)
-        ctx.translate(side*(backstopRadius-6.4),-38)
-        ctx.rotate(-side*Math.PI/2)
-        ctx.globalAlpha=team.historic?.58:.81
-        if(team.historic)ctx.drawImage(marks.cap,-2.35,-2.35,4.7,4.7)
-        else{
-          ctx.drawImage(side<0?marks.shield:marks.state,-2.1,-2.1,4.2,4.2)
-          ctx.fillStyle='#fff4d4'
-          for(const s of [-1,1])for(const offset of [-.19,.19])
-            ctx.fillRect(s*3.57-1.16,offset,2.32,.105)
-        }
-        ctx.restore()
-      }
-    }
+    // Foul-line art is sampled separately in the turf shader below.
     // Soft variation across the larger mowing passes and striped perimeter cut.
     const turfNoise=random(team.seed+315)
     for(let i=0;i<630;i++){
@@ -212,9 +193,6 @@ export function field(team,pixelsPerMeter=16){
       ctx.strokeStyle='#fff6de90';ctx.lineWidth=.08
       ctx.beginPath();ctx.arc(9.1*s,-4.4,1.26,0,Math.PI*2);ctx.stroke()
       ctx.restore()
-      ctx.save();ctx.translate(9*s,-3.5);ctx.rotate(s*.785)
-      ctx.fillStyle='#ffffffc0';ctx.textAlign='center'
-      ctx.font='italic 900 3px "Barlow Condensed",sans-serif';ctx.fillText(team.id,0,0);ctx.restore()
     }
     // Multiscale grass and clay granularity.
     ctx.resetTransform()
@@ -237,6 +215,13 @@ export function field(team,pixelsPerMeter=16){
   })
   texture.addEventListener('dispose',()=>{texture.image.width=texture.image.height=1})
   const mat = new T.MeshStandardMaterial({map:texture,roughness:1})
+  // Keep sharp artwork close up without raising the entire field resolution.
+  const badge=team.customPark?null:canvasTex(512,256,c=>{
+    const art=uniformArt(team)
+    for(const i of [0,1])c.drawImage(team.historic?art.cap:i?art.state:art.shield,i*256+4,4,248,248)
+  })
+  if(badge)mat.addEventListener('dispose',()=>badge.dispose())
+  mat.customProgramCacheKey=()=>badge?'turf-badges':'turf-plain'
   // A second UV frequency keeps the dirt detailed up close at home plate.
   const noise=canvasTex(512,512,(ctx,w,h)=>{
     const im=ctx.createImageData(w,h)
@@ -253,6 +238,10 @@ export function field(team,pixelsPerMeter=16){
   mat.onBeforeCompile=shader=>{
     shader.uniforms.cloudOffset=windOffset;shader.uniforms.parkLight=daylight;shader.uniforms.grain={value:noise};shader.uniforms.parkWeather=weather
     shader.uniforms.wear=wear;shader.uniforms.cutAxis=cut
+    if(badge){
+      shader.uniforms.clubBadges={value:badge}
+      shader.fragmentShader='uniform sampler2D clubBadges;\n'+shader.fragmentShader
+    }
     shader.uniforms.moisture=moisture;shader.uniforms.rainTime=rainTime
     shader.fragmentShader='uniform sampler2D grain; uniform vec3 parkLight; uniform float moisture,rainTime,wear; uniform vec2 cutAxis,cloudOffset; uniform vec4 parkWeather;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>
@@ -264,6 +253,14 @@ export function field(team,pixelsPerMeter=16){
         float blade=texture2D(grain,vMapUv*vec2(146.,62.)+vec2(.12,.51)).r;
         diffuseColor.rgb *= mix(1.,grainValue,.46)*(1.-damp*.39);
         vec2 fieldPoint=vMapUv*vec2(256.,192.)-vec2(128.,39.);
+        ${badge?`
+        float paintSide=sign(fieldPoint.x);
+        vec2 markOffset=fieldPoint-vec2(paintSide*(38.+${(backstopRadius-6.4).toFixed(3)}),38.-${(backstopRadius-6.4).toFixed(3)})*.70710678;
+        vec2 markUv=.5+vec2(markOffset.x+paintSide*markOffset.y,markOffset.y-paintSide*markOffset.x)*.70710678/5.;
+        if(all(lessThan(abs(markUv-.5),vec2(.5)))){
+          vec4 ink=texture2D(clubBadges,vec2(markUv.x*.5+step(0.,paintSide)*.5,markUv.y));
+          diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb*(.7+.3*grainValue),ink.a*${team.historic?'.63':'.88'});
+        }` : ''}
         // Worn launch points and stride channels. Dirt darkens as it packs.
         // World-space chalk, with an anti-aliased edge at every zoom.
         vec2 linePoint=vec2(abs(fieldPoint.x),fieldPoint.y);

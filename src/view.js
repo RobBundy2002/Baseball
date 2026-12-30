@@ -115,6 +115,11 @@ export class View {
     if(turf)turf.anisotropy=Math.min(this.renderer.capabilities.getMaxAnisotropy(),this.quality==='Performance'?4:16)
     this.effects=fieldEffects(this.park)
     this.scene.fog=this.park.userData.fog;this.scene.add(this.park)
+    // Upload the stitched ball before the first windup. Only warm up
+    // the small group of meshes normally hidden until a live play.
+    this.renderer.initTexture(this.baseball.material.map)
+    for(const object of [this.baseball,this.shade,this.cursor,this.fieldArrow,this.ghosts[0]])
+      this.renderer.compile(object,this.camera,this.scene)
   }
   shot(pos,focus,fov){
     this.camera.position.copy(pos)
@@ -603,15 +608,21 @@ export class View {
           this.fieldFov=Math.min(89,Math.max(53,76/aspect))
           this.follow=nextCam;this.look=nextLook;this.lastPlay=p.token||p;this.trace=[]
         }
-        const response=defense?(p.throw?12:8):p.foul?12:0
+        const response=defense?7.4:p.foul?12:0
+        const panTime=defense?Math.min(dt,.038):dt
         const wide=Math.min(89,Math.max(53,76/aspect))
-        this.fieldFov=defense?.fov??wide
-        this.follow.lerp(nextCam,1-Math.exp(-dt*(response||(g.replay?9.3:5.65))))
-        this.look.lerp(nextLook,cut==='seats'?1:1-Math.exp(-dt*(response|| (g.replay?17:5.6))))
+        this.fieldFov=mix(this.fieldFov,defense?.fov??wide,1-Math.exp(-panTime*5.8))
+        this.follow.lerp(nextCam,1-Math.exp(-panTime*(response||(g.replay?9.3:5.65))))
+        this.look.lerp(nextLook,cut==='seats'?1:1-Math.exp(-panTime*(response|| (g.replay?17:5.6))))
         this.shot(this.follow,this.look,cut==='souvenir'?Math.max(32,Math.min(54,39/aspect)):cut==='arc'?Math.max(44,72/aspect):g.replay?44:this.fieldFov)
         if(g.active&&!g.cage&&!g.replay&&!p.dash&&!p.deadFoul){
           this.cursor.visible=!g.hitting&&!g.managing
-          this.cursor.position.copy(flat(g.fielders[g.path?.lock??p.selected],.075))
+          // Keep the selection ring on the thrower until the ball leaves
+          // the hand. Fade across the transfer instead of jumping to the bag.
+          const release=p.throw&&!p.throw.carry?p.throw.elapsed-p.throw.setup:null
+          const selected=release!=null&&release<0?p.throw.from:p.selected
+          this.cursor.position.copy(flat(g.fielders[g.path?.lock??selected],.075))
+          this.cursor.material.opacity=.91*(release==null?1:smooth(Math.abs(release)/.14))
           const guide=fieldGuide(p,playTime)
           const tracking=(!!defense||g.opts.level===0)&&p.holder<0&&!p.throw
           this.drop.visible=tracking&&guide.opacity>0
@@ -709,7 +720,11 @@ export class View {
           if(!holding&&!step&&distance>1.3&&i!==th?.from)look=face(loc,[g.ball[0],g.ball[2]])
           if(!th&&!p.pickup&&(p.selected===i||p.ground&&distance<1.9&&Math.hypot(g.fielders[p.selected][0]-g.ball[0],g.fielders[p.selected][1]-g.ball[2])>distance+.22)){
             reach=smooth(((g.ball[1]<.6?5.2:4.7)-distance)/(g.ball[1]<.6?3.8:3.3))*(1-smooth((g.ball[1]-2.55)/1.45))
-            if(reach>.15&&distance>.08)look=face(loc,[g.ball[0],g.ball[2]])
+            if(p.flySpot&&!p.ground&&p.selected===i&&distance<2.4&&vel<dt*2.1){
+              // Plant facing the plate. The last few centimetres of ball
+              // travel belong to the glove, not a full-body about-face.
+              look=face(loc,[0,0])
+            }else if(reach>.15&&distance>.08)look=face(loc,[g.ball[0],g.ball[2]])
             receive=vec(...g.ball)
           }
           if(th?.receiver===i&&!th.carry){
