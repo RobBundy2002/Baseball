@@ -13,7 +13,7 @@ try{
   for(let i=0;i<teams.length;i++){
     const home=teams[i],away=teams[(i+17)%teams.length]
     Math.random=random(88171+i*129)
-    const user=i%2,innings=i%10===0?9:3,level=i%3
+    const user=i%2,innings=process.argv.includes('--nine')||i%10===0?9:3,level=i%3
     const g=new Game({home,away,level,user,time:(i+1)%3,innings},()=>{})
     const keys=new Set([' '])
     let steps=0

@@ -52,7 +52,20 @@
 .universe button:is(.u-name,.u-link):hover{color:var(--gold);text-decoration:underline}
 .universe td button:is(.u-name,.u-link){white-space:nowrap}
 .u-news,.u-series{padding:13px 0;border-top:1px solid var(--edge)}
-.universe .u-series{display:grid;gap:8px;min-width:0}
+.universe .u-series{display:grid;gap:8px;min-width:0;justify-content:stretch}
+.universe .u-score-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--edge);font-size:15px}
+.universe .u-score-row button.u-link{display:flex;align-items:center;gap:6px;min-width:0;min-height:30px;white-space:nowrap}
+.universe .u-score-row button.u-link:last-child{flex-direction:row-reverse;justify-self:end;width:auto;justify-content:flex-start;text-align:right}
+.universe .u-score-row button.u-link svg{width:25px;height:25px;flex:none;margin:0}
+.universe .u-score-row button:nth-child(2){padding:3px 8px;min-width:74px;min-height:30px;line-height:1.1;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:400px){.universe .u-score-row button.u-link{gap:3px;font-size:13px}.universe .u-score-row button.u-link svg{width:20px;height:20px}}
+.u-score-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,218px),1fr));column-gap:18px}
+.u-slate{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,282px),1fr));gap:8px;margin-top:14px}
+.u-fixture{display:grid;align-content:start;padding:6px 10px 8px;border:1px solid var(--edge);border-radius:8px;background:#0a1c30;min-width:0;text-align:center}
+.universe .u-fixture .u-score-row{border:0;padding:0}
+.u-fixture small,.u-fixture .u-score-row span{font-size:13px;color:#b2c7dd}
+.u-fixture-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:5px;margin-top:7px}
+.universe .u-fixture-actions button{min-height:32px;padding:4px;font-size:13px;white-space:normal}
 .universe .u-matchup{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .universe .u-matchup strong{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
 .universe .u-series summary{cursor:pointer;font-size:13px}

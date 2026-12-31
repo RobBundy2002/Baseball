@@ -196,35 +196,52 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
   const lineup=(team,side,person,point,yaw,options)=>{
     if(!person)return
     const phase=person.number*.75
-    place(team,side,person,point,yaw,'lineup',{seated:!!options.rest&&options.crouch===1,mask:options.base===4,signing:options.signing,
+    place(team,side,person,point,yaw,'lineup',{seated:!!options.rest&&options.crouch===1,mask:options.base===4,signing:options.signing,hidden:options.hidden,
       sideline:crewPose(options,time,phase)},phase)
   }
   // Queue cheap descriptors during simulation. Allocate actual skinned
   // athletes only after the director has positioned this frame's camera.
-  root.userData.visitCrew=camera=>{
+  function create(job,key,id,detail){
+    const {team,person,side,role,pose}=job
+    const actor=build(team,!!side,role,person,detail)
+    if(pose.mask)plateMask(actor.head)
+    actor.root.name='Sideline '+role+' '+person.id
+    actor.root.visible=false
+    actor.root.traverse(o=>o.castShadow=false)
+    root.add(actor.root)
+    cache.set(key,{actor,id,detail})
+  }
+  const identity=({team,person})=>appearanceKey(person)+'/'+team.kit+'/'+team.primary
+  root.userData.visitCrew=(camera,prepare=false)=>{
     for(const {actor} of cache.values())actor.root.visible=false
     camera.updateMatrixWorld()
     cameraClip.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    let builds=0
+    let builds=0,next=null,nearest=Infinity
+    const prime=prepare&&!playing&&cache.size<48
     for(const job of jobs){
       const {team,person,point,yaw,side,role,pose,phase}=job
       bounds.center.set(...point);bounds.center.y+=.99
       const dist=bounds.center.distanceTo(camera.position)
-      if(!cameraClip.intersectsSphere(bounds)||dist>(economyMode?84:135))continue
+      const visible=!pose.hidden&&dist<=(economyMode?84:135)&&cameraClip.intersectsSphere(bounds)
+      if(!visible&&!prime)continue
       const key=[team.id,side,role,person.id,pose.signing?'autograph':''].join('/')
       const prior=cache.get(key)
+      if(!visible){
+        // Prepare the closest unseen field-side actors between pitches.
+        const priority=person.official?dist-135:dist
+        if(!prior&&priority<nearest&&dist<=(economyMode?84:135)){
+          nearest=priority
+          next={job,key}
+        }
+        continue
+      }
       const detailed=person.official||(playing&&prior?prior.detail:dist<(economyMode?(prior?.detail?23:18):(prior?.detail?34:28)))
-      const id=appearanceKey(person)+'/'+team.kit+'/'+team.primary
+      const id=identity(job)
       if(!prior||prior.id!==id||prior.detail!==detailed){
         if(playing&&!person.official&&builds>=1)continue
         builds++
         if(prior)dispose(prior.actor.root)
-        const actor=build(team,!!side,role,person,detailed)
-        if(pose.mask)plateMask(actor.head)
-        actor.root.name='Sideline '+role+' '+person.id
-        actor.root.traverse(o=>o.castShadow=false)
-        root.add(actor.root)
-        cache.set(key,{actor,id,detail:detailed})
+        create(job,key,id,detailed)
       }
       const record=cache.get(key),{actor}=record
       actor.root.visible=true
@@ -235,6 +252,7 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
         record.last=time;record.pose=pose
       }
     }
+    if(next&&!builds)create(next.job,next.key,identity(next.job),!!next.job.person.official)
     // Limit off-screen storage when switching opponents in the same park.
     if(cache.size>54)for(const [key,{actor}] of cache){
       if(!actor.root.visible){dispose(actor.root);cache.delete(key)}
@@ -243,6 +261,7 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
 
   return (t,g,economy,calls,exchange,ball)=>{
     jobs.length=0;time=t;economyMode=economy
+    if(g?.handshakes!=null)return
     playing=!!g&&!g.replay&&!g.warming&&(g.active||g.phase==='delivery'||g.phase==='result'&&g.age<.5)
     const sides=g?.teams?.[0]?.bench?g.teams:tour
     const scene=g?.pregame?.part
@@ -311,9 +330,11 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
       const bay=dugouts.find(d=>d.side&&d.panel===5)
       if(bay){
         const {P,rot}=bay,age=g.age
-        const f=clamp((age-.74)/1.13),x=-2.16+age*1.14
+        // Plant at the rail throughout the toss and the crowd response.
+        const f=clamp((age-.74)/1.13),x=-1.24
         lineup(sides[1],1,sides[1].roster[0],P(x,.04,-1.21),rot+Math.PI,
-          {signal:{action:'homer',weight:ease((age-.18)/.17)*(1-ease((age-.98)/.32))}})
+          {signal:{action:'homer',weight:ease((age-.18)/.37)*(1-ease((age-1.28)/.5))+
+            .8*ease((age-1.82)/.42)*(1-ease((age-2.76)/.48))}})
         if(f>0&&f<1)ball(P(-1.24+f*3.11,1.82+f*9.64+6.28*f*(1-f),-1.08+f*9.64),.038)
       }
     }
@@ -324,13 +345,15 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
     }
     const live=!!g.play
     for(let base=1;base<=4;base++){
-      if(base===4&&g.hitting&&!g.replay&&(!live||g.active&&g.age<.48))continue
+      // The plate umpire is just behind the batter's camera. Prepare the
+      // rig while hidden so it can step into view on the first cut to play.
+      const hidden=base===4&&g.hitting&&!g.replay&&(!live||g.active&&g.age<.48)
       const [x,z]=bases[base]
       const point=base===4?[g.hitter?.bats==='L'?.055:-.055,.015,2.13]:
         base===2?[2.91,.015,z-4.26]:[x+Math.sign(x)*3.5,.015,z-1.13]
       const yaw=base===4?Math.PI:Math.atan2(x-point[0],z-point[2])
       const official=staff(base===4?'plate-umpire':'umpire-'+base,'Umpire',base===4?42:20+base,true)
-      lineup(sides[1],1,official,point,yaw,{base,signal:calls[base],crouch:base===4&&!live?.58*(1-(calls[4]?.weight||0)):.12})
+      lineup(sides[1],1,official,point,yaw,{base,hidden,signal:calls[base],crouch:base===4&&!live?.58*(1-(calls[4]?.weight||0)):.12})
     }
   }
 }

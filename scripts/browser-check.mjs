@@ -2,7 +2,7 @@ import {mkdir,readFile,writeFile,mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {build,preview} from 'vite'
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 import {PNG} from 'pngjs'
 import assert from 'node:assert/strict'
 
@@ -10,7 +10,7 @@ const mode=process.argv[2],update=process.argv.includes('--update')
 const baseline='test/visual',output='node_modules/.cache/baseball-checks'
 const samples=Number(process.env.FRAMES||24)
 const threshold=Number(process.env.VISUAL_THRESHOLD||.003)
-assert.ok(['visual','benchmark','parks','memory'].includes(mode),'Choose visual, parks, memory or benchmark')
+assert.ok(['visual','benchmark','parks','memory','live-parks'].includes(mode),'Choose visual, parks, live-parks, memory or benchmark')
 assert.ok(Number.isInteger(samples)&&samples>=6&&samples<=500,'FRAMES must be 6–500')
 assert.ok(threshold>=0&&threshold<=1,'VISUAL_THRESHOLD must be a fraction between 0 and 1')
 
@@ -163,7 +163,7 @@ try{
   server=await preview({...config,preview:{host:'127.0.0.1',port:5319}})
   const url=server.resolvedUrls.local[0]
   const software=mode==='visual'||process.env.SOFTWARE==='1'
-  browser=await chromium.launch(software
+  browser=process.env.WEBKIT==='1'?await webkit.launch():await chromium.launch(software
     ?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}
     :{channel:'chromium',args:['--enable-gpu']})
   const page=await browser.newPage({viewport:{width:1120,height:900},deviceScaleFactor:1,locale:'en-US',serviceWorkers:'block'})
@@ -184,8 +184,20 @@ try{
     Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
     await window.fixture.setup()
   })
-  console.log('Chromium '+browser.version()+' · '+mode)
-  if(mode==='memory')await memoryCheck(page)
+  console.log(browser.browserType().name()+' '+browser.version()+' · '+mode)
+  if(mode==='live-parks'){
+    await page.setViewportSize({width:960,height:540})
+    const ids=await page.evaluate(()=>window.fixture.parks),samples=[]
+    assert.equal(new Set(ids).size,50)
+    for(const [i,id] of ids.entries()){
+      const row=await page.evaluate(i=>window.fixture.livePark(i),i)
+      assert.equal(row.club,id)
+      samples.push(row)
+      console.log(i+1,JSON.stringify(row))
+    }
+    await writeFile(join(output,'live-parks.json'),JSON.stringify(samples,null,2))
+  }
+  else if(mode==='memory')await memoryCheck(page)
   else if(mode==='benchmark')await performanceCheck(page)
   else if(mode==='parks')await parkChecks(page)
   else await visuals(page)

@@ -51,6 +51,24 @@ test('replay playback rate, seeking to an earlier frame and paused end hold',()=
   assert.equal(r.time,.1)
 })
 
+test('replay stride distance continues across phase boundaries',()=>{
+  const replay=new Replay()
+  const clip={
+    duration:1,
+    frames:[
+      {time:0,phase:'delivery',fielders:[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]]},
+      {time:.2,phase:'live',fielders:[[0,0],[0,0],[1,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]]},
+      {time:.4,phase:'live',fielders:[[0,0],[0,0],[2,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]]},
+      {time:.6,phase:'result',fielders:[[0,0],[0,0],[2,0],[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]]}
+    ]
+  }
+  replay.start(clip)
+  const first=replay.advance(.3)
+  assert.ok(first.strides?.[2]?.meters>0)
+  const end=replay.advance(.3)
+  assert.ok(end.strides?.[2]?.meters>=first.strides?.[2]?.meters)
+})
+
 test('each city has a distinct tour site and finite geometry',()=>{
   const names=new Set()
   for(const team of teams){

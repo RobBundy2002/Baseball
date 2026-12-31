@@ -2,7 +2,7 @@ import {Color,Vector3} from 'three'
 
 // Each game creates fresh player objects. Reuse the marks when someone
 // goes from the field to the batter's box or returns as a runner.
-const uniforms=new WeakMap()
+const uniforms=new WeakMap(),workload=new WeakMap()
 const soil={slide:1,dive:2}
 
 export function uniformWear(person,seed){
@@ -62,6 +62,13 @@ export function uniformWear(person,seed){
     uniforms.set(person,mask)
     repaint(mask)
   }
-  function clean(){uniforms.delete(person);repaint(0)}
-  return {add,stain,sync,clean,marks}
+  // Share effort when a fielder becomes a hitter or baserunner. Actors
+  // are tied to a single game's roster and do not keep previous games alive.
+  function work(dt,motion,delivery){
+    const intensity=Math.max(motion,delivery>0&&delivery<1.45?.72:0)
+    const previous=workload.get(person)||0
+    if(previous||intensity)workload.set(person,Math.max(0,Math.min(.46,previous+Math.min(dt,.05)*(intensity*.078-.004))))
+  }
+  function clean(){uniforms.delete(person);workload.delete(person);repaint(0)}
+  return {add,stain,sync,clean,marks,work,get exertion(){return workload.get(person)||0}}
 }

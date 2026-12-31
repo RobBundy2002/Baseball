@@ -344,12 +344,23 @@ export function seatedFan(team,id){
       bones[j+2].quaternion.setFromAxisAngle(Y,s*.14)
     }
   }
-  function pose(t,reaction=0){
+  function pose(t,reaction=0,stretch=false){
+    if(stretch){
+      // Move the hips above the planted feet and straighten each leg.
+      const h=mesh.scale.y
+      mesh.position.set(0,h*(.937+.016*Math.sin(t*5.45+kit.phase)),.132)
+      for(const s of [-1,1]){
+        const j=s<0?5:11
+        steer(j,.047*s,-1,.115)
+        steer(j+1,.045*s,-1,-.112)
+        bones[j+2].quaternion.setFromAxisAngle(Y,s*.12)
+      }
+    }
     const phase=t+kit.phase,beat=Math.sin(phase*1.13),breath=Math.sin(phase*1.79)
     const chat=T.MathUtils.smoothstep(Math.cos(phase*.77),.25,.96)
     const cheer=Math.max(reaction*(.78+.22*beat),Math.pow(.5+.5*Math.cos(phase*1.21+id),8)*.5)
     const clap=kit.style===0?cheer:0
-    const lift=kit.style===1?cheer:kit.style===2?.51*reaction:0
+    const lift=stretch&&kit.style!==0?.72+.24*Math.cos(phase*2.72):kit.style===1?cheer:kit.style===2?.51*reaction:0
     const talk=(kit.style===2?chat:chat*.36)*(1-reaction)
     const side=kit.number%2?1:-1
     for(let j=1;j<=3;j++)bones[j].quaternion.setFromEuler(angle.set(

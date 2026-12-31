@@ -218,8 +218,15 @@ export async function universe(ui,{exit,tour,play}){
     const rows=games.map(([a,b],n)=>[a,b,n]).filter(([a,b])=>dayRange==='all'||[a,b].includes(clubId))
     return panel('Scoreboard',`<div class="u-tools">${select('Date',days.map(d=>[d,dateLabel(s.year,d)+(d===s.day?' · Next':'')]),i)}
       ${select('Schedule',[['all','All teams'],['one','Selected team']],dayRange)}${teamPick()}${button('now','Today')}</div>`+
-      table('Away|Home|Ballpark|Game',rows.map(([a,b,n])=>[club(a),club(b),teams[b].stadium,done?button('box '+i+' '+n,done[n].runs.join(' – ')+'  /  Final'):i===s.day?`<div class="u-tools">${button('select '+n,'Watch or play') }${button('single '+n,'Sim day & see box')}</div>`:'Scheduled'])))+
-      (!done&&games[gameId]&&i===s.day?matchup(s,gameId):'')
+      '<div class="u-slate">'+rows.map(([a,b,n])=>{
+        const status=done?button('box '+i+' '+n,done[n].runs.join(' – ')+' · Final'):'<span>at</span>'
+        return `<div class="u-fixture">
+          <div class="u-score-row">${club(a,teams[a].id)}${status}${club(b,teams[b].id)}</div>
+          <small>${teams[b].stadium}</small>
+          ${!done&&i===s.day?'<div class="u-fixture-actions">'+button('select '+n,'Watch or play')+button('single '+n,'Sim day & see box')+'</div>':''}
+        </div>`
+      }).join('')+'</div>')+
+      (!done&&rows.length&&i===s.day?matchup(s,rows.find(r=>r[2]===gameId)?.[2]??rows[0][2]):'')
   }
   function matchup(s,index){
     const [a,b]=fixtures(s)[index]||[]
@@ -232,7 +239,7 @@ export async function universe(ui,{exit,tour,play}){
   }
   function box(s){
     const g=s.boxes[gameday][gameId]
-    return button('tab 3','← Scoreboard')+panel(teams[g.a].nickname+' '+g.runs[0]+'  •  '+teams[g.b].nickname+' '+g.runs[1],
+    return button('returnScores','← Scoreboard')+panel(teams[g.a].nickname+' '+g.runs[0]+'  •  '+teams[g.b].nickname+' '+g.runs[1],
       table('Club|'+range(Math.max(...g.innings.map(row=>row.length))).map(i=>i+1).join('|')+'|R',
         [g.a,g.b].map((c,k)=>[club(c),...range(Math.max(...g.innings.map(row=>row.length))).map(i=>g.innings[k][i]??'×'),g.runs[k]])))+
       [g.a,g.b].map((c,side)=>panel(teams[c].state,boxTable(s,g.players.filter(p=>p[1]===side),player))).join('')+
@@ -617,12 +624,8 @@ export async function universe(ui,{exit,tour,play}){
         [i+1,player(id),club(person(id).club),points(id).toFixed(1),points(id)>=minimum(id)?'On track':Math.ceil(minimum(id)-points(id)),lineText(stats(s,id,'career'))])):
         '<p>No points recorded yet. Simulate the first game to start the watch list.</p>'),
       button('contenders','Back to Hall of Fame','u-primary'))
-    const awards=new Map()
-    for(const year of [...s.history,s])for(const [title,id] of year.awards||[]){
-      const row=awards.get(id)||{count:0,seasons:new Set(),latest:''}
-      row.count++;row.seasons.add(year.year);row.latest=title+' · '+year.year;awards.set(id,row)
-    }
-    const decorated=Array.from(awards).sort((a,b)=>b[1].count-a[1].count).slice(0,10)
+    const honorRows=[...s.history,s].flatMap(year=>(year.awards||[]).map(([title,id])=>({year:year.year,title,id})))
+      .filter(row=>person(row.id)).sort((a,b)=>b.year-a.year||a.title.localeCompare(b.title)||person(a.id).name.localeCompare(person(b.id).name))
     return panel('Hall of Fame','<p>Election takes '+hallRequired+' of 100 votes. The 99 simulated voters weigh career production, standout seasons and awards. Your vote is optional and counts once.</p>'+
       [...new Set(s.hall.map(person).map(p=>p.inducted??p.retired))].reverse().map(y=>button('classTour '+y,'Tour class of '+y)).join(' ')+
       (s.hall.length?table('Inductee|Final club|Class|Points|Career|Monument|Ceremony',s.hall.slice().reverse().map(id=>
@@ -636,7 +639,7 @@ export async function universe(ui,{exit,tour,play}){
       (h?.ballot?.length?panel(h.year+' voting results',table('Candidate|Points|Top 10% seasons|Committee|Your vote|Total|Result',h.ballot.map(([id,pct,voted,committee,score,peak])=>[player(id),score??'—',peak??'—',committee==null?'—':committee+' / 99',voted?'Yes':'—',pct+'%',pct>=hallRequired?'Elected':(hallRequired-pct)+' votes short']))):'')+
       (s.fantasyLog?panel('Inaugural draft · '+teams[clubId].nickname,table('Pick|Player',s.fantasyLog.flatMap(([owner,id],n)=>owner===clubId?[[n+1,player(id)]]:[])),teamPick()):'')+
       (s.history.length?panel('Championship archive',table('Season|Champions|Payroll|Winning bids',s.history.slice().reverse().map(r=>[r.year,club(r.winner),r.payroll?money(r.payroll[r.winner]):'–',r.market?.filter(o=>o.club===r.winner).length??'–']))):'')+
-      (decorated.length?panel('Most decorated players',table('Player|Awards|Seasons honored|Latest honor|Inducted',decorated.map(([id,row])=>[player(id),row.count,row.seasons.size,row.latest,person(id).inducted||'–']))):'')+
+      (honorRows.length?panel('Award history',table('Season|Award|Player|Inducted',honorRows.map(row=>[row.year,row.title,player(row.id),person(row.id).inducted||'–']))):'')+
       panel('All-time leaders',table('Rank|Player|Years|Seasons|Total',careerLeaders(s,careerCategory).map((r,i)=>[
         i+1,player(r.id),r.start+'–'+r.end,r.seasons,careerCategory==='era'?r.score.toFixed(2):careerCategory==='avg'?num(r.score):r.score])),
         select('Career records',[['h','Hits'],['hr','Home runs'],['rbi','RBI'],['sb','Steals'],['so','Strikeouts'],['w','Wins'],['sv','Saves'],['avg','AVG · 1,000 AB'],['era','ERA · 300 IP']],careerCategory))+
@@ -668,7 +671,7 @@ export async function universe(ui,{exit,tour,play}){
       <div class="u-columns"><div>${top.length?panel('My players · latest games',boxTable(s,top,player),button('tab 1','All')):''}
       ${panel('State League Daily',feed(s.news.slice(0,8)),button('weekly','Week in review'))}</div>
       <div>${next>=0?matchup(s,next):''}${panel(divisions[q],board(groups[q]),button('tab 2','Standings'))}
-      ${panel('Scoreboard',last.length?last.slice().sort((a,b)=>Number([b.a,b.b].includes(i))-Number([a.a,a.b].includes(i))).slice(0,8).map(g=>`<div class="u-series">${club(g.a,teams[g.a].id)}${button('box '+(s.day-1)+' '+last.indexOf(g),g.runs.join(' – '))}${club(g.b,teams[g.b].id)}</div>`).join(''):'<p>Simulate a day for live scores and box scores.</p>',button('tab 3','All games'))}</div></div>`
+      ${panel('Scoreboard',last.length?'<div class="u-score-grid">'+last.slice().sort((a,b)=>Number([b.a,b.b].includes(i))-Number([a.a,a.b].includes(i))).slice(0,8).map(g=>`<div class="u-score-row">${club(g.a,teams[g.a].id)}${button('box '+(s.day-1)+' '+last.indexOf(g),g.runs.join(' – '))}${club(g.b,teams[g.b].id)}</div>`).join('')+'</div>':'<p>Simulate a day for live scores and box scores.</p>',button('allScores','All games'))}</div></div>`
   }
 
   const screens=[today,watchlist,s=>select('Standings',['Divisions','Conferences','Wild card race','Overall','Power rankings'].map(k=>[k,k]),mode)+
@@ -698,7 +701,7 @@ export async function universe(ui,{exit,tour,play}){
       ${error?'<p class="u-error" role="alert">'+escape(error)+'</p>':''}
       ${!s?`<article class="u-welcome">${notice?'<p role="status">'+notice+'</p>':''}<small>Commissioner mode · Local league ${slot}</small><h2>All 50 states.<br>Your season.</h2><p>Start with the current rosters. Custom players stay on their teams and appear under My players. Pick a club to follow or oversee everyone.</p><div class="u-tools">${teamPick()}${button('create','Create league','u-primary')}${button('fantasy','50-team fantasy draft')}</div></article>`:
       s.fantasy?draftScreen(s,fantasyRole,{button,select,panel,table,escape}):
-      `<nav>${modes.map((m,i)=>button('tab '+i,m,m===tab?'active':'')).join('')}</nav>
+      `<nav>${modes.map((m,i)=>button('tab '+i,m==='Schedule'?'Scoreboard':m,m===tab?'active':'')).join('')}</nav>
       <div class="u-desk"><div><small>${stamp(s)}</small><strong>${dateLabel(s.year,Math.min(s.day,s.winner!=null?s.day-1:s.day))}, ${s.year}</strong></div><div class="u-tools">${select('Game difficulty',[[0,'Rookie'],[1,'Pro'],[2,'All-Star']],s.difficulty??1)}${simulation}${longSim}</div></div>
       <div class="u-report" aria-live="polite">${notice}</div>
       <div class="u-page">${screen(s)}</div>`}</div>`
@@ -1114,6 +1117,8 @@ export async function universe(ui,{exit,tour,play}){
     if(cmd==='runYears'&&yearSteps.includes(a))return simulateYears(a)
     if(cmd==='sim'||cmd==='single')return simulate(cmd==='single'?1:a,cmd==='single'?a:null)
     if(cmd==='now'){gameday=null;gameId=0}
+    if(cmd==='allScores'){tab='Schedule';dayRange='all';gameday=s.day?s.day-1:null;gameId=0}
+    if(cmd==='returnScores')tab='Schedule'
     if(cmd==='clubGames'){gameday=null;dayRange='one';tab='Schedule'}
     if(cmd==='select'){gameId=a;render();root.querySelector('.u-page section:last-child').scrollIntoView({block:'center'});return}
     if(cmd==='box'){tab='Box score';gameday=a;gameId=b}

@@ -3,8 +3,8 @@ import {seatedFan} from './plaza-fans.js'
 
 // Order by distance, with a small preference for the centre of the frame.
 // The pool stays bounded while the camera moves between different decks.
-export function seatsInView(groups,camera){
-  const range=24,eye=camera.position
+export function seatsInView(groups,camera,range=24){
+  const eye=camera.position
   const clip=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   const frustum=new T.Frustum().setFromProjectionMatrix(clip)
   const body=new T.Sphere(new T.Vector3(),.49)
@@ -52,15 +52,16 @@ export function seatVisitors(root,groups,makeMiddle,makeFan=seatedFan){
   }
   function update(camera,t,economy){
     const catchSpot=root.userData.catchSpot
-    if(!root.userData.tourSeats&&!catchSpot)return hide()
+    const stretch=!!root.userData.stretchSeats
+    if(!root.userData.tourSeats&&!catchSpot&&!stretch)return hide()
     // Keep the actual catching glove and the visible ball on the same
     // instanced animation instead of replacing it with an idle spectator.
-    const budget=catchSpot||root.userData.preview?.moment==='playoffs'?0:economy?18:32
+    const budget=catchSpot||root.userData.preview?.moment==='playoffs'?0:stretch?(economy?12:26):economy?18:32
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     const occupancy=root.userData.occupancy??1
     if(!shown||prevBudget!==budget||occupancy!==prevOccupancy||!clip.equals(oldClip)){
       prevOccupancy=occupancy
-      const seats=seatsInView(groups,camera).filter(({group,i})=>{
+      const seats=seatsInView(groups,camera,stretch?42:24).filter(({group,i})=>{
         const [x,,z]=group.rows[i][0]
         const rank=(x*8.21+z*17.91)*13.738
         return rank-Math.floor(rank)<=occupancy
@@ -107,8 +108,8 @@ export function seatVisitors(root,groups,makeMiddle,makeFan=seatedFan){
       let j=0
       for(const seat of seats){
         const {group,i}=seat
-        if(assigned.has(seat)||group.close&&!economy)continue
-        if(j>=(economy?176:448))break
+        if(assigned.has(seat)||group.close&&(!economy||stretch))continue
+        if(j>=(economy&&!stretch?176:448))break
         group.mesh.getMatrixAt(i,matrix)
         middle.setMatrixAt(j,matrix)
         group.mesh.getColorAt(i,color)
@@ -122,7 +123,7 @@ export function seatVisitors(root,groups,makeMiddle,makeFan=seatedFan){
       middle.visible=j>0
       if(j)headwear.needsUpdate=skinTone.needsUpdate=middle.instanceMatrix.needsUpdate=middle.instanceColor.needsUpdate=true
     }
-    for(const actor of actors)if(actor.row)actor.pose(t,root.userData.reaction||0)
+    for(const actor of actors)if(actor.row)actor.pose(t,root.userData.reaction||0,stretch)
   }
   root.userData.visitSeats=update
   root.userData.clearSeats=hide

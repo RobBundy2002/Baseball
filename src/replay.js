@@ -12,10 +12,10 @@ function capture(g,clip){
     runners:p.runners.map(r=>({...r})),throw:p.throw&&{...p.throw}
   }
   return Object.assign(Object.create(Game.prototype),{
-    replay:true,featured:clip.featured,cameraId:clip.token,opts:g.opts,teams:clip.teams,
+    replay:true,featured:clip.featured,cameraId:clip.token,rosterGame:g.cameraId,opts:g.opts,teams:clip.teams,
     score:g.score.map(s=>({...s})),half:g.half,inning:g.inning,outs:g.outs,
     drill:g.drill,challenge:g.challenge,checkedSwing:g.checkedSwing,appeal:g.appeal,doubleSteal:g.doubleSteal,impact:g.impact,phase:g.phase,age:g.age,time:g.time,aim:g.aim,wind:g.wind,pitch:g.pitch,
-    balls:g.balls,strikes:g.strikes,msg:g.msg,lead:g.lead,stealAt:g.stealAt,steal:g.steal,swing:g.swing,fielders:g.fielders.slice(),play,ball:g.ball,on:clip.on
+    balls:g.balls,strikes:g.strikes,msg:g.msg,lead:g.lead,stealAt:g.stealAt,steal:g.steal,swing:g.swing,fielders:g.fielders.map(pos=>pos.slice()),play,ball:g.ball,on:clip.on
   })
 }
 const interpolate=(v,w,f)=>v.map((value,i)=>mix(value,w[i],f))
@@ -124,6 +124,22 @@ export class Replay {
     if(this.baseline)this.speed=this.priorSpeed
     this.baseline=false;this.reviewSide=0;this.pitchLab=false;this.showArc=!!clip?.arc
     if(!this.saved)return
+    // Use distance along the recorded route as the stride clock. Camera
+    // cuts, seeking, and slow motion must all land on the same footfall.
+    let previous
+    for(const frame of clip.frames){
+      if(frame.phase==='live'&&frame.fielders){
+        frame.routeMeters??=frame.fielders.map(([x,z],i)=>{
+          // A replay can cross delivery, live and result samples between
+          // recorded frames. Keep the accumulated route distance through
+          // those boundaries so the feet do not restart and slide.
+          if(previous?.phase!=='live')return previous?.routeMeters?.[i]??0
+          const [px,pz]=previous.fielders[i]
+          return previous.routeMeters[i]+Math.hypot(x-px,z-pz)
+        })
+      }
+      previous=frame
+    }
     this.index=0;this.time=0;this.playing=true;this.paused=false;this.discontinuity=true
   }
   seek(value){
@@ -147,6 +163,9 @@ export class Replay {
     const a=frames[this.index],b=frames[this.index+1]
     if(!b||a.phase!==b.phase){
       const sample=Object.assign(Object.create(Game.prototype),a)
+      if(a.routeMeters){
+        sample.strides=a.routeMeters.map(meters=>({meters,pace:0,top:8}))
+      }
       // Let the players complete the motion during the short end hold.
       if(!b&&a.phase==='result'){
         sample.age=Math.max(0,t-a.time)
@@ -162,6 +181,13 @@ export class Replay {
     const sameFlight=th&&next&&th.from===next.from&&th.base===next.base
     if(a.ball&&b.ball&&(!th||sameFlight))copy.ball=interpolate(a.ball,b.ball,f)
     copy.fielders=a.fielders.map((pos,i)=>interpolate(pos,b.fielders[i],f))
+    if(a.routeMeters&&b.routeMeters){
+      copy.strides=a.routeMeters.map((meters,i)=>{
+        const distance=b.routeMeters[i]-meters
+        const pace=distance/(b.time-a.time)
+        return pace>.08?{meters:meters+distance*f,pace:Math.min(10,pace),top:8}:null
+      })
+    }
     if(a.play){
       const flight=sameFlight?{...th,elapsed:mix(th.elapsed,next.elapsed,f)}:th
       if(flight&&!flight.carry&&flight.elapsed>=flight.setup)copy.ball=thrownBall(flight)

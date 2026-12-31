@@ -91,6 +91,52 @@ export async function stadium(index){
   return canvas.toDataURL().split(',')[1]
 }
 
+// Exercise both directions of the gameplay camera, including a real return
+// to play after a replay. Timings include asset creation in the cold frame.
+export async function livePark(index){
+  const home=teams[index],away=teams[(index+5)%teams.length]
+  let seed=729+index
+  Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const g=new Game({...options,home,away,time:index%3,user:index%2},()=>{})
+  view.configure({quality:'Auto'})
+  view.setPark(home,g.opts.time)
+  g.prepare()
+  view.park.userData.board(g,'')
+  await view.park.userData.boardReady()
+  const keys=new Set(),tick=()=>{g.tick(1/120,keys);g.tick(1/120,keys)}
+  const times=[],frame=async(sample=g)=>{
+    const t=performance.now()
+    view.render(sample,sample.time,1/60)
+    const stats=view.renderer.info.render
+    if(!stats.triangles||view.renderer.getContext().isContextLost()||
+      !view.camera.matrixWorld.elements.every(Number.isFinite))throw Error('Invalid view in '+home.id)
+    times.push(performance.now()-t)
+    await new Promise(resolve=>requestAnimationFrame(resolve))
+  }
+  for(let i=0;i<18;i++){g.age=g.time=i/10;await frame()}
+  g.deliver()
+  for(let i=0;i<8;i++){
+    g.age=(g.pitch.wind+g.pitch.travel)*i/8
+    g.time=1.8+g.age
+    await frame()
+  }
+  const field=view.fielders[0]
+  g.ball=[0,1,0]
+  g.startPlay(index%2?.36:-.36,41,25,.86)
+  for(let i=0;i<15;i++){
+    for(let j=0;j<4;j++)tick()
+    await frame()
+  }
+  if(!g.active)throw Error('Expected live flight in '+home.id)
+  const sample=Object.assign(Object.create(g),{cameraId:{},rosterGame:g.cameraId,replay:true,replaySeek:true})
+  await frame(sample)
+  await frame()
+  if(view.fielders[0]!==field)throw Error('Rebuilt the same pitcher on replay')
+  const cold=times.shift(),live=times.slice(17).sort((a,b)=>a-b)
+  return {club:home.id,cold:Math.round(cold),frames:times.length+1,
+    p95SubmitMs:+live[Math.ceil(live.length*.95)-1].toFixed(2),...view.renderer.info.memory}
+}
+
 export async function gameMemory(index){
   const home=teams[index],away=teams[(index+5)%teams.length]
   let seed=729+index

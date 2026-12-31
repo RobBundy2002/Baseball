@@ -1,7 +1,7 @@
 import {heritage,rivalry as rivalryFor} from './data/heritage.js'
 import {tradition} from './telecast-data.js'
 import {positionAt} from './lineup.js'
-import {RepeatWrapping} from "three"
+import {RepeatWrapping,LinearFilter} from "three"
 import {canvasTex,bases} from './ground.js'
 import {fence} from './data/parks.js'
 import {logo} from './art.js'
@@ -499,7 +499,12 @@ export function boardReplay(screen,team,normal){
       if(map&&screen.map===map)screen.map=normal
       return
     }
-    map??=canvasTex(640,256,()=>{})
+    if(!map){
+      map=canvasTex(640,256,()=>{})
+      // This feed changes twelve times a second, unlike the static board.
+      map.minFilter=LinearFilter
+      map.generateMipmaps=false
+    }
     screen.map=map
     const stamp=Math.floor(g.time*12)
     if(stamp===frame&&clip===g.cameraId)return

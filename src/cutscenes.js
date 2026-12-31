@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {manager,bay} from './pregame-field.js'
+import {manager,bay,lineup} from './pregame-field.js'
 import {player} from './player.js'
 import {smooth} from './fielding.js'
 import {moundHeight} from './pitching.js'
@@ -70,6 +70,18 @@ export function bullpenScene(view,g,age,dt){
   view.shot(eye,pos.clone().add(v(0,1.05,0)),Math.max(28,42/view.camera.aspect))
 }
 
+// Slow gestures belong to a phrase. The audio envelope only drives the mouth.
+export function answerMotion(age,duration,number=0){
+  const open=smooth((age-.12)/.47)*smooth((duration-age)/.56)
+  const emphasis=(at,width)=>smooth(1-Math.abs(age-at)/width)
+  const first=.87+.12*(number%4)
+  return {
+    lift:open*(.35+.65*emphasis(first,.82)+.43*emphasis(first+2.14,.85)),
+    glance:open*emphasis(first+.57,.73),
+    shift:open*smooth(age/1.2)
+  }
+}
+
 export function onField(view,g){
   for(const o of view.crew.children)o.visible=false
   const {age:t,player:star,side,lines}=g.interview
@@ -98,7 +110,7 @@ export function onField(view,g){
   host.root.rotation.y+=.07*reach
   guest.root.rotation.y-=.06*(1-reach)
   host.pose(t,{emotion:.44+.12*listening,lookUp:-.17*listening,talk:speaking*(1-reach),mic:reach})
-  guest.pose(t,{emotion:(coach?.38:.61)+.12*reach,watch:.12*Math.sin(t*1.4)*reach,talk:speaking*reach})
+  guest.pose(t,{answer:answerMotion(t-begin,end-begin,star?.number??side),emotion:(coach?.38:.61)+.12*reach,watch:.12*Math.sin(t*1.4)*reach,talk:speaking*reach})
   let mic=view.models.get('finish|microphone')
   if(!mic){
     const root=new T.Group()
@@ -124,6 +136,79 @@ export function onField(view,g){
   const aspect=view.camera.aspect
   view.shot(v(x+.16-.22*close,1.58,z+3.35-.28*close),
     v(x+.24*close,1.36+.085*close,z),Math.max(26,45/aspect)-2.4*close)
+}
+
+// Reuse the anthem models. The original game roster retains everyone who
+// came out for a substitute, including relievers already used in the game.
+export function linePartner(i,count,offset){
+  const n=Math.floor(count/2),right=i>=n
+  // Preserve a little variation in spacing, but pair both sides against
+  // the same positions. No player can contact two partners at once.
+  const stagger=b=>.085*Math.sin(b*2.4)
+  let b=right?i-n:Math.round(i-2*offset)
+  if(!right){
+    for(const j of [b-1,b+1]){
+      if(Math.abs(j+2*offset+stagger(j)-i)<Math.abs(b+2*offset+stagger(b)-i))b=j
+    }
+  }
+  const advance=b+offset+stagger(b),a=right?Math.round(advance+offset):i
+  const retreat=a-offset,delta=advance-retreat
+  const valid=a>=0&&a<n&&b>=0&&b<count-n
+  return {right,index:right?advance:retreat,mid:(advance+retreat)/2,partner:right?Math.max(0,a):b+n,
+    delta,weight:valid?smooth((.398-Math.abs(delta))/.285):0}
+}
+
+export function winningLineScene(view,g,t){
+  for(const o of view.crew.children)o.visible=false
+  const side=Number(g.runs[1]>g.runs[0]),team=g.teams[side]
+  const squad=g.players[side],aspect=view.camera.aspect
+  const x=side?7:-7,center=v(x,.016,-22)
+  const pen=view.park.userData.tour.pens.find(d=>d.side===side)
+  if(t<3.6){
+    const relief=t>=1.8&&pen
+    const start=relief?v(...pen.P(0,.015,-1.64)):v(...view.park.userData.entries[side])
+    const axis=center.clone().sub(start).setY(0).normalize(),across=v(-axis.z,0,axis.x)
+    const elapsed=relief?t-1.8:t
+    const group=relief?team.pen:[...team.bench,...team.roster]
+    for(const [i,p] of group.entries()){
+      const index=squad.findIndex(person=>person.id===p.id)
+      const meters=(elapsed+.42-Math.floor(i/3)*.35+(relief?.95:0))*3.5
+      if(index<0||meters<0)continue
+      const model=lineup(view,g,side,index)
+      model.root.visible=true
+      model.root.position.copy(start).addScaledVector(axis,meters).addScaledVector(across,(i%3-1)*(1.05+meters*.04)).y=.016
+      model.root.rotation.y=Math.atan2(axis.x,axis.z)
+      model.pose(t+i*.19,{live:true,sprint:{meters,pace:3.5,top:6}})
+    }
+    const front=start.clone().addScaledVector(axis,1.1+elapsed*3.5+(relief?3.325:0))
+    view.shot(front.clone().addScaledVector(axis,5).addScaledVector(across,3.8).setY(1.73),
+      front.setY(1.05),Math.max(31,46/aspect))
+    return
+  }
+
+  // Two files pass shoulder to shoulder. Use a shared contact point for
+  // each pair so both hands rise and fall together as the line advances.
+  const age=t-3.6,n=Math.floor(squad.length/2),step=1.48
+  const pace=.89,travel=age*pace,offset=(travel-3.5*pace)/step
+  const lane=i=>center.z+(i-(n-1)/2)*step
+  for(let i=0;i<squad.length;i++){
+    const {right,index,mid,delta,weight}=linePartner(i,squad.length,offset)
+    const model=lineup(view,g,side,i),root=model.root
+    root.visible=true
+    root.position.set(x+(right?.51:-.51),.016,lane(index))
+    root.rotation.y=(right?0:Math.PI)-.32-.26*weight
+    const meet=v(x,1.21+.036*Math.cos(delta*11)+.04*Math.sin(mid*2),lane(mid))
+    const ready=v(-.28,1.035+.03*Math.sin(t*4+i),.26)
+    const greeting={hand:0,weight:1,passing:weight,target:ready.lerp(root.worldToLocal(meet),weight)}
+    model.pose(t+i*.23,{live:true,emotion:.62,greeting,
+      sprint:{meters:4+travel+.25*Math.sin(i*2.1),pace,top:1.2}})
+  }
+  if(age<2.3){
+    view.shot(v(x-6+age*.74,4.3-age*.46,-12),center.clone().setY(.88),Math.max(36,55/aspect))
+  }else{
+    const focus=lane((n-1)/2)+.42*(age-4.6)
+    view.shot(v(x-3.55,1.62,focus+2.95),v(x,1.18,focus),Math.max(32,46/aspect))
+  }
 }
 
 export function ceremony(view,g,age,dt){

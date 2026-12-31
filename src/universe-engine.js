@@ -849,6 +849,16 @@ function festival(s){
     .map(p=>{let outs=0,hr=0;while(outs<10)if(rand(s)<p.power*.0062)hr++;else outs++
       return [p.uid,hr]}).sort((a,b)=>b[1]-a[1])
   s.stars={all:classic(false),future:classic(true),derby}
+  // An All-Star selection is a season honor even when the player's
+  // conference loses the exhibition. Store it with the other awards so it
+  // appears in player timelines and the souvenir shelf.
+  const addSelections=(title,event)=>forEachUnique(event.teams.flat(),id=>{
+    if(!s.awards.some(([award,winner])=>award===title&&winner===id))
+      s.awards.push([title,id])
+  })
+  const forEachUnique=(ids,fn)=>[...new Set(ids)].forEach(fn)
+  addSelections('All-Star Selection',s.stars.all)
+  addSelections('Futures Selection',s.stars.future)
   const champ=s.people[derby[0][0]]
   log(s,champ.name+' wins the Derby',derby[0][1]+' homers before ten outs. All-Star final · American '+s.stars.all.runs[0]+', National '+s.stars.all.runs[1]+'.',champ.club,champ.uid,'All-Star break')
 }

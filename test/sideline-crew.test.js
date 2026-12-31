@@ -63,6 +63,38 @@ test('sidelines instantiate the player rig only on camera and clear when teams l
   assert.ok(!spawned.some(x=>x.actor.root.visible))
 })
 
+test('ready frames prepare at most one unseen official without showing it or rebuilding it',()=>{
+  const g=game(),root=new T.Group(),made=[]
+  g.opts.user=g.half
+  assert.ok(g.hitting)
+  const tick=sidelineCrew(root,g.defense,[],[],(team,side,role,person)=>{
+    made.push(person.id)
+    return {root:new T.Group(),head:new T.Group(),pose(){}}
+  })
+  const camera=new T.PerspectiveCamera(90,1,.1,200)
+  camera.position.set(0,2,18)
+  camera.lookAt(0,2,40)
+  tick(.1,g,false,signals(g),autographPose(.1),()=>{})
+  root.userData.visitCrew(camera)
+  assert.equal(made.length,0)
+  for(let i=1;i<=4;i++){
+    root.userData.visitCrew(camera,true)
+    assert.equal(made.length,i)
+    assert.ok(root.children.every(o=>!o.visible))
+  }
+  assert.ok(made.includes('plate-umpire'))
+  camera.lookAt(0,2,0)
+  root.userData.visitCrew(camera)
+  const plate=root.getObjectByName('Sideline lineup plate-umpire')
+  assert.equal(plate.visible,false)
+  g.opts.user=1-g.half
+  tick(.2,g,false,signals(g),autographPose(.2),()=>{})
+  root.userData.visitCrew(camera)
+  assert.equal(plate.visible,true)
+  assert.equal(new Set(made).size,made.length)
+  assert.ok(root.children.some(o=>o.visible))
+})
+
 test('the umpire call changes the hands and bent legs with finite local solver targets',()=>{
   for(const action of ['safe','out','homer','foul']){
     const pose=body()

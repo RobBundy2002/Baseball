@@ -120,16 +120,30 @@ for(const type of ['pointerdown','keydown'])window.addEventListener(type,()=>{
   if(config.announcer){booth.unlock();fieldMic.unlock()}
   if(game&&!overlay&&game.phase==='ready'&&music.failed)music.play(game.hitter)
 },{capture:true})
-const clips=Object.fromEntries(['bat','mitt','crowd','cheer','rally','swoosh','slide','organ-0','organ-1','organ-2'].map(k=>[k,new Audio(import.meta.env.BASE_URL+'sounds/'+k+'.wav')]))
+const clips=Object.fromEntries(['bat','mitt','crowd','cheer','rally','swoosh','slide','organ-0','organ-1','organ-2','organ-3','organ-4','organ-5','seventh-stretch'].map(k=>[k,new Audio(import.meta.env.BASE_URL+'sounds/'+k+'.wav')]))
 clips.swoosh.volume=.46;clips.slide.volume=.58
 clips.crowd.loop=true;clips.crowd.volume=.36*(config.crowd??100)/100;clips.cheer.volume=.68
 const fieldAudio=fieldMixer(clips)
+let currentOrgan=null,lastOrgan=-Infinity,organIndex=0
+function stopOrgan(){
+  currentOrgan?.pause()
+  currentOrgan=null
+}
+function playOrgan(){
+  lastOrgan=performance.now()
+  sound('organ-'+(game.teams[1].index+organIndex++)%6)
+}
 function sound(key,info){
   if(muted)return
   const clip=clips[key]
   if(!clip)return
   if(key==='rally')clip.volume=.77*(config.crowd??100)/100
-  if(key.startsWith('organ-'))clip.volume=.42
+  if(key.startsWith('organ-')||key==='seventh-stretch'){
+    stopOrgan()
+    if(!music.volume)return
+    currentOrgan=clip
+    clip.volume=music.volume*(key==='seventh-stretch'?.78:booth.active?.21:.48)
+  }
   if(key==='cheer')clip.volume=(game?.play?.homer||game?.walkoff||game?.phase==='final'?.98:game?.active?.38:.6)*(config.crowd??100)/100
   if(key==='cheer'&&!info)info={x:game?.ball?.[0]??0}
   if(key==='cheer'&&!info&&game?.ball)info={x:game.ball[0]*.66}
@@ -237,6 +251,7 @@ function leaveHome(){
   homeScreen=null
 }
 function mainMenu(first=false){
+  stopOrgan()
   lineupCards.clear()
   resetMenu()
   clearTimeout(parkTimer)
@@ -721,7 +736,7 @@ function start(match=exhibition,resume=null){
   entryKey=introduced='';music.unlock();music.stop();music.muted=muted
   opts={...(!resume?savedKits():{}),...match,adaptive:config.adaptive};replay=new Replay();seasonResult=undefined;steps=0
   hide();clearTimeout(parkTimer);keys.clear()
-  if(!opts.mode&&!opts.universe&&!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
+  if(!opts.stretchDemo&&!opts.mode&&!opts.universe&&!opts.franchise&&!opts.practice&&!resume)try{localStorage.setItem('slb:options',JSON.stringify({...opts,away:opts.away.index,home:opts.home.index}))}catch{}
   if(!resume&&match===exhibition){
     rememberClubs(opts)
     rememberMatch(opts,heritage===opts.home.id,lineupCards)
@@ -739,6 +754,22 @@ function start(match=exhibition,resume=null){
   if(resume){
     dirty=-1;loading=0;view.setPark(opts.home,opts.time)
     refresh();view.render(game,game.time,0);pause();return
+  }
+  if(import.meta.env.DEV&&opts.stretchDemo){
+    loading=0;dirty=-1;last=performance.now()
+    view.setPark(opts.home,opts.time)
+    game.inning=7;game.outs=2;game.strikes=2;game.delayed=true
+    for(const [side,line] of game.score.entries()){
+      line.byInning=Array(6).fill(0)
+      line.order=side?18:20
+    }
+    if(opts.stretchDemo==='song'){
+      game.half=1;game.strikes=game.outs=0
+      game.score[0].byInning.push(0)
+      game.score[0].order++
+      game.positionDefense();game.set('change')
+    }else game.prepare()
+    sound('crowd');refresh();return
   }
   runPregame()
 }
@@ -803,6 +834,7 @@ function lineScore(){
 function pause(){
   if(game?.opts.multiplayer)return roomPause()
   if(!game||loading||scene||game.phase==='final')return
+  stopOrgan()
   showOverlay('paused',`<div class="sheethead"><h2>Game paused</h2>${closeButton()}</div>
     <div class="break-layout">
       <section class="break-info">
@@ -863,6 +895,22 @@ function beginDugout(data){
       <h2>${club.manager}</h2><strong>${game.teams[0].id} ${game.runs[0]} &nbsp; / &nbsp; ${club.id} ${game.runs[1]}</strong></div></div>
     <div class="field-caption" aria-live="polite"></div></div>`
 }
+function ballparkBreak(type){
+  const stretch=type==='stretch'
+  const club=game.teams[stretch?1:Number(game.runs[1]>game.runs[0])]
+  keys.clear();steps=0;music.stop();booth.stop();fieldMic.stop();stopOrgan()
+  scene={type,start:performance.now(),duration:stretch?38:10.6}
+  clips.crowd.volume=(stretch?.23:.38)*(config.crowd??100)/100
+  sound('crowd')
+  if(stretch){
+    view.park.userData.rally()
+    sound('seventh-stretch')
+  }
+  ui.innerHTML=`<div class="pregame field-interview" style="${teamStyle(club)}">
+    <div class="field-tag">${network} ${stretch?'Seventh-inning stretch':'Final · '+club.nickname+' win'}</div>
+    ${btn('skip',stretch?'Skip stretch':'Skip handshakes','Skip '+keycap('Space'),'skip')}
+    </div>`
+}
 function beginInterview(){
   const data=interview(game,interviewTake++%12)
   const club=game.teams[data.side]
@@ -907,7 +955,9 @@ function endScene(){
     sendRoom({type:'ready'})
     return
   }
-  if(manager){
+  if(type==='handshakes')return opts.championship?beginScene('ceremony'):beginInterview()
+  if(type==='stretch')stopOrgan()
+  if(manager||type==='stretch'){
     scene=null;keys.clear();last=performance.now();dirty=-1
     if(!opts.multiplayer)game.prepare();refresh();return
   }
@@ -971,11 +1021,12 @@ function finish(){
     ui.innerHTML='<div class="pregame final">'+logo(winner)+'<h1>'+winner.nickname+' win the derby</h1><h2>'+game.runs.join(' – ')+' HR</h2>'+gameOver(game)+btn('menu','Main menu','Main menu')+'</div>';return
   }
   if(seasonResult===undefined){
-    if(!opts.weekend&&!opts.mode)recordHistory(game)
+    if(!opts.stretchDemo&&!opts.weekend&&!opts.mode)recordHistory(game)
     discardGame(game);clips.crowd.pause();sound('cheer')
     if(opts.championship)announce('calls-39',true)
-    seasonResult=opts.mode?completeEvent(game):opts.weekend?'All-Star Weekend · Exhibition':opts.universe?recordWorldGame(game):opts.multiplayer?eventTitle:opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
+    seasonResult=opts.stretchDemo?'Seventh-inning exhibition':opts.mode?completeEvent(game):opts.weekend?'All-Star Weekend · Exhibition':opts.universe?recordWorldGame(game):opts.multiplayer?eventTitle:opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
     postgame=!opts.practice&&config.presentation==='Full'
+    if(!opts.practice&&!game.cage&&game.runs[0]!==game.runs[1]&&(postgame||!opts.multiplayer||opts.championship))return ballparkBreak('handshakes')
     if(opts.championship)return beginScene('ceremony')
     if(postgame||!opts.practice&&!opts.multiplayer)return beginInterview()
   }
@@ -1180,7 +1231,7 @@ function walkup(g){
     const current=appearance(g,order)
     if(entryKey!==current.key){
       entryKey=current.key
-      music.play(g.hitter)
+      stopOrgan();music.play(g.hitter)
       if(!g.opts.tutorial&&(!g.balls&&!g.strikes||g.opts.practice)&&introduced!==entryKey){
         introduced=entryKey
         announce(current.clips,true)
@@ -1226,7 +1277,9 @@ function hud(){
     pitchers[1-g.half]=g.pitcher.id
     return beginScene('reliefEntry')
   }
+  if(currentOrgan&&['delivery','meter','final'].includes(g.phase))stopOrgan()
   if(g.phase==='final')return finish()
+  if(g.phase==='change'&&g.inning===7&&g.half===1&&!g.rainDelay&&!opts.multiplayer&&!opts.practice&&!g.cage)return ballparkBreak('stretch')
   if(!g.cage&&!opts.practice&&config.presentation==='Full'&&!interviewed.has(g)){
     const data=coachBreak(g)
     if(data)return beginDugout(data)
@@ -1244,7 +1297,9 @@ function hud(){
       const analyst=analysis&&space&&!urgent&&g.score[1-g.half].pitches%3===1?analysisCall(g):null
       if(g.phase==='change'&&!g.rainDelay&&g.half&&g.age<.22){
         if(g.inning===7)view.park.userData.rally()
-        if(g.inning===7||g.inning===1||g.inning%3===0)sound('organ-'+(g.teams[1].index%3))
+        if(g.inning===7||g.inning%2===1||g.inning%3===0)playOrgan()
+      }else if(g.phase==='result'&&g.half&&!g.done&&!p&&g.strikes===2&&g.balls>=2&&!booth.active&&performance.now()-lastOrgan>18000){
+        playOrgan()
       }
       if(g.phase!=='change'&&(urgent||space&&!booth.active)){
         const call=nextRead(g,color,analyst,replay.recentCalls)
@@ -1982,14 +2037,16 @@ function frame(now){
   music.duck(booth.active,dt)
   if(scene){
     const age=Math.max(.001,(now-scene.start)*.001)
-    if(age>=scene.duration)return endScene()
+    // Keep the final chord when media decoding starts a little late.
+    const playingStretch=scene.type==='stretch'&&currentOrgan&&!currentOrgan.ended&&!currentOrgan.paused
+    if(age>=scene.duration&&(!playingStretch||age>=scene.duration+4))return endScene()
     if(scene.type==='online'){
       updateOnlineIntro(age)
       return view.openingShot(age,dt)
     }
     if(scene.type==='interview')updateInterview(age)
     const value=scene.type==='interview'?{...scene,age}:age
-    view.render(Object.assign(Object.create(game),{[scene.type]:value}),game.time+age,dt)
+    view.render(Object.assign(Object.create(game),{[scene.type]:value,...(scene.type==='stretch'?{age}:{})}),game.time+age,dt)
     return
   }
   if(game?.phase==='loading')return
@@ -2178,7 +2235,18 @@ async function boot(){
     const search=new URLSearchParams(location.search)
     const park=search.get('park')
     const club=teams.find(t=>t.id===park)
-    if(search.has('room')){
+    if(import.meta.env.DEV&&search.has('stretch')){
+      const home=teams.find(t=>t.id==='VA'),away=teams.find(t=>t.id==='AK')
+      view.setPark(home,0)
+      overlay='stretchDemo'
+      ui.innerHTML=`<div class="pregame">${brand}<h2>Alaska at Virginia</h2>
+        <span>Top of the 7th · 2 outs · 0–2</span>
+        <div class="actions"><button class="primary" id="watch-seventh">Watch from the 7th</button>
+        <button id="play-stretch">Play the stretch now</button></div></div>`
+      const watch=stretchDemo=>start({home,away,stretchDemo,watching:true,user:1,level:0,time:0,innings:9})
+      $('#watch-seventh').onclick=()=>watch('seventh')
+      $('#play-stretch').onclick=()=>watch('song')
+    }else if(search.has('room')){
       setup();openLobby();$('#lobby-code').value=search.get('room').slice(0,5).toUpperCase()
       $('#lobby-status').textContent='Select Join lobby to accept this invite.'
     }else if(club){

@@ -15,7 +15,7 @@ function onLine(side,i){
   return v((side?1:-1)*(lane+.48),.012,-lane+.48)
 }
 // Keep each uniform and face consistent as the anthem camera pans.
-function lineup(view,g,side,i){
+export function lineup(view,g,side,i){
   const key='finish|anthem'+side+'-'+i
   if(!view.models.has(key)){
     const model=player(g.teams[side],!!side,'lineup',g.players[side][i],true)

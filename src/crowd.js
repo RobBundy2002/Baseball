@@ -31,7 +31,7 @@ export function responseAt(wave,x,z){
 const easeFoul=t=>Math.max(0,Math.sin(Math.min(1,t/1.45)*Math.PI))
 
 // The lower terrace behind home gets seated figures with jointed arms.
-// Grouping the rest by section keeps the cost to nine instanced draws.
+// Spatial batches keep off-camera sections out of the draw list.
 export function playReaction(g){
   const p=g?.play
   if(g?.walkoff||p?.homer||p?.insideHomer)return 1
@@ -110,14 +110,16 @@ export function populate(root,fans,tint,hue,id='SLB'){
   root.userData.animate=(t,cheer=0,g,economy=false)=>{
     // From the plate each far spectator is only a few pixels tall. Keep
     // the same rows and reactions without running full rigs across the bowl.
+    const stretch=g?.stretch!=null||!g&&root.userData.preview?.moment==='stretch'
+    root.userData.stretchSeats=stretch
     const fixed=g&&!g.replay&&!g.warming&&!g.interview&&['ready','meter','delivery'].includes(g.phase)
     // Keep distant rows cheap through contact and stagger their return as
     // the field camera opens up. Never downgrade the nearest section.
     const live=g?.phase==='live'&&!g.replay
     for(let i=0;i<crowd.length;i++){
-      const {mesh,detail,simple,close}=crowd[i]
-      const distant=!close&&(fixed||live&&g.age<.32+i*.078)
-      const geometry=economy||distant?simple:detail
+      const {mesh,detail,simple,close,section}=crowd[i]
+      const distant=!close&&(fixed||live&&g.age<.32+section*.078)
+      const geometry=!stretch&&(economy||distant)?simple:detail
       if(mesh.geometry!==geometry)mesh.geometry=geometry
     }
     const dt=Math.max(0,Math.min(.1,t-clock.value))
@@ -131,7 +133,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     const moment=preview?.moment
     const cycle=preview?.cycle??0
     if(moment==='homer')cheer=1-T.MathUtils.smoothstep(cycle,3.7,6.2)
-    if(moment==='stretch')cheer=.4+.2*Math.sin(cycle*6)
+    if(stretch)cheer=.55+.17*Math.sin((g?.stretch??cycle)*5.45)
     if(moment==='tension')cheer=.25
     if(moment==='playoffs')cheer=.74+.22*Math.cos(cycle*7)
     root.userData.reaction=cheer
@@ -178,11 +180,19 @@ export function populate(root,fans,tint,hue,id='SLB'){
       contact.value=easeFoul(g.age)
     }else contact.value=Math.max(0,contact.value-3.2*dt)
   }
-  const groups=Array.from({length:9},()=>[])
+  // Use small spatial batches around the backstop. A single bounding sphere
+  // for both foul lines intersects the batting camera even behind the lens.
+  const groups=new Map(),ordinals=Array(9).fill(0)
   for(const fan of fans){
     const [[x,,z],,,,,close]=fan
-    const section=Math.floor((Math.atan2(z+45,x)+Math.PI)*4/Math.PI)%8
-    groups[close?8:section].push(fan)
+    const angle=(Math.atan2(z+45,x)+Math.PI)*4/Math.PI
+    const section=close?8:Math.floor(angle)%8
+    const key=close?'box:'+Math.floor(x/11)+':'+Math.floor(z/11):Math.floor(angle*2)%16
+    if(!groups.has(key))groups.set(key,{rows:[],indices:[],close,section})
+    const group=groups.get(key)
+    group.rows.push(fan)
+    // The previous section-wide ordinal controls cap, hair and yaw.
+    group.indices.push(ordinals[section]++)
   }
   function shirtSheet(){
     return canvasTex(768,128,(c,w,h)=>{
@@ -450,10 +460,21 @@ export function populate(root,fans,tint,hue,id='SLB'){
   const distant=shaderMaterial(null),near=shaderMaterial(standPortraits())
   const caps=[hue,'#0c1d32','#f0e8d2','#183359',hue]
   const hair=['#291d17','#261b16','#7a4930','#623321','#cd9c5c','#a6a4a3','#171418']
-  for(const [j,rows] of groups.entries()){
-    if(!rows.length)continue
-    const geometry=spectator(j===8)
-    const mesh=new T.InstancedMesh(geometry,j===8?near:distant,rows.length)
+  // Build each fan silhouette once per park. Batches need independent
+  // instanced attributes but do not need to tessellate the same body again.
+  const detailedFan=spectator(true),standFan=spectator(false),farFan=terrace()
+  // All batches leave the scene with the park. Share immutable vertex
+  // buffers and give each batch its own per-seat attributes.
+  const batchGeometry=source=>{
+    const geometry=new T.BufferGeometry()
+    geometry.setIndex(source.index)
+    for(const key in source.attributes)geometry.setAttribute(key,source.attributes[key])
+    return geometry
+  }
+  for(const {rows,indices,close,section} of groups.values()){
+    const geometry=batchGeometry(close?detailedFan:standFan)
+    const mesh=new T.InstancedMesh(geometry,close?near:distant,rows.length)
+    mesh.name=close?'Field box seats':'Upper seats'
     const faces=new T.InstancedBufferAttribute(new Float32Array(rows.length*3),3)
     const hats=new T.InstancedBufferAttribute(new Float32Array(rows.length*4),4)
     geometry.setAttribute('skinTone',faces)
@@ -462,27 +483,32 @@ export function populate(root,fans,tint,hue,id='SLB'){
     rows.forEach(([pos,rot,size,shirt,skin],i)=>{
       const phase=pos[0]*12.37+pos[2]*6.85
       const cap=Math.cos(phase*2.4)>.04
-      const cloth=cap?caps[i%caps.length]:hair[i%hair.length]
+      const ordinal=indices[i]
+      const cloth=cap?caps[ordinal%caps.length]:hair[ordinal%hair.length]
       const hat=tint(cloth)
       hats.setXYZW(i,hat.r,hat.g,hat.b,cap?1:0)
       transform.position.set(...pos)
       transform.scale.set(.96+.105*Math.sin(phase),size,.94)
-      transform.rotation.y=rot+Math.sin(i*6.86)*.29
+      transform.rotation.y=rot+Math.sin(ordinal*6.86)*.29
       transform.updateMatrix()
       mesh.setMatrixAt(i,transform.matrix)
       mesh.setColorAt(i,tint(shirt))
       const {r,g,b}=tint(skin);faces.setXYZ(i,r,g,b)
     })
     // Small projected crowds share the same instance positions and colors.
-    const simple=j===8?spectator(false):terrace()
+    const simple=batchGeometry(close?standFan:farFan)
     simple.setAttribute('skinTone',faces)
     simple.setAttribute('headwear',hats)
-    crowd.push({mesh,detail:geometry,simple,rows,faces,hats,close:j===8})
+    // Pad for shader-driven standing fans, outstretched hands and catches.
+    mesh.computeBoundingBox()
+    mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere())
+    mesh.boundingSphere.radius+=1.35
+    crowd.push({mesh,detail:geometry,simple,rows,faces,hats,close,section})
     mesh.addEventListener('dispose',()=>{(mesh.geometry===simple?geometry:simple).dispose()})
     root.add(mesh)
   }
   seatVisitors(root,crowd,()=>{
-    const geo=spectator(true),capacity=448
+    const geo=batchGeometry(detailedFan),capacity=448
     geo.setAttribute('skinTone',new T.InstancedBufferAttribute(new Float32Array(capacity*3),3))
     geo.setAttribute('headwear',new T.InstancedBufferAttribute(new Float32Array(capacity*4),4))
     const mesh=new T.InstancedMesh(geo,near,capacity)

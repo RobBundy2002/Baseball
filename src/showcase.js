@@ -159,7 +159,7 @@ export function showcaseUI({show,btn,close,start,exhibition,menu}){
 
 const exchanges=[["Take me back to that home run. What were you looking for?","Something up. I caught it out front."],
   ["You had them guessing out there. What was working for you?","We changed speeds a lot. My catcher kept seeing things I missed, so I just went with it."],
-  null, // Retired interview. Preserve the other recorded clip numbers.
+  ["You came through with runners on. What's going through your mind there?","Just get a good pitch. I shortened up a little and let the ball travel."],
   ["You found a way to get on base today. How'd you approach those at-bats?","I was chasing a little in warm-ups. I told myself, pick a spot and stick to it."],
   ["One run was the difference. How'd you handle the pressure?","Honestly, I was nervous. Then I looked over at our bench. Everybody was up on that top step."],
   ["Quite a scene down here. What stands out about this win?","The little things. You know, backing each other up, talking out there. We did that all game."]]
@@ -167,18 +167,18 @@ const alternate=["You drove one out of here. When did you know it was gone?","Yo
 export function interview(g,take=0){
   const {player,summary}=starOfGame(g),s=g.stat(player)
   const side=Number(g.runs[1]>g.runs[0]),close=Math.abs(g.runs[1]-g.runs[0])===1
-  const choices=[s.hr&&0,s.pitches&&1,(s.h||s.bb)&&3,close&&4,5]
+  const choices=[s.hr&&0,s.pitches&&1,s.rbi&&2,(s.h||s.bb)&&3,close&&4,5]
     .filter((v,i)=>i===0?!!s.hr:v>0)
-  const i=g.walkoff&&s.rbi?(s.hr?0:close?4:5):s.hr>1?0:s.pitches&&s.so>=9?1:choices[Math.floor(take/2)%choices.length]
+  const i=g.walkoff&&s.rbi?(s.hr?0:close?4:5):s.pitches?1:s.hr>1?0:choices[Math.floor(take/2)%choices.length]
   const alt=take%2===1,guestOpen=Boolean((take+Math.floor(take/4))%2),guestClose=Boolean((take+Math.floor(take/3))%2),q=i===5?8:i
   const [question,answer]=exchanges[i]
   const woman=player.model==='woman'
   // Actual clip durations plus a breath between speakers. The interview
   // camera, gestures and captions follow the same timeline.
   const ask=guestOpen?4.28:3.72,alternateRead=alt&&i!==0
-  const length=alternateRead?[3.84,3.95,0,3.93,3.95,3.92,0,0,3.07][q]:[4.18,4.06,0,4.22,4.15,3.97][i]
+  const length=alternateRead?[3.84,3.95,3.81,3.93,3.95,3.92,0,0,3.07][q]:[4.18,4.06,4.18,4.22,4.15,3.97][i]
   const reply=ask+length+.26
-  const end=reply+(woman?[2.13,5.01,0,5.41,5.57,5.37]:[1.84,5.73,0,6.25,6.52,6.07])[i]+.35
+  const end=reply+(woman?[2.13,5.01,4.87,5.55,6.04,5.82]:[2.5,6.06,4.91,5.56,6.14,5.78])[i]+.35
   return {player,summary,side,duration:end+2.9,lines:[
     guestOpen?[0,'sideline-6',alternate[6]]:[0,'field-7',"We're down on the field with our player of the game."],
     alternateRead?[ask,'sideline-'+q,alternate[q]]:[ask,'field-'+i,question],

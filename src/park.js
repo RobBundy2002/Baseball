@@ -912,16 +912,23 @@ export function ballpark(team,time,density=16){
       // Cull whole groves outside the lens. Keep the same curved crown at
       // every distance, so pans don't pop between different tree models.
       const trees=new Map(),material=foliage(wind)
+      // Only reduce tessellation beyond the playable field and stands.
+      // Reuse the same lobed silhouette, normals, colors and wind shader.
+      const distant=density===12?(shape==='leaf'?broadleafCrown(8):coniferCrown(8)):null
       if(shape==='leaf')deciduous.push(material)
       for(const row of batch){
-        const e=row[0].elements,sector=Math.floor((Math.atan2(e[12],e[14]+48)+PI)*5/PI)%10
+        const e=row[0].elements
+        // Separate nearby landscaping from distant hills in the same direction.
+        const sector=Math.floor(e[12]/52)+':'+Math.floor(e[14]/52)
         if(!trees.has(sector))trees.set(sector,[])
         trees.get(sector).push(row)
       }
       for(const rows of trees.values()){
-        const grove=new T.InstancedMesh(shapes[shape],material,rows.length)
+        const far=distant&&rows.every(([m])=>Math.hypot(m.elements[12],m.elements[14]+45)>145)
+        const grove=new T.InstancedMesh(far?distant:shapes[shape],material,rows.length)
         rows.forEach(([matrix,color],i)=>{grove.setMatrixAt(i,matrix);grove.setColorAt(i,new T.Color(color))})
-        grove.computeBoundingSphere()
+        grove.computeBoundingBox()
+        grove.boundingSphere=grove.boundingBox.getBoundingSphere(new T.Sphere())
         grove.boundingSphere.radius+=1
         grove.name='Ballpark grove'
         root.add(grove)

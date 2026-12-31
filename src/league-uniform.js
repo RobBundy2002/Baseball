@@ -340,11 +340,25 @@ export function dress(template,kit){
         float welt=smoothstep(.012,.018,abs(y-.049));
         float buckle=(1.-smoothstep(.022,.026,abs(x)))*smoothstep(.065,.105,z);
         diffuseColor.rgb=mix(beltTint*dark*(1.-.21*welt),vec3(.33,.32,.29),buckle*welt);
+        // Belt keepers sit in garment coordinates so they follow hip rotation.
+        float keeper=abs(abs(x)-.094);
+        float loopMask=(1.-smoothstep(.007,.01,keeper))*smoothstep(.031,.061,abs(z));
+        diffuseColor.rgb=mix(diffuseColor.rgb,trouserTint*(.86+.14*welt)*shade,loopMask);
       }
       else if(y>-.51){
         float pipe=(1.-smoothstep(.0016,.0035,abs(z+.016)))*smoothstep(.13,.18,abs(x));
         float knee=1.-smoothstep(.013,.136,abs(y+.435));
         float fabric=.036*knee*sin(151.*y+7.*abs(x)+39.*z);
+        // Recessed pocket welts and tension folds below the waistband.
+        float waist=1.-smoothstep(.07,.21,-y);
+        float crease=abs(abs(x)-.091);
+        float pocket=(1.-smoothstep(.043,.051,crease))*(1.-smoothstep(-.082,-.035,z));
+        float lip=y+.039+.095*crease;
+        float aa=max(.001,fwidth(lip));
+        float edge=1.-smoothstep(.002,.003+aa,abs(lip));
+        float weltLight=1.-smoothstep(.001,.003+aa,abs(lip-.005));
+        fabric+=pocket*(.089*weltLight-.21*edge)*(1.-smoothstep(.003,.011,aa));
+        fabric+=waist*(.024*sin(92.*abs(x)+y*14.)-.115*smoothstep(-.02,.02,y));
         diffuseColor.rgb=mix(trouserTint,teamTrim,pipe*.88)*clamp(shade+fabric,.54,1.04);
       }
       else if(y>-.845)diffuseColor.rgb=(abs(y+.568)<.014||abs(y+.612)<.009?teamTrim:sockTint)*dark;

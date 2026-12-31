@@ -292,6 +292,7 @@ export async function loadUniform(buffer,type){
     body.add(player)
     const q=new T.Quaternion(),axis=v(),dir=v(),tmp=v()
     const rot=new T.Quaternion(),align=new T.Matrix4()
+    const normal=v(),palm=v(),cross=v(),spin=new T.Quaternion(),fingers=v()
     const standing=v(0,hipY*scale,0)
 
     function segment(j,to,a,b,frame){
@@ -354,11 +355,11 @@ export async function loadUniform(buffer,type){
         segment(j+4,j+5,elbow,wrist,bones[j+3].quaternion)
         // Extract pronation only. Flexion stays in the separate palm rig.
         const twist=bones[17+i],fore=bones[j+4]
-        const normal=v(0,0,1).applyQuaternion(fore.quaternion).projectOnPlane(dir).normalize()
-        const palm=v(0,0,1).applyQuaternion(wristFrame??palms[i].quaternion).projectOnPlane(dir).normalize()
-        const roll=Math.atan2(dir.dot(v().crossVectors(normal,palm)),normal.dot(palm))
+        normal.set(0,0,1).applyQuaternion(fore.quaternion).projectOnPlane(dir).normalize()
+        palm.set(0,0,1).applyQuaternion(wristFrame??palms[i].quaternion).projectOnPlane(dir).normalize()
+        const roll=Math.atan2(dir.dot(cross.crossVectors(normal,palm)),normal.dot(palm))
         const amount=1.12*Math.sin(roll)
-        const spin=new T.Quaternion().setFromAxisAngle(dir,amount)
+        spin.setFromAxisAngle(dir,amount)
         twist.matrixAutoUpdate=false
         twist.matrix.makeRotationFromQuaternion(spin).multiply(fore.matrix).setPosition(elbow)
         twist.matrixWorldNeedsUpdate=true
@@ -369,7 +370,7 @@ export async function loadUniform(buffer,type){
         if(articulated&&wristFrame){
           // Orient the cuff from the actual wrist joint. Knuckles may roll
           // around the bat independently of the compression sleeve.
-          const fingers=v(0,1,0).applyQuaternion(wristFrame)
+          fingers.set(0,1,0).applyQuaternion(wristFrame)
           cuff.premultiply(new T.Quaternion().setFromUnitVectors(dir,fingers))
         }
       }

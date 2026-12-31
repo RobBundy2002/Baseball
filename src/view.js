@@ -8,7 +8,7 @@ import {checkedPhase,loadPhase} from './batting.js'
 import {leadDistance,jump} from './strategy.js'
 import {lanePoint,livePoint,plateExit,bendAt,outMomentum,slideTiming} from './basepaths.js'
 import {cutAt,runThroughFirst,retiredBatter,hasFinish,visibleRuns} from './finish.js'
-import {battingCage,bullpenScene,ceremony,onField} from './cutscenes.js'
+import {battingCage,bullpenScene,ceremony,onField,winningLineScene} from './cutscenes.js'
 import {downtown} from './downtown.js'
 import {warmup} from './pregame.js'
 import {insert} from './broadcast-scenes.js'
@@ -83,11 +83,13 @@ export class View {
     this.renderer.shadowMap.enabled=quality!=='Performance'
     this.economy=quality==='Performance'
     this.slowFrames=this.quickFrames=0;this.frameCost=.02;this.autoScale=1
-    this.pixelBudget=quality==='Auto'&&navigator.hardwareConcurrency<=4?1650000:2650000
+    // Keep retina displays inside the auto budget. Explicit High stays native.
+    this.pixelBudget=quality==='Auto'&&navigator.hardwareConcurrency<=4?1650000:
+      quality==='Auto'&&navigator.vendor==='Apple Computer, Inc.'&&devicePixelRatio>1?2073600:2650000
     this.resize()
   }
   resize(){
-    const w=innerWidth,h=innerHeight
+    const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
     const budget=this.quality==='Performance'?1050000:this.quality==='High'?4300000:this.pixelBudget||2450000
     const minRatio=this.quality==='Performance'?.65:this.quality==='High'?Math.min(1.12,Math.sqrt(2550000/(w*h))):
       Math.min(.9,Math.sqrt(1160000/(w*h)))
@@ -137,6 +139,7 @@ export class View {
     for(const actor of this.models?.values()??[])dispose(actor.root)
     this.models?.clear()
     this.pendingMotion=[]
+    this.rosterGame=this.lastCut=this.boardGame=this.lastBoard=this.lastReplayAngle=null
     this.released=this.releasePose=this.actorGame=this.lastPlay=this.shoulder=null
     this.batter=this.runners=this.fielders=this.runnerHandoff=null
     this.previousArc=this.boardGame=null
@@ -149,7 +152,10 @@ export class View {
     this.released=null
     this.releasePose=null
     const previous=this.models||new Map()
-    if(this.actorGame!==g.cameraId){for(const old of previous.values())dispose(old.root);previous.clear()}
+    // Replay camera IDs change per play. Keep the matching rig, mixer
+    // and jersey when the underlying game and roster identity still match.
+    const source=g.rosterGame??g.cameraId
+    if(this.rosterGame!==source){for(const old of previous.values())dispose(old.root);previous.clear()}
     this.models=new Map()
     const add=(kind,person,team=g.defense,detail=true,fieldSlot=-1)=>{
       const key=[kind,fieldSlot,detail,team.id,team.id===g.opts.home.id,person.localId??person.id,person.name,appearanceKey(person)].join('|')
@@ -184,14 +190,13 @@ export class View {
     for(const unused of previous.values())dispose(unused.root)
     // Bind one player's clips per quiet frame, so contact doesn't build
     // nine animation mixers and their track bindings at once.
-    this.pendingMotion=g.cage||g.replay?[]:[...this.fielders,...this.runners.filter(Boolean)]
-    if(!g.replay){
-      this.batter.prepareMotion(['Idle_Stance','Swing','Bunt'])
-      this.fielders[0].prepareMotion(['Pitch_Windup'])
-    }
+    this.pendingMotion=g.cage?[]:[...this.fielders,...this.runners.filter(Boolean)].filter(actor=>!actor.motionReady)
+    this.batter.prepareMotion(['Idle_Stance','Swing','Bunt'])
+    this.fielders[0].prepareMotion(['Pitch_Windup'])
     this.rosterKey=this.lineupKey(g)
     this.lastHalf=g.half
     this.actorGame=g.cameraId
+    this.rosterGame=source
     this.trace=[]
   }
   lineupKey(g){
@@ -303,13 +308,17 @@ export class View {
       if(this.pendingMotion?.length&&(g.phase==='ready'||g.phase==='meter'||g.phase==='delivery'&&g.age<g.pitch.wind*.55)){
         const actor=this.pendingMotion.pop()
         actor.prepareMotion(this.fielders.includes(actor)?['Walk','Run','Throw']:['Walk','Run'])
+        actor.motionReady=true
       }
       const message=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():''
       // Don't build a transient scoreboard (including every runner) on
       // every frame of play when the board cannot be updated until the call.
       // Avoid uploading a multi-megabyte board texture during the pitch.
-      const canDrawBoard=this.boardGame!==g.cameraId||g.replay||g.walkoff||g.play?.homer||
-        !g.active&&g.phase!=='delivery'&&(g.phase!=='result'||g.age>.24)
+      // The replay video replaces the board while the ball is visible.
+      // Do not repaint the hidden high-resolution lineup canvas.
+      const replayVideo=g.replay&&g.ball&&!this.host.historic
+      const canDrawBoard=!replayVideo&&(this.boardGame!==g.cameraId||g.replay||g.walkoff||g.play?.homer||
+        !g.active&&g.phase!=='delivery'&&(g.phase!=='result'||g.age>.24))
       if(canDrawBoard){
         const boardRunners=g.active&&g.play?.runners
         const occupied=boardRunners?[1,2,3].map(base=>boardRunners.some(r=>!r.out&&!r.scored&&Math.floor(r.pos)===base)):g.on
@@ -322,9 +331,10 @@ export class View {
           this.lastBoard=boardKey;this.boardGame=g.cameraId
         }
       }
-      if(!intro&&insert(this,g,dt))return
-      if(intro||g.interview||g.reliefEntry!=null||g.ceremony||hasFinish(g)&&g.age>=cutAt(g)){
+      if(!intro&&g.handshakes==null&&g.stretch==null&&insert(this,g,dt))return
+      if(intro||g.interview||g.handshakes!=null||g.reliefEntry!=null||g.ceremony||hasFinish(g)&&g.age>=cutAt(g)){
         if(g.interview)onField(this,g)
+        else if(g.handshakes!=null)winningLineScene(this,g,g.handshakes)
         else if(g.reliefEntry!=null)bullpenScene(this,g,g.reliefEntry,dt)
         else if(g.ceremony)ceremony(this,g,g.ceremony,dt)
         else if(intro)warmup(this,g,intro,dt)
@@ -411,6 +421,18 @@ export class View {
       if(zoneCam){
         this.shot(vec(0,1.077,1.07),vec(0,1.01,-.31),Math.max(66,56/aspect))
         this.strikeZone(g);this.zone.hidden=false
+      }else if(g.stretch!=null){
+        const age=g.stretch
+        if((age<7||age>31)&&this.park.userData.stretch){
+          const [eye,focus]=this.park.userData.stretch(age)
+          this.shot(eye,focus,Math.max(43,51/aspect))
+        }else if(age<15){
+          this.shot(vec(10+age*.81,2.6,-17),vec(42,9,-18-age*.5),Math.max(43,58/aspect))
+        }else if(age<23){
+          this.shot(vec(31-age*1.4,11,4),vec(0,14,-100),Math.max(45,63/aspect))
+        }else{
+          this.shot(vec(-31+(age-23)*1.35,9,-33),vec(-17,7,9),Math.max(44,58/aspect))
+        }
       }else if(g.phase==='change'&&g.rainDelay){
         this.shot(vec(36-g.age*2.3,42,25),vec(0,0,-18),Math.max(52,57/aspect))
       }else if(g.phase==='change'&&g.opts.championship){
@@ -664,6 +686,7 @@ export class View {
         if(step){o.lastStep=performance.now();o.strideSpeed=step/Math.max(.008,dt)}
         const coasting=g.opts.multiplayer&&!g.replay&&g.active&&p?.holder!==i&&performance.now()-o.lastStep<48
         const vel=coasting?Math.min(.48,(o.strideSpeed||0)*dt,dt*9.7):step
+        const stride=live&&g.active&&g.strides?.[i]
         const stepFacing=step>.001?face(prior,loc):obj.rotation.y
         o.lastPlay=p?.token||p
         o.location??=[0,0]
@@ -827,7 +850,7 @@ export class View {
         const idle=i>1&&!coveringSteal&&(!live||awayFromPlay)&&!g.replay&&!chat&&!followThrough
         if(idle&&o.idleAt===idleBucket)continue
         o.idleAt=idle?idleBucket:null
-        o.pose(t,{pitchType:i===0?g.pitch?.name:null,confidence:g.confidence,sidearm:slot,fatigue:i===0?g.pitch?.fatigue:0,trackX,trackY,emotion,plateRise:rising,postPitch:finishingPitch?smooth((playTime-.12)/.63):1,anticipation,replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live:live&&!finishingPitch,slide:sliding?dive:0,dive:sliding?0:dive,getUp:sliding?0:getUp,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
+        o.pose(t,{pitchType:i===0?g.pitch?.name:null,confidence:g.confidence,sidearm:slot,fatigue:i===0?g.pitch?.fatigue:0,trackX,trackY,emotion,plateRise:rising,postPitch:finishingPitch?smooth((playTime-.12)/.63):1,anticipation,replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,sprint:stride?{...stride,scale:obj.scale.y}:null,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live:live&&!finishingPitch,slide:sliding?dive:0,dive:sliding?0:dive,getUp:sliding?0:getUp,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage||!!p?.deadFoul
@@ -1032,7 +1055,7 @@ export class View {
     this.park.userData.floodShadows?.(this.crew)
     this.park.userData.visitPlaza?.(this.camera,t)
     this.park.userData.visitMonuments?.(this.camera,dispose,!g)
-    this.park.userData.visitCrew?.(this.camera)
+    this.park.userData.visitCrew?.(this.camera,g?.phase==='ready'&&!g.replay&&!g.warming&&!g.cage&&g.age<1.9)
     this.park.userData.visitSeats?.(this.camera,t,this.economy)
     this.renderPark()
   }
