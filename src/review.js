@@ -10,7 +10,7 @@ export function batterChallenges(g,edge){
 }
 export function beforeCall(g,kind,margin,team=g.opts.user){
   if(g.opts.practice||g.opts.multiplayer||!available(g,team))return
-  g.decision={kind,margin,team,confidence:g.confidence,balls:g.balls,strikes:g.strikes,outs:g.outs,
+  g.decision={kind,margin,team,lead:g.pitchingBook?.lead,confidence:g.confidence,balls:g.balls,strikes:g.strikes,outs:g.outs,
     score:g.score.map(s=>({...s,byInning:s.byInning.slice()})),on:g.on.map(p=>p?.id??null),
     stats:[...g.stats].map(([id,row])=>[id,{...row}]),events:g.events.slice(),
     atBats:g.atBats?.slice()||[],heat:g.heat.slice(),moundVisit:g.moundVisit}
@@ -33,6 +33,7 @@ function rewind(g,d){
   for(const k of ['balls','strikes','outs','score','events','atBats','heat','moundVisit'])g[k]=d[k]
   if(d.confidence!=null)g.confidence=d.confidence
   g.stats=new Map(d.stats)
+  if(g.pitchingBook)g.pitchingBook.lead=d.lead??null
   g.on=d.on.map(id=>lineup.get(id)||null)
   g.walkoff=g.walkRun=false;g.winningRunner=null
 }

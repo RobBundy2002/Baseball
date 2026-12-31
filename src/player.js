@@ -699,7 +699,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   let staining=''
   const signature=((seed>>>8)%997)/997
   function pose(t,{plateRise=1,postPitch=1,capturePose=null,pitchType=null,anticipation=0,wind=0,portrait=false,studio=false,showcase=false,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    trackX=0,trackY=0,confidence=64,fatigue=0,sidearm=0,replay=false,calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,sideline=null,salute=-1,waveHello=0,talk=0,mic=0,answer=null,cup=null,greeting=null,emotion=0,slideStyle="",slidePush=0,jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,burst=null,gesture=0,lift=0,carrySide=0,duck=0,pile=null,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,walkedIn=false,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,getUp=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,recover=0}={}){
+    trackX=0,trackY=0,confidence=64,fatigue=0,sidearm=0,replay=false,calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,sideline=null,salute=-1,waveHello=0,talk=0,mic=0,answer=null,cup=null,greeting=null,emotion=0,slideStyle="",slidePush=0,jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,burst=null,gesture=0,lift=0,carrySide=0,duck=0,pile=null,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,walkedIn=false,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,getUp=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,plantPoint=null,recover=0}={}){
     const stain=slide>.62?'slide':dive>.72?'dive':''
     if(!replay&&stain&&stain!==staining)wear.stain(stain)
     staining=stain
@@ -719,8 +719,8 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     const velocity=sprint?sprint.pace:paceFilter
     const cycle=sprint&&sprint.top>5.5?Math.min(4.18,Math.max(3.24,sprint.top*.448/pace))
       :gaitLength(sprint?.top??velocity,pace)
-    stride=sprint?sprint.meters*2*pi/cycle:stride+speed*2*pi/cycle
-    const movement=ease(velocity,.075,1.34)*(sprint||speed?1:0)
+    stride=sprint?.cycles!=null?sprint.cycles*pace*2*pi:sprint?sprint.meters*2*pi/cycle:stride+speed*2*pi/cycle
+    const movement=ease(velocity,.075,sprint?.cycles!=null ? .72 : 1.34)*(sprint||speed?1:0)
     jog=sprint?movement:mix(jog,movement,1-Math.exp(-24*dt))
     const gait=runCycle(stride,velocity)
     const travel=cycle/(sprint?.scale||1)
@@ -1201,7 +1201,9 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       const headFirst=run&&slideStyle==='head'
       const low=receive?1-ease(receive.y,.16,1.04):0
       const down=reach*low*(1-sprawl)*(1-slideT)
-      const running=jog*(1-slideT)*(1-sprawl)*(1-reach*.62)
+      const legs=jog*(1-slideT)*(1-sprawl)
+      const running=legs*(1-reach*.62)
+      const footDrive=mix(running,legs,ease(velocity,1.1,3.2))
       const brace=braking*(1-slideT)*(1-sprawl)*(1-reach)*(1-tag)*(1-firstStretch)*(1-jump)
       hip.set(0,mix(run?.959:.925,gait.height,running)-.39*down+breathe*(1-running),0)
       hip.lerp(headFirst?point(0,.205,-1.03):point(0,.145,-.891),slideT).lerp(point(0,.17,.19),sprawl)
@@ -1262,10 +1264,10 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         feet[i].set(side*((run?.135:.202)+.078*down),.069,-.11*down)
         if(captured){
           const step=gait.step(side,travel,legScale)
-          feet[i].lerp(point(step.x,step.y,step.z),running)
-          roll[i]=step.roll*running
-          footYaw[i]=mix(footYaw[i],side*.053,running)
-          knees[i].x*=1-.81*running
+          feet[i].lerp(point(step.x,step.y,step.z),footDrive)
+          roll[i]=step.roll*footDrive
+          footYaw[i]=mix(footYaw[i],side*.053,footDrive)
+          knees[i].x*=1-.81*footDrive
         }
         if(brace){
           feet[i].x+=side*.025*brace
@@ -1422,14 +1424,14 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         nod-=.17*tag*lowTag
         if(tagPoint){
           hip.z+=.19*tag
-          hip.y-=Math.max(0,.34-tagPoint.y)*tag
+          hip.y=Math.max(.48,hip.y-Math.max(0,.34-tagPoint.y)*tag)
           close=.86*tag
         }
         if(tagPoint){
           const sweep=T.MathUtils.clamp(tagPoint.x,-.37,.37)*tag
           hip.x+=.29*sweep
           turn+=.44*sweep
-          fists[0].lerp(point(-.37-.22*sweep,.94,.104),tag)
+          fists[0].lerp(point(-.38-.16*sweep,hip.y+.12,.38),tag)
         }
         fists[1].lerp(tagPoint??point(.059,.244,.781),tag)
         glove.rotation.z=-2.44*tag
@@ -1455,6 +1457,17 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       fists[0].lerp(point(-.34,.096,-.57),fold)
       fists[1].lerp(point(.32,.47,-.31),fold)
       tilt-=.135*fold
+    }
+    if(plantPoint?.weight){
+      const i=plantPoint.foot??(plantPoint.x>0?1:0)
+      const leg=feet[i]
+      const target=point(plantPoint.x,0,plantPoint.z).clampLength(0,.51)
+      target.y=.084
+      leg.lerp(target,plantPoint.weight)
+      // Unweight the planted cleat as the hips move off the bag.
+      leg.y+=.072*Math.sin(pi*plantPoint.weight)
+      roll[i]*=1-plantPoint.weight
+      hip.y-=.076*plantPoint.weight
     }
     if(slide&&run&&slideStyle==='head'){
       // Reach forward through the dive. Do not pass through the seated
@@ -1759,11 +1772,24 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     if(!live&&!studio&&!portrait&&readyTime>=0&&role==='glove'){
       const reset=ease(readyTime,.08,.49)*(1-ease(readyTime,.85,1.34))
       const side=signature<.5?-1:1
-      const habit=(seed+sequence)%4
+      // Repeat a player's characteristic reset with occasional variation.
+      const habit=(seed%7+(sequence%3===2?1:0))%7
       if(habit===0){turn+=.09*reset*side;gaze+=.38*side*reset}
       if(habit===1){hip.y-=.054*reset;lean+=.085*reset}
       if(habit===2){hip.x+=.045*side*reset;tilt-=.047*side*reset}
       if(habit===3){nod+=.095*reset;fists[1].z+=.067*reset}
+      if(habit===4){turn-=.12*side*reset;gaze+=.58*side*reset;hip.x-=.045*side*reset}
+      if(habit===5){
+        const pat=reset*(.5-.5*Math.cos(readyTime*13))
+        fists[0].lerp(point(-.04,1.02,.32),pat*.86)
+        fists[1].lerp(point(.048,1.02,.34),pat*.86)
+        nod+=pat*.08
+      }
+      if(habit===6){
+        const bounce=reset*Math.sin(readyTime*9)
+        hip.y-=.045*(reset+bounce);lean+=.048*reset
+        fists[1].y-=.074*bounce
+      }
     }
     const adjust=role==='glove'&&!live&&readyTime>=0&&!portrait&&!studio&&
       (sequence+seed)%6===0?relax*ease(readyTime,.19,.64)*(1-ease(readyTime,.77,1.17)):0
@@ -2193,5 +2219,5 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     const q=socket.parent.quaternion.clone().multiply(socket.quaternion)
     return {position:bat.position.clone().applyQuaternion(q).add(socket.parent.position),quaternion:q.multiply(bat.quaternion)}
   }
-  return {root,pose,prepareMotion,body,head,ballPosition,bat,batFrame,stain:wear.stain,clean:wear.clean}
+  return {root,pose,prepareMotion,body,head,heldBall:ball,ballPosition,bat,batFrame,stain:wear.stain,clean:wear.clean}
 }

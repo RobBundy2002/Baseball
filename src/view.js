@@ -1,4 +1,4 @@
-import {defenseFrame,fieldGuide} from './defense-camera.js'
+import {defenseFrame,fieldGuide,receivingBase} from './defense-camera.js'
 import {intersectBatter,deflection} from './ball-contact.js'
 import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
@@ -6,7 +6,7 @@ import {playReaction} from './crowd.js'
 import {wallReach,bobble} from './defense.js'
 import {checkedPhase,loadPhase} from './batting.js'
 import {leadDistance,jump} from './strategy.js'
-import {lanePoint,livePoint,plateExit,bendAt,outMomentum,slideTiming} from './basepaths.js'
+import {lanePoint,livePoint,slideLane,clearSlide,plateExit,bendAt,outMomentum,slideTiming} from './basepaths.js'
 import {cutAt,runThroughFirst,retiredBatter,hasFinish,visibleRuns} from './finish.js'
 import {battingCage,bullpenScene,ceremony,onField,winningLineScene} from './cutscenes.js'
 import {downtown} from './downtown.js'
@@ -104,6 +104,8 @@ export class View {
     const key=[density,team.id,time,JSON.stringify(team.customPark),team.stadium,!!team.historic,team.turfCut,team.primary,team.secondary,team.universeCity&&JSON.stringify(team.universeCity)].join('|')
     if(key===this.currentPark)return
     this.currentPark=key
+    this.fieldPrepared=false
+    this.warmLights=[]
     if(this.city){dispose(this.city.scene);this.city=null}
     this.host=team;this.light=time
     if(this.park){
@@ -113,6 +115,7 @@ export class View {
       this.renderer.renderLists.dispose()
     }
     this.park=ballpark(team,time,density)
+    this.park.traverse(o=>{if(o.isLight)this.warmLights.push(o)})
     const turf=this.park.getObjectByName('turf')?.material?.map
     if(turf)turf.anisotropy=Math.min(this.renderer.capabilities.getMaxAnisotropy(),this.quality==='Performance'?4:16)
     this.effects=fieldEffects(this.park)
@@ -120,7 +123,7 @@ export class View {
     // Upload the stitched ball before the first windup. Only warm up
     // the small group of meshes normally hidden until a live play.
     this.renderer.initTexture(this.baseball.material.map)
-    for(const object of [this.baseball,this.shade,this.cursor,this.fieldArrow,this.ghosts[0]])
+    for(const object of [this.baseball,this.shade,this.cursor,this.fieldArrow,this.ghosts[0],this.flightLine,this.landingRing])
       this.renderer.compile(object,this.camera,this.scene)
   }
   shot(pos,focus,fov){
@@ -139,6 +142,7 @@ export class View {
     for(const actor of this.models?.values()??[])dispose(actor.root)
     this.models?.clear()
     this.pendingMotion=[]
+    this.pendingMaps=[]
     this.rosterGame=this.lastCut=this.boardGame=this.lastBoard=this.lastReplayAngle=null
     this.released=this.releasePose=this.actorGame=this.lastPlay=this.shoulder=null
     this.batter=this.runners=this.fielders=this.runnerHandoff=null
@@ -183,7 +187,9 @@ export class View {
       // A result may already have moved players to their destination bases.
       const person=g.play?.runners.find(run=>run.start===i)?.player??r
       if(!person)return null
-      const actor=add('run',person,g.offense,!!g.replay||g.hitting)
+      // The batter-runner features in the first cut to the bag. Keep
+      // this rig through the replay instead of replacing it twice.
+      const actor=add('run',person,g.offense)
       actor.runnerId=person.id
       return actor
     })
@@ -191,6 +197,14 @@ export class View {
     // Bind one player's clips per quiet frame, so contact doesn't build
     // nine animation mixers and their track bindings at once.
     this.pendingMotion=g.cage?[]:[...this.fielders,...this.runners.filter(Boolean)].filter(actor=>!actor.motionReady)
+    // Hidden runners enter on the contact frame. Upload their uniform and
+    // face maps incrementally while the pitcher is getting set.
+    const maps=new Set()
+    for(const actor of this.runners)actor?.root.traverse(node=>{
+      const map=node.material?.map
+      if(map?.image?.width&&!this.renderer.properties?.has?.(map))maps.add(map)
+    })
+    this.pendingMaps=[...maps]
     this.batter.prepareMotion(['Idle_Stance','Swing','Bunt'])
     this.fielders[0].prepareMotion(['Pitch_Windup'])
     this.rosterKey=this.lineupKey(g)
@@ -310,6 +324,10 @@ export class View {
         actor.prepareMotion(this.fielders.includes(actor)?['Walk','Run','Throw']:['Walk','Run'])
         actor.motionReady=true
       }
+      if(!g.replay&&this.pendingMaps?.length&&(g.phase==='ready'||g.phase==='meter')){
+        const map=this.pendingMaps.pop()
+        if(!this.renderer.properties?.has?.(map))this.renderer.initTexture(map)
+      }
       const message=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():''
       // Don't build a transient scoreboard (including every runner) on
       // every frame of play when the board cannot be updated until the call.
@@ -362,7 +380,11 @@ export class View {
         (after||lastRunner.throughFirst)
       const following=live&&(!p.foul||p.caught)&&(runnerToWatch(g)||(runout?lastRunner:null))
       const playTime=p?(after?p.elapsed+g.age:g.age):0
-      const traffic=[]
+      const traffic=[],lanes=[]
+      if(live)for(const r of p.runners){
+        const lane=slideLane(r,playTime,!!p.dash?.pickoff)
+        if(lane)lanes.push(lane)
+      }
       if(live&&!p.dash)for(const r of p.runners){
         if(!r.out&&!r.scored&&r.pos>=0)traffic.push(livePoint(r,playTime))
         else{
@@ -498,9 +520,8 @@ export class View {
         if(g.replay){
           // Track the flight from a fixed perch. Cut once to the receiving
           // base instead of flying the camera alongside the ball.
-          const th=p.throw
-          const atBag=th&&!th.relay&&th.duration-th.elapsed<.44?th.destination:
-            !th&&p.ruling?bases[p.ruling.base]:p.dash?bases[p.dash.to]:null
+          const bag=receivingBase(p,playTime)
+          const atBag=bag?bases[bag]:null
           if(g.arc){
             this.flightLine.visible=true
             if(g.arc.landing){
@@ -572,10 +593,14 @@ export class View {
           }else if(atBag){
             cut='bag'+atBag.join('/')
             const side=atBag[0]<0?-1:1
-            const low=g.replayAngle==='Baseline'||p.tag
-            const slide=p.runners.find(r=>r.slide&&r.slide.base===(th?.base??p.ruling?.base))
-            const settle=slide?smooth((playTime-slide.slide.start)/Math.max(.1,slide.slide.duration)):0
-            nextCam.set(atBag[0]+side*((low?6.3:8.5)-1.72*settle),mix(low?2.08:4.8,1.23,settle),atBag[1]+(low?4.9:6.35))
+            const low=g.replayAngle==='Baseline'
+            const slide=p.runners.find(r=>r.slide&&r.slide.base-(p.dash?.pickoff?1:0)===bag)
+            const recovery=slideTiming(slide?.slide,playTime)
+            const settle=slide?smooth((playTime-slide.slide.start)/Math.max(.1,slide.slide.duration))*
+              (1-smooth((playTime-recovery.ready+.41)/.41)):0
+            // A higher oblique angle keeps the runner and the tag in separate
+            // silhouettes. Stay there through the recovery.
+            nextCam.set(atBag[0]+side*(low?6.3:8.5),mix(low?2.08:4.8,low?3.35:5.1,settle),atBag[1]+(low?4.9:6.35)-2.2*settle)
             nextLook.set(atBag[0],mix(low?.67:1.24,.47,settle),atBag[1])
           }else if(g.replayAngle==='Baseline'){
             nextCam.set(23,7.5,-12)
@@ -687,7 +712,7 @@ export class View {
         const coasting=g.opts.multiplayer&&!g.replay&&g.active&&p?.holder!==i&&performance.now()-o.lastStep<48
         const vel=coasting?Math.min(.48,(o.strideSpeed||0)*dt,dt*9.7):step
         const stride=live&&g.active&&g.strides?.[i]
-        const stepFacing=step>.001?face(prior,loc):obj.rotation.y
+        const stepFacing=stride?.heading??(step>.001?face(prior,loc):obj.rotation.y)
         o.lastPlay=p?.token||p
         o.location??=[0,0]
         o.location[0]=loc[0];o.location[1]=loc[1]
@@ -703,7 +728,14 @@ export class View {
         // take the rear foot off first just before the ball arrived.
         const atFirst=live&&((p.throw?.receiver===i&&p.throw.base===1&&!p.throw.bag&&!p.throw.relay)||
           (p.holder===i&&p.pickup?.base===1))
-        if(atFirst&&!p.tag){
+        obj.scale.setScalar(live&&!following&&!g.cage?mix(1,fieldScale,settle):1)
+        const lane=lanes.length&&clearSlide(lanes,loc,obj.scale.y,
+          p.holder===i||p.throw?.receiver===i||p.tag?.owner===i||p.delivery?.index===i||p.pickup?.index===i)
+        let plantPoint=null
+        if(lane){
+          obj.position.x+=lane.x
+          obj.position.z+=lane.z
+        }else if(atFirst&&!p.tag){
           const plant=1-smooth(Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])/.85)
           obj.position.x-=.108*plant
           obj.position.z-=.108*plant
@@ -723,7 +755,6 @@ export class View {
         const behindHitter=following&&playTime<.63&&p.selected!==1&&p.holder!==1&&p.throw?.receiver!==1
         obj.visible=g.cage?i===0:i===1&&(plateView||behindHitter)?false:i!==1||!g.hitting||live&&!followThrough||!!g.replay
         if(!obj.visible&&(g.cage||i===1&&!live&&!returning))continue
-        obj.scale.setScalar(live&&!following&&!g.cage?mix(1,fieldScale,settle):1)
         // Shorten the set with runners on. Follow-through and recovery use
         // real seconds so they have the same pace after either delivery.
         const finishingPitch=onRubber&&playTime<.75&&p.delivery?.index!==0&&Math.abs(loc[1]+18.44)<.02
@@ -740,14 +771,14 @@ export class View {
           let look=stepFacing
           // Turn back to the play when planted instead of staring into
           // the stands after running to cover a base.
-          if(!holding&&!step&&distance>1.3&&i!==th?.from)look=face(loc,[g.ball[0],g.ball[2]])
+          if(!holding&&!step&&!stride&&distance>1.3&&i!==th?.from)look=face(loc,[g.ball[0],g.ball[2]])
           if(!th&&!p.pickup&&(p.selected===i||p.ground&&distance<1.9&&Math.hypot(g.fielders[p.selected][0]-g.ball[0],g.fielders[p.selected][1]-g.ball[2])>distance+.22)){
             reach=smooth(((g.ball[1]<.6?5.2:4.7)-distance)/(g.ball[1]<.6?3.8:3.3))*(1-smooth((g.ball[1]-2.55)/1.45))
-            if(p.flySpot&&!p.ground&&p.selected===i&&distance<2.4&&vel<dt*2.1){
+            if(p.flySpot&&!p.ground&&p.selected===i&&distance<2.4&&(stride?stride.pace<2.1:vel<dt*2.1)){
               // Plant facing the plate. The last few centimetres of ball
               // travel belong to the glove, not a full-body about-face.
               look=face(loc,[0,0])
-            }else if(reach>.15&&distance>.08)look=face(loc,[g.ball[0],g.ball[2]])
+            }else if(reach>.15&&distance>.08&&(stride?stride.pace<3:vel<dt*3))look=face(loc,[g.ball[0],g.ball[2]])
             receive=vec(...g.ball)
           }
           if(th?.receiver===i&&!th.carry){
@@ -774,8 +805,11 @@ export class View {
             if(p.tag?.owner===i){
               tag=p.tag.sweep*(1-smooth((playTime-p.tag.at-.16)/.29))
               if(tag){
-                look=face(loc,p.tag.target)
+                look=face([obj.position.x,obj.position.z],p.tag.target)
                 transfer=0
+                // Blend out the catch crouch as the glove sweeps down.
+                // Stacking both bends drives hips through the ground.
+                reach*=1-tag
                 tagPoint=vec(...p.tag.glove)
               }
             }
@@ -797,6 +831,16 @@ export class View {
             obj.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*turn
           }
           if(tagPoint)o.body.worldToLocal(tagPoint)
+          if(lane?.plant){
+            plantPoint=o.body.worldToLocal(flat(lane.bag,.01))
+            plantPoint.weight=lane.plant*(1-smooth(throwing/.42))
+            // Keep the same foot on the bag while the shoulders rotate.
+            if(o.plantPlay!==(p.token||p)||o.plantBag!==lane.bag||replaySnap){
+              o.plantPlay=p.token||p;o.plantBag=lane.bag
+              o.plantFoot=plantPoint.x>0?1:0
+            }
+            plantPoint.foot=o.plantFoot
+          }
           if(receive){
             o.body.worldToLocal(receive)
             receive.y=clamp(receive.y,.092,1.885)
@@ -815,7 +859,7 @@ export class View {
         const distance=p?.delivery?.index===i?Math.hypot(p.delivery.destination[0]-loc[0],p.delivery.destination[1]-loc[1]):0
         const catchAge=live&&p.holder===i?playTime-p.pickup.at:
           returning&&i===1?g.age:returning&&i===0?g.age-1.487:-1
-        const firstStretch=atFirst&&!p.tag&&Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])<.45?
+        const firstStretch=atFirst&&!lane&&!p.tag&&Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])<.45?
           p.throw?.receiver===i&&!p.throw.carry?reach*(1-smooth(Math.hypot(loc[0]-bases[1][0],loc[1]-bases[1][1])/.45)):
           p.holder===i&&p.pickup?.base===1&&!p.pickup.carry?1-smooth((catchAge-.09)/.32):0:0
         const jump=live&&p.jump?.index===i?leap(playTime,p.jump):0
@@ -850,7 +894,7 @@ export class View {
         const idle=i>1&&!coveringSteal&&(!live||awayFromPlay)&&!g.replay&&!chat&&!followThrough
         if(idle&&o.idleAt===idleBucket)continue
         o.idleAt=idle?idleBucket:null
-        o.pose(t,{pitchType:i===0?g.pitch?.name:null,confidence:g.confidence,sidearm:slot,fatigue:i===0?g.pitch?.fatigue:0,trackX,trackY,emotion,plateRise:rising,postPitch:finishingPitch?smooth((playTime-.12)/.63):1,anticipation,replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,sprint:stride?{...stride,scale:obj.scale.y}:null,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live:live&&!finishingPitch,slide:sliding?dive:0,dive:sliding?0:dive,getUp:sliding?0:getUp,reach,throwing,transfer,tag,receive,tagPoint,wallPlant:p?.jump?.plant})
+        o.pose(t,{pitchType:i===0?g.pitch?.name:null,confidence:g.confidence,sidearm:slot,fatigue:i===0?g.pitch?.fatigue:0,trackX,trackY,emotion,plateRise:rising,postPitch:finishingPitch?smooth((playTime-.12)/.63):1,anticipation,replay:g.replay,talk:chat?.57:0,pivot,calling,bare,backhand:dive&&p.dive.backhand,breeze,shield,unmask,jump,stumble,distance,firstStretch,readyTime,sequence,catchAge,speed:vel/obj.scale.y,sprint:stride?{...stride,scale:obj.scale.y}:null,wind,stretch:g.pitch?.stretch??(g.pitch?.wind<1),returnThrow:i===1?toss:0,live:live&&!finishingPitch,slide:sliding?dive:0,dive:sliding?0:dive,getUp:sliding?0:getUp,reach,throwing,transfer,tag,receive,tagPoint,plantPoint,wallPlant:p?.jump?.plant})
       }
       const bat=this.batter
       bat.root.visible=!live||g.cage||!!p?.deadFoul
@@ -1055,9 +1099,61 @@ export class View {
     this.park.userData.floodShadows?.(this.crew)
     this.park.userData.visitPlaza?.(this.camera,t)
     this.park.userData.visitMonuments?.(this.camera,dispose,!g)
-    this.park.userData.visitCrew?.(this.camera,g?.phase==='ready'&&!g.replay&&!g.warming&&!g.cage&&g.age<1.9)
+    const prepared=this.park.userData.visitCrew?.(this.camera,g?.phase==='ready'&&!g.replay&&!g.warming&&!g.cage&&g.age<1.9)
+if(prepared)this.prepareSideline(prepared)
     this.park.userData.visitSeats?.(this.camera,t,this.economy)
+    if(g&&!this.fieldPrepared&&!g.replay&&!g.cage&&g.phase==='ready')this.prepareField()
     this.renderPark()
+  }
+  // A real draw uploads geometry, morph targets and skeleton textures that
+  // compile() cannot. The normal frame clears the one pixel before display.
+  warmDraw(camera,actors,isolated=false){
+    const renderer=this.renderer
+    const scissor=renderer.getScissor(new T.Vector4())
+    const enabled=renderer.getScissorTest(),shadows=renderer.shadowMap.autoUpdate
+    const masks=[]
+    const isolate=node=>{
+      masks.push([node,node.layers.mask])
+      node.layers.enable(30)
+    }
+    try{
+      for(const node of actors)node.visible=true
+      if(isolated){
+        renderer.shadowMap.autoUpdate=false
+        camera.layers.set(30)
+        for(const node of actors)node.traverseVisible(isolate)
+        for(const light of this.warmLights)isolate(light)
+      }
+      renderer.setScissor(0,0,1,1)
+      renderer.setScissorTest(true)
+      renderer.render(this.scene,camera)
+    }finally{
+      renderer.setScissor(scissor)
+      renderer.setScissorTest(enabled)
+      renderer.shadowMap.autoUpdate=shadows
+      for(const [node,mask] of masks)node.layers.mask=mask
+      for(const node of actors)node.visible=false
+    }
+  }
+  prepareSideline(actor){
+    // Prime one hidden actor during setup. All live scene layers stay
+    // outside this camera to avoid a second full stadium draw.
+    const camera=this.warmCamera??=new T.PerspectiveCamera(100,1,.1,10)
+    actor.getWorldPosition(camera.position)
+    camera.position.z+=3
+    this.warmDraw(camera,[actor],true)
+  }
+  prepareField(){
+    const camera=this.camera.clone()
+    camera.position.set(0,36,18)
+    camera.fov=76
+    camera.lookAt(0,0,-45)
+    camera.updateProjectionMatrix()
+    const hidden=[this.runners[0]?.root,this.fielders[0]?.heldBall,this.baseball,
+      this.fieldArrow,this.drop,this.shade,this.cursor,this.ghosts[0],
+      ...this.fielders.map(actor=>actor.root)].filter(node=>node&&!node.visible)
+    this.warmDraw(camera,hidden)
+    this.fieldPrepared=true
   }
   renderPark(){
     // At altitude the air between the camera and the field should stay clear.

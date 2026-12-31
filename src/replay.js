@@ -1,5 +1,6 @@
 // Record the last pitch as a sequence of immutable view samples. Replay never
 // runs the AI, scoring, sound triggers, or franchise persistence a second time.
+import {gaitLength} from './running.js'
 import {hitNumbers} from './coverage.js'
 import {homerPosition} from './flight.js'
 import {thrownBall} from './fielding.js'
@@ -8,14 +9,14 @@ import {Game,clamp,mix} from './game.js'
 function capture(g,clip){
   const p=g.play
   const play=p&&{
-    ...p,token:clip.token,
+    ...p,token:clip.token,touches:p.touches?.slice(),
     runners:p.runners.map(r=>({...r})),throw:p.throw&&{...p.throw}
   }
   return Object.assign(Object.create(Game.prototype),{
     replay:true,featured:clip.featured,cameraId:clip.token,rosterGame:g.cameraId,opts:g.opts,teams:clip.teams,
     score:g.score.map(s=>({...s})),half:g.half,inning:g.inning,outs:g.outs,
     drill:g.drill,challenge:g.challenge,checkedSwing:g.checkedSwing,appeal:g.appeal,doubleSteal:g.doubleSteal,impact:g.impact,phase:g.phase,age:g.age,time:g.time,aim:g.aim,wind:g.wind,pitch:g.pitch,
-    balls:g.balls,strikes:g.strikes,msg:g.msg,lead:g.lead,stealAt:g.stealAt,steal:g.steal,swing:g.swing,fielders:g.fielders.map(pos=>pos.slice()),play,ball:g.ball,on:clip.on
+    balls:g.balls,strikes:g.strikes,msg:g.msg,lead:g.lead,stealAt:g.stealAt,steal:g.steal,swing:g.swing,fielders:g.fielders.map(pos=>pos.slice()),play,ball:g.ball?.slice()??null,on:clip.on
   })
 }
 const interpolate=(v,w,f)=>v.map((value,i)=>mix(value,w[i],f))
@@ -58,8 +59,14 @@ export class Replay {
       if(g.play.throw)clip.featured.add(g.play.throw.receiver)
     }
     const last=clip.frames.at(-1)
-    // Keep full resolution through release and contact. Downsample long plays.
-    if(!last||last.phase!==g.phase||g.time-last.time>=(g.active?.032:.015))clip.frames.push(capture(g,clip))
+    // Keep possession changes and the first touch of a bag even when
+    // they land between the usual 30 Hz field samples.
+    const p=g.play,old=last?.play
+    const changed=g.active&&p&&old&&(old.holder!==p.holder||
+      old.throw?.from!==p.throw?.from||old.throw?.receiver!==p.throw?.receiver||
+      !!old.tag?.touch!==!!p.tag?.touch||old.ground!==p.ground||
+      p.runners.some((r,i)=>r.out!==old.runners[i]?.out||r.slide?.contact!==old.runners[i]?.slide?.contact))
+    if(!last||last.phase!==g.phase||changed||g.time-last.time>=(g.active?.032:.015))clip.frames.push(capture(g,clip))
     if(g.phase==='result'){
       clip.duration=g.time-clip.start
       clip.walkoff=!!g.walkoff
@@ -137,6 +144,14 @@ export class Replay {
           const [px,pz]=previous.fielders[i]
           return previous.routeMeters[i]+Math.hypot(x-px,z-pz)
         })
+        // Integrate footfall phase over each segment. Dividing the entire
+        // route by the latest stride length jumps phase under braking.
+        frame.routeCycles??=frame.routeMeters.map((meters,i)=>{
+          const start=previous?.routeCycles?.[i]??0
+          if(!previous?.routeMeters||frame.time<=previous.time)return start
+          const distance=meters-previous.routeMeters[i]
+          return start+distance/gaitLength(Math.min(10,distance/(frame.time-previous.time)))
+        })
       }
       previous=frame
     }
@@ -185,13 +200,29 @@ export class Replay {
       copy.strides=a.routeMeters.map((meters,i)=>{
         const distance=b.routeMeters[i]-meters
         const pace=distance/(b.time-a.time)
-        return pace>.08?{meters:meters+distance*f,pace:Math.min(10,pace),top:8}:null
+        if(!(pace>.08))return null
+        const [x,z]=a.fielders[i],[tx,tz]=b.fielders[i]
+        return {meters:meters+distance*f,pace:Math.min(10,pace),
+          cycles:mix(a.routeCycles[i],b.routeCycles[i],f),heading:Math.atan2(tx-x,tz-z)}
       })
     }
     if(a.play){
-      const flight=sameFlight?{...th,elapsed:mix(th.elapsed,next.elapsed,f)}:th
+      // On the final approach the next sample already belongs to the
+      // receiver. Keep advancing the throw to the pocket until then.
+      const flight=sameFlight?{...th,elapsed:mix(th.elapsed,next.elapsed,f)}:
+        th?{...th,elapsed:Math.min(th.duration,th.elapsed+t-a.time)}:null
       if(flight&&!flight.carry&&flight.elapsed>=flight.setup)copy.ball=thrownBall(flight)
-      copy.play={...a.play,throw:flight,runners:a.play.runners.map((r,i)=>({...r,pos:mix(r.pos,b.play.runners[i].pos,f),meters:mix(r.meters??0,b.play.runners[i].meters??0,f)}))}
+      let tag=a.play.tag
+      const end=b.play.tag
+      if(tag&&end&&tag.owner===end.owner&&tag.runner===end.runner){
+        tag={...tag,sweep:mix(tag.sweep,end.sweep,f),glove:interpolate(tag.glove,end.glove,f),
+          target:interpolate(tag.target,end.target,f)}
+      }
+      copy.play={...a.play,tag,throw:flight,runners:a.play.runners.map((r,i)=>{
+        const next=b.play.runners[i]
+        return {...r,pos:mix(r.pos,next.pos,f),meters:mix(r.meters??0,next.meters??0,f),
+          velocity:mix(r.velocity??0,next.velocity??0,f)}
+      })}
     }
     return copy
   }

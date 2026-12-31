@@ -23,15 +23,19 @@ export function battedBall(q,power,rating,under,derby,random=Math.random,mph=90,
   const barrelFit=derby?0:quality*quality*(3-2*quality)*clamp((under+.2)/.19,0,1)*clamp((.7-under)/.34,0,1)
   const attack=(derby?24:12)+(power?5:0)+barrelFit*(power?3.7:5.1)
   const spread=derby?8:12-3.5*barrelFit*(1-edge)
+  // Glancing blows lose exit speed and steepen the launch angle in
+  // either direction. Leave centered contact and derby pitches alone.
+  const glance=derby?0:clamp((edge-.48)/.52,0,1)*(1-quality)
   const lift=attack+under*48+(random()*2-1)*spread
-  const elevation=clamp(under<0?Math.min(lift,attack+spread+under*108):lift,-35,79)
+  const launch=under<0?Math.min(lift,attack+spread+under*108):lift
+  const elevation=clamp(launch+under*22*glance,-35,79)
   const barrel=clamp(q,0,1.08)
   const pace=24+barrel*19+barrelFit*(power?1.75:2.65)+(rating-65)*.15+(power?2.5:0)+(derby?1.8+1.45*quality:0)
     +(random()-.5)*4.4-Math.abs(under)*2
   const perfect=power&&rating>=90&&q>=.99&&under>=-.04&&under<.24
   const bonus=perfect&&random()<.035?(derby?3.8:2.45):0
   const transfer=derby?0:clamp((mph-90)*.095,-1.7,1.2)*quality*(1-edge)
-  const speed=clamp(pace+bonus+transfer,17,bonus?55.2:Math.min(53.3,48+(rating-65)*.18))
+  const speed=clamp(pace+bonus+transfer-glance*(3+4*Math.min(1,Math.abs(under)*2)),17,bonus?55.2:Math.min(53.3,48+(rating-65)*.18))
   return {speed,elevation}
 }
 

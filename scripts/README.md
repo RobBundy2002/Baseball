@@ -8,6 +8,9 @@ Install the locked packages with `npm ci` and run `npx playwright install chromi
 
 Checks build an isolated fixture outside the app bundle and use fresh browser storage, a dedicated loopback server and built-in fictional rosters. They exclude the personal roster middleware and private audio. No live development server is required.
 
+- Run `node scripts/browser-check.mjs live-parks` for a first pitch, fielding cut and replay in each park. Review `parks-25.png` and `parks-50.png` under `node_modules/.cache/baseball-checks/`. The accompanying `live-parks.json` separates cold setup, first fielding cut, replay start and 95th-percentile live submission time. Each measurement covers work submitted by JavaScript and excludes waiting for the display.
+- Run `node scripts/league-soak.mjs 25` to check assignments, playoffs and pitching decisions over 25 seasons.
+
 ## Interpreting results
 
 The image comparison uses Playwright's pinned Chromium and SwiftShader. A pixel counts as changed when any RGB channel differs by more than 24. More than 0.3% changed pixels fails a snapshot. `VISUAL_THRESHOLD` overrides the allowed fraction, for example `VISUAL_THRESHOLD=0`. Review highlighted changes in `node_modules/.cache/baseball-checks/*.diff.png` alongside the corresponding `*.actual.png`. System font rasterization can differ between operating systems.

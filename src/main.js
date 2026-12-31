@@ -1502,10 +1502,13 @@ function refresh(){
     }
     const event=p.throw||p.pickup||p
     if(deliveryCalled!==event){
-      deliveryCalled=event
       const keyPlay=closeThrow(p)||!p.throw&&(p.dropped||p.broken||p.homer||p.rangeFeet>360)
       const space=roomForComment(game,config.pureBroadcast)
-      const call=liveCall(game)
+      // Give a busy booth a brief chance to finish, without playing a
+      // contact call after the catch or talking over the next throw.
+      const waiting=booth.active&&!closeThrow(p)&&!p.pickup&&!p.throw&&game.age<.32
+      if(!waiting)deliveryCalled=event
+      const call=liveCall(game,replay.recentCalls)
       if(call!=null&&!replay.recentCalls?.includes(call)&&(keyPlay||space&&!booth.active&&(!p.throw||p.throw.relay&&call==='analyst-5'))){
         if(!booth.active||closeThrow(p)){
           rememberCall(game,call)
@@ -1520,7 +1523,7 @@ function refresh(){
     if(!booth.active&&!p.throw&&!p.foul&&!p.ground&&!p.wallHit&&p.holder<0&&p.air>3&&game.age>2.2&&game.age<p.air&&p.rangeFeet>365&&lastAtBat!==p){
       lastAtBat=p
       const deep=game.station==='Coastline'?'host-24':p.rangeFeet>425?'host-23':'calls-13'
-      const call=[deep,'calls-13'].find(id=>!replay.recentCalls?.includes(id))
+      const call=roomForComment(game,false)&&[deep,'calls-13'].find(id=>!replay.recentCalls?.includes(id))
       if(call){rememberCall(game,call);announce(call)}
     }
   }

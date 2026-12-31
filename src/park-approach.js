@@ -52,9 +52,21 @@ export function parkApproach(team,{box,cylinder,put,sign,lettering,fronts}){
       }
       for(let i=-3;i<=3;i++)box(white,x+i,.035,south+d*6,.45,.014,1.77)
       if(bridge){
-        box('#6f797c',x,-.35,194,11.6,.62,51)
-        box(steel,x+d*5.41,.96,194,.11,.16,51)
-        for(let j=0;j<17;j++)box(steel,x+d*5.41,.49,170+j*3,.12,.95,.12)
+        const rail=x+d*5.52
+        if(d===1)box('#6f797c',x,-.35,194,11.6,.62,51)
+        box(steel,rail,-.43,194,.51,.82,51)
+        box('#ada999',rail,.09,194,.5,.24,51)
+        for(const h of [.57,1.09])box(steel,rail,h,194,.11,.11,51)
+        for(let j=0;j<25;j++){
+          const z=170+j*2
+          box(steel,rail,.64,z,.1,.99,.1)
+          if(j%6===0){
+            box('#9c9080',rail,.47,z,.69,1.43,.72)
+            box('#e0cdb2',rail,1.2,z,.83,.16,.86)
+            put('lit','#ffdb94',rail,1.42,z,.42,.29,.43)
+            box(steel,rail,1.61,z,.56,.12,.56)
+          }
+        }
       }
     }
     for(let i=0;i<9;i++){

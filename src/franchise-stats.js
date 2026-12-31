@@ -1,3 +1,5 @@
+import {enterPitcher,leadChange} from './pitching-decisions.js'
+
 // The first five keys preserve the legacy batting log. Compact arrays keep three saves manageable.
 export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g','hbp','hb','homeAB','homeHits','roadAB','roadHits','sh']
 const empty=Object.fromEntries(statKeys.map(key=>[key,0]))
@@ -121,6 +123,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         if(arm)pitchers[1-side]=arm
       }
       const pitcher=pitchers[1-side],p=stat(pitcher)
+      enterPitcher(tracking?.book,1-side,pitcher.id,score,[],inning)
       const bases=[null,null,null]
       const earned=new Set()
       if(inning>innings)bases[1]=offense[(order[side]+8)%9]
@@ -143,6 +146,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         const reach=walk+hit
         p.pitches+=3+pick(3)
         function run(player,rbi=true){
+          if(score[side]===score[1-side])leadChange(tracking?.book,side,player,inning)
           score[side]++;stat(player).r++;p.ra++
           if(earned.has(player))p.er++
           if(rbi)b.rbi++
@@ -215,6 +219,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
   if(score[0]===score[1]){
     // Bound pathological random sources as well as exceptionally long extra-inning ties.
     const side=pick(2),b=stat(clubs[side].roster[order[side]%9]),p=stat(pitchers[1-side])
+    leadChange(tracking?.book,side,null,inning)
     score[side]++;b.ab++;b.h++;b.hr++;b.r++;b.rbi++;p.ha++;p.hra++;p.ra++;p.er++;p.pitches++
   }
   return {runs:score,stats}

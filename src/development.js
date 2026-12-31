@@ -22,7 +22,12 @@ export function trainingDay(s,random){
       const p=s.people[id]
       if(!p||p.club!==+club||p.level<0||!Object.hasOwn(facilities,skill)||skill==='medical'){delete slots[skill];continue}
       if(p.injury||p[skill]>=Math.min(99,p.potential+6))continue
-      if(random()<facilityLevel(s,club,skill)*.085){
+      // Gradual gains for consistent training. Rest players through rehab.
+      if(p.recovered!=null&&s.day-p.recovered<4)continue
+      const sessions=(p.trainingLog||[]).filter(row=>row.year===s.year&&row.skill===skill).length
+      const room=Math.max(0,p.potential-p[skill])
+      const gain=(1+Math.min(.35,room*.012))/(1+sessions*.32)
+      if(random()<facilityLevel(s,club,skill)*.085*gain){
         p[skill]++
         const log=p.trainingLog??=[]
         log.unshift({skill,year:s.year,day:s.day+1,grade:p[skill]})

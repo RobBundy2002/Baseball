@@ -252,17 +252,24 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
         record.last=time;record.pose=pose
       }
     }
-    if(next&&!builds)create(next.job,next.key,identity(next.job),!!next.job.person.official)
+    let prepared
+    if(next&&!builds){
+      create(next.job,next.key,identity(next.job),!!next.job.person.official)
+      prepared=cache.get(next.key).actor.root
+    }
     // Limit off-screen storage when switching opponents in the same park.
     if(cache.size>54)for(const [key,{actor}] of cache){
       if(!actor.root.visible){dispose(actor.root);cache.delete(key)}
     }
+    return prepared
   }
 
   return (t,g,economy,calls,exchange,ball)=>{
     jobs.length=0;time=t;economyMode=economy
     if(g?.handshakes!=null)return
-    playing=!!g&&!g.replay&&!g.warming&&(g.active||g.phase==='delivery'||g.phase==='result'&&g.age<.5)
+    // A replay cut can reveal the entire dugout at once. Keep the cached
+    // detail level and the same one-build budget used during live action.
+    playing=!!g&&!g.warming&&(g.replay||g.active||g.phase==='delivery'||g.phase==='result'&&g.age<.5)
     const sides=g?.teams?.[0]?.bench?g.teams:tour
     const scene=g?.pregame?.part
     const empty=['meeting','anthem','field'].includes(scene)

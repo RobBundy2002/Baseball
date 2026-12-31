@@ -1,3 +1,4 @@
+import {pitchingBook,pitchingDecisions} from './pitching-decisions.js'
 import {trainingDay,facilityLevel} from './development.js'
 import {teams,makeRoster,freshName,positionCodes,isLocalStarter} from './data/teams.js'
 import {rosterFor,hasEdits,skills} from './rosters.js'
@@ -287,6 +288,22 @@ export function workload(s,id){
   const row=s.workload?.[id]
   return row?Math.max(0,row.load-Math.max(0,s.day-row.day-1)*23):0
 }
+// Temporary penalties belong to the game-day lineup. The saved skill
+// grades remain the player's healthy ratings.
+export function readiness(s,p){
+  const easing=p.recovered==null?0:Math.max(0,4-(s.day-p.recovered))
+  const load=workload(s,p.uid)
+  const strain=p.pos===9?Math.min(5,Math.max(0,Math.floor((load-42)/9))):0
+  return {load,easing,penalty:Math.max(strain,easing)}
+}
+function dressForGame(s,p){
+  const {penalty}=readiness(s,p)
+  if(penalty){
+    const skill=p.pos===9?'arm':p.diagnosis==='Hamstring strain'?'speed':'contact'
+    p[skill]=cap(p[skill]-penalty)
+  }
+  return p
+}
 export function scout(s,p,club){
   const confidence=Math.min(1,((s.farm[p.uid]?.g||0)+s.day*.12)/50)
   const region=s.staff?.[club]?.[0]
@@ -469,10 +486,11 @@ export function lineup(s,club,level=0,versus='R'){
     used.add(p.uid)
     const hot=Math.min(3,Math.floor((s.streak[p.uid]||0)/4))
     const dressed={...p,contact:cap(p.contact+hot),relief:false}
-    return room?coached(s,club,dressed,room):dressed
+    return room?dressForGame(s,coached(s,club,dressed,room)):dressed
   })
   const reserves=players.filter(p=>!p.injury&&!used.has(p.uid)&&!rotation.includes(p.slot)).map(p=>({...p,relief:p.pos===9}))
   if(!level){
+    for(const p of reserves)if(p.recovered!=null)dressForGame(s,p)
     const pen=reserves.filter(p=>p.relief),start=games%(pen.length||1)
     const order=[...pen.slice(start),...pen.slice(0,start)]
     for(const p of order){
@@ -539,7 +557,7 @@ export function runMatch(s,a,b,level=0,stopAfter){
   }
   const hits=[],innings=[[],[]],duels=[]
   const home=teamsInGame[1]
-  const tracking={stopAfter,baseline:level?null:leagueBaseline(s),park:level?.003:(390-home.dims[1])*.00027,
+  const tracking={stopAfter,book:level?null:pitchingBook(),baseline:level?null:leagueBaseline(s),park:level?.003:(390-home.dims[1])*.00027,
     plate:(h,p)=>{if(!level)duels.push([h.uid,p.uid,0])},
     hit:(h,p,d,n,side)=>{
       if(level)return
@@ -550,7 +568,7 @@ export function runMatch(s,a,b,level=0,stopAfter){
     }}
   const result=simulateGame(...teamsInGame,level?7:9,()=>rand(s),null,
     (n,side,score)=>{innings[side].push(score[side]-innings[side].reduce((a,b)=>a+b,0))},tracking)
-  return {...result,teams:teamsInGame,innings,hits,duels}
+  return {...result,teams:teamsInGame,innings,hits,duels,book:tracking.book}
 }
 function board(s,level,a,b,runs){
   for(const [side,i] of [a,b].entries()){
@@ -572,17 +590,25 @@ function finish(s,a,b,res,level=0){
   const win=Number(runs[1]>runs[0]),winner=[a,b][win]
   if(!level){developStaff(s,a,a===winner);developStaff(s,b,b===winner)}
   const game={a,b,runs,innings,players:[],hits}
+  const decision=pitchingDecisions(res.book,box,win)
   for(const side of [0,1]){
     const club=clubs[side]
     const participants=[...club.roster,...(club.reserves||[]),...(club.pen||[]),...(club.bench||[])]
-    const starter=participants.filter(p=>p.pos===9&&box.has(p.id)).sort((p,q)=>box.get(q.id).outs-box.get(p.id).outs)[0]
+    const fallback=!decision&&participants.filter(p=>p.pos===9&&box.has(p.id)).sort((p,q)=>box.get(q.id).outs-box.get(p.id).outs)[0]
     for(const p of participants){
       const st=box.get(p.id)
       if(!st)continue
+      // The in-game stats screen also queries unused substitutes. Reading
+      // an empty line must not count as a bullpen appearance.
+      if(p.pos===9&&res.book&&!res.book.arms[side].some(arm=>arm.id===p.id)&&!st.pitches&&!st.outs)continue
       const id=p.uid
       st.g=1
-      if(p===club.roster[9])st.gs=1
-      if(p===starter)st[side===win?'w':'l']=1
+      if(p.id===(res.book?.arms[side][0]?.id??club.roster[9].id))st.gs=1
+      if(decision){
+        st.w=Number(p.id===decision.win)
+        st.l=Number(p.id===decision.loss)
+        st.sv=Number(p.id===decision.save)
+      }else if(p===fallback)st[side===win?'w':'l']=1
       if(side){st.homeAB=st.ab;st.homeHits=st.h}else{st.roadAB=st.ab;st.roadHits=st.h}
       const logbook=level?s.farm:post?s.post:s.lines
       const total=logbook[id]??={}
@@ -593,6 +619,7 @@ function finish(s,a,b,res,level=0){
         ;(s.workload??={})[id]={day:s.day,load:Math.min(110,carried+(st.pitches||st.outs*5))}
       }
       game.players.push([id,side,st.ab,st.h,st.hr,st.rbi,st.outs,st.er,st.so,st.bb,st.k,st.r,st.ha,st.bba,p.pos===9])
+      if(p.pos===9)game.players.at(-1).push(st.w?'W':st.l?'L':st.sv?'SV':'')
       if(post)continue
       const person=s.people[id]
       if(!person.debut){person.debut=s.year;person.debutClub=person.club}
@@ -908,6 +935,8 @@ export function advanceDay(s,live=null){
         const p=s.people[id]
         if(p.injury>0){
           p.injury--
+          p.missed=(p.missed||0)+1
+          if(!p.injury&&!p.rehab)p.recovered=s.day
           if(p.rehab&&p.injury===0){
             if(p.rehab==='fast'&&rand(s)<.22-.045*facilityLevel(s,i,'medical')){
               p.injury=3;p.rehab='rest'
@@ -919,9 +948,13 @@ export function advanceDay(s,live=null){
             log(s,p.name+' cleared for return','Completed a supervised rehab assignment.',i,id,'Medical')
           }
         }
-        else if((p.slot<10||rotation.includes(p.slot))&&rand(s)<.00094){
+        else if(p.slot<10||rotation.includes(p.slot)||s.workload?.[id]?.day===day){
+          const stress=p.pos===9?Math.max(0,workload(s,id)-60)/70:0
+          const risk=.00094*(1+stress+.025*Math.max(0,p.age-30))*(1-.06*facilityLevel(s,i,'medical'))
+          if(rand(s)>=risk)continue
           p.injury=2+pick(s,12)
-          p.diagnosis=['Wrist strain','Sore shoulder','Hamstring strain'][pick(s,3)]
+          p.diagnosis=p.pos===9?['Elbow soreness','Sore shoulder','Back tightness'][pick(s,3)]:
+            ['Wrist strain','Sore shoulder','Hamstring strain'][pick(s,3)]
           log(s,p.name+' to miss '+p.injury+' games',p.diagnosis+' · '+teams[i].nickname,i,id,'Medical')
         }
       }
@@ -1066,6 +1099,8 @@ export function nextYear(s){
     const peak=27+((p.uid*7+3)%5)
     for(const skill of skills){
       let change=growth
+      // Extended injuries cost training time, even for high-upside prospects.
+      if(change>0&&p.missed>=10&&skill!==primary)change--
       if(skill===primary&&experience>=20){
         if(form>.38&&p.age<peak+2&&room>0)change++
         if(form<-.38&&p.age>peak+2)change--
@@ -1080,7 +1115,8 @@ export function nextYear(s){
       p[skill]=cap(p[skill]+change)
     }
     const changes=skills.filter(k=>p[k]!==prior[k]).map(k=>[k,p[k]-prior[k]])
-    p.lastDevelopment={year:s.year,from:before,to:value(p),changes}
+    p.lastDevelopment={year:s.year,from:before,to:value(p),changes,missed:p.missed||0}
+    delete p.missed
     if(p.age>peak+2)p.potential=Math.max(value(p),p.potential-2)
     else if(p.age<=25&&experience>35&&p.potential-value(p)<6&&rand(s)<.22)p.potential=cap(p.potential+1)
     if(p.level){

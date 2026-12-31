@@ -15,6 +15,17 @@ export function fieldGuide(p,age){
   return {point,opacity:.88*(1-smooth(elapsed/.14))}
 }
 
+// Stay with a close play after the throw disappears, including the
+// interval before a tag or a safe runner standing back up.
+export function receivingBase(p,clock){
+  const th=p.throw
+  if(th)return !th.relay&&th.duration-th.elapsed<.44?th.base:null
+  if(p.dash)return p.dash.to
+  const pickup=p.pickup
+  if(pickup?.base&&clock-pickup.at<1.2)return pickup.base
+  return p.ruling?.base??null
+}
+
 // The lens follows two events, never the changing distance to the ball.
 export function defenseFrame(g,ball,aspect){
   const p=g.play

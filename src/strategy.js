@@ -61,6 +61,8 @@ export function pitchPlan(g,random=Math.random){
   const last=history.at(-1),contact=history.findLast(p=>p.hit)
   const behind=g.balls>g.strikes,finish=g.strikes===2&&!behind
   const doublePlay=!!g.on[0]&&g.outs<2
+  const previousLow=last?.y<-.38&&last.mph<88
+  const previousHigh=last?.y>.38&&last.mph>=90
   const weights=arsenal.map((p,i)=>{
     let score=i===0?(behind?6:finish?1:3):1.35
     if(doublePlay&&['Sinker','Two-seam','Splitter','Changeup','Circle change','Forkball'].includes(p.name))score*=1.74
@@ -68,6 +70,12 @@ export function pitchPlan(g,random=Math.random){
     if(finish&&p.dy>.3)score*=1.44
     if(last?.type===p.name)score*=history.at(-2)?.type===p.name?.12:.45
     if(last?.mph>92&&p.speed<85)score*=1.4
+    if(!behind){
+      if(previousHigh&&p.dy>.18)score*=1.45
+      if(previousLow&&!doublePlay&&p.speed>=90&&p.dy<.18)score*=1.65
+      if(finish&&history.some(h=>h.chased&&h.type===p.name))score*=1.38
+      if(history.filter(h=>h.hit&&h.type===p.name).length>=2)score*=.52
+    }
     if(last&&finish&&Math.abs(last.mph-p.speed)>10)score*=1.23
     if(behind&&g.balls===3&&p.dy>.28)score*=.69
     if(last?.hit&&last.type===p.name)score*=.54
@@ -79,7 +87,8 @@ export function pitchPlan(g,random=Math.random){
   const pitch=arsenal[index],away=g.hitter.bats==='L'?-1:1
   const low=doublePlay||pitch.dy>.18
   const zone=contact&&Math.abs(contact.x)>.32?-Math.sign(contact.x):random()<.65?away:-away
-  return {pitch,zone,low,finish,behind}
+  const elevate=finish&&!low&&previousLow&&pitch.speed>=90
+  return {pitch,zone,low,finish,behind,elevate}
 }
 export function stealChance(g){
   if(g.opts.multiplayer||!g.stealBase||g.opts.practice)return 0

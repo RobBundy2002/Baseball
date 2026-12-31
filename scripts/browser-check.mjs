@@ -189,11 +189,15 @@ try{
     await page.setViewportSize({width:960,height:540})
     const ids=await page.evaluate(()=>window.fixture.parks),samples=[]
     assert.equal(new Set(ids).size,50)
+    const sheet=new PNG({width:288*5,height:162*5})
     for(const [i,id] of ids.entries()){
       const row=await page.evaluate(i=>window.fixture.livePark(i),i)
       assert.equal(row.club,id)
       samples.push(row)
       console.log(i+1,JSON.stringify(row))
+      const frame=PNG.sync.read(Buffer.from(await page.evaluate(i=>window.fixture.stadium(i,288),i),'base64'))
+      PNG.bitblt(frame,sheet,0,0,288,162,i%5*288,Math.floor((i%25)/5)*162)
+      if(i%25===24)await writeFile(join(output,'parks-'+(i+1)+'.png'),PNG.sync.write(sheet))
     }
     await writeFile(join(output,'live-parks.json'),JSON.stringify(samples,null,2))
   }

@@ -75,7 +75,7 @@ export async function benchmark(samples){
 // Each park starts with its own random stream, independent of test order.
 // Use an identical lens at every park so a moved wall or skyline is visible.
 export const parks=teams.map(t=>t.id)
-export async function stadium(index){
+export async function stadium(index,width=128){
   const club=teams[index]
   let seed=729+index
   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -84,10 +84,14 @@ export async function stadium(index){
   const shot=()=>[new Vector3(0,14,6),new Vector3(0,9,-90),54]
   view.render(null,7,0,0,shot)
   const canvas=document.createElement('canvas')
-  canvas.width=128;canvas.height=72
+  canvas.width=width;canvas.height=width*9/16
   const ctx=canvas.getContext('2d')
   ctx.imageSmoothingQuality='high'
-  ctx.drawImage(view.renderer.domElement,0,0,128,72)
+  ctx.drawImage(view.renderer.domElement,0,0,canvas.width,canvas.height)
+  if(width>=288){
+    ctx.fillStyle='#112233';ctx.fillRect(0,0,31,18)
+    ctx.fillStyle='white';ctx.font='bold 13px sans-serif';ctx.fillText(club.id,5,14)
+  }
   return canvas.toDataURL().split(',')[1]
 }
 
@@ -114,13 +118,15 @@ export async function livePark(index){
     await new Promise(resolve=>requestAnimationFrame(resolve))
   }
   for(let i=0;i<18;i++){g.age=g.time=i/10;await frame()}
+  if(!view.fieldPrepared||view.renderer.getScissorTest()||view.fielders[0].heldBall?.visible)
+    throw Error('Field warm-up leaked into the first pitch in '+home.id)
   g.deliver()
   for(let i=0;i<8;i++){
     g.age=(g.pitch.wind+g.pitch.travel)*i/8
     g.time=1.8+g.age
     await frame()
   }
-  const field=view.fielders[0]
+  const field=view.fielders[0],runner=view.runners[0]
   g.ball=[0,1,0]
   g.startPlay(index%2?.36:-.36,41,25,.86)
   for(let i=0;i<15;i++){
@@ -132,9 +138,11 @@ export async function livePark(index){
   await frame(sample)
   await frame()
   if(view.fielders[0]!==field)throw Error('Rebuilt the same pitcher on replay')
+  if(view.runners[0]!==runner)throw Error('Rebuilt the same batter-runner on replay')
+  const firstCutMs=+times[28].toFixed(2),replayMs=+times.at(-2).toFixed(2)
   const cold=times.shift(),live=times.slice(17).sort((a,b)=>a-b)
   return {club:home.id,cold:Math.round(cold),frames:times.length+1,
-    p95SubmitMs:+live[Math.ceil(live.length*.95)-1].toFixed(2),...view.renderer.info.memory}
+    firstCutMs,replayMs,p95SubmitMs:+live[Math.ceil(live.length*.95)-1].toFixed(2),...view.renderer.info.memory}
 }
 
 export async function gameMemory(index){

@@ -94,6 +94,8 @@ test('running footfalls follow replay distance through slow motion, pause and a 
   const a=r.advance(.35)
   assert.ok(Math.abs(a.strides[8].meters-1)<1e-6)
   assert.ok(Math.abs(a.strides[8].pace-8)<1e-6)
+  assert.ok(Math.abs(a.strides[8].heading-Math.PI/2)<1e-6)
+  assert.ok(a.strides[8].cycles>0)
   assert.equal(a.strides[7],null)
   r.paused=true
   r.seek(.175)

@@ -281,7 +281,10 @@ export function plazaFans(root,team){
       spot.fan.mesh.visible=true
       spot.fan.pose(t)
     }
-    shadows.instanceMatrix.needsUpdate=true
+    // A high field camera can see the plaza bounds without seeing any
+    // fans. An empty batch still incurs a shader compile and texture upload.
+    group.visible=shadows.count>0
+    if(group.visible)shadows.instanceMatrix.needsUpdate=true
   }
   return (x,y,z,k,cheer=false,yaw,act,lane)=>{
     const id=spots.length

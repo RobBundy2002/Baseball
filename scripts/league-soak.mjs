@@ -15,6 +15,14 @@ for(let i=0;i<seasons;i++){
     }
   }
   assert.ok(s.table[0].every(r=>r.w+r.l===100))
+  for(const slate of s.boxes)for(const game of slate){
+    const winner=Number(game.runs[1]>game.runs[0])
+    const decisions=game.players.filter(row=>row[15])
+    assert.equal(decisions.filter(row=>row[15]==='W'&&row[1]===winner).length,1)
+    assert.equal(decisions.filter(row=>row[15]==='L'&&row[1]!==winner).length,1)
+    assert.ok(decisions.filter(row=>row[15]==='SV').length<=1)
+    assert.ok(decisions.every(row=>row[14]&&(row[15]!=='SV'||row[1]===winner&&row[6]>0)))
+  }
   games+=s.boxes.reduce((n,d)=>n+d.length,0)
   assert.ok(Number.isInteger(s.winner))
   const region=s.people.find(p=>p.retired&&!Object.values(s.coaches).includes(p.uid)&&!Object.values(s.trainers||{}).includes(p.uid))

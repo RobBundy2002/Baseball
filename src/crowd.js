@@ -115,7 +115,7 @@ export function populate(root,fans,tint,hue,id='SLB'){
     const fixed=g&&!g.replay&&!g.warming&&!g.interview&&['ready','meter','delivery'].includes(g.phase)
     // Keep distant rows cheap through contact and stagger their return as
     // the field camera opens up. Never downgrade the nearest section.
-    const live=g?.phase==='live'&&!g.replay
+    const live=g?.phase==='live'
     for(let i=0;i<crowd.length;i++){
       const {mesh,detail,simple,close,section}=crowd[i]
       const distant=!close&&(fixed||live&&g.age<.32+section*.078)

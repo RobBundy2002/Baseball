@@ -164,7 +164,7 @@ export function closeThrow(p){
     (r.retouch?r.start===th.base:r.goal>=th.base&&r.pos<th.base)&&
     Math.abs(Math.abs(th.base-r.pos)/r.rate-Math.max(0,th.duration-(th.elapsed||0))-(th.relayTime||0))<.32)
 }
-export function liveCall(g){
+export function liveCall(g,recent=[]){
   const p=g.play
   if(!g.active||!p||p.dash)return
   if(p.holder>=0&&p.runners.some(r=>r.turnUntil>g.age))return 'host-18'
@@ -185,14 +185,17 @@ export function liveCall(g){
   if(p.broken)return play(25)
   if(p.launch<10){
     if(g.on[0]&&g.outs<2)return Math.abs(p.angle)<.14?'host-20':line(18)
-    if(Math.abs(p.angle)<.14)return line(17)
-    if(Math.abs(p.angle)>.62)return line(19)
+    if(Math.abs(p.angle)<.14&&!recent?.includes(line(17)))return line(17)
+    if(Math.abs(p.angle)>.62&&!recent?.includes(line(19)))return line(19)
     return play(9)
   }
   if(p.air<1.6)return
-  if(p.rangeFeet>383&&g.station==='Night Shift')return 'host-24'
-  if(p.rangeFeet>330&&Math.abs(p.angle)>.18&&Math.abs(p.angle)<.47)return line(20)
-  return play(p.angle<-.22?10:p.angle>.22?12:11)
+  const reads=[]
+  if(p.rangeFeet>383&&g.station==='Night Shift')reads.push('host-24')
+  if(p.rangeFeet>330&&Math.abs(p.angle)>.18&&Math.abs(p.angle)<.47)reads.push(line(20))
+  if(p.rangeFeet>365&&p.air>3)reads.push(play(13))
+  reads.push(play(p.angle<-.22?10:p.angle>.22?12:11))
+  return reads.find(id=>!recent?.includes(id))
 }
 const live=n=>'diamondLive-'+n
 export function homerCall(g){

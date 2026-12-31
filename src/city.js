@@ -231,77 +231,124 @@ export function cityModel(site,{box,put,beam,cylinder,night,sign,ridge}){
     const lamps=({AR:'#ffc165',NE:'#88eafa',OH:'#9ccfff',OR:'#69e5bb',PA:'#ffd660',SC:'#d8ecff'})[id]
     const deck=19,span=id==='SC'?15:13
     const curve=a=>id==='NE'?Math.sin(a*.12)*4:0
-    for(let j=-30;j<30;j++){
-      B(slate,j+.5,deck,1.06,1.14,4,curve(j))
-      light(j+.5,deck+.59,1,.18,curve(j)+2.1,night?lamps:color)
+    const path=a=>curve(Math.max(-30,Math.min(30,a)))
+    const level=a=>deck-.31*Math.max(0,Math.abs(a)-30)
+    const pedestrian=id==='NE'||id==='AR'
+    // Deck, parapets and girders share one centerline through the bends.
+    const stations=id==='NE'?Array.from({length:31},(_,j)=>2*j-30):[-30,30]
+    stations.unshift(-50);stations.push(50)
+    for(let j=1;j<stations.length;j++){
+      const a=stations[j-1],b=stations[j],u=(a+b)/2,v=(path(a)+path(b))/2
+      const y=(level(a)+level(b))/2,run=Math.hypot(b-a,path(b)-path(a))
+      const yaw=-Math.atan2(path(b)-path(a),b-a),roll=Math.atan2(level(b)-level(a),run)
+      const slab=(paint,h,d,w,t)=>box(paint,x+u+Math.sin(yaw)*d,y+h,z+v+Math.cos(yaw)*d,
+        Math.hypot(run,level(b)-level(a))+.04,t,w,yaw,0,roll)
+      slab(pedestrian?'#a98365':'#47515a',.32,0,4.4,.44)
+      slab(ink,-.22,0,3.72,.76)
+      for(const side of pair){
+        slab(color,-.25,side*2.05,.25,1.12)
+        slab(ink,-.84,side*2.05,.39,.12)
+        slab(color,.64,side*2.06,.29,.25)
+        slab(steel,1.05,side*2.08,.09,.08)
+        slab(color,1.54,side*2.08,.15,.14)
+        if(!pedestrian)slab(stone,.565,side*1.7,.086,.024)
+      }
+    }
+    for(let j=-50;j<=50;j+=2){
+      const y=level(j),v=path(j)
+      if(!pedestrian&&j%4===0)B(stone,j,y+.569,1.65,.033,.093,v)
+      for(const k of pair){
+        const edge=v+2.08*k
+        B(color,j,y+1.06,.096,1.03,.106,edge)
+        if(j%4===0){
+          B(color,j,y-.23,.18,1.24,.37,edge)
+          if(night)light(j,y+.42,1.36,.11,edge+k*.18,lamps)
+        }
+        if(j%8===0&&Math.abs(Math.abs(j)-span)>2){
+          R(ink,j,y+2.17,.14,3.27,edge)
+          R(color,j,y+.98,.29,.89,edge)
+          L(ink,j,y+3.42,j,y+3.91,.11,edge,edge-.57*k)
+          B(ink,j,y+3.93,.48,.15,.84,edge-.73*k)
+          light(j,y+3.79,.4,.16,edge-.91*k,night?'#ffdc95':marble)
+        }
+      }
     }
     for(const s of pair){
       const u=span*s
-      if(night)light(u,top+.24,.77,.64,1,lamps)
-      const landing=curve(30*s)
-      B(steel,u,9,3.7,18.9,6,curve(u))
-      for(const k of pair){
-        L(color,30*s,19,50*s,12.8,1.12,landing+1.65*k)
-        L(steel,30*s,20.5,50*s,14.3,.22,landing+1.88*k)
-      }
-      box(slate,x+40*s,15.9,z+landing,21.1,1.12,4,0,0,-s*.301)
-      B(stone,51*s,6.36,6,12.72,6,landing)
-      B(steel,35*s,8.7,2.4,17.4,5,landing)
-      for(let j=0;j<=48;j+=4){
-        const y=19.5-.31*Math.max(0,j-30)
-        const v=curve(Math.min(30,j)*s)+1.93
-        R(steel,j*s,y+.61,.16,1.27,v)
-        if(j%8===0){
-          R(ink,j*s,y+1.66,.17,3.32,v)
-          light(j*s,y+3.39,.66,.48,v,night?'#ffcf81':marble)
+      B(stone,51*s,6.36,6,12.72,6,path(50*s))
+      for(const at of [u,35*s]){
+        const y=level(at)-.9,v=path(at)
+        B('#66727b',at,y*.5,2.26,y,4.18,v)
+        B('#455568',at,1.3,3.3,2.61,5.44,v)
+        B(stone,at,2.74,3.44,.22,5.57,v)
+        B(stone,at,y-.45,3.46,.9,5.74,v)
+        for(const k of pair){
+          L(steel,at,y-4,at+2.69*k,y,.48,v+1.68)
+          B('#93a09d',at+k*.92,y/2,.29,y-.5,4.38,v)
         }
-      }
-      if(id==='AR'){
-        B(ink,u,35,3.4,5,4)
-        B(steel,u,41.4,5,.79,5)
-        for(const k of pair)R(steel,u+k*1.85,40.7,1.12,2.7)
       }
       if(id==='SC'){
-        for(const k of pair){
-          L(color,u-4,31,u,top,1.12,k*1.8)
-          L(color,u+4,31,u,top,1.12,k*1.8)
-          L(color,u+4,31,u,18,1.12,k*1.8)
-          L(color,u-4,31,u,18,1.12,k*1.8)
+        for(const k of pair)for(const d of pair){
+          L(color,u+d*4,31,u,top,1.12,k*2.36)
+          L(color,u+d*4,31,u,18,1.12,k*2.36)
         }
+        B(steel,u,31,.54,.76,5.3)
+        B(marble,u,top,.94,.45,5.6)
       }else if(id==='AR'){
-        for(const k of pair)B(ink,u+2*k,29,1.05,22,5)
-        for(let j=0;j<5;j++)for(const k of pair)L(steel,u+2*k,19+j*4,u-2*k,23+j*4,.43,2.62)
+        for(const k of pair){
+          for(const d of pair)B(ink,u+2*d,29,.57,22,.64,k*2.46)
+          for(let j=0;j<5;j++)for(const d of pair)L(color,u+2*d,19+j*4,u-2*d,23+j*4,.31,k*2.46)
+          R(steel,u+k*1.85,40.7,1.12,2.7)
+        }
         B(color,u,40,6,2,6)
+        B(ink,u,36,3.4,4,4)
+        B(steel,u,41.4,5,.79,5)
       }else if(id==='NE'){
         L(steel,u,18,u-s,top,1.4,curve(u),-3*s)
+        L(marble,u,18,u-s,top,.46,curve(u)+.57,-3*s+.57)
       }else{
+        // Split the portal into two sides so cars can pass underneath.
         for(const k of pair){
-          B(color,u+k*1.52,top/2,1.5,top,5)
-          if(id==='OR')S(color,u+k*1.52,top+1,1.9,4)
+          const v=k*2.65,paint=id==='OH'?'#988875':color
+          B(paint,u,(top+18)/2,2.61,top-18,1.06,v)
+          for(const d of pair)B(color,u+d*1.13,(top+18)/2,.22,top-18,1.3,v)
+          for(let h=20;h<top-1;h+=id==='OH'?1.45:4.1)B(id==='OH'?stone:ink,u,h,2.91,.145,1.28,v)
+          B(paint,u,top-.53,3.34,1.08,1.63,v)
+          if(id==='OR')S(color,u,top+1,1.55,3.6,v)
+          if(night)light(u,top+.23,.66,.4,v,lamps)
         }
-        B(color,u,top-2,5,3.4,5.3)
-        arc(color,u,top-6,1.8,3,.82,2.51)
-        if(id==='OH')for(let j=0;j<7;j++)B(stone,u,top-1-j*2.75,4.7,.21,5.1)
+        for(const h of [26,top-1.5]){
+          B(id==='OH'?stone:color,u,h,2.68,.86,5.96)
+          for(const k of pair)L(color,u,h-2,u,h-.29,.4,k*2.47,k*.24)
+        }
+        if(id==='PA')for(const k of pair)L(color,u,27,u,top-2,.29,k*2.46,-k*2.46)
       }
-      for(let j=1;j<=12;j++){
-        const f=j/13
-        if(id==='NE'||id==='SC'){
-          for(const k of pair){
-            const end=u+k*f*span
-            L(color,u-(id==='NE'?s:0),top-j*.41,end,19.5,.17,id==='NE'?(-3+.124*j)*s:1,curve(end)+1)
-          }
-        }else if(id!=='AR'){
-          for(const k of pair){
-            const cable=t=>21+(top-22)*(1-t)**2
-            L(color,u+k*f*span,cable(f),u+k*(f-1/13)*span,cable(f-1/13),.54,1)
-            L(color,u+k*f*span,cable(f),u+k*f*span,19.5,.16,1)
+      for(let j=1;j<=14;j++){
+        const f=j/14
+        for(const k of pair){
+          const end=u+k*f*span
+          if(id==='NE'||id==='SC'){
+            L(color,u-(id==='NE'?s:0),top-j*.41,end,19.5,.135,id==='NE'?(-3+.124*j)*s:2.18,curve(end)+1.86)
+            if(id==='SC')L(color,u,top-j*.41,end,19.5,.135,-2.18,-1.86)
+          }else if(id!=='AR'){
+            const cable=t=>22+(top-23)*(1-t)**2
+            for(const d of pair){
+              L(color,end,cable(f),u+k*(f-1/14)*span,cable(f-1/14),.36,d*2.37)
+              L(color,end,cable(f),end,19.5,.105,d*2.37,d*2.09)
+            }
+            if(night&&j%2===0)light(end,cable(f)+.2,.24,.25,2.38,lamps)
           }
         }
       }
+      if(!['AR','NE','SC'].includes(id))for(const k of pair)
+        L(color,2*u,22,33*s,level(33)+.55,.36,k*2.37)
     }
     if(id==='AR'){
-      B(steel,0,26,56,.7,4)
-      for(let j=-10;j<10;j++)L(ink,j*2.75,j%2?19:26,(j+1)*2.75,j%2?26:19,.45,2.1)
+      for(const s of pair){
+        B(steel,0,26,56,.55,.55,s*2.19)
+        for(let j=-10;j<10;j++)L(ink,j*2.75,j%2?19:26,(j+1)*2.75,j%2?26:19,.36,s*2.19)
+      }
+      for(let j=-5;j<=5;j++)B(color,j*5.5,26,.39,.39,4.51)
     }
     return
   }

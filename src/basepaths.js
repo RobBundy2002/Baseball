@@ -27,6 +27,51 @@ export function lanePoint(r,pos=r.pos){
   return point
 }
 
+// Keep the defender's hips out of the slide lane. Positions in the
+// simulation stay at the bag so the ruling and the base clock never move.
+export function slideLane(r,clock,pickoff=false){
+  const s=r.slide
+  // On a pickoff slide.base describes the forward segment of the path.
+  // The runner dives back to the near end of that segment.
+  const base=s?s.base-(pickoff?1:0):Math.round(r.pos)
+  if(!(base>=1&&base<=4)||!s&&(r.out||r.scored||r.throughFirst||r.firstStride||bendAt(r)))return
+  // A routine race through first already has a planted-foot stretch.
+  if(!s&&base===1&&r.pos<1&&!r.start&&!pickoff)return
+  if(!s&&r.goal>base&&r.pos<base)return
+  const bag=bases[base]
+  const from=bases[pickoff?base+1:base-1]
+  if(!from)return
+  const distance=Math.abs(r.pos-base)*length
+  const approach=1-smooth((distance-.8)/2.65)
+  const timing=slideTiming(s,clock)
+  const enter=s?smooth((clock-s.start)/Math.max(.055,Math.min(.24,s.duration*.57))):0
+  const leaving=r.scored||r.out
+  // A force can begin a slide and retire the runner on the same tick.
+  // Preserve the space already made on approach throughout the skid.
+  const weight=Math.max(approach,enter)*(leaving?1-smooth((clock-timing.ready-.22)/.39):1)
+  if(!weight)return
+  const sign=pickoff?-1:1
+  const nx=sign*(bag[1]-from[1])/length,nz=sign*(from[0]-bag[0])/length
+  const force=!pickoff&&(s?.force??r.forced)
+  const plant=!force?0:s?1-smooth((clock-(s.contact??s.start+s.duration)-.04)/.27):1
+  return {bag,nx,nz,weight,base,plant}
+}
+
+export function clearSlide(lanes,loc,scale,receiver){
+  for(const {bag,nx,nz,weight,plant} of lanes){
+    const dx=loc[0]-bag[0],dz=loc[1]-bag[1],distance=Math.hypot(dx,dz)
+    if(distance>=2.2)continue
+    const blend=weight*(1-smooth((distance-.86)/1.34))
+    const side=dx*nx+dz*nz
+    // Reserve the inner edge for the receiver. A second defender backing
+    // up stays a full step deeper, leaving a clear path through the bag.
+    const toe=receiver?plant*(1-smooth((distance-.24)/.42)):0
+    const reach=receiver ? .73-.24*toe : 1.32
+    const shift=Math.max(0,scale*reach-side)*blend
+    return {x:nx*shift,z:nz*shift,bag,plant:toe*blend}
+  }
+}
+
 export function livePoint(r,clock){
   return runThroughFirst(r,clock)?.position??lanePoint(r)
 }

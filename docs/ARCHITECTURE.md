@@ -113,6 +113,8 @@ flowchart TD
 
 - **Geometry.** [ground.js](../src/ground.js) stores field positions as `[x,z]` in meters. Home is the origin, center field is negative Z and first base is positive X. World points add Y for height. Check [park dimensions](../src/data/parks.js), [fence calculations](../src/data/teams.js) and flight together when moving a wall.
 - **Scene lifetime.** [View.setPark](../src/view.js) keys the park by club, lighting, quality and other visual settings. It disposes old scenes on a switch. `View.rebuild()` reuses actors by role, appearance and team. Update the corresponding key if a new setting changes cached geometry.
+- **First pitch.** `View.prepareField()` draws the field into a one-pixel scissor before the first ready frame, restoring the renderer and actor visibility before display. The warm-up pays the first shader and buffer costs during setup. Pitching and fielding share the same roster objects across camera cuts.
+- **Close plays.** [basepaths.js](../src/basepaths.js) reserves a lane beside each occupied bag. The view positions the receiver and plants one cleat on a force while [tag.js](../src/tag.js) evaluates possession and contact in simulation coordinates. Replay records changes of possession, slide contact and rulings between regular samples, then interpolates the last part of the throw and the glove sweep. Stride phase comes from cumulative distances and speeds along the route.
 - **Players.** [league-uniform.js](../src/league-uniform.js) loads bundled athlete meshes. [baseball-mocap.js](../src/baseball-mocap.js) samples animation clips with a Three.js mixer. [player.js](../src/player.js) combines those samples with procedural poses, [running](../src/running.js), equipment and hand placement. Check both handednesses in the [portrait studio](../src/portrait.js) and in play. Local hit-by-pitch detection can use a posed mesh. Headless games use the geometric fallback.
 - **Presentation.** [pregame-plan.js](../src/pregame-plan.js) and [pregame.js](../src/pregame.js) coordinate opening scenes. [broadcast.js](../src/broadcast.js), [pa.js](../src/pa.js) and [field-audio.js](../src/field-audio.js) handle commentary, announcements and field sounds. [replay.js](../src/replay.js) samples the play and retains highlights. [replay-studio.js](../src/replay-studio.js) supplies editing controls. [highlights.js](../src/highlights.js) stores exported media.
 
@@ -148,6 +150,10 @@ The server saves public profile fields, club IDs, fixtures and results in `seaso
 
 `leagueBaseline()` samples the nine regular hitters and three starting pitchers per organization. It passes league-relative offsets into simulated major-league matchups so that training gains across the entire league do not inflate scoring. The cache is scoped to the world, simulation day and current stats table. The simulation leaves stored player ratings intact. Minor leagues and games played on the field use their own calculations.
 
+[pitching-decisions.js](../src/pitching-decisions.js) records each pitching change and the most recent go-ahead run in played and simulated games. Starting late carries that record and the active bullpen into live play. A replay review can restore the previous lead. The winning starter needs five innings when relief is available. For a shorter start, the game selects an effective reliever from outs, runs, hits, walks and strikeouts. Saved box scores append the decision to each new pitching row. Earlier rows can omit it.
+
+`readiness()` combines recent pitching workload with a gradual return after injury. Game-day penalties apply to copies of the roster. Training pauses during recovery and records missed games in the offseason development report.
+
 `broadcastLineup()` adds prior championships to the team copy used by the presentation. Only previous home games in the current season count toward the defending champion's home opener.
 
 ```mermaid
@@ -161,7 +167,8 @@ flowchart TD
   Day -->|remaining fixtures| Sim
   Sim --> Finish["finish each fixture"]
   Day -->|played result| Finish
-  Finish --> Table["Boxes, standings and statistics"]
+  Finish --> Decisions["pitching-decisions.js · W, L and SV"]
+  Decisions --> Table["Boxes, standings and statistics"]
   Table -->|more games| Schedule
   Table -->|championship complete| Year["nextYear and season archive"]
   Year --> Schedule
