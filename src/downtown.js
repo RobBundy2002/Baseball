@@ -202,6 +202,22 @@ export function downtown(team,time){
   }
   const site={...cityView(team,120,1),x:0,z:-86}
   if(!team.affiliateLevel)cityModel(site,{put,box,cylinder,beam,night,sign})
+  if(night&&team.universeCity?.lit){
+    // Illuminate the landmark itself and echo the colors down the avenue.
+    const radius=Math.max(20,site.width||32)
+    for(const side of [-1,1]){
+      const color=side<0?team.primary:team.secondary
+      const wash=new T.PointLight(new T.Color(color).lerp(new T.Color('#ffffff'),.18),4,radius*2.2,0)
+      wash.position.set(side*radius*.32,site.top*.42,site.z+radius*.62)
+      scene.add(wash)
+      for(let i=0;i<10;i++){
+        const x=side*(avenue-.82),z=24-i*8
+        box(metal,x,1.9,z,.09,3.8,.09)
+        put('lit',color,x,3.1,z,.19,1.6,.19)
+        put('lit','#ffdc83',x,3.94,z,.26,.12,.26)
+      }
+    }
+  }
   // The civic district is shared by the standalone downtown shot and
   // the flyover. Its local coordinates meet the stadium road at z=159.5.
   // Frame the hero landmark with a second skyline, leaving the central
@@ -217,6 +233,37 @@ export function downtown(team,time){
     if(i%3===0)cylinder(metal,x,h+3,z,.09,5)
   }
   const limit=Math.max(19,(site.width??33)*.5+3)
+  // A setback beyond the civic district. Use its own random stream so the
+  // added roofs don't reshuffle club landmarks or the existing street grid.
+  const back=random(team.seed+891)
+  for(const side of sides)for(let i=0;i<8;i++){
+    const x=side*(limit+9+i*13),z=-147-back()*5
+    const h=height*(.56+back()*(midtown?1.05:.73)),w=9+back()*3
+    box(colors[(i+team.index)%colors.length],x,h/2,z,w,h,11)
+    fronts.block(x,z,w,h,11,i+2)
+    box(metal,x,h,z,w+.22,.35,11.22)
+    box('#425361',x-w*.12,h+.74,z,w*.52,1.35,6)
+    if(h>20){
+      box('#243c4f',x-w*.12,h+2.2,z,w*.44,2.1,5.5)
+      cylinder(metal,x,h+4.5,z,.11,3.8)
+      if(night){
+        put('lit','#ff624e',x,h+6.45,z,.26,.27,.26)
+        put('halo','#ff4c36',x,h+6.45,z,1.6,1.6,1)
+        put('lit',i%2?'#ffeeaa':'#91ceff',x,h-.43,z+5.55,w-.21,.17,.13)
+      }
+    }
+  }
+  if(night||sunset)for(const side of sides)for(const [row,street] of streets.entries()){
+    for(let i=0;i<5;i++){
+      const x=side*(street+4.33),z=-41+i*20.7,lamp=x-side*.85
+      const color=(row+i)%3===1?'#a8d6ff':'#ffce83'
+      cylinder(metal,x,2.19,z,.1,4.4)
+      box(metal,x-side*.45,4.35,z,1.03,.085,.13)
+      put('lit',color,lamp,4.28,z,.49,.1,.31)
+      put('halo',color,lamp,4.24,z,2.1,2.1,1)
+      put('halo',color,lamp-side*.98,.055,z,6.2,10.1,1,0,-pi/2)
+    }
+  }
   const garden=(x,z,i)=>{
     cylinder('#6a5038',x,1.96,z,.39,3.92)
     leaves(x,4.3,z,7,6.9+i%3,i%2?'#417148':'#70964e',i)
@@ -669,6 +716,12 @@ export function downtown(team,time){
         const street=streets[0]*(n<20?-1:1)
         fleet.put(n,street-sign*1.87,.043,sign*u,sign===1?0:pi)
       }
+    }
+    // The two outer boulevards carry through traffic on their own clocks.
+    for(let n=0;n<16;n++){
+      const sign=n%2?1:-1,street=streets[1+Math.floor(n/8)]*(n%8<4?-1:1)
+      const z=((t*(7.5+Math.floor(n/8)*1.6)+Math.floor(n/2)*55+street*3+420)%110)-55
+      fleet.put(24+n,street-sign*1.86,.044,sign*z,sign===1?0:pi)
     }
     fleet.finish()
     for(const {mesh,z,velocity,pose} of people){

@@ -1,6 +1,15 @@
 // Keep this separate from franchise and exhibition checkpoints. One
 // transaction protects both the revision and the full season snapshot.
 let connection
+// Sealed seasons are immutable. Keep the mutable voting data with the league.
+// Cache ownership only after commit, never across databases or league slots.
+const sealed=new WeakMap()
+const archivePrefix=slot=>'archive:'+slot+':'
+const archives=slot=>IDBKeyRange.bound(archivePrefix(slot),archivePrefix(slot)+'\uffff')
+function collectArchives(store,slot,keep){
+  const keys=store.getAllKeys(archives(slot))
+  keys.onsuccess=()=>{for(const k of keys.result)if(!keep.has(k))store.delete(k)}
+}
 function db(){
   if(!connection)connection=new Promise((resolve,reject)=>{
     const r=indexedDB.open('slb-universe',1)
@@ -29,9 +38,29 @@ export async function slotDirectory(){
 export async function loadSlot(slot){
   const database=await db()
   return new Promise((resolve,reject)=>{
-    const req=database.transaction('seasons').objectStore('seasons').get(slot)
-    req.onsuccess=()=>resolve(req.result)
-    req.onerror=()=>reject(req.error)
+    const tx=database.transaction('seasons'),store=tx.objectStore('seasons'),req=store.get(slot)
+    let problem
+    req.onsuccess=()=>{
+      const s=req.result
+      if(!s?.archiveKeys)return // original single-object save
+      s.archiveKeys.forEach((key,i)=>{
+        const read=store.get(key)
+        read.onsuccess=()=>{
+          const report=read.result
+          if(!report||report.year!==s.history[i].year){
+            problem=Error('An archived season is missing. Restore a league backup.')
+            tx.abort()
+            return
+          }
+          Object.assign(report,s.history[i])
+          s.history[i]=report
+          sealed.set(report,{key,slot})
+        }
+      })
+      delete s.archiveKeys
+    }
+    tx.oncomplete=()=>resolve(req.result)
+    tx.onabort=()=>reject(problem||tx.error||Error('Could not open this league.'))
   })
 }
 export async function saveSlot(slot,s){
@@ -39,7 +68,7 @@ export async function saveSlot(slot,s){
   return new Promise((resolve,reject)=>{
     const tx=database.transaction('seasons','readwrite'),store=tx.objectStore('seasons')
     const key='revision-'+slot,req=store.get(key)
-    const revision=s.revision||0
+    const revision=s.revision||0,pending=[]
     req.onsuccess=()=>{
       if((req.result||0)!==revision){
         reject(Error('This league changed in a different tab. Reopen it before simulating.'))
@@ -47,12 +76,31 @@ export async function saveSlot(slot,s){
         return
       }
       try{
-        store.put({...s,revision:revision+1},slot)
+        const root={...s,revision:revision+1}
+        if(s.history?.length){
+          root.archiveKeys=s.history.map((report,index)=>{
+            const prior=sealed.get(report)
+            if(prior?.slot===slot)return prior.key
+            const key=archivePrefix(slot)+(revision+1)+':'+index
+            store.put(report,key)
+            pending.push([report,{slot,key}])
+            return key
+          })
+          root.history=s.history.map(({year,ballot})=>({year,ballot}))
+        }
+        store.put(root,slot)
+        if(pending.length){
+          const backup=store.get('backup-'+slot)
+          backup.onsuccess=()=>collectArchives(store,slot,new Set([...root.archiveKeys,...(backup.result?.archiveKeys||[])]))
+        }
         store.put(slotSummary(s),'summary-'+slot)
         store.put(revision+1,key)
       }catch(e){tx.abort();reject(e)}
     }
-    tx.oncomplete=()=>{s.revision=revision+1;resolve()}
+    tx.oncomplete=()=>{
+      for(const [report,ref] of pending)sealed.set(report,ref)
+      s.revision=revision+1;resolve()
+    }
     tx.onabort=()=>reject(tx.error||Error('The league could not be saved.'))
   })
 }
@@ -78,7 +126,7 @@ export async function deleteSlot(slot,revision){
         tx.abort()
         return
       }
-      store.delete(slot);store.delete(key);store.delete('backup-'+slot);store.delete('summary-'+slot)
+      store.delete(archives(slot));store.delete(slot);store.delete(key);store.delete('backup-'+slot);store.delete('summary-'+slot)
     }
     tx.oncomplete=()=>resolve()
     tx.onabort=()=>reject(tx.error||Error('The league could not be deleted.'))
@@ -100,6 +148,7 @@ export async function checkpoint(slot,revision,restore=false){
       else if(restore&&!copy.result)problem='This league has no backup yet.'
       if(problem){tx.abort();return}
       store.put(primary.result,key)
+      if(!restore)collectArchives(store,slot,new Set(primary.result.archiveKeys||[]))
       if(restore){
         store.put({...copy.result,revision:revision+1},slot)
         store.put(slotSummary(copy.result),'summary-'+slot)

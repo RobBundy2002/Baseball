@@ -5,12 +5,12 @@ import {simulateGame} from './franchise-stats.js'
 import {affiliate,levels} from './universe-data.js'
 
 export const vintage=teams.filter(classic).map(t=>t.index)
-export const paths={pitch:'Pitcher',both:'Two-way',field:'Position lock'}
+export const paths={pitch:'Pitcher',closer:'Closer',both:'Two-way',field:'Position lock'}
 export const stages=['AA','AAA','Major league']
 export const pathLevel=c=>c.xp>=105?0:c.xp>=40?1:2
 const rating=(p,k)=>k===9?p.arm*2+p.field:p.contact+p.power+p.speed*.5+p.field*.5
 export function newPath(club,role,slot){
-  if(!teams[club]||!Object.hasOwn(paths,role)||!Number.isInteger(slot)||slot<0||slot>9||role==='field'&&slot>=8)throw Error('Choose a valid position.')
+  if(!teams[club]||!Object.hasOwn(paths,role)||!Number.isInteger(slot)||slot<0||(role==='closer'?slot<13||slot>15:slot>9)||role==='field'&&slot>=8)throw Error('Choose a valid position.')
   return {club,role,slot,games:0,xp:0,totals:{},log:[]}
 }
 function squad(team,players){
@@ -18,6 +18,7 @@ function squad(team,players){
 }
 export function chapter(c){
   const level=pathLevel(c),player=c.role==='pitch'
+  if(c.role==='closer')return {title:'Ninth inning · '+(1+c.games%3)+'-run lead',detail:'Finish the game from the bullpen. A tying run costs you the save.',choices:['Earn the save','Strike out two']}
   const plots=[
     ['The call-up','Earn a place in the big-league lineup.'],
     ['One step away','The staff is watching for consistency at AAA.'],
@@ -47,6 +48,11 @@ export function pathGame(c){
   const star={...rosterFor(teams[c.club])[c.slot]}
   for(const k of ['contact','speed','arm','power','field'])star[k]=Math.min(99,star[k]+Math.floor(c.xp/35))
   if(!level&&c.role==='both'&&c.slot!==9&&c.slot!==8)mine.roster[c.slot]=mine.roster[8]
+  if(c.role==='closer'){
+    star.relief=true
+    star.penRole='Closer'
+    mine.reserves=mine.reserves.filter(p=>p.id!==star.id)
+  }
   if(c.role!=='field')mine.roster[9]=star
   if(c.role==='field')mine.roster[c.slot]=star
   if(c.role==='both'){
@@ -55,7 +61,7 @@ export function pathGame(c){
     mine.order=[8,1,2,3,4,5,6,7,0]
     ;[mine.roster[0],mine.roster[8]]=[mine.roster[8],mine.roster[0]]
   }
-  return {away:side?other:mine,home:side?mine:other,user:side,innings:3,
+  return {away:side?other:mine,home:side?mine:other,user:side,innings:c.role==='closer'?9:3,
     mode:{kind:'path',label:levels[level]+' · '+paths[c.role],role:c.role,star:star.id,lock:c.role==='field'?c.slot+1:0,round:c.games}}
 }
 export function creditPath(c,g){
@@ -63,7 +69,13 @@ export function creditPath(c,g){
   const s=g.stats.get(g.opts.mode.star)||{}
   const story=chapter(c)
   const won=g.runs[g.opts.user]>g.runs[1-g.opts.user]
-  const targets=c.games%3===2?[won,c.role==='pitch'?s.outs>=6:(s.h||0)+(s.bb||0)>=2]:
+  const closer=c.role==='closer'
+  const saved=closer&&won&&g.runs[1-g.opts.user]<g.path.entryLead+g.path.entryRuns&&s.outs>=3
+  if(closer){
+    const key=saved?'sv':'bs'
+    c.totals[key]=(c.totals[key]||0)+1
+  }
+  const targets=closer?[saved,s.so>=2]:c.games%3===2?[won,c.role==='pitch'?s.outs>=6:(s.h||0)+(s.bb||0)>=2]:
     c.role==='pitch'?[s.so>=2,s.outs>=6&&!s.er]:[s.h>=1,s.rbi>=1||s.po>=2]
   const goal=story.choices[c.goal],met=goal&&targets[c.goal]
   const earned=(met?4:0)+5+(s.so||0)*2+(s.outs||0)+(s.h||0)*4+(s.hr||0)*4+(s.assists||0)*3+(s.po||0)*2+
@@ -77,7 +89,7 @@ export function creditPath(c,g){
     delete c.goal
   }
   c.games++;c.xp+=earned
-  const line=levels[before]+' · '+g.runs.join('–')+' · +'+earned+' XP'+(before!==pathLevel(c)?' · Promoted to '+levels[pathLevel(c)]:'')
+  const line=levels[before]+(closer?(saved?' · Save':' · Blown save'):'')+' · '+g.runs.join('–')+' · +'+earned+' XP'+(before!==pathLevel(c)?' · Promoted to '+levels[pathLevel(c)]:'')
   c.log.unshift(line+(goal?(met?' · Goal met (+4 XP)':' · Goal missed') :''));c.log.length=Math.min(6,c.log.length)
   return line
 }

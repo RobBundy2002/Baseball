@@ -345,7 +345,7 @@ export function sidelineCrew(root,home,dugouts,pens,build=player){
         if(f>0&&f<1)ball(P(-1.24+f*3.11,1.82+f*9.64+6.28*f*(1-f),-1.08+f*9.64),.038)
       }
     }
-    if(!g||g.phase==='change'||g.cage||g.warming||hasFinish(g)&&g.age>=cutAt(g))return
+    if(!g||g.ceremony||g.phase==='change'||g.cage||g.warming||hasFinish(g)&&g.age>=cutAt(g))return
     for(const s of [-1,1]){
       const club=sides[g.half],runner=coachAt(g,s===1?1:3)
       lineup(club,g.half,staff('coach-'+s, 'Coach',s===1?82:85),[s*23.16,.025,-15.32],-s*1.48,{coach:true,runner})

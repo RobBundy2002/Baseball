@@ -699,7 +699,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
   let staining=''
   const signature=((seed>>>8)%997)/997
   function pose(t,{plateRise=1,postPitch=1,capturePose=null,pitchType=null,anticipation=0,wind=0,portrait=false,studio=false,showcase=false,stretch=false,swing=-1,aim=[0,0],speed=0,reach=0,throwing=0,live=false,
-    trackX=0,trackY=0,confidence=64,fatigue=0,sidearm=0,replay=false,calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,sideline=null,salute=-1,waveHello=0,talk=0,mic=0,answer=null,cup=null,greeting=null,emotion=0,slideStyle="",slidePush=0,jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,burst=null,gesture=0,lift=0,carrySide=0,duck=0,pile=null,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,walkedIn=false,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,getUp=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,plantPoint=null,recover=0}={}){
+    trackX=0,trackY=0,confidence=64,fatigue=0,sidearm=0,replay=false,calm=0,frustrated=0,bare=false,backhand=false,pivot=0,calling=0,breeze=0,shield=0,dispute=0,seated=false,sideline=null,salute=-1,waveHello=0,talk=0,mic=0,answer=null,cup=null,greeting=null,emotion=0,slideStyle="",slidePush=0,jump=0,wallPlant=false,stumble=0,unmask=0,sprint=null,watch=0,lookUp=0,celebrate=0,embrace=0,burst=null,gesture=0,lift=0,carrySide=0,duck=0,pile=null,walk=0,returnThrow=0,throwDown=false,load=0,slide=0,readyTime=-1,walkedIn=false,sequence=0,distance=36,firstStretch=0,catchAge=-1,bunt=false,dive=0,getUp=0,power=false,receive=null,transfer=0,tag=0,tagPoint=null,plantPoint=null,recover=0}={}){
     const stain=slide>.62?'slide':dive>.72?'dive':''
     if(!replay&&stain&&stain!==staining)wear.stain(stain)
     staining=stain
@@ -2085,7 +2085,13 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         return freeArm(shoulder,palm,poles[i],upper,lower,null,0,0,1,i)
       })
     }
-    if(run&&(celebrate||pile))for(let i=0;i<2;i++){
+    if(run&&embrace)for(let i=0;i<2;i++){
+      fists[i].lerp(point(i?.21:-.21,1.42,.53),embrace)
+      poles[i].lerp(point(i?.62:-.62,1.28,.2),embrace)
+      arms??=[]
+      arms[i]=freeArm(socketAt(i),fists[i],poles[i],upper,lower,null,0,0,1,i)
+    }
+    if(run&&(celebrate||pile||embrace))for(let i=0;i<2;i++){
       const origin=socketAt(i)
       fists[i].sub(origin).clampLength(0,upper+lower+.024).add(origin)
     }

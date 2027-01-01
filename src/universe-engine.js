@@ -2,7 +2,7 @@ import {pitchingBook,pitchingDecisions} from './pitching-decisions.js'
 import {trainingDay,facilityLevel} from './development.js'
 import {teams,makeRoster,freshName,positionCodes,isLocalStarter} from './data/teams.js'
 import {rosterFor,hasEdits,skills} from './rosters.js'
-import {simulateGame,newStatLine,rates} from './franchise-stats.js'
+import {simulateGame,newStatLine,rates,statKeys} from './franchise-stats.js'
 import {groups,conference,calendar,needed,affiliate,occasions,stages} from './universe-data.js'
 import {clubhouse,coached,developStaff,tradeYears,morale} from './universe-staff.js'
 import {snapshotSeasonArchive} from './universe-archive.js'
@@ -11,7 +11,8 @@ export const range=n=>Array.from({length:n},(_,i)=>i)
 const cap=x=>Math.min(99,Math.max(32,Math.round(x)))
 const rand=s=>((s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0)/4294967296)
 const pick=(s,n)=>Math.floor(n*rand(s))
-const add=(a,b)=>{for(const k in b)if(b[k])a[k]=(a[k]||0)+b[k]}
+const debuts=[['First hit','h'],['First home run','hr'],['First strikeout pitched','so'],['First win','w']]
+const add=(a,b)=>{for(const k of statKeys)if(b[k])a[k]=(a[k]||0)+b[k];if(b.gs)a.gs=(a.gs||0)+b.gs}
 const empty=()=>({w:0,l:0,rf:0,ra:0,streak:0,last:[]})
 export const value=p=>p.pos===9?Math.round(p.arm*.85+p.field*.15):Math.round((p.contact*3+p.power*2+p.speed+p.field+p.arm)/8)
 export const role=p=>p.pos===9&&isReserve(p.slot)?'RP':positionCodes[p.pos]
@@ -35,6 +36,7 @@ function person(s,original,club,slot,level,custom=false){
     hometown:original.hometown||affiliate(club,Math.min(level,3)).city+', '+teams[club].id,
     trait:['Steady','Workhorse','Showman','Captain','Competitor'][pick(s,5)],injury:0}
   delete p.race
+  if(custom)p.age=24
   if(level)for(const k of skills)p[k]=cap(p[k]-level*6)
   p.potential=cap(value(p)+(level?5+Math.floor(21*rand(s)**1.6):pick(s,10)))
   p.salary=level?.7:salary(p)
@@ -129,7 +131,7 @@ function opening(s){
   log(s,teams[fav].nickname+' enter Opening Day on top','The preseason ratings favor '+teams[fav].state+' in a field of 50.',fav)
 }
 export function createWorld(seed=Date.now(),year=new Date().getFullYear()){
-  const s={version:1,year,seed:seed>>>0,clubs:[],people:[],watch:[],locked:true,history:[],career:{},hall:[],records:{},coaches:{},free:[]}
+  const s={version:1,customAges:1,year,seed:seed>>>0,clubs:[],people:[],watch:[],locked:true,history:[],career:{},hall:[],records:{},coaches:{},free:[]}
   for(const team of teams){
     const i=team.index
     const first=rosterFor(team).map((p,k)=>person(s,p,i,k,0,isLocalStarter(team,k)||hasEdits(p)))
@@ -256,7 +258,7 @@ export function syncLocalStarters(s){
       // A new local name takes over an existing slot. Preserve the slot's
       // results and contract and leave the original game statistics intact.
       const {race,...fields}=p
-      Object.assign(old,fields,{id:old.id,localId:p.id,custom:true,homeClub:team.index})
+      Object.assign(old,fields,{id:old.id,localId:p.id,custom:true,age:24,homeClub:team.index})
       if(!s.watch.includes(id))s.watch.push(id)
       count++
     }
@@ -439,7 +441,10 @@ function election(s,report){
     // An independent stream keeps election results reproducible without
     // changing the league schedule, draft or future game simulations.
     const rng={seed:s.seed^Math.imul(p.uid+1,2654435761)^s.year}
-    const career=Math.min(1,points/(p.pos===9?2500:5000))
+    // In 100-game seasons even elite hitters finish around 2,000–2,400
+    // points. Use the same career scale for both groups, then weigh each
+    // against its own peers and rate stats. Eligibility alone earns no seat.
+    const career=Math.min(1,points/2500)
     const peak=Math.min(1,(topSeasons.get(p.uid)||0)/6)
     const record=honors.get(p.uid)||{}
     const recognition=Math.min(.26,(record.glove||0)*.03+(record.slugger||0)*.02+
@@ -470,7 +475,15 @@ export function leagueTicker(s,away){
   })
 }
 
-export function lineup(s,club,level=0,versus='R'){
+// A simulation never renders faces, equipment, or a player's biography.
+// Keep a detached card so coach, injury and workload adjustments stay local.
+function simCard(p,contact,relief){
+  return {uid:p.uid,id:p.id,name:p.name,pos:p.pos,slot:p.slot,club:p.club,level:p.level,
+    contact,relief,power:p.power,field:p.field,speed:p.speed,arm:p.arm,throws:p.throws,
+    injury:p.injury,recovered:p.recovered,diagnosis:p.diagnosis,trait:p.trait,extended:p.extended,
+    load:0,penRole:''}
+}
+export function lineup(s,club,level=0,versus='R',compact=false){
   const pool=s.clubs[club][level]
   const used=new Set(),players=pool.map(id=>s.people[id])
   const room=level?null:clubhouse(s,club)
@@ -485,10 +498,11 @@ export function lineup(s,club,level=0,versus='R'){
     }
     used.add(p.uid)
     const hot=Math.min(3,Math.floor((s.streak[p.uid]||0)/4))
-    const dressed={...p,contact:cap(p.contact+hot),relief:false}
+    const contact=cap(p.contact+hot)
+    const dressed=compact?simCard(p,contact,false):{...p,contact,relief:false}
     return room?dressForGame(s,coached(s,club,dressed,room)):dressed
   })
-  const reserves=players.filter(p=>!p.injury&&!used.has(p.uid)&&!rotation.includes(p.slot)).map(p=>({...p,relief:p.pos===9}))
+  const reserves=players.filter(p=>!p.injury&&!used.has(p.uid)&&!rotation.includes(p.slot)).map(p=>compact?simCard(p,p.contact,p.pos===9):({...p,relief:p.pos===9}))
   if(!level){
     for(const p of reserves)if(p.recovered!=null)dressForGame(s,p)
     const pen=reserves.filter(p=>p.relief),start=games%(pen.length||1)
@@ -515,6 +529,7 @@ export function broadcastLineup(s,club,opponent){
   team.titleCount=titles.length
   team.defendingChampion=team.titleSeason===s.year-1
   team.titleOpener=team.defendingChampion&&!s.boxes.some(day=>day.some(game=>game.b===club))
+  if(team.titleOpener)team.ringRecipients=(s.history.at(-1)?.champions||[]).map(id=>s.people[id]).filter(Boolean)
   for(const player of [...team.roster,...team.reserves]){
     const line=s.lines?.[player.uid]
     const season=line&&stats(s,player.uid)
@@ -544,8 +559,8 @@ export function leagueBaseline(s){
   return offset
 }
 
-export function runMatch(s,a,b,level=0,stopAfter){
-  const teamsInGame=[lineup(s,a,level,nextArm(s,b).throws),lineup(s,b,level,nextArm(s,a).throws)]
+export function runMatch(s,a,b,level=0,stopAfter,compact=false){
+  const teamsInGame=[lineup(s,a,level,nextArm(s,b).throws,compact),lineup(s,b,level,nextArm(s,a).throws,compact)]
   // Reproducible hot and cold seasons on detached lineups. Do not
   // change roster ratings or advance the league's random stream.
   if(!level)for(const team of teamsInGame)for(const p of [...team.roster,...team.reserves]){
@@ -588,13 +603,17 @@ function finish(s,a,b,res,level=0){
   const post=s.day>=100
   if(!post)board(s,level,a,b,runs)
   const win=Number(runs[1]>runs[0]),winner=[a,b][win]
-  if(!level){developStaff(s,a,a===winner);developStaff(s,b,b===winner)}
+  if(!level){
+    developStaff(s,a,a===winner);developStaff(s,b,b===winner)}
   const game={a,b,runs,innings,players:[],hits}
+  if(res.book?.lead?.play?.side===win&&(post||win&&innings[1].length>=9))game.decisive={...res.book.lead.play}
+  if(post&&res.book?.lastPlay)game.lastPlay={...res.book.lastPlay}
+  if(!level&&win===1)game.walkoff=!!res.walkoff||!!(game.decisive?.side===1&&game.decisive.inning>=9)
   const decision=pitchingDecisions(res.book,box,win)
   for(const side of [0,1]){
     const club=clubs[side]
-    const participants=[...club.roster,...(club.reserves||[]),...(club.pen||[]),...(club.bench||[])]
-    const fallback=!decision&&participants.filter(p=>p.pos===9&&box.has(p.id)).sort((p,q)=>box.get(q.id).outs-box.get(p.id).outs)[0]
+    const participants=club.pen||club.bench?[...club.roster,...(club.reserves||[]),...(club.pen||[]),...(club.bench||[])]:club.roster.concat(club.reserves||[])
+    const fallback=level?club.roster[9]:!decision&&participants.filter(p=>p.pos===9&&box.has(p.id)).sort((p,q)=>box.get(q.id).outs-box.get(p.id).outs)[0]
     for(const p of participants){
       const st=box.get(p.id)
       if(!st)continue
@@ -623,14 +642,26 @@ function finish(s,a,b,res,level=0){
       if(post)continue
       const person=s.people[id]
       if(!person.debut){person.debut=s.year;person.debutClub=person.club}
-      for(const [title,key] of [['First hit','h'],['First home run','hr'],['First strikeout pitched','so'],['First win','w']]){
+      for(const [title,key] of debuts){
         if(st[key]&&!s.career[id]?.[key])
           (person.firsts??={})[title]={year:s.year,club:person.club,game:s.day+1}
       }
       add(s.career[id]??={},st)
       if(st.ab)s.streak[id]=st.h?(s.streak[id]||0)+1:0
       const streak=s.streak[id]
-      for(const [key,v] of [['Game hits',st.h],['Game homers',st.hr],['Game strikeouts',st.so],['Season hits',total.h],['Season homers',total.hr],['Season strikeouts',total.so],['Hit streak',streak],['Career hits',s.career[id].h],['Career homers',s.career[id].hr],['Career strikeouts',s.career[id].so],['Career wins',s.career[id].w],['Season RBI',total.rbi],['Season steals',total.sb]])record(s,key,v,id)
+      record(s,'Game hits',st.h,id)
+      record(s,'Game homers',st.hr,id)
+      record(s,'Game strikeouts',st.so,id)
+      record(s,'Season hits',total.h,id)
+      record(s,'Season homers',total.hr,id)
+      record(s,'Season strikeouts',total.so,id)
+      record(s,'Hit streak',streak,id)
+      record(s,'Career hits',s.career[id].h,id)
+      record(s,'Career homers',s.career[id].hr,id)
+      record(s,'Career strikeouts',s.career[id].so,id)
+      record(s,'Career wins',s.career[id].w,id)
+      record(s,'Season RBI',total.rbi,id)
+      record(s,'Season steals',total.sb,id)
       if(st.h>=5||st.hr>=3||st.so>=13||st.outs>=27&&!st.ra||streak>=10&&streak%5===0||
          st.hr&&total.hr%10===0||st.h&&total.h>=100&&total.h%50===0){
         const milestone=st.so>=13?st.so+' strikeouts':st.outs>=27&&!st.ra?'Complete game shutout':
@@ -923,7 +954,7 @@ export function advanceDay(s,live=null){
   if(live&&!schedule.some(([a,b])=>a===live.a&&b===live.b))throw Error('That game is no longer on the schedule.')
   const division=live?.division??0
   if(![0,1,2].includes(division)||division&&(post||day%2))throw Error('No affiliate game scheduled today.')
-  const result=(a,b,level)=>live&&division===level&&live.a===a?live:runMatch(s,a,b,level)
+  const result=(a,b,level)=>live&&division===level&&live.a===a?live:runMatch(s,a,b,level,undefined,true)
   const completed=schedule.map(([a,b])=>finish(s,a,b,result(a,b,0)))
   s.boxes.push(completed)
   if(!post){
@@ -1096,9 +1127,17 @@ export function nextYear(s){
       p.age<28&&room>0?Math.min(room,pick(s,p.age<24?3:2)+(room>12?1:0)):0
     // Speed declines earlier than pitch command and contact. Season
     // experience and a gradual ceiling keep veterans from aging in lockstep.
-    const peak=27+((p.uid*7+3)%5)
+    // Distinguish late bloomers from early peaks. Workload and time missed
+    // affect recovery, without spending additional random draws on cosmetic traits.
+    const careerType=Math.imul(p.uid+73,0x45d9f3b)>>>0
+    const peak=26+(careerType%6)+(pitcher(p)?1:0)
+    const durable=p.trait==='Workhorse'||(careerType>>>8)%6===0
+    const late=p.age>=27&&p.age<peak&&room>4&&experience>22&&form>0
     for(const skill of skills){
       let change=growth
+      if(late&&skill===primary&&change===0)change++
+      if(change<0&&durable&&skill===primary&&p.age<36&&p.missed<8)change++
+      if(p.age>peak&&p.missed>=22&&(skill==='speed'||skill==='arm'))change--
       // Extended injuries cost training time, even for high-upside prospects.
       if(change>0&&p.missed>=10&&skill!==primary)change--
       if(skill===primary&&experience>=20){
@@ -1132,7 +1171,8 @@ export function nextYear(s){
       }
       continue
     }
-    if(p.age>=39||p.age>=36&&rand(s)<.2){
+    const retirementRisk=Math.max(.08,Math.min(.6,.18+.07*(p.age-36)+(experience<10?.12:0)-(durable?.07:0)-Math.max(-.1,Math.min(.1,form*.08))))
+    if(p.age>=39||p.age>=36&&rand(s)<retirementRisk){
       const org=s.clubs[p.club],k=p.slot
       p.level=-2;p.retired=s.year
       report.retired.push(p.uid)

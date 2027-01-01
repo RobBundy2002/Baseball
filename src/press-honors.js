@@ -21,6 +21,24 @@ export function pressHonors(team,founders,{put,box,beam,sign,night,motion}){
   const metal=neon?'#58e8ec':deco?'#c2d3db':lodge?'#ecc38e':'#ecc26e'
   const frame=neon?'#361d46':lodge?'#673e2c':deco?'#2a4359':'#1c303f'
   const pages=honorPages(team,founders)
+  const titles=team.universeCity?.champs||[]
+  // Hang a dated pennant for each win on the wings of the press box.
+  // Long histories share a row of years instead of extending past the roof.
+  const columns=Math.min(8,titles.length)
+  for(let i=0;i<columns;i++){
+    const x=(i%2?1:-1)*(9.4+Math.floor(i/2)*2.44)
+    const years=titles.filter((_,n)=>n%columns===i)
+    const flag=canvasTex(320,512,(ctx,w,h)=>{
+      ctx.fillStyle=team.primary;ctx.fillRect(0,0,w,h)
+      ctx.strokeStyle='#ffce72';ctx.lineWidth=12;ctx.strokeRect(8,8,w-16,h-16)
+      ctx.textAlign='center';ctx.fillStyle='#ffd876';ctx.font='900 60px Barlow'
+      ctx.fillText('★',160,89);ctx.fillText('CUP',160,159)
+      ctx.fillStyle='white';ctx.font='900 '+Math.min(112,247/years.length)+'px "Barlow Condensed"'
+      years.forEach((year,n)=>ctx.fillText(year,160,248+(n+.27)*214/years.length,272))
+    })
+    box(metal,x,32.62,32.45,2.32,.12,.3)
+    sign(x,34.4,32.44,2.16,3.5,Math.PI,flag,true)
+  }
   // The front edge of the press roof is at z=31.55 and y=32.525.
   // Everything mounts on top, on the home-plate side of the stadium.
   box(frame,0,34.68,32.27,15.54,4.36,.64)

@@ -34,7 +34,7 @@ const easeFoul=t=>Math.max(0,Math.sin(Math.min(1,t/1.45)*Math.PI))
 // Spatial batches keep off-camera sections out of the draw list.
 export function playReaction(g){
   const p=g?.play
-  if(g?.walkoff||p?.homer||p?.insideHomer)return 1
+  if(g?.ceremony||g?.walkoff||p?.homer||p?.insideHomer)return 1
   if(g?.cage||g?.warming)return 0
   const defense=g?.half===0
   if(p?.robbed||p?.outs>1)return defense?.96:.61

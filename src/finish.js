@@ -6,7 +6,7 @@ import {smooth} from './fielding.js'
 export const cutTime=.92
 export const cutAt=g=>g.play?.homer?(g.play.followTime??cutTime):0
 const secondsPerBase=4.5
-export const hasFinish=g=>g.phase==='result'&&!g.replay&&!g.opts?.practice&&!g.opts?.onlineDerby&&(g.walkoff||g.play?.homer||g.play?.insideHomer)
+export const hasFinish=g=>g.phase==='result'&&!(g.walkoff&&g.opts?.homeCanClinch)&&!g.replay&&!g.opts?.practice&&!g.opts?.onlineDerby&&(g.walkoff||g.play?.homer||g.play?.insideHomer)
 export function trot(g,age=g.age){
   const progress=Math.min(.78,g.play.runners.at(-1).pos)
   return progress+(age-cutAt(g))/secondsPerBase
@@ -15,6 +15,10 @@ export function plateTime(g){
   return cutAt(g)+(4-trot(g,cutAt(g)))*secondsPerBase
 }
 export function resultTime(g){
+  if(g.outs===3&&g.inning>=g.opts?.innings&&!g.canReview&&!g.reviewResult&&
+     (g.half===0&&g.opts.homeCanClinch&&g.runs[1]>g.runs[0]||
+      g.half===1&&g.opts.awayCanClinch&&g.runs[0]>g.runs[1]))return .075
+  if(g.walkoff&&g.opts?.homeCanClinch)return g.play?.homer?g.play.followTime||.92:.035
   if(!g.walkoff&&(g.canReview||g.reviewResult||g.pitch?.reviewed))return 4.5
   if(g.moundVisit)return 7.3
   if(hasFinish(g)){

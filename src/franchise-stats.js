@@ -2,8 +2,11 @@ import {enterPitcher,leadChange} from './pitching-decisions.js'
 
 // The first five keys preserve the legacy batting log. Compact arrays keep three saves manageable.
 export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g','hbp','hb','homeAB','homeHits','roadAB','roadHits','sh']
-const empty=Object.fromEntries(statKeys.map(key=>[key,0]))
-export const newStatLine=()=>({...empty})
+export const newStatLine=()=>({
+  ab:0,h:0,hr:0,bb:0,k:0,r:0,rbi:0,doubles:0,triples:0,sb:0,cs:0,outs:0,pitches:0,
+  ha:0,ra:0,er:0,bba:0,so:0,hra:0,w:0,l:0,sv:0,po:0,assists:0,errors:0,dp:0,
+  sf:0,wp:0,pb:0,g:0,hbp:0,hb:0,homeAB:0,homeHits:0,roadAB:0,roadHits:0,sh:0
+})
 const add=(line,key,n=1)=>{line[key]=(line[key]||0)+n}
 function creditOut(stat,players,double=false){
   const last=players.at(-1)
@@ -132,6 +135,8 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         if(side===1&&inning>=innings&&score[1]>score[0])break
         const batter=offense[order[side]++%9],b=stat(batter)
         tracking?.plate?.(batter,pitcher)
+        const last=tracking?.book&&inning>=innings?{batter:batter.uid,pitcher:pitcher.uid,inning,side,type:'Walk'}:null
+        if(last)tracking.book.lastPlay=last
         const draw=++batters>24?.15:rng()
         const contact=batter.contact-(tracking?.baseline?.contact??0)
         const pop=batter.power-(tracking?.baseline?.power??0)
@@ -145,8 +150,13 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         const hit=.229+park+.086*Math.tanh(skill/.086)
         const reach=walk+hit
         p.pitches+=3+pick(3)
+        let playType='Walk'
         function run(player,rbi=true){
-          if(score[side]===score[1-side])leadChange(tracking?.book,side,player,inning)
+          if(side===1&&inning>=innings&&score[1]>score[0]&&playType!=='Home run')return
+          if(score[side]===score[1-side]){
+            leadChange(tracking?.book,side,player,inning)
+            if(tracking?.book)tracking.book.lead.play={inning,side,batter:batter.uid,runner:player.uid,pitcher:pitcher.uid,type:playType}
+          }
           score[side]++;stat(player).r++;p.ra++
           if(earned.has(player))p.er++
           if(rbi)b.rbi++
@@ -160,6 +170,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         }
         b.ab++
         if(draw<walk+k){
+          if(last)last.type='Strikeout'
           outs++;b.k++;p.so++;p.outs++;stat(defense[0]).po++
           continue
         }
@@ -178,6 +189,8 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
             else if(power<homer+.018){distance=3;b.triples++}
             else if(power<homer+.224){distance=2;b.doubles++}
           }
+          playType=error?'Error':['','Single','Double','Triple','Home run'][distance]
+          if(last)last.type=playType
           for(let i=2;i>=0;i--)if(bases[i]){
             const runner=bases[i]
             bases[i]=null
@@ -190,14 +203,24 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
           else bases[distance-1]=batter
           if(!error)tracking?.hit?.(batter,pitcher,distance,inning,side)
           if(onHit&&!error)onHit({inning,side,batter:batter.name,distance,score:[...score]})
-          if(distance===1&&!bases[1]&&rng()<.08){
+          if(distance===1&&!bases[1]&&!(side===1&&inning>=innings&&score[1]>score[0])&&rng()<.08){
             if(rng()<.72+(batter.speed-70)*.006){bases[1]=batter;b.sb++}
-            else{b.cs++;p.outs++;outs++;creditOut(stat,[defense[0],defense[4]])}
+            else{
+              b.cs++;p.outs++;outs++;creditOut(stat,[defense[0],defense[4]])
+              if(last)last.type='Caught stealing'
+            }
             bases[0]=null
           }
           continue
         }
         const ground=actor===defense[1]||rng()<.47
+        if(last){
+          last.type=ground?'Ground out':'Fly out'
+          const slot=defense.indexOf(actor)
+          last.fielder=actor.uid
+          last.angle=ground?([0,37,16,-36,-19,35,12,-18][slot]??0):([0,27,15,-32,-16,-26,0,26][slot]??0)
+          last.feet=ground?95:slot<5?115:284
+        }
         if(ground&&bases[0]&&outs<2&&rng()<.27){
           bases[0]=null;outs+=2;p.outs+=2
           creditOut(stat,[actor,defense[2]])
@@ -205,7 +228,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
           for(const player of new Set([actor,defense[2],defense[1]]))stat(player).dp++
         }else{
           if(!ground&&outs<2&&bases[2]&&rng()<.4){
-            b.ab--;b.sf++;run(bases[2]);bases[2]=null
+            playType='Sacrifice fly';if(last)last.type=playType;b.ab--;b.sf++;run(bases[2]);bases[2]=null
           }
           outs++;p.outs++
           creditOut(stat,ground?[actor,defense[1]]:[actor])

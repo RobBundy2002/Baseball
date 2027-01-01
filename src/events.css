@@ -17,6 +17,10 @@
 .event-sheet input[type=color]{height:42px;padding:3px}
 .event-sheet input[type=range]{padding:0}
 .ev-row,.ev-club{display:flex;gap:10px;align-items:center}
+.ev-passport{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:16px 0}
+.ev-passport span{padding:8px 0;text-align:center;background:#183651;color:#bbcada;font:700 13px system-ui;border-radius:4px}
+.ev-passport .win{background:#16664f;color:white}.ev-passport .loss{background:#783549;color:white}.ev-passport .next{background:#ffd577;color:#122a45}
+@media(max-width:480px){.ev-passport{grid-template-columns:repeat(5,1fr)}}
 .ev-club{flex:1;font-weight:700}
 .ev-club svg{width:36px;height:36px}
 .ev-row{flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #ffffff19;margin-bottom:8px}

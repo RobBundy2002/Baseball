@@ -146,6 +146,10 @@ The server saves public profile fields, club IDs, fixtures and results in `seaso
 
 ## League Universe
 
+Fast simulation uses detached cards in [universe-engine.js](../src/universe-engine.js). These carry the ratings, roles, workload and morale inputs used by the shared game engine. Played and watched games receive full rosters. Each save in [universe-save.js](../src/universe-save.js) stores the active year and references to sealed seasons. Archive rows, revisions and slot summaries commit in one IndexedDB transaction. Older single-object saves migrate at their next write. The primary and checkpoint snapshots can reference the same archive rows.
+
+[league-stories.js](../src/league-stories.js) selects season, series and career chapters. [film-recording.js](../src/film-recording.js) stores replay samples and league player IDs for eligible live finishes. [story-play.js](../src/story-play.js) either restores the samples or checks a reconstructed play against the archived result before screening it. Playback and the post-play celebration share a camera. Only a championship clincher gets a trophy. [league-theater.js](../src/league-theater.js) schedules the booth audio in [story-voice.js](../src/story-voice.js) separately for the pitch, contact, victory and trophy lift.
+
 [development.js](../src/development.js) manages facility budgets, ten-game training reviews, career leaders and broadcast facts. Each live affiliate game replaces exactly one simulation at the chosen level in `advanceDay`. Major and affiliate results use separate stats and standings.
 
 `leagueBaseline()` samples the nine regular hitters and three starting pitchers per organization. It passes league-relative offsets into simulated major-league matchups so that training gains across the entire league do not inflate scoring. The cache is scoped to the world, simulation day and current stats table. The simulation leaves stored player ratings intact. Minor leagues and games played on the field use their own calculations.

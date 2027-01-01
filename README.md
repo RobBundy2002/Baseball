@@ -125,6 +125,10 @@ Expand **Field, seating and host city** to adjust five fence distances, wall hei
 
 ## League Universe
 
+- **Championship archive** opens with title clinchers. Choose **Full series** to follow every game or **All Cup games** to play a single entry. **Walk-offs** includes games before the clincher. **Season walk-offs** has a year selector and includes every round.
+- **Career film** follows debuts, firsts, club changes, highlights, records and titles. Retired players and inductees have individual ceremonies. The **Ring ceremony** on Today features the previous championship roster.
+- New played or watched championship finishes and walk-offs can use their saved replay samples. Archived simulations use the box score to reconstruct plays. When the available evidence cannot support a matching play, the film uses the result card.
+
 - **Farm system** lets you play or watch scheduled seven-inning AAA and AA games. Every other game on the date is simulated. On an off day, advance the whole league one day. Academy players train without scheduled games.
 - **Watch broadcast** runs both teams automatically. Pause to set 1×, 2× or 4× speed. Between pitches you can take over either side for the rest of the game. Graphics cover championship history, current form and milestones.
 - **Front office → Development** gives each club three facility upgrades per season. Assign players to ten-game training reviews. Choose standard or accelerated rehab for injuries. Faster returns carry a setback risk.
@@ -145,7 +149,7 @@ After Opening Day, choose **Standings → Wild card race** to see the three wild
 
 At midseason, play or watch the All-Star Game and Futures Game, enter the Derby, or try Hit to the gaps. These exhibitions leave the simulated results and standings intact. Newly completed seasons retain box scores, milestones, daily highlights and a record book for later review. Older saves may lack those details.
 
-In **History → Hall of Fame**, retirees with at least 300 career points get up to five ballots beginning the year after retirement. Each year, 99 simulated voters weigh career production, top seasons and awards. You can cast one additional vote per candidate. Election requires 75 votes even if you skip voting. Advance the season to see results in History. Earlier yearbooks retain their original totals.
+In **History → Hall of Fame**, retired hitters with at least 600 career points and pitchers with at least 500 get up to five ballots beginning the year after retirement. Each year, 99 simulated voters weigh career production, top seasons and awards. You can cast one additional vote per candidate. Election requires 75 votes even if you skip voting. Advance the season to see results in History. Earlier yearbooks retain their original totals.
 
 Every inductee gets a bronze monument at their final club’s park, including players already in the Hall. Use **History → View monument** or **Cities → Monuments** and select a name in the camera menu. The court displays up to three statues at a time.
 

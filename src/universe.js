@@ -14,6 +14,8 @@ import {careerHitLocations} from './universe-archive.js'
 import {counterOffer,rivalBids,hireTrainer,rehab,marketEligible,marketQuote,payrollLimit,offerContract,programs,assignStaff,hearings,fileHearing,awardSalary,rivalryRecord,workload,readiness,scout,draftBoard,extend,salary,ballot,milestones,leagueTicker,nextArm,depth,uniqueNames,assessTrade,trade,editCard,isReserve,cardFor,hallThreshold,hallYears,hallRequired,createWorld,updateRotation,restoreHallVotes,syncLocalStarters,advanceDay,range,fixtures,rank,stats,role,value,nextYear,swap,lineup,broadcastLineup,runMatch,rating,seeds} from './universe-engine.js'
 import {affiliate,levels,locations,stages,needed,groups,division,divisions,conferences,dateLabel,occasions,calendar} from './universe-data.js'
 import {civicData} from './universe-city.js'
+import {completed,seasonFilm,historyFilm,playerFilm,honorFilm,ringFilm} from './league-stories.js'
+import {archive,film,museum} from './league-theater.js'
 import {checkpoint,loadSlot,saveSlot,deleteSlot,usedSlots,slotSummary,slotDirectory} from './universe-save.js'
 
 const yearSteps=[10,20,30]
@@ -71,15 +73,26 @@ const persist=()=>{
   saving=saving.catch(()=>{}).then(()=>saveSlot(n,state)).then(()=>{directory.set(n,slotSummary(state));error=''}).catch(e=>{error=e.message})
   return saving
 }
-export function recordWorldGame(game){
+import {recordFinish} from './film-recording.js'
+export function recordWorldGame(game,clip){
   const s=current
   if(!s||game.opts.universe!==[slot,s.year,s.day].join('-'))return 'Schedule changed · result not recorded'
   const [away,home]=game.teams
   const players=game.players
-  const result={book:game.pitchingBook,division:game.opts.affiliateLevel||0,a:away.index,b:home.index,runs:game.runs,stats:game.stats,
+  const result={book:game.pitchingBook,walkoff:!!game.walkoff,division:game.opts.affiliateLevel||0,a:away.index,b:home.index,runs:game.runs,stats:game.stats,
     teams:game.teams.map((team,i)=>({roster:players[i]})),innings:game.score.map(team=>team.byInning),
-    hits:game.opts.leadIn?.hits||[],duels:game.opts.leadIn?.duels||[]}
+    hits:[...(game.opts.leadIn?.hits||[]),...(game.archiveHits||[])],duels:game.opts.leadIn?.duels||[]}
   advanceDay(s,result)
+  const box=!result.division&&s.boxes.at(-1)?.find(g=>g.a===away.index&&g.b===home.index)
+  if(box){
+    box.kits={awayKit:away.kit,homeKit:home.kit,time:game.opts.time}
+    box.numbers=Object.fromEntries(players.flat().map(p=>[p.uid,p.number]))
+    if(s.winner!=null||result.walkoff){
+      const recording=recordFinish(clip,box)
+      if(recording)box.recording=recording
+    }
+  }
+  if(game.opts.championship)game.opts.championship=s.winner!=null
   gameday=s.day-1;tab=result.division?'Farm system':'Schedule';persist()
   return 'League Universe · '+s.year+' · Full slate complete'
 }
@@ -104,7 +117,7 @@ export function startInning(g){
   g.prepare()
 }
 
-export async function universe(ui,{exit,tour,play}){
+export async function universe(ui,{exit,tour,play,audio=null}){
   const root=document.createElement('section')
   root.className='universe'
   ui.replaceChildren(root)
@@ -208,7 +221,7 @@ export async function universe(ui,{exit,tour,play}){
     const war=p.pos===9?(l.outs*5.4/27-l.er)/10:((l.h*.77+l.doubles*.31+l.triples*.66+l.hr*1.24+l.bb*.56)-l.pa*.27)/10
     return button('back','← '+previous)+`<article class="u-card" style="--team:${teams[p.club].primary}">
       <div class="u-headshot" role="img" aria-label="${escape(p.name)} in uniform">${logo(teams[p.club])}</div><div><small>${teams[p.club].id} · #${p.number} · ${escape(p.hometown)}</small><h2>${escape(p.name)}</h2>${bio(id)}<strong>${lineText(l)}</strong></div>
-      <div class="u-tools">${watch(id)}${club(p.club)}${p.level===0&&s.day<50?button('vote '+id,s.votes[id]?'✓ Voted':'All-Star vote'):''}</div></article>`+
+      <div class="u-tools">${watch(id)}${button('documentary '+id,'Career film')}${p.retired?button('retirement '+id,'Retirement ceremony'):''}${p.inducted?button('induction '+id,'Induction speech'):''}${honorFilm(s,id,'record').length?button('recordFilm '+id,'Record celebrations'):''}${club(p.club)}${p.level===0&&s.day<50?button('vote '+id,s.votes[id]?'✓ Voted':'All-Star vote'):''}</div></article>`+
       comparison(s,id)+
       (p.level===0?panel('Game readiness','<p>'+(p.injury?escape(p.diagnosis||'Injured')+' · '+p.injury+' games remaining':
         fitness.easing?'Returning from injury · '+fitness.easing+' games to full recovery':
@@ -278,7 +291,7 @@ export async function universe(ui,{exit,tour,play}){
     }
     return map+`<div class="u-columns">${panel('Club museum' ,`<p>Established ${legend.year} · Founding captain #${legend.number} ${legend.legend}</p><p>${escape(legend.origin??legend.story??'')}</p>
       <p>States Cup · ${titles||'No titles yet'}</p><p>Retired numbers · #${legend.number} ${c.retired.map(p=>' · #'+p.number+' '+escape(p.name)).join('')}</p>
-      ${button('hall','Hall of Fame')}<p>Manager · ${escape(s.coaches[i]!=null?person(s.coaches[i]).name:t.manager)}</p><p>Player spotlight · ${player(c.star)}</p><p>${c.farm}</p>`,teamPick())}
+      ${button('gallery '+i,'Walk through museum','u-primary')} ${button('hall','Hall of Fame')}<p>Manager · ${escape(s.coaches[i]!=null?person(s.coaches[i]).name:t.manager)}</p><p>Player spotlight · ${player(c.star)}</p><p>${c.farm}</p>`,teamPick())}
       ${panel('Recent games',last.map(g=>`<p>${club(g.a,teams[g.a].id)} ${g.runs[0]} – ${g.runs[1]} ${club(g.b,teams[g.b].id)}</p>`).join('')||'<p>Opening Day awaits.</p>',button('clubGames','Schedule'))}</div>`+
       panel('Starting rotation',table('Pitcher|Assignment|Starts|IP|ERA',cardFor(s,i).pitching.map(k=>{
         const id=org[0][k],l=stats(s,id)
@@ -640,7 +653,11 @@ export async function universe(ui,{exit,tour,play}){
       button('contenders','Back to Hall of Fame','u-primary'))
     const honorRows=[...s.history,s].flatMap(year=>(year.awards||[]).map(([title,id])=>({year:year.year,title,id})))
       .filter(row=>person(row.id)).sort((a,b)=>b.year-a.year||a.title.localeCompare(b.title)||person(a.id).name.localeCompare(person(b.id).name))
-    return panel('Hall of Fame','<p>Election takes '+hallRequired+' of 100 votes. The 99 simulated voters weigh career production, standout seasons and awards. Your vote is optional and counts once.</p>'+
+    const seasons=s.boxes.length?[...s.history,s]:s.history
+    const selected=s.history[yearIndex]||seasons.at(-1)
+    return panel('League films','<div class="u-tools">'+button('archive','Championship archive')+
+      (selected?(completed(s).length?button('chronicle','League history'):'')+select('Film season',seasons.map((y,i)=>[i,y.year+(y===s&&s.winner==null?' · In progress':'')]),seasons.indexOf(selected))+button('seasonFilm','Play season film','u-primary'):'<p>Play or simulate a day to unlock your first film.</p>')+'</div>')+
+      panel('Hall of Fame','<p>Election takes '+hallRequired+' of 100 votes. The 99 simulated voters weigh career production, standout seasons and awards. Your vote is optional and counts once.</p>'+
       [...new Set(s.hall.map(person).map(p=>p.inducted??p.retired))].reverse().map(y=>button('classTour '+y,'Tour class of '+y)).join(' ')+
       (s.hall.length?table('Inductee|Final club|Class|Points|Career|Monument|Ceremony',s.hall.slice().reverse().map(id=>
         [player(id),club(person(id).club),person(id).inducted??person(id).retired,points(id).toFixed(1),lineText(stats(s,id,'career')),button('monument '+id,'View monument'),button('induct '+id,'Watch induction')])):'<p>No inductees yet.</p>'),
@@ -652,7 +669,7 @@ export async function universe(ui,{exit,tour,play}){
         })):'<p>No eligible retirees yet.</p>'))+
       (h?.ballot?.length?panel(h.year+' voting results',table('Candidate|Points|Top 10% seasons|Committee|Your vote|Total|Result',h.ballot.map(([id,pct,voted,committee,score,peak])=>[player(id),score??'—',peak??'—',committee==null?'—':committee+' / 99',voted?'Yes':'—',pct+'%',pct>=hallRequired?'Elected':(hallRequired-pct)+' votes short']))):'')+
       (s.fantasyLog?panel('Inaugural draft · '+teams[clubId].nickname,table('Pick|Player',s.fantasyLog.flatMap(([owner,id],n)=>owner===clubId?[[n+1,player(id)]]:[])),teamPick()):'')+
-      (s.history.length?panel('Championship archive',table('Season|Champions|Payroll|Winning bids',s.history.slice().reverse().map(r=>[r.year,club(r.winner),r.payroll?money(r.payroll[r.winner]):'–',r.market?.filter(o=>o.club===r.winner).length??'–']))):'')+
+      (s.history.length?panel('Championship finances',table('Season|Champions|Payroll|Winning bids',s.history.slice().reverse().map(r=>[r.year,club(r.winner),r.payroll?money(r.payroll[r.winner]):'–',r.market?.filter(o=>o.club===r.winner).length??'–']))):'')+
       (honorRows.length?panel('Award history',table('Season|Award|Player|Inducted',honorRows.map(row=>[row.year,row.title,player(row.id),person(row.id).inducted||'–']))):'')+
       panel('All-time leaders',table('Rank|Player|Years|Seasons|Total',careerLeaders(s,careerCategory).map((r,i)=>[
         i+1,player(r.id),r.start+'–'+r.end,r.seasons,careerCategory==='era'?r.score.toFixed(2):careerCategory==='avg'?num(r.score):r.score])),
@@ -680,7 +697,7 @@ export async function universe(ui,{exit,tour,play}){
     const top=last.flatMap(g=>g.players).filter(([id])=>s.watch.includes(id)).sort((a,b)=>b[3]+b[8]-a[3]-a[8]).slice(0,5)
     return `<div class="u-hero" style="--team:${t.primary}"><div><small>${divisions[q]} · ${row.w}–${row.l} · #${rank(s,groups[q]).indexOf(i)+1}</small>
       <h2>${champ?'States Cup champions':t.nickname}</h2><p>${champ?t.state+' '+t.nickname:featured?(matchupNow[0]===i?'At ':'Hosting ')+featured.nickname+' · '+teams[matchupNow[1]].stadium:'Season complete'}</p>
-      <div class="u-tools">${button('city '+i,champ?'Visit champions':'Explore '+t.city,'u-primary')}${button('guide '+i,'Club guide')}${champ?button('parade','Victory parade'):teamPick()}</div></div>
+      <div class="u-tools">${button('city '+i,champ?'Visit champions':'Explore '+t.city,'u-primary')}${button('guide '+i,'Club guide')}${s.history.at(-1)?.champions?.length?button('ringFilm','Ring ceremony'):''}${s.boxes.length?button('todayFilm','Watch highlights'):''}${champ?button('parade','Victory parade'):teamPick()}</div></div>
       ${logo(t)}</div>
       <div class="u-columns"><div>${top.length?panel('My players · latest games',boxTable(s,top,player),button('tab 1','All')):''}
       ${panel('State League Daily',feed(s.news.slice(0,8)),button('weekly','Week in review'))}</div>
@@ -789,11 +806,16 @@ export async function universe(ui,{exit,tour,play}){
         const migrate=s.rotation!==3
         const hallRefresh=restoreHallVotes(s)
         updateRotation(s)
+        const adjusted=!s.customAges
+        if(adjusted){
+          for(const p of s.people)if(p.custom&&!p.retired)p.age=24+Math.min(s.history.length,Math.max(0,s.year-(p.debut??s.year)))
+          s.customAges=1
+        }
         const added=s.fantasy||s.fantasyLog?0:syncLocalStarters(s)
         if(added)clearPortraitCache()
         if(added)notice=added+' new local players added. Prior stats stay with each roster slot.'
         const renamed=uniqueNames(s)
-        if(added||migrate||renamed||hallRefresh)await saveSlot(n,s)
+        if(added||migrate||renamed||hallRefresh||adjusted)await saveSlot(n,s)
       }
       if(s){
         directory.set(n,slotSummary(s))
@@ -861,11 +883,14 @@ export async function universe(ui,{exit,tour,play}){
     root.querySelector('.u-page').inert=true
     const prompt=root.querySelector('.u-report')
     try{
+      let refresh=0
       while(!stopped&&s.day-first<days&&advanceDay(s)){
+        if(performance.now()<refresh)continue
         const scores=s.boxes.at(-1)
         prompt.innerHTML=`<strong>${dateLabel(s.year,s.day-1)} · ${scores.length} finals</strong> ${button('stop','Stop after today')}
           <div class="u-ticker">${scores.map(g=>`<span>${teams[g.a].id} ${g.runs[0]} – ${g.runs[1]} ${teams[g.b].id}</span>`).join('')}</div>`
-        if(s.day%2===0)await delay()
+        await delay()
+        refresh=performance.now()+50
       }
       gameday=null;gameId=0
       if(s.winner!==null)tab='Postseason'
@@ -887,6 +912,7 @@ export async function universe(ui,{exit,tour,play}){
     if(busy)return
     const name=e.target.dataset.filter,v=e.target.value
     if(!name)return
+    if(name==='Film season')return
     if(name==='Save slot'){notice='';return load(+v)}
     pending=false
     if(name==='Comparison club'){compareClub=+v;compareId=null;return render()}
@@ -949,6 +975,17 @@ export async function universe(ui,{exit,tour,play}){
     if(busy)return
     notice=''
     if(cmd==='exit')return exit()
+    if(cmd==='archive')return archive(s,audio)
+    if(cmd==='gallery')return museum(s,a)
+    if(cmd==='documentary')return film('Career film',playerFilm(s,a),audio)
+    if(cmd==='ringFilm')return film('Opening Day · Championship rings',ringFilm(s,s.history.at(-1)),audio)
+    if(['retirement','induction','recordFilm'].includes(cmd))return film(s.people[a].name,honorFilm(s,a,cmd==='recordFilm'?'record':cmd),audio)
+    if(cmd==='todayFilm')return film(s.year+' · Season highlights',seasonFilm(s,s),audio)
+    if(cmd==='chronicle')return film('League history',historyFilm(s),audio)
+    if(cmd==='seasonFilm'){
+      const h=s.history[+root.querySelector('[data-filter="Film season"]').value]||s
+      return film(h.year+' · Season highlights',seasonFilm(s,h),audio)
+    }
     if(cmd==='autoFantasy'&&s?.fantasy){
       root.querySelector('.u-report').innerHTML='Finish every remaining pick automatically? '+button('confirmFantasy','Finish draft','u-primary')+button('resumeFantasy','Keep drafting')
       return
@@ -1207,6 +1244,8 @@ export async function universe(ui,{exit,tour,play}){
       return play({playoffTitle,clubStories:[away,home].map(i=>clubStories(s,i)),universeNotes:previousGameNotes(s,away,home),records:[s.table[0][away],s.table[0][home]],
         postseason:s.rounds.length>0,leagueScores:leagueTicker(s,away),away:broadcastLineup(s,away,home),home:{...broadcastLineup(s,home,away),universeCity:civicData(s,home)},
         user:b%2,watching:b===2,innings:9,level:s.difficulty??1,time:s.day%3,championship:s.rounds.length===4,
+        homeCanClinch:s.rounds.length===4&&(round.high===home?round.a:round.b)===needed[3]-1,
+        awayCanClinch:s.rounds.length===4&&(round.high===away?round.a:round.b)===needed[3]-1,
         universe:[slot,s.year,s.day].join('-'),leadIn})
     }
     render(true)

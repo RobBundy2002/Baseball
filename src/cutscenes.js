@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {clearField,walkoffRush,defenseRush,defensiveMoment} from './cup-walkoff.js'
 import {manager,bay,lineup} from './pregame-field.js'
 import {player} from './player.js'
 import {smooth} from './fielding.js'
@@ -41,7 +42,7 @@ export function battingCage(){
 }
 
 function actor(view,g,person,side,role='run'){
-  const key='finish|'+role+'|'+person.id
+  const key='finish|'+g.teams[side].id+'|'+side+'|'+role+'|'+person.id+'|'+person.uid
   let model=view.models.get(key)
   if(!model){
     model=player(g.teams[side],!!side,role,person,true)
@@ -211,25 +212,75 @@ export function winningLineScene(view,g,t){
   }
 }
 
+// The same presentation on Opening Day and in the league film room.
+export function honorScene(view,g,t,tribute){
+  const {player:guest,ceremony:kind,guests=[],speech}=tribute
+  const ring=kind==='ring'
+  const model=actor(view,g,guest,1,speech?'guest':'lineup')
+  model.root.position.set(0,.018,-5)
+  model.root.rotation.y=.14*Math.sin(t*.8)
+  const wave=smooth((t-.24)/.7)*(1-smooth((t-2.5)/.96))
+  model.pose(t,speech?{answer:answerMotion(t,10,guest.number),emotion:.62,talk:.28+.24*Math.sin(t*19)}:
+    {waveHello:wave,celebrate:kind==='record'?.78*wave:0,gesture:2,emotion:.75,lookUp:-.04})
+  for(const [i,p] of guests.slice(0,8).entries()){
+    if(p.uid===guest.uid)continue
+    const other=actor(view,g,p,1,'lineup')
+    const side=i%2?1:-1,k=Math.floor(i/2)
+    other.root.position.set(side*(1.12+k*.89),.012,-6.65+k*.39)
+    other.root.rotation.y=-side*(.48+k*.28)
+    const cheer=smooth((t-.48-.13*i)/.7)
+    other.pose(t+i*.37,{celebrate:!speech&&kind==='record'?cheer*.45:0,gesture:1+i%4,emotion:.68,watch:.12*Math.sin(t+i)})
+  }
+  if(ring||speech){
+    const key='finish|'+(ring?'rings':'podium')
+    let prop=view.models.get(key)
+    if(!prop){
+      const root=new T.Group()
+      const piece=(geo,color,x,y,z,metalness=0)=>{
+        const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color,metalness,roughness:metalness?.25:.57}))
+        mesh.position.set(x,y,z);root.add(mesh);return mesh
+      }
+      piece(new T.BoxGeometry(.54,.98,.36),0x102743,0,.49,0)
+      piece(new T.BoxGeometry(.59,.035,.39),0xf2b74d,0,.96,0,.46)
+      piece(new T.BoxGeometry(.63,.072,.44),0x142033,0,1,0)
+      if(ring){
+        piece(new T.BoxGeometry(.31,.06,.25),0x571827,0,1.065,0)
+        piece(new T.BoxGeometry(.3,.16,.018),0x391021,0,1.164,-.115).rotation.x=-.14
+        piece(new T.BoxGeometry(.282,.022,.224),0x170c21,0,1.098,0)
+        piece(new T.TorusGeometry(.034,.009,12,32),0xffd566,0,1.139,0,.54)
+        const face=piece(new T.BoxGeometry(.059,.037,.038),0xe7ac40,0,1.166,0,.5)
+        face.rotation.x=.32
+        piece(new T.BoxGeometry(.047,.024,.006),0x164086,0,1.161,.02)
+        for(const x of [-1,1])for(let i=-1;i<=1;i++){
+          piece(new T.OctahedronGeometry(.0048),0xf6fbff,i*.018,1.16+x*.012,.025,.35)
+        }
+        piece(new T.OctahedronGeometry(.01),0xc3edff,0,1.161,.025,.28)
+      }else{
+        piece(new T.CylinderGeometry(.01,.012,.39,10),0x141d2c,-.18,1.22,0)
+        piece(new T.SphereGeometry(.041,12,8),0x222633,-.18,1.42,0)
+      }
+      view.crew.add(root);prop={root};view.models.set(key,prop)
+    }
+    prop.root.visible=true;prop.root.position.set(ring?.53:0,.01,-4.5)
+  }
+  const close=smooth(t/4),reveal=ring?smooth((t-.48)/1.54):1
+  const distance=ring?.39+reveal*4.45:speech?3.39:5.85-2.28*close
+  const center=ring?.53*(1-reveal):0
+  view.shot(v(center+(.41-.72*close)*reveal,1.31+reveal*.32,-4.46+distance),v(center,1.15+reveal*.2,-4.54-reveal*.43),Math.max(29,45/view.camera.aspect))
+}
 export function ceremony(view,g,age,dt){
   for(const o of view.crew.children)o.visible=false
-  const side=Number(g.runs[1]>g.runs[0]),club=g.teams[side]
-  const center=v(0,moundHeight,-18.44),dugout=v(...view.park.userData.entries[side])
-  for(const [i,person] of club.roster.entries()){
-    const model=actor(view,g,person,side)
-    const turn=i?i*2.4:0
-    const radius=1+(i%3)*.51
-    const goal=center.clone().add(v(radius*Math.sin(turn),-.15,-radius*Math.cos(turn)))
-    if(!i)goal.copy(center)
-    const clock=Math.max(0,(age-.093*i)/3.76)
-    const f=smooth(clock)
-    const pos=model.root.position.copy(dugout).add(v(i*.69-3,0,-i*.41)).lerp(goal,f)
-    const facing=Math.atan2(goal.x-pos.x,goal.z-pos.z)
-    const cheer=smooth((clock-.78)/.23)
-    model.root.rotation.y=facing*(1-cheer)+.7*Math.sin(-turn)*cheer
-    const slide=i>0&&i%3===0?cheer*(1-smooth((age-4.86)/.82)):0
-    model.pose(age,{cup:!i&&age>3.64?smooth((age-4.3)/1.15):null,speed:dt*6*clock*Math.max(0,1-clock)*6,slide,gesture:i%4,celebrate:cheer*(1-slide)})
+  if(g.tribute)return honorScene(view,g,age,g.tribute)
+  clearField(view,g,age,actor)
+  if(g.cupWalkoff){
+    const rush=walkoffRush(view,g,age,actor)
+    if(!g.gameWin&&rush.age>=6.6)showCup(view,rush.center,rush.lift)
+    return
   }
+  const rush=defenseRush(view,g,age,actor,g.cupDefense??=defensiveMoment(g))
+  if(rush.ready)showCup(view,rush.center,rush.lift)
+}
+function showCup(view,center,lift){
   let award=view.models.get('finish|cup')
   if(!award){
     award={root:new T.Group()}
@@ -239,8 +290,7 @@ export function ceremony(view,g,age,dt){
     }
     view.models.set('finish|cup',award);view.crew.add(award.root)
   }
-  const lift=smooth((age-4.3)/1.15)
-  award.root.visible=age>3.64
+  award.root.visible=true
   award.root.position.copy(center).add(v(0,1.076+lift*.684,.34))
-  view.shot(v(5.5*Math.cos(age*.52),3.94-lift*2.12,-7-4*lift),center.clone().add(v(0,1.26,.1)),Math.max(38,51/view.camera.aspect))
+
 }

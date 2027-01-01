@@ -173,7 +173,7 @@ export function liveCall(g,recent=[]){
       // Save urgency for a genuine race. The cutoff and the final throw
       // belong to one play, so leave room for the call at the bag.
       if(closeThrow(p))return play(18-p.throw.base)
-      if((g.score[1-g.half].pitches+g.inning)%4===0)return 'analyst-5'
+      if(!g.opts?.universe&&(g.score[1-g.half].pitches+g.inning)%4===0)return 'analyst-5'
       return
     }
     if(p.touches?.length>1&&!p.pickup?.base)return
@@ -214,6 +214,24 @@ export function homerCall(g){
   const choice=(g.score[1-g.half].pitches+g.inning+g.hitter.number+g.offense.index)%4
   return choice===0&&p.air>4.6?'color-7':live(choice===1||choice===2?direction:7+count)
 }
+// Result history is newest first. Match the batter and side, so a pinch
+// hitter never inherits the preceding player's call in this lineup spot.
+export function priorRead(g){
+  const prior=g.atBats?.find(a=>a.half===g.half&&a.id===g.hitter?.id)
+  if(!prior)return
+  const line=g.stat(g.hitter)
+  const result=prior.what||''
+  if(line.h===2&&line.ab>1&&g.inning%2===0)return 'prior-8'
+  if(!line.h&&line.ab>=3&&g.inning>=7)return 'prior-7'
+  if(/home run|grand slam|inside the park/i.test(result))return 'prior-4'
+  if(/^single$/i.test(result))return 'prior-0'
+  if(/^double$/i.test(result))return 'prior-2'
+  if(/^triple$/i.test(result))return 'prior-9'
+  if(/^strikeout/i.test(result))return 'prior-1'
+  if(/^walk$/i.test(result))return 'prior-3'
+  if(/ground out|out at 1b|force at 1b/i.test(result))return 'prior-5'
+  if(/^fly out$/i.test(result))return 'prior-6'
+}
 export function situation(g){
   const p=g.play,number=g.score[1-g.half].pitches
   if(g.phase==='result'){
@@ -245,12 +263,8 @@ export function situation(g){
   // A short booth note after the first pitch, clear of the PA introduction.
   // Only reuse the multi-hit calls while the stated totals are still true.
   if(g.phase==='ready'&&g.balls+g.strikes===1&&!g.opts.practice){
-    const prior=g.atBats?.find(a=>a.half===g.half&&a.id===g.hitter?.id)
-    if(prior){
-      const line=g.stat(g.hitter)
-      if(line.hr===2&&/home run|grand slam/i.test(prior.what))return live(19)
-      if(line.h===2&&g.hitter.model!=='woman')return 'host-10'
-    }
+    const memory=priorRead(g)
+    if(memory)return memory
   }
   if(g.phase==='ready'&&g.strikes===2&&g.opts.championship&&g.balls!==3)return 'host-22'
   if(g.phase==='change'&&!g.half&&g.inning>g.opts.innings)return play(36)
@@ -276,7 +290,9 @@ export function nextRead(g,analysis,analyst,recent=[]){
   if(g.reviewResult)return analysis
   const primary=situation(g),short=cue(g)
   if(g.walkoff||g.play?.homer||g.phase==='result'&&g.outs===3)return primary??short
-  const choices=g.done?[primary,analysis,short]:[primary,analyst,analysis,short]
+  // Keep the play-by-play call in front. Don't insert a different booth
+  // voice into a league broadcast while the next pitch is starting.
+  const choices=g.opts?.universe?[primary,short]:g.done?[primary,analysis,short]:[primary,analyst,analysis,short]
   return choices.find(k=>k!=null&&!recent.includes(k))
 }
 export function cue(g){

@@ -1,3 +1,4 @@
+import {walkoffMoment,defensiveMoment} from './cup-walkoff.js'
 import '@fontsource/barlow/latin-500.css'
 import '@fontsource/barlow/latin-700.css'
 import '@fontsource/barlow-condensed/latin-600.css'
@@ -707,9 +708,9 @@ function handleFeature(a){
 }
 function openWorld(){
   resetMenu();hide();clearTimeout(parkTimer);overlay='universe'
-  universe(ui,{exit:()=>mainMenu(),play:match=>start({...exhibition,...match}),tour:(club,angle,city)=>{
+  universe(ui,{audio:{view,booth:!muted&&config.announcer?booth:null},exit:()=>mainMenu(),play:match=>start({...exhibition,...match}),tour:(club,angle,city)=>{
     overlay='tour'
-    openTour(ui,view,club,opts.time,openWorld,angle,null,city)
+    openTour(ui,view,club,angle===13&&city?.(club.index)?.lit?2:opts.time,openWorld,angle,null,city)
   }})
 }
 function clubhouse(){
@@ -791,7 +792,7 @@ function runPregame(){
     </div>`
   view.setPark(opts.home,opts.time)
   openTime=performance.now()
-  if(opts.weekend)return resumeFromIntro()
+  if(opts.weekend||game.path?.role==='closer')return resumeFromIntro()
   if(!opts.practice){
     view.park.userData.animate(0,0,game,view.economy)
     introTake+=7
@@ -869,7 +870,11 @@ function beginScene(type){
   const relief=type==='reliefEntry'
   const club=relief?game.defense:game.teams[Number(game.runs[1]>game.runs[0])]
   keys.clear();steps=0
-  scene={type,start:performance.now(),duration:relief?11.55:8.35}
+  if(!relief){
+    if(game.walkoff)game.cupWalkoff=walkoffMoment(game)
+    else game.cupDefense=defensiveMoment(game)
+  }
+  scene={type,start:performance.now(),duration:relief?11.55:(game.cupWalkoff??game.cupDefense).duration}
   if(relief){
     booth.stop();fieldMic.stop()
     music.entrance(game.pitcher)
@@ -1023,11 +1028,10 @@ function finish(){
   if(seasonResult===undefined){
     if(!opts.stretchDemo&&!opts.weekend&&!opts.mode)recordHistory(game)
     discardGame(game);clips.crowd.pause();sound('cheer')
-    if(opts.championship)announce('calls-39',true)
-    seasonResult=opts.stretchDemo?'Seventh-inning exhibition':opts.mode?completeEvent(game):opts.weekend?'All-Star Weekend · Exhibition':opts.universe?recordWorldGame(game):opts.multiplayer?eventTitle:opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
+    seasonResult=opts.stretchDemo?'Seventh-inning exhibition':opts.mode?completeEvent(game):opts.weekend?'All-Star Weekend · Exhibition':opts.universe?recordWorldGame(game,replay.saved):opts.multiplayer?eventTitle:opts.franchise?completeFranchiseGame(game):series(opts,game.teams[game.runs[1]>game.runs[0]?1:0])
     postgame=!opts.practice&&config.presentation==='Full'
+    if(opts.championship){announce('story-541',true);return beginScene('ceremony')}
     if(!opts.practice&&!game.cage&&game.runs[0]!==game.runs[1]&&(postgame||!opts.multiplayer||opts.championship))return ballparkBreak('handshakes')
-    if(opts.championship)return beginScene('ceremony')
     if(postgame||!opts.practice&&!opts.multiplayer)return beginInterview()
   }
   const who=game.runs[1]>game.runs[0]?1:0,team=game.teams[who]
@@ -2102,9 +2106,10 @@ function frame(now){
     }
     sample.station=game.station
     sample.director=director
+    sample.infieldFilm=director&&replay.saved.infieldFilm
     sample.reviewGap=reviewGap
     reviewFrame(sample,replay,ui)
-    if(director&&close&&reviewGap>-.78&&reviewGap<.64&&sample.play)sample.lineCam=close
+    if(director&&close&&close.base!==1&&reviewGap>-.78&&reviewGap<.64&&sample.play)sample.lineCam=close
     if(cut&&!$('#clip-score').checked)sample.arc=null
     sample.impactOffset=replay.time-(replay.saved.contact??-20)
     sample.contactCam=focus&&replay.time<replay.saved.contact+.18

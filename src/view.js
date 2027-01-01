@@ -1,4 +1,4 @@
-import {defenseFrame,fieldGuide,receivingBase} from './defense-camera.js'
+import {defenseFrame,fieldGuide,receivingBase,firstBaseFrame} from './defense-camera.js'
 import {intersectBatter,deflection} from './ball-contact.js'
 import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
@@ -328,7 +328,8 @@ export class View {
         const map=this.pendingMaps.pop()
         if(!this.renderer.properties?.has?.(map))this.renderer.initTexture(map)
       }
-      const message=g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():''
+      const message=g.tribute?({ring:'CHAMPIONSHIP RINGS',record:'LEAGUE RECORD',retirement:'FINAL SALUTE',induction:'HALL OF FAME'}[g.tribute.ceremony]):
+        g.ceremony?g.gameWin?'WALK-OFF WIN':'STATES CUP CHAMPIONS':g.replay?'INSTANT REPLAY':g.phase==='result'?g.msg.toUpperCase():''
       // Don't build a transient scoreboard (including every runner) on
       // every frame of play when the board cannot be updated until the call.
       // Avoid uploading a multi-megabyte board texture during the pitch.
@@ -486,6 +487,8 @@ export class View {
         const focus=f>0&&g.ball?vec(...g.ball):vec(...(g.pitch.origin??[-armSide*.36,1.86,-17.22]))
         const zoom=smooth((g.age-g.pitch.wind+.32)/.32)
         this.shot(focus.clone().add(vec(-armSide*(1.46+(1-zoom)*2.54+f*.88),.46,-.74)),focus,Math.max(34,40/aspect))
+      }else if(g.replay&&!live&&g.infieldFilm){
+        this.shot(vec(1.6,2.8,7.2),vec(0,1,-5),Math.max(39,Math.min(72,46/aspect)))
       }else if(g.replay&&!live&&g.replayAngle==='Baseline'){
         this.shot(vec(6.5*batSide,1.61,1.45),vec(0,.94,-.17),Math.max(25,33/aspect))
       }else if(g.replay&&!live&&g.replayAngle!=='Outfield'&&g.pitch){
@@ -518,8 +521,7 @@ export class View {
         const nextLook=vec(x*.74,1,Math.min(-12,z*.64-10))
         let cut='field'
         if(g.replay){
-          // Track the flight from a fixed perch. Cut once to the receiving
-          // base instead of flying the camera alongside the ball.
+          // Manual replay angles keep their selected vantage point.
           const bag=receivingBase(p,playTime)
           const atBag=bag?bases[bag]:null
           if(g.arc){
@@ -650,18 +652,54 @@ export class View {
           nextCam.set(...defense.eye)
           nextLook.set(...defense.aim)
         }
-        if(replaySnap||this.lastCut!==cut){this.lastPlay=null;this.lastCut=cut}
-        if(this.lastPlay!==(p.token||p)){
-          this.fieldFov=Math.min(89,Math.max(53,76/aspect))
-          this.follow=nextCam;this.look=nextLook;this.lastPlay=p.token||p;this.trace=[]
+        // Director replays should pan across the diamond on a 5–3,
+        // not jump from third to the first-base camera and then back.
+        const finalFlight=g.opts.mode?.kind==='film'&&g.infieldFilm&&p.launch>=12
+        const continuous=g.replay&&!g.lineCam&&!g.freeze&&!p.dash&&
+          (finalFlight||(g.director||g.opts.mode?.kind==='film')&&(p.launch<12||p.ground&&p.air<1.6)&&!p.homer&&!p.foul)
+        if(continuous){
+          const frame=firstBaseFrame(p,bp,playTime,bases[1],aspect)
+          if(finalFlight){
+            const push=smooth((playTime-.15)/1.8)
+            const [x,y,z]=bp
+            const height=Math.max(1,y)
+            const apex=Math.max(0,Math.min(1,height/15))
+            nextCam.set(x*.76-4,5+push*(9+apex*11),10+z*.82)
+            nextLook.set(x,Math.max(1,height*.79),z)
+          }else{
+            nextCam.set(...frame.eye);nextLook.set(...frame.aim)
+          }
+          cut='infield'
+          if(this.lastPlay!==(p.token||p)||g.replaySeek){
+            if(!g.replaySeek&&playTime<.38){
+              this.follow=this.camera.position.clone()
+              this.look=this.camera.getWorldDirection(new V()).multiplyScalar(8).add(this.follow)
+              this.fieldFov=this.camera.fov
+            }else{
+              this.follow=nextCam.clone();this.look=nextLook.clone();this.fieldFov=frame.fov
+            }
+            this.lastPlay=p.token||p;this.trace=[]
+          }
+          this.lastCut=cut
+          const step=Math.min(dt,.045)
+          this.follow.lerp(nextCam,1-Math.exp(-step*(playTime<.65?4.3:5.1)))
+          this.look.lerp(nextLook,1-Math.exp(-step*14))
+          this.fieldFov=mix(this.fieldFov,frame.fov,1-Math.exp(-step*5))
+          this.shot(this.follow,this.look,this.fieldFov)
+        }else{
+          if(replaySnap||this.lastCut!==cut){this.lastPlay=null;this.lastCut=cut}
+          if(this.lastPlay!==(p.token||p)){
+            this.fieldFov=Math.min(89,Math.max(53,76/aspect))
+            this.follow=nextCam;this.look=nextLook;this.lastPlay=p.token||p;this.trace=[]
+          }
+          const response=defense?7.4:p.foul?12:0
+          const panTime=defense?Math.min(dt,.038):dt
+          const wide=Math.min(89,Math.max(53,76/aspect))
+          this.fieldFov=mix(this.fieldFov,defense?.fov??wide,1-Math.exp(-panTime*5.8))
+          this.follow.lerp(nextCam,1-Math.exp(-panTime*(response||(g.replay?9.3:5.65))))
+          this.look.lerp(nextLook,cut==='seats'?1:1-Math.exp(-panTime*(response|| (g.replay?17:5.6))))
+          this.shot(this.follow,this.look,cut==='souvenir'?Math.max(32,Math.min(54,39/aspect)):cut==='arc'?Math.max(44,72/aspect):g.replay?44:this.fieldFov)
         }
-        const response=defense?7.4:p.foul?12:0
-        const panTime=defense?Math.min(dt,.038):dt
-        const wide=Math.min(89,Math.max(53,76/aspect))
-        this.fieldFov=mix(this.fieldFov,defense?.fov??wide,1-Math.exp(-panTime*5.8))
-        this.follow.lerp(nextCam,1-Math.exp(-panTime*(response||(g.replay?9.3:5.65))))
-        this.look.lerp(nextLook,cut==='seats'?1:1-Math.exp(-panTime*(response|| (g.replay?17:5.6))))
-        this.shot(this.follow,this.look,cut==='souvenir'?Math.max(32,Math.min(54,39/aspect)):cut==='arc'?Math.max(44,72/aspect):g.replay?44:this.fieldFov)
         if(g.active&&!g.cage&&!g.replay&&!p.dash&&!p.deadFoul){
           this.cursor.visible=!g.hitting&&!g.managing
           // Keep the selection ring on the thrower until the ball leaves

@@ -5,6 +5,7 @@ import {pregameField} from './pregame-field.js'
 import {player} from './player.js'
 import {Vector3,Mesh,SphereGeometry,BoxGeometry,MeshStandardMaterial,CylinderGeometry,Group,MeshBasicMaterial,PlaneGeometry} from 'three'
 import {parkCamera} from './park-tour.js'
+import {honorScene} from './cutscenes.js'
 const v=(...args)=>new Vector3(...args)
 export const chapters=[0,4,9.5,13,17.3,21.2,24.6]
 
@@ -155,6 +156,10 @@ export function warmup(view,g,progress,dt){
   if(cue&&cue.source==null)return pregameField(view,g,cue)
   if(chapter===3&&g.opts.home.titleOpener){
     const club=g.opts.home,key='finish|pennant'
+    if(t>2.1&&club.ringRecipients?.length){
+      const [player,...guests]=club.ringRecipients
+      return honorScene(view,g,t-2.1,{player,guests,ceremony:'ring'})
+    }
     let banner=view.models.get(key)
     if(!banner){
       const cloth=canvasTex(768,512,ctx=>{

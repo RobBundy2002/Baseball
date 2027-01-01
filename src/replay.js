@@ -70,6 +70,7 @@ export class Replay {
     if(g.phase==='result'){
       clip.duration=g.time-clip.start
       clip.walkoff=!!g.walkoff
+      clip.infieldFilm=!!g.play&&!g.play.foul&&!g.play.homer&&g.play.launch<12
       if(clip.pitch.mph){
         clip.previous=this.lastPitches?.get(g.pitcher.id)
         this.lastPitches??=new Map()

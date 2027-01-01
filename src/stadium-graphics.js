@@ -16,14 +16,16 @@ export function drawHitter(c,club,player,home){
 }
 
 // One pre-rendered LED atlas for the whole park. Only UVs change at
-// half-inning breaks. No per-frame canvas uploads or motion behind the ball.
+// dead balls. No per-frame canvas uploads or motion behind the ball.
 export function sponsorPanels(team){
   const keys=[regionalSponsor(team),'club',...Object.keys(partners).filter(k=>k!==regionalSponsor(team))]
   const w=960,h=176,slots=[]
-  const atlas=canvasTex(w*2,h*4,c=>{
-    keys.forEach((key,i)=>{
-      const club=key==='club'
-      const [title,sub,bg,accent,d]=club?[team.nickname.toUpperCase(),team.city.toUpperCase(),team.primary,'#ffc862']:partners[key]
+  const messages=['HOME RUN','STRIKEOUT','RALLY TIME','BALLGAME']
+  const cells=[...keys,...messages],rows=Math.ceil(cells.length/2)
+  const atlas=canvasTex(w*2,h*rows,c=>{
+    cells.forEach((key,i)=>{
+      const event=i>=keys.length,club=key==='club'||event
+      const [title,sub,bg,accent,d]=club?[event?key:team.nickname.toUpperCase(),event?team.nickname.toUpperCase():team.city.toUpperCase(),team.primary,'#ffc862']:partners[key]
       c.save()
       c.translate(i%2*w,Math.floor(i/2)*h)
       c.beginPath();c.rect(0,0,w,h);c.clip()
@@ -61,23 +63,26 @@ export function sponsorPanels(team){
   })
   atlas.addEventListener('dispose',()=>{atlas.image.width=atlas.image.height=1})
   function paint({uv,slot,part},turn){
-    const i=(slot+turn)%keys.length,half=part!=null
-    const x=(i%2+(half?part*.5:0))*.5,y=.75-Math.floor(i/2)*.25
+    const half=part!=null,i=event>=0&&(half||slot%2===0)?keys.length+event:(slot+turn)%keys.length
+    const x=(i%2+(half?part*.5:0))*.5,y=1-(1+Math.floor(i/2))/rows
     const left=x+(!half||part===0?.002:0),right=x+(half?.25:.5)-(!half||part===1?.002:0)
-    uv.setXY(0,left,y+.245);uv.setXY(1,right,y+.245)
-    uv.setXY(2,left,y+.005);uv.setXY(3,right,y+.005)
+    uv.setXY(0,left,y+.98/rows);uv.setXY(1,right,y+.98/rows)
+    uv.setXY(2,left,y+.02/rows);uv.setXY(3,right,y+.02/rows)
     uv.needsUpdate=true
   }
-  let turn=0
+  let turn=0,event=-1
   return {atlas,attach(mesh,slot,part){
     mesh.name=part==null?'Outfield LED':'Backstop LED'
     const entry={uv:mesh.geometry.attributes.uv,slot,part}
     slots.push(entry);paint(entry,turn)
   },update(game){
     if(game&&(game.replay||game.active||game.phase==='delivery'))return
-    const next=game?.inning?((game.inning-1)*2+game.half)%keys.length:0
-    if(next===turn)return
-    turn=next
+    const order=game?.score?.[game.half]?.order||0
+    const next=game?.inning?((game.inning-1)*2+game.half+order)%keys.length:0
+    const message=game?.phase==='final'?3:game?.phase!=='result'?-1:
+      game.play?.homer?0:game.msg==='Strikeout'?1:game.play?.runs?2:-1
+    if(next===turn&&message===event)return
+    turn=next;event=message
     for(const entry of slots)paint(entry,turn)
   }}
 }

@@ -18,12 +18,13 @@ export function civicData(s,i,level=0){
   const star=s.people[best],line=s.lines[best]
   const champs=s.history.filter(h=>h.winner===i).map(h=>h.year)
   const parade=s.winner===i
+  const lit=parade||s.day>100&&s.boxes.at(-1)?.some(g=>(g.runs[0]>g.runs[1]?g.a:g.b)===i)
   if(parade)champs.push(s.year)
   const retired=s.hall.map(id=>s.people[id]).filter(p=>p.club===i)
   const record=table.w+'–'+table.l
   const title=parade?s.year+' STATES CUP CHAMPIONS':club.nickname.toUpperCase()+'   •   '+record
   const feature=line?star.lastName.toUpperCase()+'   /   '+(line.outs?line.so+' K':line.h+' H  '+(line.hr||0)+' HR'):club.city.toUpperCase()+'   •   OPENING DAY'
-  return {seasonNumber:s.history.length+1,riders:parade?ids.slice(0,6).map(id=>s.people[id]):[],title,feature,record,parade,champs,retired,year:s.year,season:s.day<34?'Spring':s.day<85?'Summer':'Autumn',
+  return {seasonNumber:s.history.length+1,riders:parade?ids.slice(0,6).map(id=>s.people[id]):[],title,feature,record,parade,lit,champs,retired,year:s.year,season:s.day<34?'Spring':s.day<85?'Summer':'Autumn',
     place:rank(s,groups[division(i)]).indexOf(i)+1,star:best,
     farm:affiliate(i,1).city+'  •  '+affiliate(i,2).city}
 }

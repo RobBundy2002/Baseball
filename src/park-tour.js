@@ -115,6 +115,7 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
         <label>Weather<select name="weather"><option value="auto">Live weather</option><option value="clear">Clear skies</option><option value="storm">Thunderstorm</option></select></label>
         <label>Ballpark year<select name="year">${upgrades.map((s,i)=>'<option value="'+(i+1)+'">'+(i+1)+' · '+s+'</option>').join('')}</select></label>
         <label>Season<select name="season"><option value="summer">Summer</option><option value="spring">Spring</option><option value="autumn">Autumn</option></select></label>
+        <button type="button" data-tour="postcard">Save postcard · PNG</button>
         <button type="button" data-tour="rally" hidden>Start the wave</button>
         <button type="button" data-tour="chant" hidden>Lead chant</button>
       </div>
@@ -414,6 +415,26 @@ export function openTour(ui,view,initial,time,onExit,opening=0,host=null,city=nu
   }
   function act(action){
     if(!action)return
+    if(action==='postcard'){
+      const canvas=document.createElement('canvas'),source=view.renderer.domElement
+      view.render(null,performance.now()*.001,0)
+      const w=canvas.width=source.width,border=Math.round(w*.016),h=Math.round(source.height*(1-2*border/w))
+      canvas.height=h+Math.round(w*.137)
+      const c=canvas.getContext('2d')
+      c.fillStyle='#f8f0db';c.fillRect(0,0,w,canvas.height)
+      c.drawImage(source,border,border,w-2*border,h)
+      c.fillStyle=club.primary;c.fillRect(border,h+border,w-2*border,w*.006)
+      c.fillStyle='#102339';c.font='italic 900 '+w*.049+'px "Barlow Condensed"'
+      c.fillText(club.stadium,border*1.6,h+w*.078,w*.7)
+      c.font='700 '+w*.018+'px Barlow'
+      c.fillText([club.city,club.state,angleMenu.selectedOptions[0]?.textContent,times[time]].join('  /  ').toUpperCase(),border*1.6,h+w*.113,w*.7)
+      c.textAlign='right';c.fillStyle=club.primary
+      c.fillText('STATE LEAGUE BASEBALL',w-border*1.6,h+w*.113,w*.24)
+      c.font='900 '+w*.05+'px "Barlow Condensed"';c.fillText(club.id,w-border*1.6,h+w*.077)
+      const link=document.createElement('a')
+      link.download=club.id+'-'+angle+'-postcard.png';link.href=canvas.toDataURL('image/png');link.click()
+      options.open=false;return
+    }
     if(action==='guide')return route.length?stopGuide():startGuide()
     stopGuide()
     if(action==='prev'||action==='next')classStops=null

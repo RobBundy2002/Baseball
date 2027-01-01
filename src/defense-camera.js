@@ -26,6 +26,22 @@ export function receivingBase(p,clock){
   return p.ruling?.base??null
 }
 
+
+// One high home-side tracking shot for ground balls. The lens moves toward
+// first with the throw, then stays on the bag until the runner clears it.
+export function firstBaseFrame(p,ball,clock,bag,aspect){
+  const th=p.throw
+  const first=th?.base===1&&!th.relay
+  const received=!th&&(p.pickup?.base===1||p.ruling?.base===1)
+  const time=first?Math.max(0,th.elapsed-(th.setup||0)*.52):0
+  const travel=first?Math.max(.22,th.duration-(th.setup||0)*.52):1
+  const pull=received?1:first?smooth(time/travel):0
+  const x=ball[0]+(bag[0]-ball[0])*pull,z=ball[2]+(bag[1]-ball[2])*pull
+  const y=Math.max(.9,Math.min(4,ball[1]))
+  const u=smooth(clock/.87)
+  return {eye:[4+x*.34+pull*7,6.4+u*9.1-7.3*pull,12+z*.43-9*pull],
+    aim:[x*.96,y+(1-y)*pull,z],fov:Math.min(76,Math.max(39,46/aspect))}
+}
 // The lens follows two events, never the changing distance to the ball.
 export function defenseFrame(g,ball,aspect){
   const p=g.play

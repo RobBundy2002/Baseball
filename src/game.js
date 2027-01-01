@@ -61,6 +61,18 @@ export class Game {
     this.reviews=2;this.cpuReviews=2
     this.plateChief=(opts.home.index*7+opts.away.index*11+(opts.time||0))%5
     this.wet=0;this.heat=[];this.bullpen={};this.time=0;this.events=[];this.atBats=[];this.revision=0
+    if(this.path?.role==='closer'){
+      this.inning=9
+      this.half=1-opts.user
+      const lead=this.path.entryLead=1+this.path.round%3
+      const tied=this.path.entryRuns=2+this.path.round%4
+      for(const [side,line] of this.score.entries()){
+        line.runs=tied+(side===opts.user?lead:0)
+        line.byInning=Array(8+Number(!side&&this.half)).fill(0)
+        for(let i=0;i<line.runs;i++)line.byInning[(i*3+side+this.path.round)%8]++
+        line.order=3*line.byInning.length+line.runs+5
+      }
+    }
     enterShowcase(this)
     this.prepare()
   }
@@ -526,8 +538,10 @@ export class Game {
   scoreRun(runner){
     const offense=this.score[this.half]
     if(this.canWalkOff&&offense.runs===this.score[0].runs)this.winningRunner=runner
-    if(this.pitchingBook&&offense.runs===this.score[1-this.half].runs)
+    if(this.pitchingBook&&offense.runs===this.score[1-this.half].runs){
       leadChange(this.pitchingBook,this.half,runner,this.inning)
+      this.pitchingBook.lead.play={inning:this.inning,side:this.half,runner:runner?.uid,pitcher:this.pitcher.uid,type:'Go-ahead run'}
+    }
     offense.runs++;offense.byInning[this.inning-1]++
   }
   result(msg,detail,done){
@@ -583,6 +597,17 @@ export class Game {
       this.atBats??=[]
       const p=this.play
       const what=p?.hit&&!p.homer?['Safe','Single','Double','Triple','Inside the park!'][p.hitBases??Math.round(p.runners.at(-1).pos)]||msg:msg
+      if(this.pitchingBook)this.pitchingBook.lastPlay={inning:this.inning,side:this.half,batter:this.hitter.uid,pitcher:this.pitcher.uid,type:what,angle:(p?.angle||0)*180/Math.PI,feet:p?.rangeFeet}
+      if(this.opts.universe&&(p?.hit||p?.homer)){
+        const bases=p.homer?4:Math.max(1,Math.min(4,p.hitBases??Math.round(p.runners.at(-1).pos)))
+        ;(this.archiveHits??=[]).push([this.hitter.uid,this.pitcher.uid,bases,this.inning,this.half,(p.angle||0)*180/Math.PI,Math.round(p.rangeFeet||0)])
+      }
+      const decisive=this.pitchingBook?.lead?.play
+      if(decisive&&decisive.side===this.half&&decisive.inning===this.inning&&decisive.batter==null&&
+        (p?.homer||p?.runs||this.walkRun)){
+        decisive.batter=this.hitter.uid
+        decisive.type=what
+      }
       this.atBats.unshift({half:this.half,id:this.hitter.id,name:this.hitter.name,inning:this.label,what,
         runs:p?.homer?p.runners.length:(p?.runs||Number(this.walkRun))})
       this.atBats.length=Math.min(120,this.atBats.length)
@@ -1211,7 +1236,7 @@ export class Game {
       }
       const primary=p.robbed||catchable(arrive,this.ball[1]-jumpHeight,dive)||crossesGlove(previous,this.ball,prior,this.fielders[i],dive)
       const fielder=primary?i:fieldedBy
-      if(t>.25&&!(p.looseUntil>t)&&(primary||fielder!==i)&&(p.robbed||!handlingError(this,fielder,primary?dive:0,this.ball[1]))){
+      if(t>.25&&!(p.looseUntil>t)&&(primary||fielder!==i)&&(p.recordedOut||p.robbed||!handlingError(this,fielder,primary?dive:0,this.ball[1]))){
         this.possess(fielder)
         if(fielder===i&&(i>=6||i>=2&&p.ground)&&!diving&&!p.robbed&&dt>0){
           const v=this.fielders[i].map((x,k)=>(x-prior[k])/dt)
@@ -1230,6 +1255,7 @@ export class Game {
               r.goal=r.min=r.start;r.forced=false;r.advancing=r.sent=false
               r.slide=null;r.turn=null;r.velocity=0
               r.retouch=r.pos>r.start+.001
+              if(p.tagUp&&r.start===3){r.goal=4;r.sent=true}
               if(!this.opts.multiplayer&&this.autoBat&&r.start>=2){
                 const depth=gap(p.pos,bases[r.start+1])
                 const retouch=Math.max(0,r.pos-r.start)/r.rate
