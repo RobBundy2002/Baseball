@@ -315,6 +315,12 @@ export function populate(root,fans,tint,hue,id='SLB'){
             smoothstep(-.25,.12,lag)*(1.-smoothstep(.77,1.72,lag))*
             (1.-smoothstep(.12,.42,delay))*(1.-catchWeight);
           surge=smoothstep(0.,.32,lag)*(1.-smoothstep(1.09,1.95,lag));
+          // When the ball is secured, the next few rows turn to the
+          // souvenir and celebrate with its owner a second time.
+          float neighbors=(1.-smoothstep(.035,.132,delay))*(1.-catchWeight);
+          float reaction=neighbors*smoothstep(1.2,1.77,lag)*(1.-smoothstep(2.26,3.24,lag));
+          surge=max(surge,reaction);
+          lookAcross+=reaction*clamp((homerImpact.x-instanceMatrix[3].x)*.44,-1.,1.);
         }
         float backing=abs(visitor-awayPlay);
         float section=fract(sin(dot(floor(instanceMatrix[3].xz/8.),vec2(5.7,13.1)))*123.);

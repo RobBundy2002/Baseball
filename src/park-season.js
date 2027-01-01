@@ -45,7 +45,8 @@ export function improvements(root,team){
   let prior=0
   const stages=[]
   return year=>{
-    const stage=team.historic?0:project(year)
+    const era=Math.min(3,Math.max(0,Math.floor((year-1)/10)))
+    const stage=team.historic?0:project(year)+era
     if(prior===stage)return
     if(stages[prior])stages[prior].visible=false
     prior=stage
@@ -53,7 +54,7 @@ export function improvements(root,team){
     if(stages[stage]){stages[stage].visible=true;return}
     const group=stages[stage]=new T.Group()
     root.add(group)
-    group.name=upgrades[stage]
+    group.name=upgrades[Math.min(3,stage)]+(era?' · Renovation '+era:'')
     const parts=[],o=new T.Object3D()
     const box=(color,x,y,z,w,h,d)=>{
       o.position.set(x,y,z);o.scale.set(w,h,d);o.updateMatrix()
@@ -73,7 +74,27 @@ export function improvements(root,team){
         box(team.secondary,x,34,42,4,.38,7.1)
       }
     }
-    if(stage===3){
+    if(stage>=3){
+      if(era){
+        // Each renovation stays inside the existing press-box footprint.
+        const gold='#d6ac67'
+        for(const sign of [-1,1]){
+          for(let i=0;i<5;i++){
+            const x=sign*(16.5+2*i)
+            box(team.primary,x,35.62,41.35,1.93,2.83,.48)
+            box(i%2?team.secondary:gold,x,35.64,41.04,1.43,2.2,.18)
+            if(era>1)box('#f6dba3',x,36.9,40.9,1.83,.12,.12)
+          }
+        }
+        for(let i=-6;i<=6;i++){
+          box(team.primary,i*4,37.2,42,4,.39,4.5)
+          if(era>1)box(gold,i*4,37.1,39.65,4,.13,.21)
+          if(era>2){
+            box('#e0edf8',i*4,37.54,41.9,.16,.4,6.6)
+            box('#2e4b63',i*4,37.53,42,3.82,.15,5.16)
+          }
+        }
+      }
       const h=heritage[team.id]
       const map=canvasTex(1536,144,(c,w,hgt)=>{
         c.fillStyle=team.primary;c.fillRect(0,0,w,hgt)

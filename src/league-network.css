@@ -1,0 +1,33 @@
+.slb-channel .channel-card .icon{stroke:#ffdb9c;stroke-width:1.4;fill:none;max-width:98px;margin:auto}
+.slb-channel .channel-card :is(strong,small,em),.slb-channel .channel-bar b{font-family:var(--display,'Barlow Condensed'),sans-serif}
+.story-frame:not(.story-live) .story-tag{position:absolute;left:4%;top:5%;color:var(--gold);font-weight:700}
+.slb-channel .channel-bar{padding:16px 4%;display:flex;align-items:center;gap:16px;background:#071829;flex:none}
+.slb-channel .channel-bar b{font:italic 900 34px/1 'Barlow Condensed';letter-spacing:-.04em;color:#ffd07d}
+.slb-channel .channel-bar span{font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:13px}
+.slb-channel .channel-bar select{max-width:150px;margin-left:auto}
+.slb-channel .channel-schedule{padding:12px 4% 3em;overflow:auto;min-height:0}
+.slb-channel .channel-card{display:flex;align-items:center;position:relative;justify-content:space-between;gap:14px;width:100%;min-width:0;overflow:hidden;padding:22px;text-align:left;text-transform:none;white-space:normal;isolation:isolate;background:linear-gradient(107deg,#061626 10%,#07182ac2 55%,#09162224),var(--club);border:1px solid #7798b866;border-radius:10px}
+.slb-channel .channel-card i{width:27%;flex:none;transform:rotate(-7deg);filter:drop-shadow(0 8px 12px #0005)}
+.slb-channel .channel-card svg{width:100%;height:auto;display:block}
+.slb-channel .channel-card span{display:grid;gap:9px}
+.slb-channel .channel-card small{font:700 13px Barlow;color:#ffd07d;text-transform:uppercase;letter-spacing:.08em}
+.slb-channel .channel-card strong{font:italic 800 clamp(25px,2.5vw,40px)/1 'Barlow Condensed';text-transform:uppercase;overflow-wrap:anywhere}
+.slb-channel .channel-card em{font:500 16px Barlow;color:#d3e2f2}
+.slb-channel section .channel-card{padding:3% 5%;min-height:230px}
+.slb-channel section .channel-card:after{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(116deg,transparent 0 83px,#ffffff0d 83px 85px)}
+.slb-channel section .channel-card strong{font-size:clamp(40px,5.6vw,88px)}
+.slb-channel section .channel-card em{font-size:clamp(16px,1.7vw,24px)}
+.slb-channel section .channel-card i{width:min(29%,236px)}
+.slb-channel .channel-rail,.slb-channel .channel-weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:14px;margin-top:15px}
+.slb-channel .channel-weeks{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.slb-channel .channel-weeks .channel-card i{max-width:74px}
+.slb-channel h3{margin:30px 0 8px;text-transform:uppercase;letter-spacing:.07em;color:#ccddee}
+@media(max-width:540px){.slb-channel .channel-bar span{display:none}.slb-channel section .channel-card i{position:absolute;right:-12%;width:65%;opacity:.25;z-index:-1}}
+.sln-update{display:block;font:600 clamp(14px,1.32vw,20px)/1.26 var(--display);color:#edf6ff;margin-top:8px}
+.sln-update b{color:var(--gold);padding-right:6px;text-transform:uppercase}
+.hud .scoreboard:has(.sln-odds){display:grid;grid-template-columns:auto auto}
+.scoreboard .sln-odds{grid-column:1/-1;display:block;background:#081f37f5;padding:7px 12px;color:#ffe3a0;font:700 15px/1.14 Barlow,sans-serif;text-align:center;letter-spacing:0}
+.sln-chart{padding:10px 12px;margin:10px 0;background:#0e2238;border-radius:8px;color:#e2edfa}
+.sln-chart figcaption{margin-bottom:6px;font-weight:700}
+.sln-chart svg{display:block;width:100%;height:54px}
+@media(max-width:560px){.scoreboard .sln-odds{font-size:11px;padding:5px}.sln-update b{display:block}}

@@ -150,8 +150,27 @@ export function ballpark(team,time,density=16){
   const plate=new T.Shape()
   plate.moveTo(0,-.21);plate.lineTo(-.22,0);plate.lineTo(-.22,.22);plate.lineTo(.22,.22);plate.lineTo(.22,0);plate.closePath()
   const border=new T.Mesh(new T.ShapeGeometry(plate),new T.MeshLambertMaterial({color:'#342b29',side:T.DoubleSide}))
-  border.rotation.x=-PI/2;border.position.y=.007;border.scale.setScalar(1.127);root.add(border)
-  const plateMesh=new T.Mesh(new T.ShapeGeometry(plate),new T.MeshBasicMaterial({color:0xfffafa,side:T.DoubleSide}))
+  border.rotation.x=-PI/2;border.position.y=.007;border.scale.setScalar(1.074);root.add(border)
+  // Rubber takes the stadium light and scuffs darken toward the bevel.
+  const rubber=canvasTex(384,384,(c,w,h)=>{
+    const rng=random(team.seed+19)
+    c.fillStyle='#e8e2d2';c.fillRect(0,0,w,h)
+    for(let i=0;i<2400;i++){
+      const x=rng()*w,y=rng()*h,edge=Math.min(x,w-x,y,h-y)
+      c.fillStyle=edge<16?'#76432551':'#73513524'
+      c.fillRect(x,y,1+rng()*4,1+rng()*2)
+    }
+    for(let j=0;j<36;j++){
+      const x=rng()*w,y=rng()*h
+      c.strokeStyle='#734d3329';c.lineWidth=1+rng()*4
+      c.beginPath();c.moveTo(x,y);c.lineTo(x+6+rng()*40,y-10-rng()*46);c.stroke()
+    }
+  })
+  const face=new T.ShapeGeometry(plate)
+  const coords=face.attributes.position
+  for(let i=0;i<coords.count;i++)face.attributes.uv.setXY(i,coords.getX(i)/.44+.5,coords.getY(i)/.43+.49)
+  const plateMesh=new T.Mesh(face,new T.MeshLambertMaterial({map:rubber,side:T.DoubleSide}))
+  plateMesh.receiveShadow=true
   plateMesh.rotation.x=-PI/2;plateMesh.position.y=.012;root.add(plateMesh)
   const seats=team.customPark?.seats|| (team.historic?'#204c37':['#234363','#294057','#20304b','#266568','#335270'][seed%5])
   const chairs=bowlSeats(root,team,seats)

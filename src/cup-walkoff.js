@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {roundBases} from './celebration.js'
+import {roundBases,showCooler} from './celebration.js'
 import {runThroughFirst} from './finish.js'
+import {signature} from './scouting.js'
 import {smooth} from './fielding.js'
 
 const vec=(...v)=>new T.Vector3(...v)
@@ -53,17 +54,40 @@ export function walkoffRush(view,g,age,actor){
   const yaw=turn(heading(direction),heading(path),smooth((t+.15)/.55))
   const facing=turn(yaw,.11,smooth((t-.68)/1.52))
   const lift=g.gameWin?0:smooth((t-6.65)/1.35)
+  // Keep the winning runner and anyone already on base out of the cooler crew.
+  const carriers=crew.filter(p=>(runner==null||p.uid!==runner)&&
+    !g.play?.runners?.some(r=>r.player.id===p.id)).slice(-2)
+  const distance=dug.distanceTo(center),travel=Math.max(1.2,distance/7.7)
+  const dump=t-Math.max(2.85,travel-arrival+1.12)
+  const duck=carriers.length===2?smooth((dump+.1)/.28)*(1-smooth((dump-1)/.46)):0
   star.root.rotation.y=facing
   const pace=t<0?(home?6.55:8):home?3.8*(1-drift):6.8*(1-drift)
   star.pose(age,{live:true,sprint:{meters:prog*27.43+drift*(2-drift)*(home?1.28:5.45),pace,top:8},
-    celebrate:Math.max(wave,home?.82*smooth(prog-2):0),gesture:7,burst:{age:t,power:1,side:1,hero:true},cup:!g.gameWin&&t>=6?lift:null})
+    duck,celebrate:(1-duck)*Math.max(wave,home?.82*smooth(prog-2):0),gesture:signature(hero),burst:{age:t,power:1,side:1,hero:true},cup:!g.gameWin&&t>=6?lift:null})
+  if(carriers.length===2){
+    const progress=limit(1+(dump+1.1)/travel)
+    const retreat=smooth((dump-1.54)/1.25)
+    const headingIn=turn(heading(center.clone().sub(dug)),0,smooth((progress-.65)/.35))
+    const anchor=dug.clone().lerp(center,progress)
+    anchor.z-=2.4*retreat
+    const raise=smooth((dump+1.09)/.59)*(1-smooth((dump-1.56)/.6))
+    if(progress>0)showCooler(view,anchor,headingIn,star,dump,raise)
+    for(const [i,p] of carriers.entries()){
+      const side=i?1:-1,model=actor(view,g,p,1,'lineup')
+      model.root.position.copy(anchor).add(vec(side*.66,0,-.85).applyAxisAngle(vec(0,1,0),headingIn))
+      model.root.rotation.y=headingIn
+      model.pose(age,{live:true,carrySide:side,lift:raise,sprint:{meters:distance*progress+2.4*retreat,
+        pace:progress>0&&progress<1?7.7:retreat>0&&retreat<1?2:0,top:8}})
+    }
+  }
   for(const [i,p] of crew.entries()){
+    if(carriers.length===2&&carriers.includes(p))continue
     // The scorer comes back from foul ground. The other players stream
     // out of the home dugout in waves and leave the baseline open.
     const scored=runner!=null&&p.uid===runner
     const player=actor(view,g,p,1,scored?'run':'lineup')
     const startPt=scored?vec(0,.012,0):dug.clone().add(vec(i*.48-3,0,-i*.36))
-    const angle=1.03+((i+hero.number)%crew.length+.5)/crew.length*4.26
+    const angle=(i%2?1:-1)*(.89+((Math.floor(i/2)+hero.number)%Math.ceil(crew.length/2)+.5)/Math.ceil(crew.length/2)*1.58)
     const r=1.35+.78*(i%3)+.45*(i>9)
     const goal=center.clone().add(vec(Math.sin(angle)*r,0,Math.cos(angle)*r))
     const waiting=goal.clone().addScaledVector(lane,home?1.75:1.2)
@@ -84,9 +108,10 @@ export function walkoffRush(view,g,age,actor){
   }
   const wide=smooth((t-1.1)/2.91),tight=smooth((t-5.65)/2.37)
   const angle=-.49+.72*smooth((t+2.31)/7.8)
-  const distance=10+wide*4-tight*6
+  const splash=smooth((dump+1.5)/1.4)*(1-smooth((dump-1.2)/1.5))
+  const radius=10+wide*4-tight*6-splash*6.7
   const focus=pos.clone().setY(1.12+.42*lift)
-  const eye=focus.clone().add(vec(Math.sin(angle)*distance,1.83+3.91*wide-4.6*tight,Math.cos(angle)*distance))
+  const eye=focus.clone().add(vec(Math.sin(angle)*radius,1.83+3.91*wide-4.6*tight-3.1*splash,Math.cos(angle)*radius))
   if(home&&t<0){
     const follow=pos.clone().lerp(vec(0,5,-19.4),.46)
     follow.y=5.1

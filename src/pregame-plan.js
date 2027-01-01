@@ -1,8 +1,21 @@
+import {teams} from './data/teams.js'
 import {heritage} from './data/heritage.js'
 import {playerName} from './pa.js'
 import {positionAt} from './lineup.js'
 import {innings} from './franchise-stats.js'
 import {teamClip} from './broadcast.js'
+
+// Hires recombine given and family names from the original staff pool.
+export function managerCall(team){
+  const name=team.manager??teams[team.index]?.manager
+  const full=teams.find(t=>t.manager===name)
+  if(full)return ['manager-'+full.index]
+  const [first,last]=(name||'').split(' ')
+  const a=teams.findIndex(t=>t.manager.split(' ')[0]===first)
+  const b=teams.findIndex(t=>t.manager.split(' ')[1]===last)
+  if(a>=0&&b>=0)return ['managerGiven-'+a,'managerFamily-'+b]
+  return playerName({name})
+}
 
 export const flyoverAt=51
 const positionCall={C:2,'1B':3,'2B':4,'3B':5,SS:6,LF:7,CF:8,RF:9,DH:10,SP:11}
@@ -45,13 +58,14 @@ export function planFor(g,mode,variation,calls){
       segments.push({at,part:'lineup',side,i,featured})
       if(side&&i===9&&!name.length)schedule.push([at+.08,['host-29']])
       if(name.length){
-        const label=side?'lineupPASolo-'+pos:pos<4?'lineupPASolo-'+pos:'visitor-'+(pos-2)
+        const label=pos<4?'lineupPASolo-'+pos:'visitor-'+(pos-2)
         schedule.push([at+.08,[label,...name]])
       }
-      at+=side?4.78:name.length?4.39:2.32
+      at+=name.length?3.84:2.32
     }
     segments.push({at,part:'manager',side})
-    schedule.push([at+.08,['visitor-'+(10+side),'manager-'+team.index]])
+    const manager=managerCall(team)
+    if(manager.length)schedule.push([at+.08,['visitor-'+(10+side),...manager]])
     at+=4.12
   }
   segments.push({at,part:'throwdown',side:1})

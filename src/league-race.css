@@ -1,0 +1,14 @@
+.race-day main{padding:clamp(14px,3vw,36px);overflow:auto;color:#f1f5ff;background:linear-gradient(145deg,#142c47,#081422)}
+.race-day h2,.race-day h3{margin:0 0 8px}
+.race-day p{color:#adc9dc}
+.race-fields,.race-games{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr))}
+.race-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));margin:15px 0 23px}
+.race-fields section{display:grid;grid-template-columns:repeat(auto-fit,minmax(75px,1fr));gap:4px;background:#ffffff08;padding:10px}
+.race-fields strong{grid-column:1/-1;color:var(--gold);margin-bottom:4px}
+.race-fields span{background:#215064;font-size:13px;padding:6px}.race-fields .outside{background:#263543;color:#b5c4cf}
+.race-games button{display:grid;gap:5px;text-align:left;padding:11px}
+.race-games button:disabled{opacity:1;cursor:default;background:#ffffff09;color:#ecf4ff}
+.race-games button.flash{background:#faca66;color:#071421}
+.race-day footer input{flex:1;min-width:90px;accent-color:var(--gold)}
+.race-day footer strong{min-width:66px}
+.race-games small{opacity:.83}

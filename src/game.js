@@ -1,3 +1,4 @@
+import {winEstimate,plateOdds} from './game-panels.js'
 import {pitchingBook,enterPitcher,leadChange} from './pitching-decisions.js'
 import {beforeCall,eligible,decide,batterChallenges} from './review.js'
 import {wallReach,overWall,throwFault,coverage,closeOn,supportThrow,receiveStep} from './defense.js'
@@ -19,6 +20,7 @@ import {rosterFor} from './rosters.js'
 import {arrange,defensiveSlot} from './lineup.js'
 
 import {newStatLine,recordResult} from './franchise-stats.js'
+import {gamePressure,tippedPitch} from './scouting.js'
 import {battingPlan,leadDistance,pitchPlan,stealChance,repertoire,manageCPU,adjustChallenge,jump,handlingError,loosePitch,tunnelDeception} from './strategy.js'
 import {startDash,dashStep,breakOnSteal} from './running-game.js'
 export {pitches} from './strategy.js'
@@ -152,7 +154,8 @@ export class Game {
     // Give the CPU a shallow spray chart of balls put in play by this hitter.
     const sample=(this.contactHistory?.[this.hitter.id]||[])
     const handed=this.hitter.bats==='L'?1:-1
-    const pull=clamp((handed*.29+sample.reduce((sum,a)=>sum+a,0))/(sample.length+2),-.45,.45)
+    const scout=this.hitter.spray,weight=Math.min(14,(scout?.n||0)/4)
+    const pull=clamp((handed*.29+sample.reduce((sum,a)=>sum+a,0)+weight*(scout?.pull||0))/(sample.length+2+weight),-.45,.45)
     const turnTwo=this.on[0]&&this.outs<2&&!tight
     const protectPlate=this.on[2]&&this.outs<2&&this.inning>=this.opts.innings-1&&Math.abs(this.runs[0]-this.runs[1])<2
     const guardLines=this.inning>=this.opts.innings-1&&this.runs[1-this.half]-this.runs[this.half]===1
@@ -161,7 +164,7 @@ export class Game {
       const f=this.fielders[i]
       if(this.hitting&&!this.opts.multiplayer&&!this.opts.practice){
         f[0]+=pull*(i>=6?11:i===3||i===5?4.5:1.3)
-        if(i>=6)f[1]-=clamp((this.hitter.power-70)*.13,-2.5,3.5)+(guardLines?2.2:0)
+        if(i>=6)f[1]-=clamp((this.hitter.power-70)*.13,-2.5,3.5)+(guardLines?2.2:0)+(scout?.n>=12?clamp((scout.deep-.32)*6,-1.8,2.2):0)
         if(i>=6&&protectPlate&&!guardLines)f[1]+=clamp(3.8-(this.hitter.power-65)*.08,1,4.5)
         if(i===6||i===8){
           // Leave a little more room to cut off a double in the gap
@@ -299,7 +302,8 @@ export class Game {
     const fatigue=this.opts.practice||this.opts.derby?0:smooth((64-this.energy)/64)
     const traffic=this.on.filter(Boolean).length
     const deepCount=this.balls+this.strikes>=4
-    const stress=fatigue*(1+.12*traffic+(deepCount?.1:0))
+    const strain=gamePressure(this)
+    const stress=fatigue*(1+.12*traffic+(deepCount?.1:0))+strain*(.19+.13*fatigue)
     const grip=(this.wet||0)*.065+stress*clamp(Math.hypot(pitch.dx??0,pitch.dy??0),0,.6)*.18
     const staff=this.score[1-this.half]
     const cold=(staff.cold||0)*clamp(1-staff.stint/6)
@@ -346,6 +350,8 @@ export class Game {
       staff.exposure=(staff.exposure||0)+(hot?.16:0)+(this.wet||0)*.11+(deepCount?.2:0)+traffic*.038
     }
     this.score[1-this.half].pitches++;this.score[1-this.half].stint++
+    this.pitch.tell=tippedPitch(this,pitch)
+    this.winBefore=this.opts.practice||this.opts.multiplayer?null:winEstimate(this)
     this.set('delivery')
   }
   hitsBatter(){return !!contactPoint(this)}
@@ -598,6 +604,10 @@ export class Game {
       const p=this.play
       const what=p?.hit&&!p.homer?['Safe','Single','Double','Triple','Inside the park!'][p.hitBases??Math.round(p.runners.at(-1).pos)]||msg:msg
       if(this.pitchingBook)this.pitchingBook.lastPlay={inning:this.inning,side:this.half,batter:this.hitter.uid,pitcher:this.pitcher.uid,type:what,angle:(p?.angle||0)*180/Math.PI,feet:p?.rangeFeet}
+      if(this.opts.universe&&!this.opts.affiliateLevel){
+        const d=p?.homer?4:p?.hit?Math.max(1,Math.min(4,p.hitBases??Math.round(p.runners.at(-1).pos))):0
+        ;(this.liveDuels??=[]).push([this.hitter.uid,this.pitcher.uid,d])
+      }
       if(this.opts.universe&&(p?.hit||p?.homer)){
         const bases=p.homer?4:Math.max(1,Math.min(4,p.hitBases??Math.round(p.runners.at(-1).pos)))
         ;(this.archiveHits??=[]).push([this.hitter.uid,this.pitcher.uid,bases,this.inning,this.half,(p.angle||0)*180/Math.PI,Math.round(p.rangeFeet||0)])
@@ -608,7 +618,7 @@ export class Game {
         decisive.batter=this.hitter.uid
         decisive.type=what
       }
-      this.atBats.unshift({half:this.half,id:this.hitter.id,name:this.hitter.name,inning:this.label,what,
+      this.atBats.unshift({odds:plateOdds(this),half:this.half,id:this.hitter.id,name:this.hitter.name,inning:this.label,what,
         runs:p?.homer?p.runners.length:(p?.runs||Number(this.walkRun))})
       this.atBats.length=Math.min(120,this.atBats.length)
     }
@@ -1208,8 +1218,8 @@ export class Game {
             if(Math.hypot(...next)<p.wall-1)this.fielders[j]=next
             continue
           }
-          if(!p.callOff&&i>=6&&!p.ground&&p.air-t<1.7&&gap(this.fielders[j],p.target)<16&&gap(prior,p.target)<11){
-            p.callOff={index:i,other:j,at:t,word:i===7?'I got it!':p.wall-gap(prior,[0,0])<8?'Wall!':'Mine!'};this.revision++
+          if(!p.callOff&&i>=6&&!p.ground&&(p.flyTime??p.air)-t<2.1&&gap(this.fielders[j],p.target)<21&&gap(prior,p.target)<15){
+            p.callOff={index:i,other:j,at:t,word:p.wall-gap(prior,[0,0])<8?'Wall!':i===7?'I got it!':p.glare?'Lost in the lights!':p.air>3.6?'Mine, back me up!':'Mine!'};this.revision++
           }
           // The adjacent outfielder can stop a ball that gets past the glove.
           const near=i>=6&&Math.abs(j-i)===1&&gap(positions[j],p.target)<65

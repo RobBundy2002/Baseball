@@ -3,7 +3,7 @@ import {equipmentMaterial,stainHandle} from './equipment-surface.js'
 import {swingStyle} from './swing-styles.js'
 import {motionRig,battingTake,deliveryTake,batArms,freeArm,recordedSwing} from './baseball-mocap.js'
 import {armRelease} from './fielding.js'
-import {runCycle,gaitLength} from './running.js'
+import {runCycle,gaitLength,runningArm} from './running.js'
 import {tiedHair,croppedHair} from './athlete-hair.js'
 import {articulatedHand} from './athlete-rig.js'
 import {catcherGear,shinShell} from './catcher-gear.js'
@@ -86,15 +86,6 @@ function capTexture(mark,mirrored){
   return texture
 }
 
-function scanMarks(team,mirrored){
-  const art=uniformArt(team)
-  return canvasTex(1024,512,c=>{
-    if(mirrored){c.translate(1024,0);c.scale(-1,1)}
-    c.drawImage(art.lettering,12,8,1000,240)
-    if(mirrored)c.setTransform(-1,0,0,1,256,0)
-    c.drawImage(art.mascot,6,262,244,244)
-  })
-}
 
 function jerseyMap(team,person,home,cloth,trim,ink,fitted,small=false){
   return canvasTex(small?256:1024,small?192:fitted?768:512,c=>{
@@ -162,10 +153,19 @@ function jerseyMap(team,person,home,cloth,trim,ink,fitted,small=false){
       for(const x of [249,263]){c.beginPath();c.moveTo(x,79);c.lineTo(x,512);c.stroke()}
       c.setLineDash([])
     }
-    stitch((person.lastName||person.name.split(' ').at(-1)).toUpperCase(),768,142,64,240,0)
+    c.save()
+    c.shadowColor=light?'#1622365c':'#000000a3'
+    c.shadowOffsetY=small?.35:1.5
+    if('letterSpacing' in c)c.letterSpacing='1.5px'
+    stitch((person.lastName||person.name.split(' ').at(-1)).toUpperCase(),768,142,61,245,0)
     stitch(person.number,768,fitted?316:406,fitted?222:310,fitted?229:262,10)
+    c.restore()
     c.save();c.translate(256,fitted?210:235);c.transform(1,-.085,0,1,0,0)
-    if(style==='home'||style==='alternate')c.drawImage(art.lettering,-154,-94,308,102)
+    if(style==='home'||style==='alternate'){
+      const mark=team.nickname.toUpperCase()
+      if(mark.length>12)stitch(mark.split(' ').at(-1),0,-2,86,307,7)
+      else c.drawImage(art.lettering,-156,-84,312,88)
+    }
     else if(style==='roadBlue')stitch(team.id,0,0,106,242,6)
     else if(style==='pullover')stitch(team.nickname.split(' ').at(-1).toUpperCase(),0,0,77,278,4,'#fff1cf',ink)
     else if(style==='throwback'||style==='wool')stitch(team.city.toUpperCase(),0,0,80,283,6)
@@ -181,7 +181,7 @@ function jerseyMap(team,person,home,cloth,trim,ink,fitted,small=false){
       c.fill(crown);c.stroke(crown)
     }
     if(style==='state'&&fitted)c.drawImage(art.state,230,33,52,52)
-    stitch(person.number,324,fitted?336:355,125,108,5)
+    stitch(person.number,324,fitted?333:355,117,103,6)
     c.strokeStyle=trim;c.lineWidth=9
     if(!fitted){
       c.beginPath();c.moveTo(181,0);c.quadraticCurveTo(256,155,331,0);c.stroke()
@@ -670,12 +670,31 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
     }
     seam.finish()
   }
-  const shadow=mesh(root,new T.CircleGeometry(1,22),new T.MeshBasicMaterial({color:0x130f13,transparent:true,opacity:.25,depthWrite:false}))
-  shadow.rotation.x=-pi/2;shadow.scale.set(.39,.25,1);shadow.position.y=.024;shadow.castShadow=false
+  // A single patch carries the soft ambient shadow and both individual
+  // cleat contacts. Lifting a foot fades its contact without moving the other.
+  const contacts=[new T.Vector3(),new T.Vector3()]
+  const shade=new T.MeshBasicMaterial({color:0x150d13,transparent:true,opacity:.56,depthWrite:false})
+  shade.onBeforeCompile=shader=>{
+    shader.uniforms.cleats={value:contacts}
+    shader.vertexShader='varying vec2 floorPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nfloorPoint=vec2(position.x,-position.y);')
+    shader.fragmentShader='varying vec2 floorPoint; uniform vec3 cleats[2];\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 centered=floorPoint*vec2(1.8,2.9);
+      float ao=.52*exp(-2.1*dot(centered,centered));
+      for(int i=0;i<2;i++){
+        vec2 f=(floorPoint-cleats[i].xy)*vec2(7.,5.4);
+        ao+=cleats[i].z*exp(-1.75*dot(f,f));
+      }
+      diffuseColor.a*=min(1.,ao)*(1.-smoothstep(.68,.86,length(floorPoint)));
+    `)
+  }
+  const shadow=mesh(root,new T.PlaneGeometry(1.75,1.75),shade)
+  shadow.rotation.x=-pi/2;shadow.position.y=.024;shadow.castShadow=false
 
   const imported=outfit({body,pelvis,trunk,head,glove,bat,palms,role,links,keep,dress,
     kit:{seed,features:kit,socks,belt,kitStyle:kitStyle(team.kit,home),official:person.official,haircut,cloth,trim,ink,pants,skin,hair,facial,variant,armSleeve,mirrored,woman,frame,boxy,round,eyeWear:kit.eyeWear,
-      wearMarks:wear.marks,shirt:typeof window==='undefined'||outfit.originalMarks?null:!league?scanMarks(team,mirrored):(person.official||reporter?canvasTex(32,32,c=>{c.fillStyle=cloth;c.fillRect(0,0,32,32)}):jerseyMap(team,person,home,cloth,trim,ink,true,!detail))}})
+      wearMarks:wear.marks,scanOffset:outfit.capLift,shirt:typeof window==='undefined'?null:(person.official||reporter?canvasTex(32,32,c=>{c.fillStyle=cloth;c.fillRect(0,0,32,32)}):jerseyMap(team,person,home,cloth,trim,ink,true,!detail))}})
   // A complete private GLB already contains its own textured head. Only
   // standalone face grids need the control head, which includes the fit scale.
   const animateScan=league&&likeness?.position?sculptedFace(head,likeness):null
@@ -1645,7 +1664,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       else if(pitch&&!i&&!live)grip=1-ease(wind,.955,1.09)*.86
       else if(!i&&throwing)grip=.91-.71*ease(throwing,.975,1.12)+.37*ease(throwing,1.46,2.4)
       else if(i&&pocket)grip=.76
-      else if(run)grip=mix(.61+.08*jog+.19*jog*gait.run,.16,pile?.weight||0)
+      else if(run)grip=mix(.57+.08*jog+.075*jog*gait.run,.16,pile?.weight||0)
       grips[i]?.(mix(grip,.04,open))
     }
     if(cup!=null){
@@ -1660,7 +1679,7 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
         .lerp(point(-.065,hip.y+.907,.265),lift).lerp(point(.04,hip.y+.275,.294),rest)
       fists[1].set(.25,.84,.106)
       poles[0].set(-1,-.87,.22)
-      if(waveHello)fists[0].lerp(point(-.42+.105*Math.sin(10*t),1.805,.265),waveHello)
+      if(waveHello)fists[1].lerp(point(.42+.105*Math.sin(10*t),1.805,.265),waveHello)
     }
     if(seated){
       hip.set(0,.565,0)
@@ -1964,6 +1983,14 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       hipYaw=mix(hipYaw,take.yaw*scale,w)
       lean=mix(lean,take.lean*scale,w)+decel*.096*strideScale
       tilt=mix(tilt,take.tilt*scale,w)
+      // Restore the path-specific lean that an upright captured run replaces.
+      // The uncaptured share is already present in the blended pose.
+      if(moving&&run&&sprint){
+        const brake=sprint.brake||0
+        const push=1-ease(sprint.meters,.1,4.4)
+        lean+=w*(.14*push*(1-brake)-.18*brake+.04*gait.drive)
+        tilt+=w*.218*(sprint.bank||0)
+      }
       for(const [i,[thigh,shin,u,f]] of take.limbs.entries()){
         knees[i].lerp(thigh.clone().sub(shin).normalize(),w*(moving?1:.61))
         poles[i].normalize().lerp(u.clone().sub(f).normalize(),w)
@@ -2064,6 +2091,12 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       fists[1].sub(shoulder).clampLength(0,.635).add(shoulder)
     }
     shadow.position.z=hip.z
+    shadow.position.x=hip.x*body.scale.x
+    for(let i=0;i<2;i++){
+      const f=feet[i]
+      contacts[i].set((f.x+.042*Math.sin(footYaw[i]))*body.scale.x-shadow.position.x,
+        f.z+.042*Math.cos(footYaw[i])-hip.z,.83*(1-ease(f.y,.075,.245)))
+    }
     const clock=throwing||returnThrow/.55||wind
     throwGrip=hit||run||studio?0:throwing?ease(throwing,0,.26)*(1-ease(throwing,1,1.32)):
       pitch&&!live?ease(wind,.32,.54)*(1-ease(wind,1,1.13)):
@@ -2139,9 +2172,14 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       const release=moving?0:ease(clock,throwing?.875:.745,1)*(1-ease(clock,1,throwing?1.154:1.19))
       arms=take.limbs.map(([,,u,f],i)=>{
         const shoulder=socketAt(i)
+        if(moving&&gait.run){
+          const weight=gait.run*(.55+.45*gait.drive)
+          ;[u,f]=runningArm(u,f,i?1:-1,weight,!!(fielder&&i))
+          poles[i].lerp(u,w*.65)
+        }
         const goal=shoulder.clone().addScaledVector(u,upper).addScaledVector(f,lower+.044)
         const grip=i?0:throwGrip
-        const q=take.adobe?take.palms[i]:null
+        const q=take.adobe&&!moving?take.palms[i]:null
         if(grip)goal.addScaledVector(f,.057*grip)
         if(throwing&&!i){
           // Compact the wind-back for an infield exchange. Leave the
@@ -2218,6 +2256,13 @@ export function player(team,home,role,person,detail=true,fieldSlot=-1){
       throwingPose?ease(throwing||wind,0,.35)*(1-ease(throwing||wind,1.55,2.21)):0,
       lookX,lookY,T.MathUtils.clamp(.49*breeze*Math.sin(t*4.55+variant)+.69*(turn-hipYaw)+.2*motion,-1,1),
       clamp(fatigue*.81+wear.marks.z*.25+jog*.18+wear.exertion),clamp(syllable),breath)
+    if(role==='lineup'&&salute>.29){
+      // Use the solved hand, including the shorter reach of some rigs.
+      const grip=point(.009,-.035,-.064)
+      palms[0].localToWorld(grip)
+      hat.parent.worldToLocal(grip)
+      hat.position.lerp(grip,ease(salute,.29,.54))
+    }
     syncDistant?.()
   }
   // Expose body-space bat coordinates for replay tools and contact tests.

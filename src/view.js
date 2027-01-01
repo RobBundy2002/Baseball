@@ -1,4 +1,4 @@
-import {defenseFrame,fieldGuide,receivingBase,firstBaseFrame} from './defense-camera.js'
+import {defenseFrame,fieldGuide,receivingBase,firstBaseFrame,homerFrame,flyGlove} from './defense-camera.js'
 import {intersectBatter,deflection} from './ball-contact.js'
 import {appearanceKey} from './appearance.js'
 import {leap} from './plays.js'
@@ -84,15 +84,15 @@ export class View {
     this.economy=quality==='Performance'
     this.slowFrames=this.quickFrames=0;this.frameCost=.02;this.autoScale=1
     // Keep retina displays inside the auto budget. Explicit High stays native.
-    this.pixelBudget=quality==='Auto'&&navigator.hardwareConcurrency<=4?1650000:
-      quality==='Auto'&&navigator.vendor==='Apple Computer, Inc.'&&devicePixelRatio>1?2073600:2650000
+    this.pixelBudget=quality==='Auto'&&navigator.hardwareConcurrency<=4?1350000:
+      quality==='Auto'&&navigator.vendor==='Apple Computer, Inc.'&&devicePixelRatio>1?1650000:2100000
     this.resize()
   }
   resize(){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
     const budget=this.quality==='Performance'?1050000:this.quality==='High'?4300000:this.pixelBudget||2450000
     const minRatio=this.quality==='Performance'?.65:this.quality==='High'?Math.min(1.12,Math.sqrt(2550000/(w*h))):
-      Math.min(.9,Math.sqrt(1160000/(w*h)))
+      Math.min(.9,Math.sqrt(825000/(w*h)))
     const ratio=Math.min(devicePixelRatio,1.85,Math.max(minRatio,Math.sqrt(budget/(w*h))*(this.autoScale||1)))
     if(this.renderer.domElement.width!==Math.floor(w*ratio)||this.renderer.domElement.height!==Math.floor(h*ratio))
       this.renderer.setDrawingBufferSize(w,h,ratio)
@@ -266,8 +266,8 @@ export class View {
       // Changing the drawing buffer during contact can clear the canvas.
       // Measure continuously but only resize between pitches.
       const safe=!intro&&(g.phase==='ready'||g.phase==='change'||g.phase==='result'&&g.age>.62)
-      if(safe&&this.slowFrames>=14&&this.autoScale>.68){
-        if(this.autoScale>.9)this.autoScale=.9
+      if(safe&&this.slowFrames>=9&&this.autoScale>.68){
+        if(this.autoScale>.9)this.autoScale=.86
         else {this.autoScale=this.economy?.68:.79;this.economy=true}
         this.slowFrames=this.quickFrames=0;this.frameCost=.025;this.resize()
       }else if(safe&&this.quickFrames>=320&&(this.economy||this.autoScale<1)&&g.phase==='ready'){
@@ -309,6 +309,7 @@ export class View {
     const breeze=this.park.userData.gust||0
     this.fieldArrow.visible=this.cursor.visible=this.drop.visible=this.baseball.visible=this.shade.visible=false
     this.ghosts.forEach(o=>o.visible=false)
+    this.baseball.material.emissive.setHex(g?.filmFlight&&g.play&&g.phase!=='final'?0xaaa7a1:0)
     const steadyZone=g&&!g.replay&&!intro&&['ready','delivery','meter'].includes(g.phase)&&!g.interview
     if(!steadyZone)this.zone.hidden=true
     this.crew.visible=!!g&&(g.phase!=='change'||!!g.interview)
@@ -404,7 +405,8 @@ export class View {
       if(after&&p?.homer&&p.landing?.kind==='stands'){
         const hand=this.park.userData.souvenir(g)
         const u=g.age+p.elapsed-p.landing.time
-        if(hand&&tracked){
+        if(hand&&tracked&&(!g.filmFlight||Math.hypot(hand[0],hand[2])>p.wall&&
+          Math.hypot(...hand.map((v,i)=>v-p.landing.point[i]))<1.5)){
           tracked=tracked.map((x,i)=>mix(x,hand[i],smooth((u+.23)/.23)))
         }
       }
@@ -487,6 +489,9 @@ export class View {
         const focus=f>0&&g.ball?vec(...g.ball):vec(...(g.pitch.origin??[-armSide*.36,1.86,-17.22]))
         const zoom=smooth((g.age-g.pitch.wind+.32)/.32)
         this.shot(focus.clone().add(vec(-armSide*(1.46+(1-zoom)*2.54+f*.88),.46,-.74)),focus,Math.max(34,40/aspect))
+      }else if(g.filmFlight&&p&&tracked){
+        const frame=homerFrame(p,tracked,playTime,aspect)
+        this.shot(vec(...frame.eye),vec(...frame.aim),frame.fov)
       }else if(g.replay&&!live&&g.infieldFilm){
         this.shot(vec(1.6,2.8,7.2),vec(0,1,-5),Math.max(39,Math.min(72,46/aspect)))
       }else if(g.replay&&!live&&g.replayAngle==='Baseline'){
@@ -801,7 +806,7 @@ export class View {
         const diveAge=live&&p.dive?.index===i?playTime-p.dive.start:-1
         const dive=diveAge>=0?diveExtension(diveAge):0
         const getUp=diveAge>0?smooth((diveAge-.43)/.28)*(1-smooth((diveAge-.73)/.33)):0
-        let reach=0,transfer=0,tag=0,tagPoint=null,throwing=0,receive=null
+        let reach=0,present=0,transfer=0,tag=0,tagPoint=null,throwing=0,receive=null
         if(live){
           const th=p.throw
           const distance=Math.hypot(loc[0]-g.ball[0],loc[1]-g.ball[2])
@@ -812,6 +817,11 @@ export class View {
           if(!holding&&!step&&!stride&&distance>1.3&&i!==th?.from)look=face(loc,[g.ball[0],g.ball[2]])
           if(!th&&!p.pickup&&(p.selected===i||p.ground&&distance<1.9&&Math.hypot(g.fielders[p.selected][0]-g.ball[0],g.fielders[p.selected][1]-g.ball[2])>distance+.22)){
             reach=smooth(((g.ball[1]<.6?5.2:4.7)-distance)/(g.ball[1]<.6?3.8:3.3))*(1-smooth((g.ball[1]-2.55)/1.45))
+            if(p.selected===i&&!dive){
+              const prepare=flyGlove(p,playTime,loc)
+              present=prepare*(1-smooth((3.4-g.ball[1])/1.25))
+              reach=Math.max(reach,prepare)
+            }
             if(p.flySpot&&!p.ground&&p.selected===i&&distance<2.4&&(stride?stride.pace<2.1:vel<dt*2.1)){
               // Plant facing the plate. The last few centimetres of ball
               // travel belong to the glove, not a full-body about-face.
@@ -883,6 +893,7 @@ export class View {
             o.body.worldToLocal(receive)
             receive.y=clamp(receive.y,.092,1.885)
             receive.z=clamp(receive.z,.135,dive?1.49:.94)
+            if(present)receive.lerp(vec(.28,1.73,.37),present)
           }
         }else{
           obj.rotation.y=coveringSteal?stepFacing:i===1?PI:face(loc,[0,0])
@@ -1086,7 +1097,7 @@ export class View {
         const batted=!!p&&!p.dash&&!p.throw&&carrier<0
         const inbound=g.pitch&&!p&&!showReturn&&!struck&&(delivery||after)
         const progress=inbound?Math.max(0,(pitchTime-g.pitch.wind)/g.pitch.travel):0
-        const scale=inbound?pitchRadius(span,progress,g.opts.level):carrier>=0?ballRadius:batted?Math.max(ballRadius,span*(following?.0039:.0053)):
+        const scale=inbound?pitchRadius(span,progress,g.opts.level):carrier>=0?ballRadius:batted?Math.max(ballRadius,span*(following?.0039:g.filmFlight?.0068:.0053)):
           showReturn?Math.max(.042,dist*.0027):live&&p.throw?
             Math.max(.042,span*.006):Math.max(.042,span*(following?.007:live?.014:.013))
         o.scale.setScalar(scale)

@@ -123,6 +123,7 @@ export function homerPosition(p,age){
     const skip=.48*(1-Math.exp(-u*4))
     return [x+Math.sin(p.angle)*skip,y+skipHeight(u,1.76)-ballRadius,z-Math.cos(p.angle)*skip]
   }
-  const d=p.flight(t)
-  return [d*Math.sin(p.angle),p.elev(t),-d*Math.cos(p.angle)]
+  // Beyond the stands there is no infield wall to rebound off.
+  const roll=5.6*(1-Math.exp(-1.55*u))
+  return [x+Math.sin(p.angle)*roll,p.elev(t),z-Math.cos(p.angle)*roll]
 }

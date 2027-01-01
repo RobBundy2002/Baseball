@@ -32,7 +32,7 @@ export function clubhouse(s,i){
 }
 export function morale(s,p,chemistry){
   const l=s.lines[p.uid]||{},playing=p.level===0&&p.pos!==9&&s.day>12&&!(l.g>s.day*.4)
-  return clamp(Math.round(chemistry+(p.trait==='Leader'?5:0)+(s.streak[p.uid]||0)-Number(playing)*12-(p.injury?9:0)+(p.extended===s.year?8:0)),10,99)
+  return clamp(Math.round(chemistry+(p.trait==='Leader'?5:0)+(s.streak[p.uid]||0)-Number(playing)*12-(p.request?.year===s.year&&p.request.club===p.club?8:0)-(p.injury?9:0)+(p.extended===s.year?8:0)),10,99)
 }
 export function coached(s,i,p,room){
   const {staff,grade,chemistry}=room

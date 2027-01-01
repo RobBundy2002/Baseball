@@ -17,6 +17,35 @@ export function winEstimate(g){
   return Math.max(1,Math.min(99,Math.round(100/(1+Math.exp(-logit)))))
 }
 
+// Store both values on the at-bat so a review can rewind the whole record.
+export function plateOdds(g){
+  if(!Number.isFinite(g.winBefore))return null
+  const late=g.inning>=g.opts.innings
+  const [away,home]=g.runs
+  const final=g.walkoff||late&&g.outs===3&&(g.half?home!==away:home>away)
+  const after=final?Number(home>away)*100:winEstimate(g)
+  return [g.winBefore,after]
+}
+export function probabilityLine(g){
+  const odds=g.done&&g.atBats?.[0]?.odds
+  if(!odds||g.decision?.automatic)return ''
+  const [a,b]=odds,change=b-a
+  if(Math.abs(change)<8)return ''
+  const winner=g.teams[Number(change>0)].id
+  return '<small class="sln-odds">'+winner+' win estimate · '+(change>0?a:100-a)+'% → '+(change>0?b:100-b)+'% (+'+Math.abs(change)+' pts)</small>'
+}
+export function oddsChart(g){
+  const log=(g.atBats||[]).filter(a=>a.odds).reverse()
+  if(!log.length)return ''
+  const odds=[log[0].odds[0],...log.map(a=>a.odds[1])]
+  const path=odds.map((v,i)=>[i*400/log.length,101-v].join(',')).join(' ')
+  const current=odds.at(-1)
+  return '<figure class="sln-chart"><figcaption>Home win estimate · '+g.teams[1].id+' '+current+'%</figcaption>'+
+    '<svg viewBox="0 0 400 102" preserveAspectRatio="none" aria-label="Estimated win probability by plate appearance">'+
+    '<path d="M0 51H400" stroke="#98abc0" stroke-dasharray="4 5"/><polygon points="0,101 '+path+' 400,101" fill="#ffc56125"/>'+
+    '<polyline points="'+path+'" fill="none" stroke="#ffc561" stroke-width="3" stroke-linejoin="round"/></svg></figure>'
+}
+
 export function milestones(g){
   if(!g.opts.franchise)return []
   const marks=[]
@@ -39,6 +68,7 @@ export function gameSummary(g,weather,time){
     <div class="pause-pair">${[g.hitter,g.pitcher].map((p,i)=>`<div style="--club:${(i?g.defense:g.offense).primary}"><div>
     <small>${i?p.throws+'HP · '+Math.round(g.energy)+'% energy':'At bat · '+g.stat(p).h+' for '+g.stat(p).ab}</small>
     <strong>${p.name}</strong></div></div>`).join('')}</div>
+    ${oddsChart(g)}
     ${marks.length?'<h3>Season milestones</h3><p>'+marks.join('<br>')+'</p>':''}
     `
 }

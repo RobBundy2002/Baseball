@@ -75,12 +75,16 @@ export function careerHitLocations(s,id){
       for(const day of season.boxes.slice(0,100))for(const game of day){
         for(const hit of game.hits||[]){
           if(!index.has(hit[0]))index.set(hit[0],[])
-          index.get(hit[0]).push(hit)
+          index.get(hit[0]).push(hit,game.b)
         }
       }
       hitIndexes.set(season,index)
     }
-    for(const [,,bases,,,angle,feet] of index.get(id)||[])locations.push([bases,angle,feet])
+    const rows=index.get(id)
+    if(rows)for(let i=0;i<rows.length;i+=2){
+      const hit=rows[i]
+      locations.push([hit[2],hit[5],hit[6],rows[i+1]])
+    }
   }
   return locations.concat(s.hits?.[id]||[]).filter(([,a,d])=>Number.isFinite(a)&&Number.isFinite(d))
 }

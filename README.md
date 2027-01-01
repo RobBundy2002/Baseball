@@ -125,12 +125,18 @@ Expand **Field, seating and host city** to adjust five fence distances, wall hei
 
 ## League Universe
 
+New leagues start in 2026. In **History**, open **All-time team** for the live top ten, best lineup by position and three starters. **League films** lets you select a season, play it or render a silent, captioned trailer. Choose **Save season trailer** when rendering finishes. Review the file before sharing since local players may appear in it.
+
 - **Championship archive** opens with title clinchers. Choose **Full series** to follow every game or **All Cup games** to play a single entry. **Walk-offs** includes games before the clincher. **Season walk-offs** has a year selector and includes every round.
 - **Career film** follows debuts, firsts, club changes, highlights, records and titles. Retired players and inductees have individual ceremonies. The **Ring ceremony** on Today features the previous championship roster.
 - New played or watched championship finishes and walk-offs can use their saved replay samples. Archived simulations use the box score to reconstruct plays. When the available evidence cannot support a matching play, the film uses the result card.
 
 - **Farm system** lets you play or watch scheduled seven-inning AAA and AA games. Every other game on the date is simulated. On an off day, advance the whole league one day. Academy players train without scheduled games.
 - **Watch broadcast** runs both teams automatically. Pause to set 1×, 2× or 4× speed. Between pitches you can take over either side for the rest of the game. Graphics cover championship history, current form and milestones.
+- **Today → State League Network** and **History → State League Network** open the same channel. Select a season, watch a seven-day recap, or choose **Road to the Cup** after the championship. It follows the eventual champion through each round, including losses. The archive labels reconstructions and recorded plays separately.
+- **Replay → Fielding route** compares the path to the first touch with a straight line. The first step starts at 20 cm of movement. Catch chance and pitch spin are estimates. **Grip & break** shows pitch movement and location. Pause to see the home win estimate over the course of the game.
+- **Final score → More → Press conference** shows captioned player and manager answers drawn from the game. The usual on-field interview still runs separately.
+- Custom players can change clubs, sign elsewhere, and move through the farm system under the same rules as generated players. Their watchlist entries and player IDs stay with them. These moves affect only that league save.
 - **Front office → Development** gives each club three facility upgrades per season. Assign players to ten-game training reviews. Choose standard or accelerated rehab for injuries. Faster returns carry a setback risk.
 - **Front office → Free agents** accepts custom annual offers after the championship. Players can counter low bids and other clubs can outbid you.
 - **History → All-time leaders** combines archived seasons and the current year. Career averages require 1,000 at-bats and ERA requires 300 innings.

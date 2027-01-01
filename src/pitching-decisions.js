@@ -1,5 +1,11 @@
 // IDs and scores only, so a partial simulation, checkpoint and live finish
 // share the same decisions without retaining roster or scene references.
+export function losingCommand(line,relief,inning){
+  // Judge the current arm, so a fresh reliever never inherits the starter's hook.
+  const runs=line?.ra??0
+  return runs>=(relief?3:inning<=3?4:5)
+}
+
 export function pitchingBook(){
   return {arms:[[],[]],lead:null}
 }

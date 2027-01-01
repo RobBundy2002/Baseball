@@ -8,6 +8,8 @@ import '@fontsource/barlow-condensed/latin-900-italic.css'
 import './style.css'
 import {fieldMixer} from './field-audio.js'
 import './gameday.css'
+import {film as broadcastFilm} from './league-theater.js'
+import {pressConference} from './league-network.js'
 import {prepareHistory,recordHistory,rematch,careerLine} from './game-history.js'
 import {desk,deskCue,report,weekly} from './telecast.js'
 import {coachBreak,colorCall,contactGraphic} from './coverage.js'
@@ -52,7 +54,9 @@ import {transferRoster} from './roster-transfer.js'
 import {createWalkups} from './walkups.js'
 import {teamPreview,hostPark,comparisonSheet,choiceList,menuPad,attendanceLabel} from './matchup.js'
 import {scoreRibbon,boxTables,switchPanels} from './score-desk.js'
-import {gameSummary,pitchingPreview,timeline,pitchPath} from './game-panels.js'
+import {catcherSign,gameHistory} from './scouting.js'
+import {leagueCutIn} from './coverage.js'
+import {gameSummary,pitchingPreview,timeline,pitchPath,probabilityLine} from './game-panels.js'
 import './matchup.css'
 import {availableGames,discardGame,saveGame} from './checkpoint.js'
 import {broadcastPanel,scouting,contactLabel,story,portrait} from './match-report.js'
@@ -125,6 +129,7 @@ const clips=Object.fromEntries(['bat','mitt','crowd','cheer','rally','swoosh','s
 clips.swoosh.volume=.46;clips.slide.volume=.58
 clips.crowd.loop=true;clips.crowd.volume=.36*(config.crowd??100)/100;clips.cheer.volume=.68
 const fieldAudio=fieldMixer(clips)
+const filmMedia=()=>({view,muted,crowd:(config.crowd??100)/100,booth:!muted&&config.announcer?booth:null})
 let currentOrgan=null,lastOrgan=-Infinity,organIndex=0
 function stopOrgan(){
   currentOrgan?.pause()
@@ -668,6 +673,18 @@ function handleFeature(a){
     const club=opts[slot(opts.user)]
     opts[slot(1-opts.user)]=teams.find(t=>t.id===rival(club.id))
     setup()
+  }else if(a==='press-room'){
+    document.getElementById('final-tools')?.hidePopover?.()
+    const dialog=broadcastFilm('SLN · Postgame press conference',pressConference(game,starOfGame(game)),filmMedia())
+    if(dialog){
+      overlay='press-room'
+      dialog.addEventListener('close',()=>{
+        if(overlay==='press-room'){
+          overlay=null
+          view.setPark(game.opts.home,game.opts.time)
+        }
+      },{once:true})
+    }
   }else if(a==='interview')beginInterview()
   else if(a==='training')training()
   else if(a==='options')options()
@@ -708,7 +725,7 @@ function handleFeature(a){
 }
 function openWorld(){
   resetMenu();hide();clearTimeout(parkTimer);overlay='universe'
-  universe(ui,{audio:{view,booth:!muted&&config.announcer?booth:null},exit:()=>mainMenu(),play:match=>start({...exhibition,...match}),tour:(club,angle,city)=>{
+  universe(ui,{audio:filmMedia(),exit:()=>mainMenu(),play:match=>start({...exhibition,...match}),tour:(club,angle,city)=>{
     overlay='tour'
     openTour(ui,view,club,angle===13&&city?.(club.index)?.lit?2:opts.time,openWorld,angle,null,city)
   }})
@@ -1041,7 +1058,7 @@ function finish(){
     <div class="star"><small>★ Player of the game</small><strong>${star.player.name}</strong><span>${star.summary}</span></div>
     ${lineScore()}${seasonResult?'<strong>'+seasonResult+'</strong>':''}
     <div class="actions">${opts.mode?btn('ev-'+opts.mode.kind,'Return to mode','Return to mode','primary'):opts.universe?btn('universe','Return to league','League Universe','primary'):opts.multiplayer?gameOver(game,'primary'):opts.franchise?btn('legacy-season','Return to legacy save','Return to save','primary'):btn('start','Rematch','Rematch','primary')}<button popovertarget="final-tools">More</button>${btn('menu','Main menu','Main menu')}</div>
-    <div id="final-tools" popover aria-label="More postgame options">${gameOver(game,'more')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${playerReels()}${btn('box','Box score','Box score')}${btn('interview','Postgame interview','Interview')}${btn('final-card','Download score card','Save score card')}${!opts.multiplayer&&!opts.practice&&game.runs[0]!==game.runs[1]?btn('victory-photo','View winning lineup photo','Team photo'):''}${!opts.mode&&!opts.universe&&!opts.franchise&&!opts.multiplayer&&!opts.practice?btn('final-swap','Swap host and visitor, keep your club','Swap sides')+btn('final-park','Pick a host club and stadium','Change park'):''}</div></div>`
+    <div id="final-tools" popover aria-label="More postgame options">${gameOver(game,'more')}${replay.highlights.length?btn('reel','SLB Tonight highlights',icon('replay')+' SLB Tonight'):''}${playerReels()}${btn('box','Box score','Box score')}${btn('interview','Postgame interview','Interview')}${!opts.practice&&!opts.multiplayer&&game.runs[0]!==game.runs[1]?btn('press-room','Postgame press conference','Press conference'):''}${btn('final-card','Download score card','Save score card')}${!opts.multiplayer&&!opts.practice&&game.runs[0]!==game.runs[1]?btn('victory-photo','View winning lineup photo','Team photo'):''}${!opts.mode&&!opts.universe&&!opts.franchise&&!opts.multiplayer&&!opts.practice?btn('final-swap','Swap host and visitor, keep your club','Swap sides')+btn('final-park','Pick a host club and stadium','Change park'):''}</div></div>`
 }
 
 function dugout(){
@@ -1245,7 +1262,7 @@ function walkup(g){
   }
   if(g.phase!=='ready'&&g.phase!=='meter'||g.balls||g.strikes)return ''
   const h=g.hitter
-  const history=g.opts.universeNotes?.[h.uid]
+  const history=gameHistory(g)||g.opts.universeNotes?.[h.uid]
   const last=(g.atBats||[]).filter(a=>a.half===g.half&&a.id===h.id).slice(0,3).reverse()
   return `<aside class="now-batting" style="${teamStyle(g.offense)}">
     ${logo(g.offense)}
@@ -1335,7 +1352,7 @@ function hud(){
       center=`<div class="verdict"><strong>Rain delay</strong><span>Grounds crew on the infield · ${g.label} to follow</span>${btn('action','Resume','Resume '+keycap('Space'),'primary')}</div>`
     }else{
       if(g.age<.2)announce(situation(g)??cue(g))
-      center=`<div class="inning-strip">${logo(g.offense)}<div><small>${g.opts.championship?'States Cup · ':''}${g.inning===7&&g.half?'Seventh-inning stretch':g.label}</small><strong>${g.offense.nickname} at bat</strong>${g.opts.clubStories?.[g.half]?.length?'<small>'+g.opts.clubStories[g.half][(g.inning-1)%g.opts.clubStories[g.half].length]+'</small>':''}</div>${btn('action','Continue','Continue')}</div>`
+      center=`<div class="inning-strip">${logo(g.offense)}<div><small>${g.opts.championship?'States Cup · ':''}${g.inning===7&&g.half?'Seventh-inning stretch':g.label}</small><strong>${g.offense.nickname} at bat</strong>${!pure&&leagueCutIn(g)||(g.opts.clubStories?.[g.half]?.length?'<small>'+g.opts.clubStories[g.half][(g.inning-1)%g.opts.clubStories[g.half].length]+'</small>':'')}</div>${btn('action','Continue','Continue')}</div>`
     }
   }else if(g.phase==='result'){
     const ms=Math.round(Math.abs(g.feedback?.timing||0)*1000)
@@ -1394,7 +1411,7 @@ function hud(){
   }else if(g.hitting){
     const ready=g.phase==='ready'
     action=ready?opts.multiplayer?'Waiting for pitch':'Pitch incoming':g.swing?g.swing.bunt?'Bunt':'Swing':opts.level===0?'Swing on green':'Track the pitch'
-    sub=ready?pitcher.name:''
+    sub=ready?pitcher.name:g.pitch?.tell||''
     guide=instruction('Mouse / WASD','Aim')+instruction('Space','Swing')+instruction('X','Power')+instruction('B','Bunt')
     if(g.stealBase)guide+=instruction('E',g.steal?'Cancel steal':'Steal '+atBase[g.stealBase+1])
     if(g.stealBase&&ready)sub='Lead '+Math.round(g.lead/.3048)+' ft'+(hints?' · '+keyLabel('z')+' / '+keyLabel('c')+' adjust':'')
@@ -1405,7 +1422,7 @@ function hud(){
   }else{
     const meter=g.phase==='meter',ready=g.phase==='ready'
     action=meter?'Hit the green':ready?'Aim your pitch':g.pitch.name
-    sub=(ready&&!g.balls&&!g.strikes)||(!ready&&!hints)?'':hitter.name
+    sub=ready&&!opts.multiplayer&&!opts.practice?'Catcher · '+catcherSign(g).label:hints?hitter.name:''
     guide=meter?instruction('Space','Release'):ready?instruction('WASD','Aim')+instruction('Space','Meter')+instruction('F',g.shift):''
     if(ready&&g.stealBase)guide+=instruction('Q',g.deception?'Disguised':'Quick pick')+instruction('K','Pickoff')
     if(g.steal)center='<div class="steal-sign">Runner going · '+atBase[g.steal+1]+'</div>'
@@ -1456,7 +1473,7 @@ function hud(){
   const lower=action||sub?`<div class="left">${sub?`<small>${sub}</small>`:''}${action?`<h2>${action}</h2>`:''}</div>`:''
   ui.innerHTML=`<div class="hud${finishPlay?' is-finish':''}${g.active?' live-ball':''}${hints?' with-hints':''}${opts.championship?' finals':''}">
     ${overlayNet(g)}
-    ${opts.weekend?.skill?'<div class="cage-board"><b>'+((weekendTarget(g.challenge.n)&&'Target · '+weekendTarget(g.challenge.n))||'Round complete')+'</b><strong>'+g.challenge.points+' PTS</strong><span>'+g.challenge.n+' / 6 SWINGS</span></div>':g.cage?'<div class="cage-board"><b>'+(opts.onlineDerby?g.teams[0].id+' '+runs[0]+' / '+g.teams[1].id+' '+runs[1]:g.opts.derby?.round?g.opts.derby.round+' · Beat '+g.opts.derby.target+' HR':g.opts.derby?'Home Run Derby':'Batting practice')+'</b><strong>'+g.drill.success+' HR</strong><span>'+(g.opts.derby?g.challenge.outs+' / '+(g.opts.onlineDerby&&g.inning>1?'1 OUT':'10 OUTS')+' · '+g.challenge.best+' FT BEST':g.drill.pitches+' PITCHES')+'</span></div>':'<div class="scoreboard"><div>'+score+'</div>'+counts+'</div>'}
+    ${opts.weekend?.skill?'<div class="cage-board"><b>'+((weekendTarget(g.challenge.n)&&'Target · '+weekendTarget(g.challenge.n))||'Round complete')+'</b><strong>'+g.challenge.points+' PTS</strong><span>'+g.challenge.n+' / 6 SWINGS</span></div>':g.cage?'<div class="cage-board"><b>'+(opts.onlineDerby?g.teams[0].id+' '+runs[0]+' / '+g.teams[1].id+' '+runs[1]:g.opts.derby?.round?g.opts.derby.round+' · Beat '+g.opts.derby.target+' HR':g.opts.derby?'Home Run Derby':'Batting practice')+'</b><strong>'+g.drill.success+' HR</strong><span>'+(g.opts.derby?g.challenge.outs+' / '+(g.opts.onlineDerby&&g.inning>1?'1 OUT':'10 OUTS')+' · '+g.challenge.best+' FT BEST':g.drill.pitches+' PITCHES')+'</span></div>':'<div class="scoreboard"><div>'+score+'</div>'+counts+(g.phase==='result'&&!pure&&!finishPlay?probabilityLine(g):'')+'</div>'}
     ${config.hideCards||pure||g.phase==='result'&&!practice||firstPitch&&g.hitting&&!dugoutNote?'':profile(g)}
     ${!config.hideCards&&!pure&&firstPitch&&!dugoutNote?introduction:''}
     ${!pure&&dugoutNote?report(g):''}
@@ -2038,6 +2055,12 @@ function frame(now){
   const dt=Math.min(.085,Math.max(0,(now-last)/1000))
   last=now
   if(document.hidden)return
+  // Other windows and the film viewer don't need a second stadium render.
+  if(!game&&!scene&&!overlay&&document.querySelector('.story-cinema[open]'))return
+  if(!game&&!scene&&(!overlay||overlay==='tour')&&!document.hasFocus()){
+    if(now-lastPaint<333)return
+    if(overlay==='tour')lastPaint=now
+  }
   pollController()
   if(overlay==='tour')return view.render(null,now/1000,dt)
   if(overlay)return
@@ -2081,7 +2104,7 @@ function frame(now){
     const close=replay.saved.review
     const reviewGap=replay.time-(close?.at??-2)
     if(director&&!near&&replay.speed>=.75){
-      const proximity=clamp(Math.min(Math.abs(reviewGap)/.39,Math.abs(replay.time-catchAt)/.3))
+      const proximity=clamp(Math.min(Math.abs(reviewGap)/.39,Math.abs(replay.time-catchAt)/.3,Math.abs(replay.time-(replay.saved.impactAt??-2))/.52))
       delta*=.48+.52*proximity*proximity*(3-2*proximity)
     }
     if(director&&replay.saved.arc&&replay.speed>=.75){

@@ -11,12 +11,14 @@ export function createPortrait(){
   renderer.setSize(384,384,false)
   const camera=new T.PerspectiveCamera(25,1,.1,8)
   const scene=new T.Scene()
-  scene.add(new T.HemisphereLight(0xfff9f5,0xc9d9ec,1.8))
+  scene.add(new T.HemisphereLight(0xf4f8ff,0x9e8291,1.36))
   const key=new T.DirectionalLight(0xfff0df,2.3)
-  key.position.set(2,2,4)
+  key.position.set(3,3,3.8)
   const edge=new T.DirectionalLight(0xb2ddff,2.1)
-  edge.position.set(-2,2,-3)
-  scene.add(key,edge)
+  edge.position.set(-2,1,-3)
+  const softbox=new T.DirectionalLight(0xfff7ec,.76)
+  softbox.position.set(-2.5,.25,3.5)
+  scene.add(key,edge,softbox)
   let actor,previous,frame
   function stop(){cancelAnimationFrame(frame)}
   return {

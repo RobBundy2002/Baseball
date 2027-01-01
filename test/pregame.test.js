@@ -47,12 +47,11 @@ test('home and road calls use distinct positions and introduce each manager last
     if(!['team','lineup'].includes(cue.part))continue
     const [at,keys]=audio.find(([time])=>time>=cue.at&&time<segments[i+1].at)
     if(cue.part==='team')assert.equal(keys[0],'lineupPASolo-'+cue.side)
-    else if(cue.side)assert.equal(keys[0],'lineupPASolo-'+(cue.i+2))
     else assert.equal(keys[0],cue.i<2?'lineupPASolo-'+(cue.i+2):'visitor-'+cue.i)
     let duration=0
     for(const key of keys){
       const file=readFileSync('public/sounds/broadcast/'+key+'.wav')
-      duration+=(file.length-44)/file.readUInt32LE(28)+.008
+      duration+=(file.length-44)/file.readUInt32LE(28)/(cue.part==='lineup'&&key===keys[0]?1.12:1)+.008
     }
     assert.ok(at+duration<segments[i+1].at)
   }

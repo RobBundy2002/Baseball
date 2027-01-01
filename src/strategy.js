@@ -1,3 +1,5 @@
+import {losingCommand} from './pitching-decisions.js'
+import {catcherSign} from './scouting.js'
 import {pitchBreak} from './batting.js'
 import {appearanceSeed} from './appearance.js'
 
@@ -63,8 +65,10 @@ export function pitchPlan(g,random=Math.random){
   const doublePlay=!!g.on[0]&&g.outs<2
   const previousLow=last?.y<-.38&&last.mph<88
   const previousHigh=last?.y>.38&&last.mph>=90
+  const sign=catcherSign(g)
   const weights=arsenal.map((p,i)=>{
     let score=i===0?(behind?6:finish?1:3):1.35
+    if(sign.pitch.name===p.name)score*=g.hitter.spray?1.68:1.12
     if(doublePlay&&['Sinker','Two-seam','Splitter','Changeup','Circle change','Forkball'].includes(p.name))score*=1.74
     if(p.name==='Knuckleball')score*=behind?.65:1.85
     if(finish&&p.dy>.3)score*=1.44
@@ -86,7 +90,7 @@ export function pitchPlan(g,random=Math.random){
   const index=Math.max(0,weights.findIndex(w=>(draw-=w)<=0))
   const pitch=arsenal[index],away=g.hitter.bats==='L'?-1:1
   const low=doublePlay||pitch.dy>.18
-  const zone=contact&&Math.abs(contact.x)>.32?-Math.sign(contact.x):random()<.65?away:-away
+  const zone=contact&&Math.abs(contact.x)>.32?-Math.sign(contact.x):random()<(sign.away?.82:.65)?away:-away
   const elevate=finish&&!low&&previousLow&&pitch.speed>=90
   return {pitch,zone,low,finish,behind,elevate}
 }
@@ -96,7 +100,7 @@ export function stealChance(g){
   const diff=g.runs[g.half]-g.runs[1-g.half]
   if(runner.speed<72||diff>=4||diff< -2||g.on[2]||g.balls===3&&g.strikes<2)return 0
   const margin=runner.speed-catcher.arm+(g.pitcher.throws==='L'?-9:3)
-  return Math.max(.004,Math.min(.23,.055+margin*.004))*(g.stealBase===2?.38:1)
+  return Math.max(.004,Math.min(.23,.055+margin*.004))*(g.stealBase===2?.38:1)*(g.offense.approach===2?1.6:g.offense.approach===1?.67:1)
 }
 export function manageCPU(g){
   if(g.balls+g.strikes||g.opts.practice)return
@@ -108,8 +112,9 @@ export function manageCPU(g){
     const mound=g.score[1-g.half]
     const trouble=Math.max(0,55-(g.confidence??64))
     const workload=Math.min(10,(g.pitcher.load||0)*.22)
-    const threshold=(protect?55:pressure?41:25)+workload+trouble*(pressure?.46:.22)
-    if(staff.length&&g.energy<threshold){
+    const threshold=(protect?55:pressure?41:25)+(g.defense.approach===3?9:g.defense.approach===1?-4:0)+workload+trouble*(pressure?.46:.22)
+    const struggling=losingCommand(g.stats.get(g.pitcher.id),g.pitcher.relief,g.inning)
+    if(staff.length&&(struggling||g.energy<threshold)){
       const upcoming=[0,1,2].map(i=>g.offense.roster[(g.score[g.half].order+i)%9])
       const role=protect?(g.inning>=g.opts.innings?'Closer':'Setup'):late||pressure?'Middle':'Long relief'
       const matchup=arm=>arm.arm+.095*arm.field+
@@ -119,7 +124,7 @@ export function manageCPU(g){
       const selected=(rested.length?rested:staff).reduce((a,b)=>matchup(a)>=matchup(b)?a:b)
       staff.splice(staff.indexOf(selected),1)
       g.defense.roster[9]={...selected,relief:true}
-      mound.stint=0;mound.exposure=0;mound.cold=0;g.confidence=64
+      mound.stint=0;mound.exposure=0;mound.cold=0;mound.traffic=0;g.confidence=64
       g.events.unshift({name:selected.name,inning:g.label,what:'New pitcher'})
     }
   }else if(late&&diff<=0&&g.offense.bench.length){

@@ -1,3 +1,4 @@
+import {projection} from './league-race.js'
 import {pitchBreak} from './batting.js'
 import {teams} from './data/teams.js'
 import {schedule} from './franchise-engine.js'
@@ -14,9 +15,52 @@ export function forecast(clubs){
   const home=Math.round(100/(1+Math.exp((value(ratings[0])-value(ratings[1])-1.2)/13)))
   return {ratings,odds:[100-home,home]}
 }
+
+// The broadcast clock is the user's inning. Never read the next half-inning
+// or the result of an unfinished game, even when the simulation has it.
+export function leagueSlate(g){
+  const halves=2*(g.inning-1)+g.half
+  return (g.opts.leagueScores||[]).map(({a,b,away,home,innings,series,reports})=>{
+    const seen=innings.map((a,i)=>a.slice(0,Math.floor((halves+1-i)/2)))
+    const score=seen.map(a=>a.reduce((sum,n)=>sum+n,0))
+    const length=innings[0].length+innings[1].length
+    const final=halves>=length
+    const i=1-g.half
+    const runs=halves>0&&halves<=length?seen[i].at(-1)||0:0
+    const gap=score[i]-score[1-i]
+    const change=runs>0&&gap>=0&&gap<=runs
+    const label=final?'Final':halves===0?'Top 1':(g.half?'Mid ':'End ')+(g.inning-1+g.half)
+    const event=final&&halves===length?'Final':change?(gap?'Lead change':'Tied up'):runs?runs+' scored':''
+    return {a,b,clubs:[away,home],score,series,label,event,final,report:reports?.[halves],priority:
+      halves>length?-1:(change?10:0)+(event?3:0)+runs+(Math.abs(gap)<=1?2:0)}
+  })
+}
+export function leagueCutIn(g){
+  if(!g.opts?.leagueScores?.length||g.rainDelay||g.inning===7&&g.half)return ''
+  const escape=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+  const half=(g.inning-1)*2+g.half
+  const wire=g.opts.tradeWire?.[half-1]
+  if(wire)return '<span class="sln-update"><b>Trade wire</b> '+escape(wire)+'</span>'
+  const board=leagueSlate(g),race=projection(g,board)
+  const weight=m=>m.priority+(m.report?4:0)+(race?.changes.some(i=>i===m.a||i===m.b)?6:0)
+  const slate=board.filter(m=>m.priority>=0).sort((a,b)=>weight(b)-weight(a))
+  if(race&&slate.length&&(g.inning>=7||!g.half)){
+    const game=slate[0]
+    return '<span class="sln-update"><b>'+(g.opts.race.day===99?'Final day':'Playoff race')+'</b> '+
+      game.clubs[0]+' '+game.score[0]+' / '+game.clubs[1]+' '+game.score[1]+' · '+game.label+
+      (game.report?' · '+escape(game.report):'')+'<br>Projected · '+escape(race.text)+'</span>'
+  }
+  const top=slate[0]
+  if(!top||!top.event&&(!g.opts.postseason||g.half)||!g.opts.postseason&&(g.half||g.inning%3!==1))return ''
+  const {clubs:[a,b],score:[x,y],event,series,label}=top
+  return '<span class="sln-update"><b>'+(g.opts.postseason?'Playoff update':'Around the league')+
+    '</b> '+a+' '+x+'  /  '+b+' '+y+' · '+label+(event&&event!==label?' · '+event:'')+(series&&!top.final?' · '+series:'')+(top.report?' · '+escape(top.report):'')+'</span>'
+}
+
 // One simulated day per match, independent of live play and franchise saves.
 const slates=new WeakMap()
 export function scoreSlate(g,day=dayNumber()){
+  if(g.opts?.leagueScores)return leagueSlate(g)
   if(!slates.has(g)){
     const games=schedule(day%49).filter(pair=>pair.every(i=>g.teams.every(t=>t.index!==i)))
     slates.set(g,games.map(([a,h])=>{
@@ -36,8 +80,9 @@ export function scoreSlate(g,day=dayNumber()){
 }
 export function wire(g){
   const games=scoreSlate(g)
+  if(!games.length)return ''
   const offset=(g.score[0].pitches+g.score[1].pitches)%games.length
-  return '<aside class="slb-wire"><b>League scores · Sim</b>'+[0,1,2].map(n=>{
+  return '<aside class="slb-wire"><b>League scores · Sim</b>'+[0,1,2].slice(0,games.length).map(n=>{
     const {clubs:[a,h],score:[x,y],label}=games[(offset+n)%games.length]
     return `<span>${a} <strong>${x}</strong> &nbsp; ${h} <strong>${y}</strong> <em>${label}</em></span>`
   }).join('')+'</aside>'

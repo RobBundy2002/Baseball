@@ -2,6 +2,8 @@
 // Offsets in hundredths of a second, indexed like the matchup recordings.
 const clubStart=[29,24,23,23,19,22,24,19,19,20,22,24,24,30,22,24,18,17,18,15,16,15,15,22,21,18,
   13,12,12,12,12,11,12,12,20,19,21,17,18,16,14,19,18,24,20,18,22,25,18,18,17]
+// Quiet gap between the two names in each PA recording, in hundredths.
+const managerBreak=[71,74,75,56,66,61,42,70,78,93,91,68,68,80,64,67,61,83,69,77,39,62,70,80,61,54,62,61,57,60,70,60,68,81,73,68,56,82,35,76,58,66,60,73,70,74,71,77,69,47]
 export const teamClip=t=>'matchup-'+(t.id==='VA'&&t.nickname==='Cardinals'?50:t.index)
 const line=i=>'pregame-'+i
 const play=i=>'calls-'+i
@@ -29,6 +31,29 @@ export function opening(opts,cloud,rivalry,variation=0,game,station){
     [18.84,[topics[Math.floor(variation/7)%topics.length]]]]
 }
 
+// The visiting PA's straight reads work for both lineups. Tighten the
+// silence inside position names while keeping the original speech samples.
+export const positionRead=key=>typeof key==='string'&&/^(visitor-[2-9]|lineupPASolo-([2-9]|10|11))$/.test(key)
+export function quickRead(buffer,context){
+  if(!buffer.getChannelData||!context.createBuffer)return buffer
+  const input=buffer.getChannelData(0),rate=buffer.sampleRate
+  const step=Math.round(rate*.005),keep=[]
+  let quiet=0
+  for(let i=0;i<input.length;i+=step){
+    let peak=0
+    for(let j=i;j<Math.min(input.length,i+step);j++)peak=Math.max(peak,Math.abs(input[j]))
+    quiet=peak<.006?quiet+1:0
+    if(quiet<11)keep.push(i)
+  }
+  if(!keep.length)return buffer
+  const out=context.createBuffer(buffer.numberOfChannels,keep.length*step,rate)
+  for(let c=0;c<buffer.numberOfChannels;c++){
+    const a=buffer.getChannelData(c),b=out.getChannelData(c)
+    keep.forEach((i,k)=>b.set(a.subarray(i,i+step),k*step))
+  }
+  return out
+}
+
 export function createBooth(mix=1){
   let context,master,last,level=1,generation=0,until=0,echo=.102,gain=.115
   const playing=new Set(),cache=new Map(),levels=new WeakMap()
@@ -53,7 +78,8 @@ export function createBooth(mix=1){
   const sizes=new Map(),budget=32*1024*1024
   let used=0
   function fetchClip(key){
-    const file=typeof key==='number'?'booth':key
+    const file=typeof key==='number'?'booth':typeof key==='string'&&key.startsWith('manager')?
+      key.replace(/^manager(Given|Family)-/,'manager-'):key
     if(!cache.has(file)){
       const bytes=async()=>{
         if(typeof file==='object')return Uint8Array.from(atob(file.wav),c=>c.charCodeAt(0)).buffer
@@ -63,6 +89,7 @@ export function createBooth(mix=1){
         return r.arrayBuffer()
       }
       cache.set(file,bytes().then(data=>context.decodeAudioData(data)).then(buffer=>{
+        if(positionRead(file))buffer=quickRead(buffer,context)
         // Match dialogue levels once on decode, excluding silent lead-ins.
         if(file!=='booth'&&typeof file==='string'&&buffer.getChannelData){
           const data=buffer.getChannelData(0)
@@ -116,23 +143,21 @@ export function createBooth(mix=1){
       const key=keys[i],buffer=data[i]
       const old=typeof key==='number'
       const club=pa&&i===1&&typeof key==='string'&&key.startsWith('matchup-')
-      const offset=old?key*1.8:club?clubStart[Number(key.slice(8))]/100:0
-      const duration=old?1.795:buffer.duration-offset
+      const given=typeof key==='string'&&key.startsWith('managerGiven-')
+      const family=typeof key==='string'&&key.startsWith('managerFamily-')
+      const split=given||family?managerBreak[Number(key.split('-')[1])]/100:0
+      const offset=old?key*1.8:club?clubStart[Number(key.slice(8))]/100:family?split:0
+      const duration=old?1.795:given?split:buffer.duration-offset
       const accent=home&&i===keys.length-1
       const name=accent&&!club&&i>0
-      const rate=name?.96:home&&!accent&&i===0?1.04:1
-      if(name)start+=.093
+      const rate=positionRead(key)?1.12:name||home&&!accent&&i===0?1.04:1
+      if(name)start+=.012
       const source=context.createBufferSource(),volume=context.createGain()
       source.buffer=buffer;playing.add(source)
       source.playbackRate.value=rate
       volume.gain.value=(accent?.94:old?.86:.76)*mix*(levels.get(buffer)??1)
       if(name){
-        // Let the PA lean into the last syllable. For a single local recording,
-        // keep the first half of the name at its original pace.
-        const lift=start+duration*(typeof key==='object'?.54:.16)
-        source.playbackRate.setValueAtTime(rate,start)
-        source.playbackRate.setValueAtTime(rate,lift)
-        source.playbackRate.linearRampToValueAtTime(.855,start+duration)
+        const lift=start+duration*.2
         volume.gain.setValueAtTime(.86,start)
         volume.gain.linearRampToValueAtTime(1.04,lift+.1)
       }
@@ -144,7 +169,7 @@ export function createBooth(mix=1){
       source.connect(volume).connect(master)
       source.onended=()=>playing.delete(source)
       source.start(start,offset,duration)
-      start+=duration/(name?.9:rate)+(typeof key==='string'&&key.startsWith('venues-')?.23:.008)
+      start+=duration/rate+(typeof key==='string'&&key.startsWith('venues-')?.23:.008)
     }
     until=start-.04
   }

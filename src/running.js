@@ -12,6 +12,28 @@ export function gaitLength(speed,pace=1){
   return lerp(walk,run,smoothstep(speed,1.85,3.5))/pace
 }
 
+// Keep the captured shoulder rhythm while bringing the sprint swing
+// closer to the ribs and letting the forearm fold on the forward drive.
+export function runningArm(upper,lower,side,effort,mitt=false){
+  const u=upper.clone(),f=lower.clone()
+  // The recorded run is a jog with the elbows largely behind the trunk.
+  // Keep the measured phase and amplify the shoulder arc at sprint speed.
+  const forward=smoothstep(u.z+.16*f.y,-.79,.12)
+  const weight=clamp(effort,0,1)
+  u.x=lerp(u.x,side*(.16+.085*(1-forward)),weight*.66)
+  const sweep=Math.atan2(u.z,-u.y)
+  const drive=clamp(sweep+(.6*forward-.19)*(mitt?.69:1),-.975,mitt?.23:.46)
+  const angle=lerp(sweep,drive,weight)
+  const radius=Math.sqrt(Math.max(.001,1-u.x*u.x))
+  u.set(u.x,-radius*Math.cos(angle),radius*Math.sin(angle)).normalize()
+  const hinge=lerp(1.69,1.93,forward)-(mitt?.115:0)
+  const across=side*(.025-.28*forward)
+  const direction=angle+hinge
+  const blend=weight*.76/Math.hypot(across,1)
+  f.multiplyScalar(1-weight*.76)
+  f.set(f.x+blend*across,f.y-blend*Math.cos(direction),f.z+blend*Math.sin(direction)).normalize()
+  return [u,f]
+}
 export function runCycle(stride,speed=8){
   const phase=(stride/tau%1+1)%1
   const n=cycles.run.length,sample=phase*n
@@ -59,8 +81,9 @@ export function runCycle(stride,speed=8){
       arm.z+=run*.118*Math.sin((sample+offset)*tau/n-.42)
       arm.applyAxisAngle(axis,-effort*(arm.z+.27)*.66).normalize()
       forearm.applyAxisAngle(axis,(1-run)*.235+effort*(.26-.26*forearm.y+.5*smoothstep(-arm.z,.35,.92))).normalize()
-      pole.copy(arm)
-      return shoulder.addScaledVector(arm,.32*scale).addScaledVector(forearm,.321*scale)
+      const [u,f]=runningArm(arm,forearm,side,run*(.56+.44*effort))
+      pole.copy(u)
+      return shoulder.addScaledVector(u,.32*scale).addScaledVector(f,.321*scale)
     }
   }
 }

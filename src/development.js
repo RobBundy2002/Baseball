@@ -1,3 +1,5 @@
+import {teams} from './data/teams.js'
+
 export const facilities={contact:'Batting cages',power:'Strength room',speed:'Sprint track',field:'Fielding lab',arm:'Pitching lab',medical:'Sports medicine'}
 export const facilityLevel=(s,club,key)=>s.facilities?.[club]?.[key]??0
 export const credits=(s,club)=>3-(s.facilities?.[club]?.season===s.year?s.facilities[club].spent:0)
@@ -67,6 +69,51 @@ export function clubStories(s,club){
   return items
 }
 
+// Feed league careers and this head-to-head matchup to the same booth as
+// Play Now, without blending results across local league slots.
+export function matchupMemory(s,away,home){
+  const pair=g=>g.a===away&&g.b===home||g.a===home&&g.b===away
+  for(const season of [s,s.history?.at(-1)]){
+    const game=season?.boxes?.findLast(day=>day.some(pair))?.find(pair)
+    if(game)return {winner:teams[game.runs[0]>game.runs[1]?game.a:game.b].id,
+      margin:Math.abs(game.runs[0]-game.runs[1]),year:season.year}
+  }
+}
+
+// Use the latest move for each player, even when a package had several names.
+export function transactionNotes(s,away,home){
+  const notes={},seen=new Set()
+  function visit(ids,from,to,label){
+    for(const id of ids){
+      if(seen.has(id))continue
+      seen.add(id)
+      const p=s.people[id]
+      if(!p||p.club!==to||![away,home].includes(to))continue
+      notes[id]=[away,home].includes(from)?'Facing former club · '+teams[from].nickname:
+        label+' from '+teams[from].state
+    }
+  }
+  for(const [day,x,y,a,b,left,right] of (s.deals||[]).slice().reverse()){
+    visit(left||[x],a,b,'Traded on day '+(day+1))
+    visit(right||[y],b,a,'Traded on day '+(day+1))
+  }
+  const previous=s.history?.at(-1)
+  for(const [id,a,b] of previous?.signings||[])visit([id],a,b,'Offseason signing')
+  for(const r of (s.rounds||[]).at(-1)||[]){
+    if(![away,home].includes(r.high)||![away,home].includes(r.low))continue
+    const lines=new Map()
+    for(const [a,b,,,day] of r.results||[]){
+      const game=s.boxes[day]?.find(g=>g.a===a&&g.b===b)
+      for(const [id,,ab,h,hr] of game?.players||[]){
+        if(!ab)continue
+        const line=lines.get(id)||{ab:0,h:0,hr:0}
+        line.ab+=ab;line.h+=h;line.hr+=hr;lines.set(id,line)
+      }
+    }
+    for(const [id,{ab,h,hr}] of lines)notes[id]='This series · '+h+' for '+ab+(hr?' · '+hr+' HR':'')
+  }
+  return notes
+}
 export function broadcastNotes(s,away,home){
   const notes={}
   for(const club of [away,home])for(const id of s.clubs[club][0]){

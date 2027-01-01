@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {bases,random} from './ground.js'
 import {smooth} from './fielding.js'
+import {signature} from './scouting.js'
 import {player} from './player.js'
 import {celebrationStart,finishHero,plateTime,trot} from './finish.js'
 
@@ -15,6 +16,20 @@ export function roundBases(progress){
   return plate(i).lerp(plate(i+1),smooth(u))
     .addScaledVector(tangents[i],u*(1-u)**2)
     .addScaledVector(tangents[i+1],u*u*(u-1))
+}
+
+export function showCooler(view,anchor,yaw,hitter,dump,lift){
+  let bucket=view.models.get('cooler')
+  if(!bucket){
+    bucket=cooler()
+    view.models.set('cooler',bucket)
+    view.crew.add(bucket.root)
+  }
+  bucket.root.visible=true
+  bucket.root.position.copy(anchor)
+  bucket.root.rotation.y=yaw
+  const crown=hitter.head.localToWorld(vec(0,.182,.015))
+  bucket.show(dump,lift,bucket.root.worldToLocal(crown))
 }
 
 function cooler(){
@@ -205,7 +220,7 @@ export function finishScene(view,g,t,dt){
     const drive=sat((chase+.12)/1.68)
     subject.addScaledVector(away,5.85*runOut)
     pose(hero,subject,out,speed+(homer?5*(1-smooth(arrival/.33)):0)+20.89*drive*(1-drive)*(1-tumble),
-      cheer*(1-plant),[7,1,8,4][style],0,duck,{age:pulse,power:g.walkoff?1:.82,side:sign,hero:true},
+      cheer*(1-plant),signature(hero),0,duck,{age:pulse,power:g.walkoff?1:.82,side:sign,hero:true},
       chase>-.32?{role:'slide',weight:tumble,meters:runOut*5.85,age:chase-1.53}:null)
   }
 
@@ -225,21 +240,11 @@ export function finishScene(view,g,t,dt){
     const finish=arrival-.46
     const f=sat(1+finish/Math.max(1.15,distance/7.8))
     if(!homer||f>0){
-      let bucket=view.models.get('cooler')
-      if(!bucket){
-        bucket=cooler()
-        view.models.set('cooler',bucket)
-        view.crew.add(bucket.root)
-      }
       const yaw=heading(angle(center.clone().sub(dugout)),0,smooth((f-.65)/.35))
       const anchor=dugout.clone().lerp(center,f)
       anchor.x+=sign*Math.sin(Math.PI*f)*1.8
       anchor.addScaledVector(away,-1.8*smooth((dump-1.54)/1.25))
-      bucket.root.visible=true;bucket.root.position.copy(anchor)
-      bucket.root.rotation.y=yaw
-      const hitter=view.models.get('finish|'+hero.id)
-      const crown=hitter.head.localToWorld(vec(0,.182,.015))
-      bucket.show(dump,lift,bucket.root.worldToLocal(crown))
+      showCooler(view,anchor,yaw,view.models.get('finish|'+hero.id),dump,lift)
       for(let i=0;i<2;i++){
         const side=i?1:-1
         const offset=vec(side*.66,0,-.85).applyAxisAngle(vec(0,1,0),yaw)

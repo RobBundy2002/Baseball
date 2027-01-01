@@ -1,4 +1,4 @@
-import {enterPitcher,leadChange} from './pitching-decisions.js'
+import {enterPitcher,leadChange,losingCommand} from './pitching-decisions.js'
 
 // The first five keys preserve the legacy batting log. Compact arrays keep three saves manageable.
 export const statKeys=['ab','h','hr','bb','k','r','rbi','doubles','triples','sb','cs','outs','pitches','ha','ra','er','bba','so','hra','w','l','sv','po','assists','errors','dp','sf','wp','pb','g','hbp','hb','homeAB','homeHits','roadAB','roadHits','sh']
@@ -125,7 +125,7 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
         const arm=specialist??rested.find(p=>!p.penRole||p.penRole==='Middle')??rested[0]
         if(arm)pitchers[1-side]=arm
       }
-      const pitcher=pitchers[1-side],p=stat(pitcher)
+      let pitcher=pitchers[1-side],p=stat(pitcher)
       enterPitcher(tracking?.book,1-side,pitcher.id,score,[],inning)
       const bases=[null,null,null]
       const earned=new Set()
@@ -133,6 +133,16 @@ export function simulateGame(away,home,innings,rng=Math.random,onHit,onHalf,trac
       let outs=0,batters=0
       while(outs<3){
         if(side===1&&inning>=innings&&score[1]>score[0])break
+        if(losingCommand(p,pitcher.relief,inning)){
+          const ready=rested.filter(arm=>!stats.has(arm.id))
+          const arm=ready.find(a=>a.penRole===role)??ready.find(a=>a.penRole!=='Closer')??
+            ready[0]??pool.find(a=>!stats.has(a.id))
+          if(arm){
+            pitcher=pitchers[1-side]=arm
+            p=stat(arm)
+            enterPitcher(tracking?.book,1-side,arm.id,score,bases,inning)
+          }
+        }
         const batter=offense[order[side]++%9],b=stat(batter)
         tracking?.plate?.(batter,pitcher)
         const last=tracking?.book&&inning>=innings?{batter:batter.uid,pitcher:pitcher.uid,inning,side,type:'Walk'}:null

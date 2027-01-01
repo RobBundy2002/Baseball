@@ -93,7 +93,9 @@ export function avoidCollision(g,dt,starts=g.fielders.slice()){
       const along=(dx*u+dz*v)/span
       if(along>span+1.3)continue
       const urgency=Math.min(1,3.3/Math.max(.1,along))
-      const step=Math.sign(side||1)*Math.max(0,1.52-Math.abs(side))*dt*2.6*urgency/span
+      const closing=(starts[i][0]-starts[p.selected][0]-dx)*dx+(starts[i][1]-starts[p.selected][1]-dz)*dz
+      const cushion=i>=6&&p.selected>=6&&closing>0?2.2:1.52
+      const step=Math.sign(side||(i>p.selected?1:-1))*Math.max(0,cushion-Math.abs(side))*dt*2.6*urgency/span
       steer(b[0]-v*step,b[1]+u*step)
       continue
     }

@@ -1,7 +1,31 @@
 import {smooth} from './fielding.js'
 
+// Track the carry from the plate, then move across the flight path so
+// the warning track, wall and landing stay in the same shot.
+export function homerFrame(p,point,time,aspect){
+  const [x,y,z]=point,s=Math.sin(p.angle),c=Math.cos(p.angle)
+  const d=x*s-z*c,wall=p.wall
+  const progress=smooth((d-6)/(wall-6))
+  const side=(s<0?1:-1)*24*progress
+  const forward=(wall-23)*progress
+  const rise=progress*12+Math.sin(progress*Math.PI)*6
+  const eye=[1.6*(1-progress)+s*forward+c*side,2.8+rise,7.2*(1-progress)-c*forward+s*side]
+  const pan=smooth((time-.04)/.4)
+  const rim=smooth((d/wall-.61)/.4)
+  const aim=[x*pan,1+(y-1)*pan+rim*(4-y)*.26,-5+(z+5)*pan]
+  return {eye,aim,fov:Math.max(39,Math.min(72,46/aspect))+5*Math.sin(progress*Math.PI)}
+}
+
 // The route planner recomputes a reachable intercept as the fielder moves.
 // A fly's first landing point is independent of that route and of who fields it.
+export function flyGlove(p,time,loc){
+  if(!p.flySpot||!Number.isFinite(p.flyTime)||p.ground||p.pickup||p.throw||p.impact||p.air<.88)return 0
+  const left=p.flyTime-time
+  const gap=Math.hypot(loc[0]-p.flySpot[0],loc[1]-p.flySpot[1])
+  // Present a target at eye height on the way in. A fielder sprinting
+  // across the gap needs a free arm until the last stride.
+  return smooth((.97-left)/.65)*(1-smooth((gap-1.75)/4.8))*(1-smooth((-left-.03)/.16))
+}
 export function fieldGuide(p,age){
   if(!p.dest||!(p.air>1.16)||p.dropped)return {point:p.target,opacity:.88}
   const elapsed=age-(p.impact?.time??p.air)

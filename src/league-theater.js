@@ -1,9 +1,12 @@
 import {teams} from './data/teams.js'
+import {seasonTrailer} from './season-trailer.js'
 import {commentary} from './story-voice.js'
-import {logo} from './art.js'
+import {logo,icon} from './art.js'
 import {screenPlay,screenHonor} from './story-play.js'
-import {completed,clincher,exhibits,titleScenes,cupGames,gameStory,gameScenes,seriesFilm,walkoffWin} from './league-stories.js'
+import {completed,clincher,exhibits,titleScenes,cupGames,gameStory,gameScenes,seriesFilm,seasonFilm,walkoffWin} from './league-stories.js'
 import './league-theater.css'
+import './league-network.css'
+import {weeklyShow,roadToCup} from './league-network.js'
 
 function theater(title){
   const d=document.createElement('dialog')
@@ -24,14 +27,21 @@ function stamp(box,item){
   box.innerHTML='<div class="story-mark">'+logo(t)+'</div><div class="story-words"><small></small><h2></h2><p></p></div>'
   for(const [tag,value] of [['small',item.kicker],['h2',item.title],['p',item.text]])box.querySelector(tag).textContent=value
   if(item.trace){
-    const [a,ft]=item.trace,r=Math.min(300,ft*.65),rad=a*Math.PI/180
+    const [a,ft]=item.trace,r=item.homer?Math.min(326,302+Math.max(0,ft-360)*.13):Math.min(275,ft*.68),rad=a*Math.PI/180
     const x=240+r*Math.sin(rad),y=353-r*Math.cos(rad)
-    box.querySelector('.story-mark').innerHTML='<svg viewBox="0 0 480 420"><path d="M240 353L22 135Q240 -70 458 135Z" fill="#285b50" stroke="#d5eae2" stroke-width="4"/><path d="M240 353l-58-58 58-58 58 58Z" fill="#b9794f" stroke="#fff"/><path class="story-path" d="M240 353L'+x+' '+y+'" pathLength="1" stroke="#ffcf72" stroke-width="5"/><circle cx="'+x+'" cy="'+y+'" r="7" fill="white"/></svg>'
+    box.querySelector('.story-mark').innerHTML='<svg viewBox="0 0 480 420"><path d="M240 353L39.18 152.18A284 284 0 0 1 440.82 152.18Z" fill="#285b50" stroke="#d5eae2" stroke-width="4"/><path d="M240 353l-58-58 58-58 58 58Z" fill="#b9794f" stroke="#fff"/><path class="story-path" d="M240 353L'+x+' '+y+'" pathLength="1" stroke="#ffcf72" stroke-width="5"/><circle cx="'+x+'" cy="'+y+'" r="7" fill="white"/></svg>'
   }
+}
+export function exportSeason(s,h,media){
+  const dialog=theater(h.year+' · Season trailer')
+  dialog.classList.add('story-cinema')
+  seasonTrailer(dialog,seasonFilm(s,h),h.year,media?.view,stamp)
+  return dialog
 }
 export function film(title,slides,media){
   const {booth,view}=media||{}
   const script=commentary(slides)
+  const captioned=slides.every(s=>s.ceremony==='conference'||s.desk&&!s.read)
   let movie
   if(!slides.length)return
   const d=theater(title),screen=d.querySelector('main'),controls=d.querySelector('footer')
@@ -48,11 +58,15 @@ export function film(title,slides,media){
     toggle.textContent=paused?'Play':'Pause'
     const slide=slides[n],frame=document.createElement('article')
     frame.className='story-frame';stamp(frame,slide);screen.replaceChildren(frame)
-    sound.disabled=!booth
-    sound.textContent=!booth?'Commentary off':voice?'Mute voice':'Narrate'
+    sound.disabled=captioned||!booth
+    sound.textContent=captioned?'Captioned':!booth?'Commentary off':voice?'Mute voice':'Narrate'
     if(paused)return
     const {calls,contact,lift,victory}=script[n]
     const say=keys=>{if(voice&&keys.length)booth.call(keys,true)}
+    if(voice){
+      const preload=[...contact,...lift,...victory,...(script[n+1]?.calls||[])]
+      if(preload.length)booth.preload?.(preload)
+    }
     say(calls)
     function advance(){
       if(!d.open||paused)return
@@ -73,7 +87,7 @@ export function film(title,slides,media){
           else{waiting=false;say(victory)}
         }
         celebrate()
-      })
+      },media)
     }else timer=setTimeout(advance,Math.max(3800,slide.text.length*54))
   }
   function seek(i){paused=false;play(i)}
@@ -86,17 +100,74 @@ export function film(title,slides,media){
     else if(movie){movie.pause(false);toggle.textContent='Pause'}
     else play(index)
   }
-  sound.onclick=()=>{voice=!voice;play(index)}
+  sound.onclick=()=>{
+    voice=!voice
+    if(!voice)booth?.stop()
+    sound.textContent=voice?'Mute voice':'Narrate'
+  }
   d.onclose=cancel
   play(0)
+  return d
 }
+
+export function networkChannel(s,media){
+  const d=theater('State League Network')
+  d.classList.add('story-catalog','slb-channel')
+  const main=d.querySelector('main')
+  main.innerHTML=`<div class="channel-bar"><b>SLN</b><span>On demand</span><select aria-label="Broadcast season"></select></div>
+    <div class="channel-schedule"><section aria-label="Featured broadcast"></section>
+    <div class="channel-rail"></div><h3>Weekly editions</h3><div class="channel-weeks"></div></div>`
+  const [years,feature,rail,weeks]=['select','section','.channel-rail','.channel-weeks'].map(q=>main.querySelector(q))
+  const seasons=[s,...s.history.slice().reverse()]
+  seasons.forEach((h,i)=>years.add(new Option(h.year+' season',i)))
+  function show(){
+    const h=seasons[Number(years.value)],days=h.boxes?.length||0
+    const last=Math.ceil(days/7)-1,team=h.winner??s.favorite??0
+    const season=h.year+' season',hasRoad=h.rounds?.some(rs=>rs.some(m=>m.winner===h.winner&&m.results?.length))
+    for(const el of [feature,rail,weeks])el.replaceChildren()
+    function card(parent,team,tag,name,info,play,symbol){
+      const b=document.createElement('button')
+      b.className='channel-card'
+      b.style.setProperty('--club',teams[team].primary)
+      b.innerHTML='<span><small></small><strong></strong><em></em></span><i>'+(symbol?icon(symbol):logo(teams[team]))+'</i>'
+      b.querySelector('small').textContent=tag
+      b.querySelector('strong').textContent=name
+      b.querySelector('em').textContent=info
+      b.onclick=play
+      parent.append(b)
+    }
+    function episode(target,n){
+      const games=h.boxes.slice(n*7,n*7+7).flat()
+      if(!games.length)return
+      const lead=games.findLast(walkoffWin)??games.at(-1)
+      const count=games.filter(walkoffWin).length
+      card(target,lead.runs[0]>lead.runs[1]?lead.a:lead.b,'Week '+(n+1)+'  /  '+games.length+' games',
+        target===feature?'This week in baseball':teams[lead.a].id+' at '+teams[lead.b].id,
+        count?count+' walk-off'+(count===1?'':'s')+' · Watch recap':'Highlights & analysis',
+        ()=>film(h.year+' · Week '+(n+1),weeklyShow(s,h,n),media))
+    }
+    if(h.winner!=null&&hasRoad){
+      card(feature,team,'States Cup documentary  /  '+h.year,'Road to the Cup',
+        teams[team].state+' '+teams[team].nickname+' · Every round, game by game',
+        ()=>film(h.year+' · Road to the Cup',roadToCup(s,h),media))
+    }else if(days)episode(feature,last)
+    else feature.innerHTML='<p>Opening day · The first show airs after a game day is complete.</p>'
+    if(days)card(rail,team,'Highlights',season,'Top plays and performances',()=>film(season,seasonFilm(s,h),media),'replay')
+    if(completed(s).length)card(rail,completed(s).at(-1).winner,'From the vault','Championship archive','Final outs, series and walk-offs',()=>archive(s,media),'trophy')
+    for(let i=last;i>=0;i--)if(i!==last||h.winner!=null&&hasRoad)episode(weeks,i)
+    weeks.previousElementSibling.hidden=!weeks.children.length
+  }
+  years.onchange=()=>{show();main.querySelector('.channel-schedule').scrollTop=0}
+  show()
+}
+
 export function archive(s,audio){
   const d=theater('States Cup · Championship archive')
   d.classList.add('story-catalog')
   const rows=completed(s).slice().reverse().map(h=>({h,...clincher(s,h)}))
   const main=d.querySelector('main')
   main.innerHTML=`<div class="cup-tools"><input type="search" aria-label="Search championships" placeholder="Search year, team, player or play">
-    <select aria-label="Film collection"><option value="finish">Title clinchers</option><option value="series">Full series</option><option value="cup">All Cup games</option><option value="season">Season walk-offs</option></select>
+    <select aria-label="Film collection"><option value="finish">Title clinchers</option><option value="series">Full series</option><option value="road">Road to the Cup</option><option value="cup">All Cup games</option><option value="season">Season walk-offs</option></select>
     <select aria-label="Walk-off season" hidden></select>
     <button type="button" aria-pressed="false">Walk-offs</button><output aria-live="polite"></output></div>
     <section class="story-results" aria-label="Championship films"></section>`
@@ -122,6 +193,7 @@ export function archive(s,audio){
     for(const r of collection){
       const home=teams[r.team],other=teams[r.opponent]
       const data=[r.title,r.text,home.id,other?.id,r.walkoff?'walk-off walkoff':''].join(' ').toLowerCase()
+      if(mode.value==='road'&&!r.h.rounds?.some(rs=>rs.some(m=>m.winner===r.team&&m.results?.length)))continue
       if(!season&&walkoffs&&!r.walkoff||!terms.every(t=>data.includes(t)))continue
       const b=document.createElement('button')
       b.type='button'
@@ -134,7 +206,7 @@ export function archive(s,audio){
       b.querySelector('.cup-score').textContent=r.score||''
       if(r.walkoff)b.classList.add('cup-walkoff')
       if(mode.value==='series')b.querySelector('.cup-copy span').textContent+=' · '+(r.h.rounds?.at(-1)?.[0]?.results?.length||1)+' games'
-      b.onclick=()=>film(r.year+' · '+r.title,mode.value==='series'?seriesFilm(s,r.h):r.game?gameScenes(s,r):titleScenes(s,r.h),audio)
+      b.onclick=()=>film(r.year+' · '+r.title,mode.value==='road'?roadToCup(s,r.h):mode.value==='series'?seriesFilm(s,r.h):r.game?gameScenes(s,r):titleScenes(s,r.h),audio)
       list.append(b)
     }
     const n=list.childElementCount

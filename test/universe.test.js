@@ -1,10 +1,29 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {hearings,fileHearing,assignStaff,scout,rivalryRecord,draftBoard,workload,extend,createWorld,advanceDay,fixtures,lineup,nextYear,trade,assessTrade,editCard,cardFor,
-  milestones,leagueTicker,runMatch,uniqueNames,depth,ballot,swap} from '../src/universe-engine.js'
+  milestones,leagueTicker,runMatch,uniqueNames,depth,ballot,swap,marketEligible} from '../src/universe-engine.js'
 import {teams} from '../src/data/teams.js'
 import {defensiveSlot} from '../src/lineup.js'
 import {carom,throwPath} from '../src/fielding.js'
+
+test('legacy protection does not change CPU trades, farm moves or free agency',()=>{
+  const ordinary=createWorld(99,2028),local=structuredClone(ordinary)
+  local.locked=true
+  for(const p of local.people)p.custom=true
+  for(const s of [ordinary,local]){
+    for(let day=0;day<100;day++)advanceDay(s)
+    while(s.winner==null)advanceDay(s)
+    const [a,b]=s.clubs.slice(0,2).map(c=>s.people[c[0][0]])
+    for(const p of [a,b])Object.assign(p,{years:1,age:25})
+    assert.ok(marketEligible(s,0,b.uid))
+    nextYear(s)
+  }
+  assert.ok(ordinary.history[0].deals.length>0)
+  assert.ok(ordinary.history[0].signings.length>0)
+  assert.deepEqual(local.history[0].deals,ordinary.history[0].deals)
+  assert.deepEqual(local.history[0].signings,ordinary.history[0].signings)
+  assert.deepEqual(local.clubs,ordinary.clubs)
+})
 
 test('2,400 distinct identities and no changes to a custom name on migration',()=>{
   const s=createWorld(20),p=s.people[0],q=s.people[1]
@@ -15,7 +34,7 @@ test('2,400 distinct identities and no changes to a custom name on migration',()
   assert.equal(q.name,keep)
   assert.notEqual(p.name,keep)
 })
-test('trade AI rejects an overpay by the other team, allows cross-role and uneven packages and honors protection',()=>{
+test('trade AI rejects an overpay by the other team, allows cross-role and uneven packages and treats private players equally',()=>{
   const s=createWorld(99),a=s.clubs[0][0],b=s.clubs[1][0]
   const weak=s.people[a[0]],star=s.people[b[9]]
   for(const k of ['contact','field','power','speed','arm','potential']){weak[k]=40;star[k]=99}
@@ -24,8 +43,14 @@ test('trade AI rejects an overpay by the other team, allows cross-role and uneve
   assert.equal(JSON.stringify(s),saved)
   assert.ok(assessTrade(s,[star.uid],[weak.uid]).accepted)
   star.custom=true
-  assert.equal(trade(s,[star.uid],[weak.uid]),false)
-  assert.ok(trade(s,[star.uid],[weak.uid],true))
+  s.locked=true // Older saves used to protect private players.
+  s.watch.push(star.uid)
+  const origin=star.id
+  assert.ok(trade(s,[star.uid],[weak.uid]))
+  assert.equal(star.club,0)
+  assert.equal(star.id,origin)
+  assert.equal(star.homeClub,1)
+  assert.ok(s.watch.includes(star.uid))
   assert.equal(star.pos,9)
   assert.ok(weak.pos<9)
   assert.ok(trade(s,[a[3],a[4]],[b[2]]))

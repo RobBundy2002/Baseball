@@ -47,13 +47,14 @@ function pairs(n,r){
 }
 // Fifteen home-and-away series. Eight 4-game division series, two
 // cross-division 4-game series, and twenty 3-game inter-division series.
-export function calendar(year){
+// Version one is retained for games already in progress on older saves.
+export function calendar(year,version=2){
   const blocks=[]
   for(let r=0;r<15;r++){
     const fixtures=[]
     if(r%3===0){
       const byes=[]
-      for(const group of groups)for(const [a,b] of pairs(6,r/3)){
+      for(const group of groups)for(const [a,b] of pairs(6,r/3+(version>=2?year%5:0))){
         if(a===5)byes.push(group[b])
         else fixtures.push([group[a],group[b]])
       }
@@ -61,14 +62,34 @@ export function calendar(year){
     }else{
       const n=r-1-Math.floor(r/3)
       for(const [a,b] of pairs(10,n+year))for(let j=0;j<5;j++)
-        fixtures.push([groups[a][j],groups[b][(j+year+n)%5]])
+        fixtures.push([groups[a][j],groups[b][(j+year+(version>=2?2*n:n))%5]])
     }
     blocks.push(fixtures.map(([a,b],j)=>(j+r+year)%2?[b,a]:[a,b]))
   }
   const days=[]
-  for(let half=0;half<2;half++)for(const [r,set] of blocks.entries()){
-    const match=half?set.map(([a,b])=>[b,a]):set
-    for(let k=0;k<(r%3===0?4:3);k++)days.push(match)
+  // Shuffle whole series without spending any of the simulation's random draws.
+  let seed=Math.imul(year,0x9e3779b1)>>>0
+  const draw=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  const meetings=blocks.map(set=>new Set(set.map(([a,b])=>Math.min(a,b)*50+Math.max(a,b))))
+  const distinct=(a,b)=>![...meetings[a]].some(key=>meetings[b].has(key))
+  // Back up one series if the last two slots would repeat a matchup.
+  function order(previous,remaining){
+    if(!remaining.length)return []
+    const choices=remaining.filter(r=>previous==null?r===0:distinct(previous,r))
+    while(choices.length){
+      const [r]=choices.splice(Math.floor(draw()*choices.length),1)
+      const rest=order(r,remaining.filter(n=>n!==r))
+      if(rest)return [r,...rest]
+    }
+  }
+  let previous
+  for(let half=0;half<2;half++){
+    const original=blocks.map((_,i)=>i)
+    for(const r of version>=2?order(previous,original):original){
+      const match=half?blocks[r].map(([a,b])=>[b,a]):blocks[r]
+      for(let k=0;k<(r%3===0?4:3);k++)days.push(match)
+      previous=r
+    }
   }
   return days
 }

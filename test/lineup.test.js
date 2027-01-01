@@ -21,7 +21,7 @@ test('game cards move a defender up the order without changing their field posit
   const g=new Game(opts,()=>{},cards)
   const plan=planFor(g,'Full',0,[])
   const first=plan.segments.find(s=>s.part==='lineup'&&s.side===1)
-  assert.equal(plan.calls.find(([t])=>t>first.at)[1][0],'lineupPASolo-6')
+  assert.equal(plan.calls.find(([t])=>t>first.at)[1][0],'visitor-4')
   for(const game of [g,restore(snapshot(g),()=>{})]){
     assert.equal(game.hitter.id,away[8].id)
     assert.equal(game.pitcher.id,home[14].id)

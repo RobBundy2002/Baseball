@@ -107,7 +107,12 @@ export class Replay {
       const p=g.play
       const n=hitNumbers(p)
       clip.stats=n?[n.exit+' MPH exit',n.angle+'° launch',n.hang.toFixed(2)+' s hang'].join(' · '):''
-      clip.spectacular=!!(p?.robbed||p?.caught&&(p.dive&&p.dive.index===p.catchIndex||p.jump&&p.jump.index===p.catchIndex)||p?.outs>1||p?.pickup?.scoop&&p.outs)
+      const impact=p?.wallContact??p?.collision
+      if(impact&&clip.contact!=null){
+        clip.impactAt=clip.contact+impact.at
+        clip.stats=[p.wallContact?'At the wall':'Fielders converge',clip.stats].filter(Boolean).join(' · ')
+      }
+      clip.spectacular=!!(impact||p?.robbed||p?.caught&&(p.dive&&p.dive.index===p.catchIndex||p.jump&&p.jump.index===p.catchIndex)||p?.outs>1||p?.pickup?.scoop&&p.outs)
       clip.recap=p?.outs>1?'roundup-5':p?.caught?'roundup-6':p?.homer?'roundup-7':null
       clip.rank=g.walkoff?15:p?.homer||p?.insideHomer?12:p?.runs?8+p.runs:p?.outs>1?8:p?.dash?6:p?.hit?4:clip.spectacular?7:p?.dive?5:g.msg==='Strikeout'?3:1
       clip.scoreline=g.teams.map((team,i)=>team.id+' '+g.runs[i]).join(' · ')

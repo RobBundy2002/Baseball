@@ -175,7 +175,7 @@ export function screenHonor(view,frame,slide,done){
   const home=teams[slide.team],away=teams[(slide.team+1)%teams.length]
   const g=new Game({home,away,level:1,innings:9,time:slide.ceremony==='ring'?0:2,user:1,mode:{kind:'film',squads:true}},()=>{})
   g.phase='final';g.replay=true;g.tribute=slide;g.ceremony=.001
-  view.setPark(home,g.opts.time)
+  view.setPark(teams[slide.venue]??home,g.opts.time)
   const source=view.renderer.domElement,canvas=document.createElement('canvas')
   canvas.width=source.width;canvas.height=source.height
   const ctx=canvas.getContext('2d',{alpha:false})
@@ -195,13 +195,53 @@ export function screenHonor(view,frame,slide,done){
   raf=requestAnimationFrame(render)
   return {pause(value){paused=value},stop(){cancelAnimationFrame(raf)}}
 }
-export function screenPlay(view,frame,shot,done,onContact,onLift,onVictory){
+function filmSound(media){
+  const {muted=false,crowd=1}=media??{}
+  const sounds=new Map()
+  function play(name,volume){
+    if(muted||volume<=0)return
+    if(!sounds.has(name))sounds.set(name,new Audio(import.meta.env.BASE_URL+'sounds/'+name+'.wav'))
+    const element=sounds.get(name)
+    element.volume=Math.min(1,volume)
+    element.loop=name==='crowd'
+    if(!element.loop)element.currentTime=0
+    element.play().catch(()=>{})
+  }
+  return {
+    open(){play('crowd',.13*crowd)},
+    hit(){play('bat',.48)},
+    catch(){play('mitt',.31)},
+    cheer(){play('cheer',.35*crowd)},
+    pause(value){
+      for(const element of sounds.values()){
+        if(value)element.pause()
+        else if(!element.ended)element.play().catch(()=>{})
+      }
+    },
+    stop(){for(const element of sounds.values())element.pause()}
+  }
+}
+export function screenPlay(view,frame,shot,done,onContact,onLift,onVictory,media){
   const prepared=prepareFilmPlay(shot)
   if(!prepared){
-    const timer=setTimeout(done,4200)
-    return {stop:()=>clearTimeout(timer),pause(){}}
+    // If a saved box can't support a faithful replay, keep the official
+    // result visible. The hold must pause and resume like a rendered play.
+    const banner=shot.banner
+    if(banner)for(const [tag,value] of [['small',banner.kicker],['h2',banner.title],['p',banner.text]]){
+      frame.querySelector('.story-words '+tag).textContent=value
+    }
+    const label=document.createElement('small')
+    label.className='story-tag';label.textContent='Scorebook · '+shot.type
+    frame.append(label)
+    let remaining=4700,start=performance.now(),timer=setTimeout(done,remaining)
+    return {stop(){clearTimeout(timer)},pause(flag){
+      if(flag){clearTimeout(timer);remaining=Math.max(1,remaining-performance.now()+start)}
+      else{start=performance.now();timer=setTimeout(done,remaining)}
+    }}
   }
   const {replay:recording,recorded}=prepared
+  const homer=!!recording.saved.frames.at(-1)?.play?.homer
+  let called=false
   let g=recording.advance(0)
   view.setPark(g.opts.home,g.opts.time)
   const source=view.renderer.domElement
@@ -215,7 +255,9 @@ export function screenPlay(view,frame,shot,done,onContact,onLift,onVictory){
   tag.textContent=(recorded?'Recorded play':'3D reconstruction')+' · '+g.label
   frame.append(tag)
   let last=0,raf,stopped=false,paused=false,contact=false,finish=false
-  let cheer
+  const audio=filmSound(media)
+  audio.open()
+  let touches=0
   const celebrate=!!(shot.final||shot.walkoff)
   function beginFinish(){
     finish=true
@@ -237,9 +279,7 @@ export function screenPlay(view,frame,shot,done,onContact,onLift,onVictory){
     words.querySelector('h2').textContent=banner.title
     words.querySelector('p').textContent=banner.text
     // The win call starts only after the deciding frame is on screen.
-    cheer=new Audio(import.meta.env.BASE_URL+'sounds/cheer.wav')
-    cheer.volume=.32
-    cheer.play().catch(()=>{})
+    audio.cheer()
   }
   function render(now){
     if(stopped||!frame.isConnected)return
@@ -251,12 +291,26 @@ export function screenPlay(view,frame,shot,done,onContact,onLift,onVictory){
       if(shot.final&&g.ceremony<cue&&g.ceremony+dt>=cue)onLift?.()
       g.ceremony+=dt;g.time+=dt
     }else{
-      g=recording.advance(dt)??g
+      const distance=homer&&g.ball&&g.play?Math.hypot(g.ball[0],g.ball[2])-g.play.wall:-100
+      const crossing=Math.max(0,Math.min(1,(distance+12)/12))
+      g=recording.advance(dt*(1-.33*crossing*crossing*(3-2*crossing)))??g
       g.replayAngle=shot.camera||'Director'
-      g.infieldFilm=shot.final||!!recording.saved.infieldFilm
-      const homer=shot.type?.toLowerCase()==='home run'
-      const playReady=homer?g.play?.homer||g.phase==='result':g.phase!=='delivery'
-      if(!contact&&playReady){contact=true;onContact()}
+      g.filmFlight=homer
+      g.infieldFilm=homer||shot.final||!!recording.saved.infieldFilm
+      if(!contact&&g.phase!=='delivery'){
+        contact=true
+        if(g.play&&!g.play.dash&&!g.play.dropped)audio.hit()
+        else if(/strikeout|walk/i.test(shot.type))audio.catch()
+      }
+      // The crack is immediate. Wait for the ball to clear the wall before the call.
+      if(contact&&!called&&(!homer||g.play?.homer)){
+        called=true
+        onContact()
+      }
+      if(g.play?.touches?.length>touches){
+        touches=g.play.touches.length
+        audio.catch()
+      }
       g.impactOffset=recording.time-(recording.saved.contact??0)
       g.contactCam=false
       if(celebrate&&recording.time>=recording.saved.duration)beginFinish()
@@ -267,14 +321,13 @@ export function screenPlay(view,frame,shot,done,onContact,onLift,onVictory){
     const end=celebrate?finish&&g.ceremony>=(g.cupWalkoff?.duration||g.cupDefense?.duration||10.4):
       recording.time>=recording.saved.duration+.56
     if(end){
+      audio.stop()
       done()
     }
     else raf=requestAnimationFrame(render)
   }
   raf=requestAnimationFrame(render)
-  return {stop(){stopped=true;cheer?.pause();cancelAnimationFrame(raf)},pause(value){
-    paused=value
-    if(value)cheer?.pause()
-    else if(cheer&&!cheer.ended)cheer.play().catch(()=>{})
+  return {stop(){stopped=true;audio.stop();cancelAnimationFrame(raf)},pause(value){
+    paused=value;audio.pause(value)
   }}
 }

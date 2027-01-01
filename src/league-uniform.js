@@ -172,6 +172,17 @@ export function dress(template,kit){
         transformed.z+=creases*sign(position.z)*waist;
         transformed.x+=.67*creases*sign(position.x)*waist;
         transformed.y+=.0012*effort.z*ribs;
+        // Cut the yoke on a bias. Compressed folds gather toward the
+        // waistband while the chest panel stays taut enough for the print.
+        float dart=position.y+.41*abs(position.x)-.095*position.z;
+        float gather=(1.-sleeveWeight)*smoothstep(.082,.135,position.y)*
+          (1.-smoothstep(.25,.43,position.y))*smoothstep(.032,.154,flank);
+        float tail=sin(74.*dart+1.7*pull+1.4*sin(25.*position.y));
+        float drape=gather*(.0028*tail+.0012*sin(111.*dart+.79*pull));
+        transformed.x+=drape*sign(position.x);
+        transformed.z+=drape*sign(position.z);
+        float hang=sleeveWeight*smoothstep(.18,.24,position.y)*(1.-smoothstep(.31,.42,position.y));
+        transformed.z+=hang*.0024*sin(70.*position.y-34.*flank+.6*eyeAim.z);
         float knee=smoothstep(-.59,-.49,position.y)*(1.-smoothstep(-.42,-.31,position.y));
         float bunch=sin(position.y*151.+7.*abs(position.x)+position.z*39.);
         transformed.z+=knee*bunch*.0017;
@@ -192,9 +203,16 @@ export function dress(template,kit){
       `+shader.fragmentShader
       .replace('#include <normal_fragment_maps>',`vec3 smoothHead=normal;
         #include <normal_fragment_maps>
-        normal=normalize(mix(normal,smoothHead,max(.48*smoothstep(.54,.6,garment.y),smoothstep(.722,.744,garment.y))));`)
+        normal=normalize(mix(normal,smoothHead,max(.48*smoothstep(.54,.6,garment.y),smoothstep(.722,.744,garment.y))));
+        // Perturb the lit normal in screen space using material-space
+        // stitch heights. Includes the mirrored batter and moving arms.
+        vec3 tx=dFdx(-vViewPosition),ty=dFdy(-vViewPosition);
+        vec3 row=cross(ty,normal),col=cross(normal,tx);
+        float area=dot(tx,row);
+        vec3 slope=(dFdx(reliefHeight)*row+dFdy(reliefHeight)*col)*sign(area)/max(.00000001,abs(area));
+        normal=normalize(normal-slope*min(1.,.29/max(.0001,length(slope))));`)
       .replace('#include <map_fragment>',`#include <map_fragment>
-      float lettering=0.;
+      float lettering=0.,reliefHeight=0.;
       vec3 p=garment.xyz;
       float x=p.x*bodyStyle.z, y=p.y, z=p.z;
       float l=dot(diffuseColor.rgb,vec3(.299,.587,.114));
@@ -207,6 +225,12 @@ export function dress(template,kit){
       if(garment.w>.48){
         if((l<.18&&y<.32)||y<.18){
           float stretch=.88+.10*smoothstep(.09,.28,y)+.016*sin(234.*y+z*90.)+.03*sin(126.*y-x*32.)*(1.-smoothstep(.03,.11,abs(y-.205)));
+          float knitFade=1.-smoothstep(.001,.003,fwidth(y));
+          float elbow=1.-smoothstep(.023,.098,abs(y-.172));
+          float bend=sin(143.*y+26.*x+19.*z+.51*eyeAim.z);
+          float rib=cos(y*665.+abs(x)*490.);
+          stretch*=.93+.058*elbow*bend+.023*knitFade*rib;
+          reliefHeight=knitFade*(.00132*bend*elbow+.00012*rib);
           diffuseColor.rgb=sleeveTint*dark*stretch;
         }
         else {
@@ -274,6 +298,13 @@ export function dress(template,kit){
         float lash=1.-smoothstep(.0005,.0018,abs(socket.y+.0018-8.*socket.x*socket.x));
         eyeDetail=mix(eyeDetail,skinTint*(.83-.61*lash),expression.x);
         complexion=mix(complexion,eyeDetail,eye*.98);
+        // Brow, nose and lower lip cast soft contact shadows. A single
+        // light in the eyes tracks the gaze, even in a shaded dugout.
+        float orbital=exp(-2.8*dot(socket/vec2(.03,.013),socket/vec2(.03,.013)));
+        float noseShade=(1.-smoothstep(.004,.014,side))*exp(-pow(abs(y-lip-.014)/.005,2.));
+        float lipShade=(1.-smoothstep(.012,.027,side))*exp(-pow(abs(y-lip+.011)/.005,2.));
+        complexion*=1.-front*(.18*orbital*(1.-eye)+.19*noseShade+.11*lipShade);
+        complexion+=vec3(.23,.239,.25)*eye*(1.-expression.x)*(1.-smoothstep(.0003,.0014,length(pupil-vec2(.0013,.0018))));
         float warmth=front*(1.-smoothstep(.003,.017,abs(y-lip)))*(1.-smoothstep(.016,.03,side));
         complexion*=mix(vec3(1.),vec3(1.01,.83,.85),warmth);
         float gap=(1.-smoothstep(.0004,.0016+effort.y*.0024,abs(y-lip+.002*effort.y+side*side*3.8)))*
@@ -326,7 +357,16 @@ export function dress(template,kit){
         vec3 print=texture2D(shirtArt,uv).rgb;
         float panel=smoothstep(.018,.068,abs(z));
         lettering=smoothstep(.09,.28,length(print-jerseyTint))*panel;
-        float shoulder=smoothstep(.402,.494,y);
+        float shoulder=smoothstep(.434,.505,y);
+        float reliefFade=1.-smoothstep(.0018,.006,max(fwidth(x),fwidth(y)));
+        float buttonPlacket=front?1.-smoothstep(.0007,.0023,abs(abs(x)-.008)):0.;
+        float dart=abs(x)-.126-.42*(.438-y);
+        float yoke=1.-smoothstep(.00065,.0026,abs(dart));
+        float seamLight=1.-smoothstep(.0007,.0027,abs(dart-.0026));
+        float tensionFold=sin(88.*y+29.*abs(x)+1.3*sin(47.*y)+.84*eyeAim.z*sign(x));
+        reliefHeight=reliefFade*(.00056*lettering+.00063*buttonPlacket+
+          .00075*yoke+.00195*tensionFold*(1.-smoothstep(.18,.35,y))*smoothstep(.045,.144,abs(x)));
+        print*=1.+reliefFade*(.09*seamLight-.18*yoke-.052*buttonPlacket);
         float strain=eyeAim.z*sign(x)*smoothstep(.025,.15,abs(x));
         float wrinkle=sin(101.*y+10.*sin(16.*x+z*8.)+1.3*strain+.53*effort.z);
         float fabric=mix(shade,clamp(shade,.79,1.),shoulder);
@@ -361,11 +401,30 @@ export function dress(template,kit){
         fabric+=waist*(.024*sin(92.*abs(x)+y*14.)-.115*smoothstep(-.02,.02,y));
         diffuseColor.rgb=mix(trouserTint,teamTrim,pipe*.88)*clamp(shade+fabric,.54,1.04);
       }
-      else if(y>-.845)diffuseColor.rgb=(abs(y+.568)<.014||abs(y+.612)<.009?teamTrim:sockTint)*dark;
-      else if(y<-.851){
-        float outsole=1.-smoothstep(-.973,-.96,y);
-        float lace=smoothstep(.76,.94,l)*smoothstep(.028,.079,z);
-        diffuseColor.rgb=mix(mix(sockTint,jerseyTint,lace),vec3(.82),outsole)*clamp(shade,.4,1.);
+      else if(y>-.852){
+        float ribFade=1.-smoothstep(.001,.004,fwidth(x)+fwidth(z));
+        float welt=1.-smoothstep(.003,.009,abs(y+.54));
+        float knit=.94+.04*ribFade*sin(1240.*x+675.*z)+.035*sin(y*65.+z*42.);
+        float stripe=(1.-smoothstep(.012,.015,abs(y+.568)))+(1.-smoothstep(.005,.007,abs(y+.596)));
+        vec3 sock=mix(sockTint,teamTrim,stripe);
+        sock=mix(sock,vec3(.84,.82,.77),1.-smoothstep(.002,.004,abs(y+.609)));
+        diffuseColor.rgb=sock*dark*knit*(1.-.25*welt);
+      }
+      else{
+        // Follow the toe spring and ankle opening in the unposed cleat.
+        float toe=smoothstep(.07,.15,z);
+        float sole=y+.957-.014*toe*toe;
+        float outsole=1.-smoothstep(-.003,.0,sole);
+        float midsole=smoothstep(-.004,.0,sole)*(1.-smoothstep(.008,.011,sole));
+        float cap=smoothstep(.063,.114,z);
+        float heel=1.-smoothstep(-.066,-.025,z);
+        float band=abs(y+.912-.28*z);
+        float panel=1.-smoothstep(.005,.009,band);
+        float lace=smoothstep(.54,.9,l)*smoothstep(-.013,.022,z)*(1.-toe);
+        vec3 leather=mix(vec3(.026,.032,.045),sockTint,.34+.47*max(cap,heel));
+        leather=mix(leather,teamTrim,panel*(1.-toe));
+        leather=mix(leather,vec3(.91,.87,.81),max(lace,midsole));
+        diffuseColor.rgb=mix(leather,vec3(.017,.019,.024),outsole)*clamp(shade,.57,1.);
         float scuff=outsole*(.5+.5*sin(318.*x+7.*cos(126.*z)))*clamp(wearMarks.z,0.,1.);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.177,.091),.42*scuff);
       }
@@ -388,6 +447,7 @@ export function dress(template,kit){
           float skinSheen=smoothstep(.018,.078,garment.z)*(1.-smoothstep(.02,.061,abs(garment.x)));
           roughnessFactor=.76-.07*skinSheen+.046*pores*macro-(.04*expression.z+(.18+.15*forehead)*effort.x)*smoothstep(.03,.09,garment.z);
         }
+        if(garment.w>.48&&garment.y<.32)roughnessFactor=.844;
         if(garment.y<-.851)roughnessFactor=mix(.82,.49,smoothstep(-.965,-.91,garment.y));
         if(garment.y>.018&&garment.y<.078&&l<.2)roughnessFactor=.49;
         if(garment.y>.078&&garment.y<.49&&garment.w<.48){

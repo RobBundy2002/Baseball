@@ -167,6 +167,22 @@ test('a sprint plants the cleat in world space and lifts the other foot even aft
   check(start[1],sample(0)[1])
 })
 
+test('sprint drives opposite hands and knees, including after a replay seek',()=>{
+  const a=actor('run','R',{runningStyle:'Balanced',speed:70,height:71})
+  const sample=meters=>{
+    a.pose(meters/8,{replay:true,sprint:{meters,pace:8,top:8}})
+    return ['rearHand','leadHand','rearCleat','leadCleat'].map(name=>joint(a,name).position.clone())
+  }
+  const start=sample(8.064),opposite=sample(9.856)
+  for(const [side,pose] of [start,opposite].entries()){
+    assert.ok(pose[side].y>1.15)
+    assert.ok(pose[side].z>pose[1-side].z+.22)
+    assert.ok(pose[side+2].z<pose[3-side].z)
+  }
+  sample(14)
+  sample(8.064).forEach((v,i)=>check(v,start[i]))
+})
+
 test('fielders running onto the field take real steps without a per-frame speed hint',()=>{
   for(const role of ['pitch','catch','glove']){
     const a=actor(role)

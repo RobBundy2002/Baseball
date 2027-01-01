@@ -1,4 +1,5 @@
 import {teams} from './data/teams.js'
+import {playerHistory} from './league-legacy.js'
 import {heritage} from './data/heritage.js'
 import {newStatLine,rates} from './franchise-stats.js'
 
@@ -51,7 +52,9 @@ export function clincher(s,h){
 }
 function shotFromHit(s,g,hit){
   const [batter,pitcher,bases,inning,side,angle,feet]=hit
-  return {game:g,people:s.people,side,batter,pitcher,inning,type:['','Single','Double','Triple','Home run'][bases],
+  const walkoff=side===1&&inning>=9&&walkoffWin(g)&&g.hits?.at(-1)===hit&&
+    (g.decisive?decisiveHit(g)===hit:g.walkoff===true||bases===4)
+  return {game:g,people:s.people,side,batter,pitcher,inning,walkoff,runner:walkoff?g.decisive?.runner:undefined,type:['','Single','Double','Triple','Home run'][bases],
     angle:angle??12,feet:feet||[0,135,275,330,410][bases]}
 }
 function decisiveHit(g){
@@ -67,6 +70,10 @@ function championIds(s,h){
 }
 export function titleScenes(s,h){
   const title=clincher(s,h)
+  const previous=(s.history||[]).filter(y=>y.year<h.year&&y.winner===h.winner)
+  const gap=h.year-previous.at(-1)?.year
+  const history=!previous.length?'First States Cup':gap===1?'Back-to-back champions':'First title in '+gap+' seasons'
+  title.text=history+' · '+title.text
   const g=h.boxes?.at(-1)?.find(g=>[g.a,g.b].includes(h.winner))
   if(!g)return [title]
   const winner=Number(g.runs[1]>g.runs[0]),walkoff=title.walkoff
@@ -207,7 +214,7 @@ function careerClips(s,id){
     return c
   })
 }
-function flight(s,g,hit,year){
+export function flight(s,g,hit,year){
   const [id,,bases,n,side,angle,feet]=hit
   const team=side?g.b:g.a,player=s.people[id]
   return {team,player,shot:shotFromHit(s,g,hit),homer:bases===4,title:player.name,kicker:year+' / '+teams[g.b].stadium,
@@ -269,6 +276,14 @@ export function playerFilm(s,id){
   const p=s.people[id],slides=[{intro:true,player:p,team:p.debutClub??p.homeClub??p.club,title:p.name,kicker:'Player profile / No. '+p.number,
     text:p.debut?'The big league debut came in '+p.debut+' with '+club(p.debutClub??p.club)+'.':'The journey begins with '+club(p.club)+'.'}]
   const clips=careerClips(s,id)
+  const path=playerHistory(s,id)
+  const connection=path.mates[0]
+  if(connection?.years.length>=3){
+    const mate=s.people[connection.id]
+    slides.push({player:mate,team:p.debutClub??p.club,year:connection.years[0],desk:true,
+      kicker:'In the same clubhouse',title:p.name+' & '+mate.name,
+      text:connection.years.length+' seasons together · '+connection.titles+' shared States Cup titles'})
+  }
   const years=[...s.history,s].map(h=>{
     const row=h===s?s.lines[id]&&[id,p.club,s.lines[id]]:h.lines?.find(([i])=>id===i)
     const champ=championIds(s,h).includes(id)
@@ -283,17 +298,32 @@ export function playerFilm(s,id){
   const marks=honorFilm(s,id,'record')
   for(const y of years){
     const {h,row,champ,honors}=y
-    if(row&&previous!=null&&row[1]!==previous)slides.push({team:row[1],player:p,year:h.year,title:club(row[1]),kicker:'A new club / '+h.year,text:p.name+' moved from '+club(previous)+' to '+club(row[1])+'.'})
+    const chapter=path.years.find(c=>c.year===h.year)
+    for(const [day,from,to] of chapter?.trades||[])slides.push({desk:true,team:to,year:h.year,
+      title:club(to),kicker:h.year+' · Game '+day,text:p.name+' moved from '+club(from)+' to '+club(to)+'.'})
+    if(row&&!chapter?.trades.length&&previous!=null&&row[1]!==previous)slides.push({team:row[1],player:p,year:h.year,title:club(row[1]),kicker:'A new club / '+h.year,text:p.name+' moved from '+club(previous)+' to '+club(row[1])+'.'})
     if(row)previous=row[1]
-    const firsts=Object.entries(p.firsts||{}).filter(([,v])=>v.year===h.year).map(([title,v])=>({day:v.game-1,year:h.year,team:v.club,player:p,title,kicker:h.year+' / Game '+v.game,text:p.name+' · '+club(v.club)}))
-    const moments=clips.filter(c=>c.year===h.year).map(c=>({...c,career:true}))
+    const firsts=[]
+    for(const [title,v] of Object.entries(p.firsts||{})){
+      if(v.year!==h.year)continue
+      const day=v.game-1,homeRun=title==='First home run'
+      const matches=hit=>hit[0]===id&&(!homeRun||hit[2]===4)
+      const game=(homeRun||title==='First hit')&&h.boxes?.[day]?.find(g=>g.hits?.some(matches))
+      const hit=game&&game.hits.find(matches)
+      const same=hit&&firsts.find(f=>f.shot?.game===game&&f.shot.inning===hit[3]&&f.homer&&homeRun)
+      if(same){same.title='First hit · First home run';continue}
+      const moment=hit?flight(s,game,hit,h.year):{team:v.club,player:p,text:p.name+' · '+club(v.club)}
+      firsts.push({...moment,day,year:h.year,career:true,title,kicker:h.year+' / Game '+v.game})
+    }
+    const moments=clips.filter(c=>c.year===h.year&&!firsts.some(f=>f.shot&&f.shot.game===c.shot?.game&&
+      f.shot.batter===c.shot.batter&&f.shot.inning===c.shot.inning&&f.shot.type===c.shot.type)).map(c=>({...c,career:true}))
     slides.push(...[...firsts,...moments].sort((a,b)=>a.day-b.day))
     const mark=marks.filter(m=>m.year===h.year).at(-1)
     if(mark)slides.push(mark)
     if(row&&(honors.length||y===best)){
       const line=row[2],team=row[1]
       slides.push({career:true,player:p,year:h.year,team,line,honors,kicker:h.year+' / '+club(team),title:honors.slice(0,2).join(' · ')||'Standout season',
-        text:[...honors.slice(2),statText(p,line)].join(' · ')})
+        text:[...honors.slice(2),statText(p,line),...(chapter?.index!=null?[(p.pos===9?'ERA':'AVG')+' index '+chapter.index+' · League 100']:[])].join(' · ')})
     }
     if(champ){
       rings++

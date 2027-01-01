@@ -7,6 +7,8 @@ import {groups,conference,calendar,needed,affiliate,occasions,stages} from './un
 import {clubhouse,coached,developStaff,tradeYears,morale} from './universe-staff.js'
 import {snapshotSeasonArchive} from './universe-archive.js'
 
+import {reviewRoles} from './league-legacy.js'
+import {scouting} from './scouting.js'
 export const range=n=>Array.from({length:n},(_,i)=>i)
 const cap=x=>Math.min(99,Math.max(32,Math.round(x)))
 const rand=s=>((s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0)/4294967296)
@@ -124,14 +126,14 @@ function rookieClass(s){
 function opening(s){
   s.openingGrades=Object.fromEntries(s.clubs.flat(2).map(id=>[id,value(s.people[id])]))
   Object.assign(s,{day:0,date:0,workload:{},lines:{},post:{},farm:{},meet:{},hits:{},streak:{},boxes:[],news:[],stars:null,
-    votes:{},rounds:[],winner:null,awards:[],draft:[],block:[],table:range(3).map(()=>teams.map(empty)),minor:[],deals:[]})
+    scheduleVersion:2,votes:{},rounds:[],winner:null,awards:[],draft:[],block:[],table:range(3).map(()=>teams.map(empty)),minor:[],deals:[]})
   const projection=teams.map(t=>s.clubs[t.index][0].slice(0,10).reduce((a,id)=>a+value(s.people[id]),0))
   s.forecast=range(50).sort((a,b)=>projection[b]-projection[a])
   const fav=s.forecast[0]
   log(s,teams[fav].nickname+' enter Opening Day on top','The preseason ratings favor '+teams[fav].state+' in a field of 50.',fav)
 }
-export function createWorld(seed=Date.now(),year=new Date().getFullYear()){
-  const s={version:1,customAges:1,year,seed:seed>>>0,clubs:[],people:[],watch:[],locked:true,history:[],career:{},hall:[],records:{},coaches:{},free:[]}
+export function createWorld(seed=Date.now(),year=2026){
+  const s={version:1,customAges:1,year,seed:seed>>>0,clubs:[],people:[],watch:[],history:[],career:{},hall:[],records:{},coaches:{},free:[]}
   for(const team of teams){
     const i=team.index
     const first=rosterFor(team).map((p,k)=>person(s,p,i,k,0,isLocalStarter(team,k)||hasEdits(p)))
@@ -158,8 +160,9 @@ const calendars=new Map()
 export function fixtures(s){
   if(s.winner!==null)return []
   if(s.day<100){
-    if(!calendars.has(s.year))calendars.set(s.year,calendar(s.year))
-    return calendars.get(s.year)[s.day]
+    const version=s.scheduleVersion??1,key=s.year+':'+version
+    if(!calendars.has(key))calendars.set(key,calendar(s.year,version))
+    return calendars.get(key)[s.day]
   }
   return s.rounds.at(-1).filter(m=>m.winner==null).map(m=>{
     const home=[0,1,4,6].includes(m.a+m.b)
@@ -254,7 +257,7 @@ export function syncLocalStarters(s){
     for(const [k,p] of roster.entries()){
       if(!isLocalStarter(team,k)&&!hasEdits(p))continue
       const id=s.clubs[team.index][0][k],old=s.people[id]
-      if(old.custom||s.people.some(q=>q.custom&&(q.localId??q.id)===p.id))continue
+      if(!old||old.custom||s.people.some(q=>q.custom&&(q.localId??q.id)===p.id))continue
       // A new local name takes over an existing slot. Preserve the slot's
       // results and contract and leave the original game statistics intact.
       const {race,...fields}=p
@@ -341,7 +344,6 @@ export function recruit(s,club,id){
   if(!s.clubs[club]||!s.draft.includes(id)||!s.people[id].international||s.recruits?.[club]!=null)return false
   const p=s.people[id],academy=s.clubs[club][3]
   const out=academy[p.slot]
-  if(s.people[out].custom&&s.locked)return false
   s.people[out].level=-1
   p.club=club;academy[p.slot]=id
   ;(s.recruits??={})[club]=id
@@ -470,8 +472,16 @@ function election(s,report){
 export function leagueTicker(s,away){
   const scratch={...s}
   return fixtures(s).filter(([a])=>a!==away).map(([a,b])=>{
-    const {innings,runs}=runMatch(scratch,a,b)
-    return {away:teams[a].id,home:teams[b].id,innings,runs}
+    const {innings,runs,hits,book}=runMatch(scratch,a,b)
+    const reports={}
+    for(const [id,,bases,n,side] of hits){
+      const half=2*(n-1)+side+1
+      if(bases===4)reports[half]=s.people[id].name+' homers'
+    }
+    const play=book?.lead?.play
+    if(play?.side===1&&play.inning>=9&&runs[1]>runs[0])
+      reports[play.inning*2]=(s.people[play.batter]?.name||teams[b].id)+' · Walk-off '+play.type.toLowerCase()
+    return {a,b,away:teams[a].id,home:teams[b].id,innings,runs,reports}
   })
 }
 
@@ -517,7 +527,7 @@ export function lineup(s,club,level=0,versus='R',compact=false){
   if(level)return {...affiliate(club,level),roster:active,reserves}
   for(const p of reserves)if(p.relief)p.penRole=card.roles?.[p.slot]||'Middle'
   const order=(versus==='L'&&card.left||card.batting).slice()
-  return {...affiliate(club,level),manager:room.staff.name,roster:[...order.map(k=>active[k]),active[9]],fielders:active,order,reserves}
+  return {...affiliate(club,level),manager:room.staff.name,approach:room.staff.style,roster:[...order.map(k=>active[k]),active[9]],fielders:active,order,reserves}
 }
 // Only a game being played or watched needs the board's pregame snapshot.
 // lineup() already creates detached players, including pinch hitters and
@@ -533,6 +543,10 @@ export function broadcastLineup(s,club,opponent){
   for(const player of [...team.roster,...team.reserves]){
     const line=s.lines?.[player.uid]
     const season=line&&stats(s,player.uid)
+    if(player.pos!==9){
+      player.spray=scouting(s,player)
+      player.duels=s.meet?.[player.uid]
+    }
     if(season?.pa>0||season?.outs>0)player.season=season
   }
   team.seasonMarks=Object.fromEntries([['h','hits'],['hr','homers'],['sb','steals'],['rbi','RBI']]
@@ -701,7 +715,7 @@ const worth=(s,p,contending)=>{
   const age=Math.max(-9,Math.min(6,(28-p.age)*.95))
   return Math.max(2,Math.pow(Math.max(1,overall-43),1.45)/5+
     upside*(contending?.36:.72)+age*(contending?.6:1.2)+form+
-    control*1.5+(salary(p)-p.salary)*.6-(p.level?(contending?6:2)*p.level:0)-Math.min(6,p.injury*.65))
+    control*1.5+(salary(p)-p.salary)*.6-(p.request?.year===s.year&&p.request.club===p.club?2.5:0)-(p.level?(contending?6:2)*p.level:0)-Math.min(6,p.injury*.65))
 }
 function rearrange(s,club,outgoing,incoming){
   const org=s.clubs[club].map(row=>row.slice())
@@ -779,7 +793,7 @@ export function assessTrade(s,left,right){
     fit<-3?'They would lose too much from the starting group. Include a ready replacement.':
     contending?'They want more immediate impact. Try a stronger starter.':'They want more long-term value. Include a younger player with upside.'
   return {accepted,reason,ours,theirs,contending,offered,asking,fit,financial,margin,projection,needs,fills,urgency,timing,
-    change:[payroll(ours)-payroll(s.clubs[a]),cost],gain,custom:ids.some(id=>s.people[id].custom)}
+    change:[payroll(ours)-payroll(s.clubs[a]),cost],gain}
 }
 // Find the smallest improvement that satisfies the other club's actual
 // roster, payroll and contention constraints. Never execute a counter here.
@@ -789,7 +803,7 @@ export function counterOffer(s,left,right){
   const ids=s.clubs[s.people[left[0]].club].flat()
   let best=null
   for(const id of ids){
-    if(left.includes(id)||s.locked&&s.people[id].custom)continue
+    if(left.includes(id))continue
     const proposals=left.map((_,j)=>left.map((old,k)=>j===k?id:old))
     if(left.length===1)proposals.push([...left,id])
     for(const players of proposals){
@@ -802,9 +816,9 @@ export function counterOffer(s,left,right){
   return best?.players??null
 }
 
-export function trade(s,left,right,confirmCustom=false){
+export function trade(s,left,right){
   const proposal=assessTrade(s,left,right)
-  if(!proposal.accepted||proposal.custom&&s.locked&&!confirmCustom)return false
+  if(!proposal.accepted)return false
   const a=s.people[left[0]].club,b=s.people[right[0]].club
   const names=ids=>ids.map(id=>s.people[id].name).join(' and ')
   for(const [club,org] of [[a,proposal.ours],[b,proposal.theirs]]){
@@ -817,6 +831,7 @@ export function trade(s,left,right,confirmCustom=false){
   }
   for(const club of [a,b])if(s.filings?.[club]!=null&&s.people[s.filings[club]].club!==club)delete s.filings[club]
   s.block=s.block.filter(pair=>!pair.some(id=>left.includes(id)||right.includes(id)))
+  for(const id of [...left,...right])delete s.people[id].request
   s.deals.push([s.day,left[0],right[0],a,b,left,right])
   log(s,teams[a].nickname+' acquire '+names(right),teams[b].nickname+' receive '+names(left)+'.',a,right[0],'Trade')
   return true
@@ -827,8 +842,7 @@ export function swap(s,id,other,manual=false){
   const p=s.people[id],q=s.people[other]
   if(!p||!q||id===other)return false
   if(p.club!==q.club)return trade(s,[id],[other])
-  if([p,q].some(x=>s.clubs[x.club][x.level]?.[x.slot]!==x.uid||x.injury||
-    x.custom&&s.locked&&(!manual||p.level!==q.level)))return false
+  if([p,q].some(x=>s.clubs[x.club][x.level]?.[x.slot]!==x.uid||x.injury))return false
   const org=s.clubs[p.club]
   org[p.level][p.slot]=other;org[q.level][q.slot]=id
   if(manual)p.manualYear=q.manualYear=s.year
@@ -859,7 +873,7 @@ function develop(s){
       let best=null
       for(const [slot,id] of org[level].entries()){
         const p=s.people[id],q=s.people[org[level-1][slot]]
-        if(!q||p.custom||q.custom||p.injury||q.injury||p.manualYear===s.year||q.manualYear===s.year||
+        if(!q||p.injury||q.injury||p.manualYear===s.year||q.manualYear===s.year||
            pitcher(p)!==pitcher(q)||p.age>33&&level>1)continue
         const edge=value(p)-value(q)
         const readiness=performance(s,p)-performance(s,q)
@@ -874,18 +888,18 @@ function develop(s){
 function frontOffice(s){
   const order=rank(s),buyer=order[pick(s,14)],seller=order[36+pick(s,14)]
   // Protect manual moves and evaluate both rosters before proposing a swap.
-  const open=p=>p&&!p.custom&&!p.injury&&p.extended!==s.year&&p.manualYear!==s.year
+  const open=p=>p&&!p.injury&&p.extended!==s.year&&p.manualYear!==s.year
   const buyers=s.clubs[buyer][0].map(id=>s.people[id])
   let best
   for(const id of s.clubs[seller][0]){
     const p=s.people[id],q=buyers[p.slot]
-    if(!open(p)||!open(q)||isReserve(p.slot)||pitcher(p)!==pitcher(q))continue
+    if(!open(p)||!open(q)||isReserve(p.slot)&&p.request?.year!==s.year||pitcher(p)!==pitcher(q))continue
     if(q.age>=p.age&&p.years>1&&q.potential<=p.potential)continue
     const gain=value(p)-value(q)
     if(gain<1||gain>13)continue
     const deal=assessTrade(s,[q.uid],[id])
     if(!deal.accepted)continue
-    const fit=gain+Math.max(0,73-value(q))*.4-(p.salary-q.salary)*.18-deal.margin*.23
+    const fit=gain+(p.request?.year===s.year?4:0)+Math.max(0,73-value(q))*.4-(p.salary-q.salary)*.18-deal.margin*.23
     if(fit>0&&(!best||fit>best.fit))best={p,q,fit}
   }
   if(!best)return
@@ -990,7 +1004,10 @@ export function advanceDay(s,live=null){
         }
       }
     }
-    if(day%10===9){trainingDay(s,()=>rand(s));develop(s)}
+    if(day%10===9){
+      trainingDay(s,()=>rand(s));develop(s)
+      reviewRoles(s,(p,what,note)=>log(s,p.name+' '+what,teams[p.club].nickname+' · '+note,p.club,p.uid,'Playing time'))
+    }
     if(day>20&&day<74&&day%4===1)frontOffice(s)
     else if(s.block.length&&day<75){const [a,b]=s.block.shift();if(rand(s)<.78&&s.people[a].club!==s.people[b].club)trade(s,[a],[b])}
     if(day%7===6){
@@ -1035,7 +1052,7 @@ export function marketEligible(s,club,id){
   const own=s.people[s.clubs[club][0][p.slot]]
   // Don't promise a vacancy that can disappear because of retirement.
   return own!=null&&pitcher(p)===pitcher(own)&&[p,own].every(q=>q.years===1&&q.age<35&&
-    !(s.locked&&q.custom)&&s.filings?.[q.club]!==q.uid)
+    s.filings?.[q.club]!==q.uid)
 }
 // Deterministic demand means reopening the front office doesn't reroll bids.
 export function rivalBids(s){
@@ -1193,7 +1210,7 @@ export function nextYear(s){
       report.hearings.push([p.uid,p.club,p.salary])
     }else if(p.years<=0){
       p.years=1+pick(s,5);p.salary=salary(p)
-      if(!s.locked||!p.custom)agents[p.slot].push(p)
+      agents[p.slot].push(p)
     }
   }
   for(const pool of agents.flatMap(group=>[group.filter(pitcher),group.filter(p=>!pitcher(p))])){
